@@ -1,6 +1,6 @@
 'use strict';
 window.FxSourceHealth = (() => {
-  const storage='frangaflix-source-health', defaults=['bowler','super_barbarian','headhunter','valkyrie'];
+  const storage='frangaflix-source-health', defaults=['bowler','super_barbarian','headhunter','valkyrie','miner','hog_rider','lavahound'];
   function read(){try{return JSON.parse(localStorage.getItem(storage))||{}}catch{return {}}}
   function record(provider,ok){
     if(!/^[a-z0-9_]{1,50}$/.test(provider||''))return;
