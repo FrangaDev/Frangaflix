@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import {readFile,stat,readdir} from 'node:fs/promises';import {spawnSync} from 'node:child_process';
+const root=new URL('../',import.meta.url);const html=await readFile(new URL('dist/index.html',root),'utf8');
+for(const match of html.matchAll(/<script[^>]+src="([^"]+)"/g))assert.ok((await stat(new URL('dist/'+match[1],root))).size>0);
+for(const file of await readdir(new URL('web/',root)))if(file.endsWith('.js')){const r=spawnSync(process.execPath,['--check',new URL('web/'+file,root).pathname]);assert.equal(r.status,0,r.stderr?.toString())}
+const {config,default:handler}=await import(new URL('netlify/functions/subtitlecat.mjs',root));assert.equal(typeof handler,'function');assert.deepEqual(config.path,['/api/subtitlecat/search','/api/subtitlecat/load']);const manifest=JSON.parse(await readFile(new URL('dist/manifest.webmanifest',root),'utf8'));assert.equal(manifest.name,'Frangaflix');assert.ok((await stat(new URL('dist/icon-192.png',root))).size>0);console.log('Validados: scripts, recursos, manifest y rutas Netlify.');
