@@ -1,0 +1,3 @@
+import {frameRoute} from '../../server/frame.js';
+export default frameRoute;
+export const config={path:['/api/frame/home','/api/frame/search','/api/frame/providers','/api/frame/stream','/api/frame/media']};
