@@ -1,0 +1,33 @@
+'use strict';
+window.FxBackups = (() => {
+  const keys=['fran-cinema-favorites','fran-cinema-history','frangaflix-watched','frangaflix-preferences','fran-cinema-caption-style','fran-cinema-caption-offsets','frangaflix-subtitle-versions','frangaflix-source-health'];
+  const mediaKey=/^(movie|tv):\d+$/,episodeKey=/^(movie|tv):\d+(?::\d+:\d+)?$/;
+  const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const text=(v,n=300)=>typeof v==='string'?v.slice(0,n):'';
+  const number=(v,max=604800)=>Number.isFinite(Number(v))?Math.max(0,Math.min(max,Number(v))):0;
+  function records(input,limit,pattern,clean){if(!plain(input))throw Error('El respaldo tiene una sección inválida.');if(Object.keys(input).length>limit)throw Error('El respaldo tiene demasiados registros.');return Object.fromEntries(Object.entries(input).map(([k,v])=>{if(!pattern.test(k)||!plain(v))throw Error('El respaldo contiene registros inválidos.');return [k,clean(v,k)]}))}
+  function media(v,k){if(!/^\d+$/.test(String(v.id))||!['movie','tv'].includes(v.type)||k!==v.type+':'+v.id)throw Error('Hay un título con identificador inválido.');return {id:String(v.id),type:v.type,title:text(v.title),year:text(String(v.year||''),4),rating:number(v.rating,10),poster:FxMetadata.safeImage(v.poster),backdrop:FxMetadata.safeImage(v.backdrop),overview:text(v.overview,6000),imdb:/^tt\d+$/.test(v.imdb||'')?v.imdb:'',genres:Array.isArray(v.genres)?v.genres.filter(g=>typeof g==='string').slice(0,15):[],language:text(v.language,30)}}
+  function sanitize(payload){
+    if(!plain(payload)||payload.app!=='frangaflix'||payload.version!==1||!plain(payload.data))throw Error('Elegí un respaldo JSON de Frangaflix compatible.');
+    const d=payload.data,out={};
+    for(const key of keys){if(!(key in d))continue;
+      if(key==='fran-cinema-favorites')out[key]=records(d[key],2000,mediaKey,media);
+      else if(key==='fran-cinema-history')out[key]=records(d[key],2000,mediaKey,(v,k)=>({...media(v,k),season:Math.max(1,Math.floor(number(v.season,1000))),episode:Math.max(1,Math.floor(number(v.episode,10000))),time:number(v.time),duration:number(v.duration),updated:number(v.updated,1e14),completed:v.completed===true,dismissed:v.dismissed===true}));
+      else if(key==='frangaflix-watched')out[key]=records(d[key],10000,episodeKey,v=>({season:Math.max(1,Math.floor(number(v.season,1000))),episode:Math.max(1,Math.floor(number(v.episode,10000))),updated:number(v.updated,1e14)}));
+      else if(key==='frangaflix-preferences'){const v=d[key];if(!plain(v))throw Error('Preferencias inválidas.');out[key]={quality:/^(auto|\d{2,4})$/.test(v.quality||'')?v.quality:'auto',audio:text(v.audio,50),audioPreference:['es-419','es-ES','original','any'].includes(v.audioPreference)?v.audioPreference:'es-419',subtitle:['es-419','es','en','off'].includes(v.subtitle)?v.subtitle:'es-419',autoSubtitles:v.autoSubtitles!==false,autoNext:v.autoNext!==false,mode:v.mode==='embed'?'embed':'direct',provider:/^[a-z0-9_]{1,50}$/.test(v.provider||'')?v.provider:'',speed:[.75,1,1.25,1.5,2].includes(Number(v.speed))?Number(v.speed):1,volume:Math.max(0,Math.min(1,Number.isFinite(Number(v.volume))?Number(v.volume):1)),muted:v.muted===true}}
+      else if(key==='fran-cinema-caption-style')out[key]=CaptionSettings.sanitize(d[key]);
+      else if(key==='fran-cinema-caption-offsets')out[key]=records(d[key],100,episodeKey,v=>({seconds:Math.max(-600,Math.min(600,Number(v.seconds)||0)),rate:Math.max(.85,Math.min(1.15,Number(v.rate)||1)),updated:number(v.updated,1e14)}));
+      else if(key==='frangaflix-subtitle-versions')out[key]=records(d[key],100,episodeKey,v=>({source:['provider','opensubtitles-v3-stremio','subtitlecat','local'].includes(v.source)?v.source:'provider',label:text(v.label,220),path:/^\/subs\/\d+\/[^/]+\.(html|srt)$/i.test(v.path||'')?v.path:'',lang:text(v.lang,30),imdb:/^tt\d+$/.test(v.imdb||'')?v.imdb:'',updated:number(v.updated,1e14)}));
+      else if(key==='frangaflix-source-health')out[key]=records(d[key],50,/^[a-z0-9_]{1,50}$/,v=>({success:number(v.success,10000),failure:number(v.failure,10000),lastSuccess:number(v.lastSuccess,1e14),lastFailure:number(v.lastFailure,1e14)}));
+    }
+    return out;
+  }
+  function snapshot(){const data={};for(const key of keys){try{data[key]=JSON.parse(localStorage.getItem(key))||{}}catch{data[key]={}}}return {app:'frangaflix',version:1,exportedAt:new Date().toISOString(),data}}
+  function importData(payload){const data=sanitize(payload),previous={};try{for(const [key,incoming] of Object.entries(data)){previous[key]=localStorage.getItem(key);let existing={};try{existing=JSON.parse(previous[key])||{}}catch{}localStorage.setItem(key,JSON.stringify({...existing,...incoming}))}}catch(e){for(const [key,value] of Object.entries(previous)){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)}catch{}}throw Error('No hubo espacio para importar. Liberá espacio del navegador y reintentá.')}return Object.keys(data).length}
+  const el=id=>document.getElementById(id);
+  function showHealth(){el('source-health-list').replaceChildren();const data=FxSourceHealth.read();for(const provider of FxSourceHealth.order(Object.keys(data))){const p=document.createElement('p');p.className='fine';p.textContent=provider+' · '+data[provider].success+' reproducciones estables · '+data[provider].failure+' fallos';el('source-health-list').append(p)}if(!Object.keys(data).length)el('source-health-list').textContent='Se completará a medida que reproduzcas videos.'}
+  el('data-tools').onclick=()=>{showHealth();el('data-dialog').showModal()};el('data-close').onclick=()=>el('data-dialog').close();
+  el('export-data').onclick=()=>{save('fran-cinema-history',history);const blob=new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Frangaflix-respaldo-'+new Date().toISOString().slice(0,10)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el('data-status').textContent='Respaldo descargado. Podés importarlo desde otro navegador.'};
+  el('import-data').onchange=async()=>{const file=el('import-data').files[0];if(!file)return;try{if(file.size>8000000)throw Error('El respaldo debe pesar menos de 8 MB.');const sections=importData(JSON.parse(await file.text()));el('data-status').textContent='Importadas '+sections+' secciones. Actualizando Frangaflix…';setTimeout(()=>location.reload(),900)}catch(e){el('data-status').textContent=e.message||'No pudimos leer ese respaldo.'}finally{el('import-data').value=''}};
+  return {sanitize,snapshot,importData};
+})();
