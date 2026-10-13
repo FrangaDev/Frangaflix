@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.1.1 · 2026-10-13
+
+- Mantener reproductor propio como principal porque la red del usuario bloquea FrameXTV. Catálogo, búsqueda y fuentes mediante funciones Netlify; adaptación de URL del proxy del proveedor.
+- Volver al automático sin comprobador previo de video ni bloqueo por audio, por pedido de Fran.
+- Probar todas las fuentes devueltas y cambiar cuando la reproducción real falla.
+- Mantener inglés como preferencia cuando está identificado, sin impedir otros idiomas.
+- Conservar proveedores conocidos como Headhunter aunque el catálogo actualizado los omita.
+- Pruebas simuladas con la ficha local de Toy Story 5. Disponibilidad externa pendiente de verificar en el sitio publicado.
+
 ## 1.1.0 · 2026-10-13
 
 - Automático consulta el catálogo de proveedores disponible; respaldo de siete proveedores cuando el catálogo no responde.
