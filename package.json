@@ -1,0 +1,14 @@
+{
+  "name": "frangaflix",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-netlify.mjs",
+    "validate": "node scripts/validate-netlify.mjs",
+    "test": "node tests/player.test.mjs && node tests/features.test.mjs && node tests/controls.test.mjs && node tests/audio.test.mjs && node tests/series.test.mjs && node tests/series-ui.test.mjs && node tests/netlify.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "version": "1.0.0"
+}
