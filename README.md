@@ -15,13 +15,13 @@ Este repositorio es la fuente principal del proyecto. Los próximos cambios se a
 - 📺 Temporadas y capítulos con cantidades, nombres y miniaturas; selección directa y paso a la siguiente temporada.
 - ▶️ Controles propios, pantalla completa, modo cine, velocidad de reproducción e imagen en imagen según el navegador.
 - 🎚️ Calidad, audio, fuentes y proveedores desde el reproductor.
-- 🇦🇷 Búsqueda automática que prioriza español latino, después España y español sin región indicada.
+- 🇦🇷 Búsqueda automática en todos los proveedores disponibles que prioriza audio inglés confirmado. Si no hay inglés, pide elegir una alternativa.
 - 🔁 Cambio de fuente conservando el minuto y botón para descartar un audio incorrecto.
 - 💬 OpenSubtitles, Subtitle Cat y archivos SRT/VTT; tamaño, color, fondo, desfase y corrección progresiva.
 - 📱 Controles táctiles, bloqueo e instalación como app en navegadores compatibles.
 - 💾 Exportación e importación de favoritos, progreso y preferencias.
 
-Las funciones dependen de servicios externos. La presencia de un título en el catálogo no garantiza video disponible. Los idiomas se identifican a partir de las etiquetas de las fuentes: cuando falta ese dato, se muestra **Audio sin identificar** y se pide elegir una alternativa.
+Las funciones dependen de servicios externos. La presencia de un título en el catálogo no garantiza video disponible. Un panel muestra el resultado de cada proveedor. Los idiomas se identifican a partir de las etiquetas de las fuentes: cuando falta ese dato, se muestra **Audio sin identificar** y se pide elegir una alternativa.
 
 ## 🚀 Cargarlo en Netlify
 

@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.1.0 · 2026-10-13
+
+- Automático consulta el catálogo de proveedores disponible; respaldo de siete proveedores cuando el catálogo no responde.
+- Inglés como audio preferido y migración de la preferencia anterior, manteniendo elección explícita para otros idiomas.
+- Comprobación de fuentes sin descartar cabeceras vacías; prueba otras variantes HLS si la primera falla.
+- Resultados por proveedor visibles y nombres de proveedor en las fuentes.
+- Pruebas de regresión para descubrimiento, fallos HLS y preferencia inglesa.
+
 ## 1.0.0 · 2026-10-13
 
 - Primera versión completa de Frangaflix en el repositorio privado.
