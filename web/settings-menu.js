@@ -6,12 +6,15 @@ window.FxSettingsMenu=(()=>{
  const extraLabels=[...extras.children].filter(node=>node.tagName==='LABEL');
  const directLabels=[...direct.children].filter(node=>node.tagName==='LABEL');
  const [providerLabel,speedLabel]=extraLabels,[sourceLabel,qualityLabel,audioLabel,subtitleLabel]=directLabels;
+ const preferences=subtitleTools.querySelector('.subtitle-preferences'),searches=[...subtitleTools.querySelectorAll('.subtitle-search')],appearance=subtitleTools.querySelector('.caption-settings'),fileButton=subtitleTools.querySelector('.file-button'),subtitleStatus=el('subtitle-status'),streamInfo=el('stream-info');
+ if(preferences)preferences.dataset.settingsGroup='Preferencia automática';for(const search of searches)search.dataset.settingsGroup='Búsqueda y carga';if(appearance)appearance.open=true;
  const definitions=[
-  {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel]},
+  {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel,streamInfo]},
   {id:'quality',icon:'☷',title:'Calidad',summary:()=>selectedText('quality-select'),nodes:[qualityLabel]},
   {id:'speed',icon:'▷',title:'Velocidad',summary:()=>selectedText('playback-speed'),nodes:[speedLabel]},
   {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
-  {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleLabel,subtitleTools]}
+  {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleLabel,preferences,...searches,fileButton,subtitleStatus]},
+  {id:'subtitle-style',icon:'Aa',title:'Estilo de subtítulos',summary:styleSummary,nodes:[appearance]}
  ];
  const hub=document.createElement('div');hub.className='settings-hub';hub.setAttribute('aria-label','Categorías de ajustes');
  const panes=new Map(),summaryNodes=new Map();
@@ -19,19 +22,14 @@ window.FxSettingsMenu=(()=>{
   const button=document.createElement('button');button.type='button';button.className='settings-category';button.dataset.settingsCategory=definition.id;button.innerHTML=`<span class="settings-category-icon" aria-hidden="true">${definition.icon}</span><strong>${definition.title}</strong><span class="settings-category-value"></span><span aria-hidden="true">›</span>`;button.onclick=()=>showPane(definition.id);hub.append(button);summaryNodes.set(definition.id,button.querySelector('.settings-category-value'));
   const pane=document.createElement('section');pane.className='settings-pane';pane.dataset.settingsPane=definition.id;pane.hidden=true;const header=document.createElement('div');header.className='settings-pane-head';const back=document.createElement('button');back.type='button';back.className='settings-back';back.textContent='← '+definition.title;back.onclick=showHub;header.append(back);pane.append(header);
   for(const node of definition.nodes)if(node)pane.append(node);
-  if(definition.id==='subtitles')decorateSubtitles(pane);
+  if(definition.id==='subtitles'&&subtitleLabel)subtitleLabel.classList.add('settings-primary-control');
   panel.append(pane);panes.set(definition.id,pane);
  }
  extras.hidden=true;direct.hidden=true;panel.querySelector('.player-panel-head')?.after(hub);
  panel.addEventListener('change',refresh);panel.addEventListener('input',refresh);
  function selectedText(id){const select=el(id),option=select?.selectedOptions?.[0]||select?.options?.[select.selectedIndex];return option?.textContent?.trim()||'Automático'}
  function subtitleSummary(){if(el('subtitle-select')?.value!=='')return selectedText('subtitle-select');const preferred=selectedText('subtitle-preference');return preferred==='Desactivados'?'Desactivados':preferred}
- function decorateSubtitles(pane){
-  if(subtitleLabel)subtitleLabel.classList.add('settings-primary-control');
-  const preferences=subtitleTools?.querySelector('.subtitle-preferences');if(preferences)preferences.dataset.settingsGroup='Preferencia automática';
-  for(const search of subtitleTools?.querySelectorAll('.subtitle-search')||[])search.dataset.settingsGroup='Búsqueda y carga';
-  const appearance=subtitleTools?.querySelector('.caption-settings');if(appearance)appearance.dataset.settingsGroup='Apariencia y sincronización';
- }
+ function styleSummary(){const value=window.CaptionSettings?.getAppearance?.()||{position:'bottom',size:26};return ({bottom:'Abajo',middle:'Centro',top:'Arriba'})[value.position]+' · '+value.size+' px'}
  function refresh(){for(const definition of definitions){const node=summaryNodes.get(definition.id);if(node)node.textContent=definition.summary()}}
  function showHub(){for(const pane of panes.values())pane.hidden=true;hub.hidden=false;panel.scrollTop=0;refresh()}
  function showPane(id){hub.hidden=true;for(const [name,pane] of panes)pane.hidden=name!==id;panel.scrollTop=0}
