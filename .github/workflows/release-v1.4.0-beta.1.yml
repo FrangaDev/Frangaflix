@@ -49,4 +49,4 @@ jobs:
             -f body="$RELEASE_BODY" \
             -F draft=false \
             -F prerelease=true \
-            -F make_latest=false
+            -f make_latest=false
