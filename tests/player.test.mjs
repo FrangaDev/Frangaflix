@@ -28,7 +28,7 @@ class Hls {
  static isSupported(){return true}
  static Events={ERROR:'error',MANIFEST_PARSED:'manifest',AUDIO_TRACKS_UPDATED:'audio',LEVEL_SWITCHED:'level'};
  static ErrorTypes={MEDIA_ERROR:'media',NETWORK_ERROR:'network'};
- constructor(){latestHls=this;this.listeners={};this.levels=[{width:1280,height:720},{width:1920,height:800}];this.audioTracks=[{lang:'en'},{lang:'es'}];this.audioTrack=0}
+ constructor(config){latestHls=this;this.config=config;this.listeners={};this.levels=[{width:1280,height:720},{width:1920,height:800}];this.audioTracks=[{lang:'en'},{lang:'es'}];this.audioTrack=0}
  on(n,fn){this.listeners[n]=fn} emit(n,data){this.listeners[n]?.(n,data)}
  loadSource(url){this.url=url} attachMedia(video){this.video=video} destroy(){} startLoad(){} recoverMediaError(){}
 }
@@ -39,7 +39,7 @@ context.NativeSources={kind:()=> 'hls',resolve:async(m,e,p,signal,status,exclude
 vm.createContext(context);vm.runInContext(await readFile(new URL('timing.js',directory),'utf8'),context);vm.runInContext(await readFile(new URL('direct.js',directory),'utf8'),context);
 await context.DirectPlayer.play({id:'1',type:'tv',title:'Prueba'}, {season:1,episode:2}, 100, (time,duration)=>progress.push([time,duration]));
 let video=get('player').children[0];video.duration=200;video.currentTime=0;video.emit('loadedmetadata');assert.equal(video.currentTime,100);
-latestHls.emit('manifest');assert.equal(latestHls.nextLevel,1,'restore resolution rather than fragile level index');
+latestHls.emit('manifest');assert.equal(latestHls.nextLevel,1,'restore resolution rather than fragile level index');assert.equal(latestHls.config.maxBufferLength,120,'keeps a resilient forward buffer');assert.equal(latestHls.config.fragLoadingMaxRetry,4,'retries interrupted fragments');assert.equal(latestHls.config.capLevelToPlayerSize,true,'avoids wasting bandwidth above the screen size');
 latestHls.emit('audio');assert.equal(latestHls.audioTrack,1,'restore preferred audio language');
 video.currentTime=123;latestHls.emit('error',{fatal:true,type:'other'});
 video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'source failover retains position');
