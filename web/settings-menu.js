@@ -29,7 +29,7 @@ window.FxSettingsMenu=(()=>{
  panel.addEventListener('change',refresh);panel.addEventListener('input',refresh);
  function selectedText(id){const select=el(id),option=select?.selectedOptions?.[0]||select?.options?.[select.selectedIndex];return option?.textContent?.trim()||'Automático'}
  function subtitleSummary(){if(el('subtitle-select')?.value!=='')return selectedText('subtitle-select');const preferred=selectedText('subtitle-preference');return preferred==='Desactivados'?'Desactivados':preferred}
- function styleSummary(){const value=window.CaptionSettings?.getAppearance?.()||{position:'bottom',size:26};return ({bottom:'Abajo',middle:'Centro',top:'Arriba'})[value.position]+' · '+value.size+' px'}
+ function styleSummary(){const value=window.CaptionSettings?.getAppearance?.()||{position:'bottom',vertical:84,size:26};const label=({bottom:'Abajo',middle:'Intermedia',top:'Arriba'})[value.position]||value.vertical+'%';return label+' · '+value.size+' px'}
  function refresh(){for(const definition of definitions){const node=summaryNodes.get(definition.id);if(node)node.textContent=definition.summary()}}
  function showHub(){for(const pane of panes.values())pane.hidden=true;hub.hidden=false;panel.scrollTop=0;refresh()}
  function showPane(id){hub.hidden=true;for(const [name,pane] of panes)pane.hidden=name!==id;panel.scrollTop=0}
