@@ -5,12 +5,12 @@ window.FxSettingsMenu=(()=>{
  const extras=panel.querySelector('.playback-extras'),direct=el('direct-controls'),subtitleTools=el('subtitle-tools');
  const extraLabels=[...extras.children].filter(node=>node.tagName==='LABEL');
  const directLabels=[...direct.children].filter(node=>node.tagName==='LABEL');
- const [providerLabel,speedLabel]=extraLabels,[sourceLabel,qualityLabel,audioLabel,subtitleLabel]=directLabels;
+ const [providerLabel,speedLabel]=extraLabels,[sourceLabel,profileLabel,qualityLabel,audioLabel,subtitleLabel]=directLabels;
  const preferences=subtitleTools.querySelector('.subtitle-preferences'),searches=[...subtitleTools.querySelectorAll('.subtitle-search')],appearance=subtitleTools.querySelector('.caption-settings'),fileButton=subtitleTools.querySelector('.file-button'),subtitleStatus=el('subtitle-status'),streamInfo=el('stream-info');
  if(preferences)preferences.dataset.settingsGroup='Preferencia automática';for(const search of searches)search.dataset.settingsGroup='Búsqueda y carga';if(appearance)appearance.open=true;
  const definitions=[
   {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel,streamInfo]},
-  {id:'quality',icon:'☷',title:'Calidad',summary:()=>selectedText('quality-select'),nodes:[qualityLabel]},
+  {id:'quality',icon:'☷',title:'Calidad y conexión',summary:()=>selectedText('playback-profile'),nodes:[profileLabel,qualityLabel]},
   {id:'speed',icon:'▷',title:'Velocidad',summary:()=>selectedText('playback-speed'),nodes:[speedLabel]},
   {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
   {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleLabel,preferences,...searches,fileButton,subtitleStatus]},
