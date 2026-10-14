@@ -1,0 +1,52 @@
+name: Publicar Frangaflix v1.4.0 beta
+
+on:
+  push:
+    branches:
+      - perf/hls-stability-v1.3.0
+    paths:
+      - .github/workflows/release-v1.4.0-beta.1.yml
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Crear pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BODY: |
+            ## Frangaflix v1.4.0-beta.1
+
+            Versión de prueba centrada en estabilidad y reproducción adaptativa.
+
+            ### Novedades
+            - HLS.js actualizado de 1.6.13 a 1.7.3.
+            - Políticas modernas de carga y reintentos con espera progresiva.
+            - Perfiles de conexión: Estable, Equilibrado y Máxima calidad.
+            - Recuperación de cortes conservando el minuto actual.
+            - Reducción automática de calidad cuando la conexión no sostiene la resolución.
+            - Medición local por fuente: inicio, cortes, tiempo de espera, reproducción y fallos.
+            - Orden automático de fuentes según el rendimiento observado en el navegador.
+            - Respaldo de métricas sin guardar URLs temporales ni tokens.
+
+            ### Seguridad
+            - main y v1.3.0 no fueron modificados.
+            - La versión estable de Sites permanece disponible para restauración.
+
+            ### Verificación
+            - Build y validación completados.
+            - Pruebas del reproductor, fuentes, series, subtítulos, rutas y failover aprobadas.
+
+            Sitio de prueba: https://frangaflix.frangalla.chatgpt.site
+        run: |
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" \
+            -f tag_name="v1.4.0-beta.1" \
+            -f target_commitish="3b78a8b391fa91a614f04b369742c066868d5fe3" \
+            -f name="Frangaflix v1.4.0-beta.1 · Reproducción adaptativa" \
+            -f body="$RELEASE_BODY" \
+            -F draft=false \
+            -F prerelease=true \
+            -F make_latest=false
