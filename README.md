@@ -4,7 +4,7 @@ Tu sala personal de películas y series, con diseño oscuro, reproductor propio 
 
 🔒 **Repositorio privado:** [Frangallardo30/Frangaflix](https://github.com/Frangallardo30/Frangaflix)
 
-✅ **Versión estable comprobada:** [Abrir Frangaflix](https://fran-cinema.frangalla.chatgpt.site)
+✅ **Versión estable comprobada:** [Abrir Frangaflix](https://frangaflix.frangalla.chatgpt.site)
 
 La interfaz 1.3 usa pantallas y URLs separadas para Inicio, fichas y reproducción. El tag `v1.2.0` conserva el respaldo estable anterior a este rediseño.
 

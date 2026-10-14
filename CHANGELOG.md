@@ -2,11 +2,20 @@
 
 ## 1.3.0 · 2026-10-14
 
-- Inicio, ficha y reproducción pasan a pantallas separadas sin reescribir el reproductor en React.
-- Rutas navegables: `/title/movie/{id}`, `/title/tv/{id}`, `/watch/{id}` y `/watch/{id}/{temporada}/{episodio}`.
+- Inicio, ficha y reproducción pasan a pantallas independientes sin reescribir el reproductor en React.
+- Rutas navegables para películas, series y episodios: `/title/movie/{id}`, `/title/tv/{id}`, `/watch/{id}` y `/watch/{id}/{temporada}/{episodio}`.
 - Recarga directa y navegación Atrás/Adelante compatibles con ChatGPT Sites y Netlify.
-- Nueva estética compacta en negro y blanco, tipografía condensada, fichas editoriales y lista de episodios de una columna.
-- La versión `v1.2.0` continúa como respaldo estable anterior a estos cambios visuales.
+- Nueva estética cinematográfica en negro, blanco y rojo, tipografía condensada y fichas editoriales inspiradas en FrameX.
+- Reproductor reorganizado y adaptable, sin bordes blancos en pantalla completa y con controles que se ocultan correctamente.
+- Menú de ajustes compacto y separado por categorías: fuente/calidad, velocidad, subtítulos y estilo de subtítulos.
+- Subtítulos contenidos dentro del video, con fuente, tamaño, color, fondo, opacidad, sombra, retraso y corrección progresiva configurables.
+- Posición vertical de subtítulos mediante presets y control deslizante, con vista previa y persistencia local.
+- Aviso para continuar desde el minuto guardado, reiniciar desde cero o cerrar la sugerencia.
+- Temporadas y episodios reales con recuentos, miniaturas, navegación siguiente/anterior y URL directa.
+- Mejoras en Seguir viendo, incluida una acción compacta para quitar títulos sin tapar la carátula.
+- Miner/Movy y Valkyrie/Videasy continúan priorizados por calidad e inglés; Bowler permanece únicamente como opción manual.
+- Sitio publicado en `https://frangaflix.frangalla.chatgpt.site` y preparado para Netlify.
+- La versión `v1.2.0` continúa disponible como respaldo estable anterior a esta renovación.
 
 ## 1.2.0 · 2026-10-13
 
