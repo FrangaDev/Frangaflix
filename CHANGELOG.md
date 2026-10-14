@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.3.0 · 2026-10-14
+
+- Inicio, ficha y reproducción pasan a pantallas separadas sin reescribir el reproductor en React.
+- Rutas navegables: `/title/movie/{id}`, `/title/tv/{id}`, `/watch/{id}` y `/watch/{id}/{temporada}/{episodio}`.
+- Recarga directa y navegación Atrás/Adelante compatibles con ChatGPT Sites y Netlify.
+- Nueva estética compacta en negro y blanco, tipografía condensada, fichas editoriales y lista de episodios de una columna.
+- La versión `v1.2.0` continúa como respaldo estable anterior a estos cambios visuales.
+
 ## 1.2.0 · 2026-10-13
 
 - Primera versión estable con reproducción confirmada por Fran antes de continuar con mejoras estéticas.

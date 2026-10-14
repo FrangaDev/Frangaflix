@@ -5,10 +5,10 @@
   "scripts": {
     "build": "node scripts/build-netlify.mjs",
     "validate": "node scripts/validate-netlify.mjs",
-    "test": "node tests/player.test.mjs && node tests/features.test.mjs && node tests/controls.test.mjs && node tests/sources.test.mjs && node tests/series.test.mjs && node tests/series-ui.test.mjs && node tests/netlify.test.mjs && node tests/frame.test.mjs"
+    "test": "node tests/player.test.mjs && node tests/features.test.mjs && node tests/controls.test.mjs && node tests/sources.test.mjs && node tests/series.test.mjs && node tests/series-ui.test.mjs && node tests/routes.test.mjs && node tests/netlify.test.mjs && node tests/frame.test.mjs"
   },
   "engines": {
     "node": ">=22"
   },
-  "version": "1.2.0"
+  "version": "1.3.0"
 }

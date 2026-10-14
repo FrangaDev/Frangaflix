@@ -6,6 +6,8 @@ Tu sala personal de películas y series, con diseño oscuro, reproductor propio 
 
 ✅ **Versión estable comprobada:** [Abrir Frangaflix](https://fran-cinema.frangalla.chatgpt.site)
 
+La interfaz 1.3 usa pantallas y URLs separadas para Inicio, fichas y reproducción. El tag `v1.2.0` conserva el respaldo estable anterior a este rediseño.
+
 Este repositorio es la fuente principal del proyecto. Los próximos cambios se aplican acá. La versión anterior de prueba puede quedar por detrás del repositorio.
 
 ## ▶️ Reproducción
@@ -21,6 +23,7 @@ El automático conserva todos los proveedores disponibles y cambia si una fuente
 - 🔎 Búsqueda de películas y series, filtros y fichas con reparto y tráileres cuando están disponibles.
 - ⭐ Mi lista y Seguir viendo, con progreso y episodios vistos.
 - 📺 Temporadas y capítulos con cantidades, nombres y miniaturas; selección directa y paso a la siguiente temporada.
+- 🔗 URLs independientes para cada ficha y cada reproducción, con navegación Atrás/Adelante y recarga directa.
 - ▶️ Controles propios, pantalla completa, modo cine, velocidad de reproducción e imagen en imagen según el navegador.
 - 🎚️ Calidad, audio, fuentes y proveedores desde el reproductor.
 - 🇦🇷 Búsqueda automática en todos los proveedores: prefiere inglés cuando está identificado y prueba las demás fuentes si hace falta, sin bloquear por idioma.
