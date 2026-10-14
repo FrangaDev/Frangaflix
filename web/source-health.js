@@ -1,6 +1,6 @@
 'use strict';
 window.FxSourceHealth = (() => {
-  const storage='frangaflix-source-health', defaults=['bowler','super_barbarian','headhunter','valkyrie','miner','hog_rider','lavahound'];
+  const storage='frangaflix-source-health-v4', defaults=['miner','valkyrie','headhunter','barbarian','super_barbarian','electro_wizard','super_pekka','pekka','golem','lavahound','super_dragon','archer','goblin','wizard','witch','dragon','mini_pekka','giant','wall_breaker','yeti','hog_rider','ice_golem','bowler'];
   function read(){try{return JSON.parse(localStorage.getItem(storage))||{}}catch{return {}}}
   function record(provider,ok){
     if(!/^[a-z0-9_]{1,50}$/.test(provider||''))return;

@@ -4,7 +4,7 @@ Tu sala personal de películas y series, con diseño oscuro, reproductor propio 
 
 🔒 **Repositorio privado:** [Frangallardo30/Frangaflix](https://github.com/Frangallardo30/Frangaflix)
 
-🧪 **Versión de prueba anterior:** [Abrir Frangaflix](https://fran-cinema.frangalla.chatgpt.site)
+✅ **Versión estable comprobada:** [Abrir Frangaflix](https://fran-cinema.frangalla.chatgpt.site)
 
 Este repositorio es la fuente principal del proyecto. Los próximos cambios se aplican acá. La versión anterior de prueba puede quedar por detrás del repositorio.
 
@@ -12,9 +12,9 @@ Este repositorio es la fuente principal del proyecto. Los próximos cambios se a
 
 La red de Fran bloquea FrameXTV: **Frangaflix · propio** es la opción principal. El catálogo, búsqueda, proveedores y fuentes se consultan en `/api/frame/*` a través de Netlify, sin que el navegador tenga que llamar directamente al dominio de FrameXTV. Las URL del proxy de FrameXTV se adaptan también a una ruta local; los servidores de video externos siguen dependiendo del acceso de la red.
 
-El automático prueba todas las fuentes devueltas y cambia si la reproducción real falla. Prefiere inglés cuando está identificado, sin bloquear por idioma ni por comprobaciones previas. Conserva Headhunter y los otros proveedores conocidos aunque el catálogo los omita.
+El automático conserva todos los proveedores disponibles y cambia si una fuente falla. Miner usa su resolvedor Movy, Valkyrie usa Videasy y CineJoy dispone de su ruta especial; los demás continúan por la API general. Miner y Valkyrie se prueban primero porque se confirmaron fuentes en inglés hasta 2160p. Bowler queda disponible únicamente mediante selección manual y nunca participa en Automático.
 
-**FrameXTV · original** sigue siendo opcional y requiere acceso a su dominio. La reproducción real de Toy Story 5 y del enlace de Spider-Man no pudo comprobarse desde este entorno. Netlify tiene límites de tiempo, transferencia y tamaño para sus funciones; esta adaptación no garantiza que todos los videos o redes funcionen.
+**FrameXTV · original** sigue siendo opcional y requiere acceso a su dominio. La versión 1.2.0 fue comprobada en la página privada: Miner y Valkyrie devolvieron y reprodujeron manifiestos HLS válidos para Spider-Man. La disponibilidad futura continúa dependiendo de servicios externos.
 
 ## ✨ Qué tiene
 
@@ -29,7 +29,7 @@ El automático prueba todas las fuentes devueltas y cambia si la reproducción r
 - 📱 Controles táctiles, bloqueo e instalación como app en navegadores compatibles.
 - 💾 Exportación e importación de favoritos, progreso y preferencias.
 
-Las funciones dependen de servicios externos. La presencia de un título en el catálogo no garantiza video disponible. El automático conserva también los proveedores conocidos si el catálogo los omite. Un panel muestra el resultado de cada proveedor. Las fuentes se prueban en el reproductor, sin comprobaciones de audio o muestreo previas que puedan descartarlas. Los idiomas se identifican a partir de las etiquetas de las fuentes: cuando falta ese dato, se muestra **Audio sin identificar** y se permite probar la fuente.
+Las funciones dependen de servicios externos. La presencia de un título en el catálogo no garantiza video disponible. Las fuentes se prueban en el reproductor, sin comprobadores de audio que puedan descartarlas prematuramente. Los idiomas se priorizan cuando el proveedor los identifica, pero ninguna fuente se elimina únicamente por no declarar idioma.
 
 ## 🚀 Cargarlo en Netlify
 
@@ -84,9 +84,9 @@ El servicio de Subtitle Cat acepta solo rutas del proveedor, valida métodos y o
 
 ## ✅ Verificación
 
-Pasaron las pruebas de controles, recuperación, selección de audio, subtítulos, filtros, respaldos, temporadas y episodios. También pasó la búsqueda y descarga simulada de subtítulos a través del adaptador Netlify y la validación de scripts, manifest, iconos y rutas.
+Pasaron las pruebas de controles, recuperación, orden y cambio de proveedores, exclusión automática de Bowler, subtítulos, filtros, respaldos, temporadas y episodios. También pasaron el adaptador Netlify, sus rutas compatibles, la búsqueda simulada de Subtitle Cat y la validación de scripts, manifest e iconos.
 
-La reproducción sostenida, las funciones específicas de cada navegador y la publicación real en Netlify se verifican después del despliegue. La identificación de audio no escucha ni analiza acústicamente el video.
+La versión estable quedó comprobada en ChatGPT Sites antes de publicarse en este repositorio. El despliegue posterior en Netlify debe verificarse nuevamente porque su entorno de funciones es diferente.
 
 ## 📚 Servicios y créditos
 

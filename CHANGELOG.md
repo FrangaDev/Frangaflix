@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.2.0 · 2026-10-13
+
+- Primera versión estable con reproducción confirmada por Fran antes de continuar con mejoras estéticas.
+- Replicación del flujo actual de FrameX para Miner/Movy y Valkyrie/Videasy, con fuentes HLS verificadas en inglés hasta 2160p.
+- Resolvedor especial para CineJoy y conservación del resto del catálogo mediante la API general.
+- Miner y Valkyrie pasan al comienzo de Automático; Bowler queda exclusivamente para selección manual.
+- Se elimina el comprobador estricto de audio que descartaba fuentes válidas.
+- Compatibilidad de las rutas de proveedor de ChatGPT Sites con las funciones de Netlify.
+
 ## 1.1.1 · 2026-10-13
 
 - Mantener reproductor propio como principal porque la red del usuario bloquea FrameXTV. Catálogo, búsqueda y fuentes mediante funciones Netlify; adaptación de URL del proxy del proveedor.
