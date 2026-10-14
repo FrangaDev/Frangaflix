@@ -25,6 +25,6 @@ api.setLocked(true);const old=video.currentTime;api.seek(10);assert.equal(video.
 api.openSettings();assert.equal(el('player-settings-panel').hidden,false);el('player-panel-close').click();assert.equal(el('player-settings-panel').hidden,true);
 await video.play();const hide=[...timers.values()].at(-1);hide();assert.equal(el('player-shell').classList.contains('fx-idle'),true);video.pause();assert.equal(el('player-shell').classList.contains('fx-idle'),false);
 const surface=q('.fx-surface');surface.emit('pointerdown',{pointerType:'touch',clientX:100,clientY:200,pointerId:1});surface.emit('pointermove',{clientX:100,clientY:110,preventDefault(){}});assert.equal(video.style.filter,'brightness(1.25)');surface.emit('pointerup',{pointerType:'touch',clientX:100,clientY:110});
-await api.pip();assert.equal(document.pictureInPictureElement,video);api.update();assert.equal(video.textTracks[0].cues[0].line,92);
+await api.pip();assert.equal(document.pictureInPictureElement,video);api.update();assert.equal(video.textTracks[0].cues[0].line,78);assert.equal(video.textTracks[0].cues[0].size,88);assert.equal(video.textTracks[0].cues[0].position,50);
 context.FxControls.unmount();assert.equal(root.removed,true);assert.equal(context.FxControls.current,null);assert.equal(video.style.filter,'');assert.equal(context.FxControls.clock(3661),'1:01:01');assert.equal(context.FxControls.clock(Infinity),'0:00');
 console.log('Passed: custom timeline, remaining time, volume/mute, speed, lock, settings, auto-hide, brightness gesture, PiP, caption layout and cleanup.');
