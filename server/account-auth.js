@@ -33,7 +33,7 @@ export async function authenticate(request,env,{now=Date.now()}={}) {
   if (!user) throw Object.assign(new Error('Tu sesión venció. Volvé a ingresar.'),{status:401});
   return publicUser(user,env);
 }
-export async function login(request,env,credentials,{now=Date.now()}={}) {
+export async function verifyCredentials(request,env,credentials,{now=Date.now()}={}) {
   ensureConfigured(env);
   const username=typeof credentials?.username==='string'?credentials.username.trim().toLowerCase():'';
   const password=credentials?.password;
@@ -53,6 +53,10 @@ export async function login(request,env,credentials,{now=Date.now()}={}) {
   const expected=account?.password_hash||'0'.repeat(64);let difference=calculated.length^expected.length;
   for(let i=0;i<64;i++)difference|=calculated.charCodeAt(i)^expected.charCodeAt(i);
   if(!account||account.active!==1||difference!==0)throw Object.assign(new Error('Usuario o contraseña incorrectos.'),{status:401});
+  return account;
+}
+export async function login(request,env,credentials,{now=Date.now()}={}) {
+  const account=await verifyCredentials(request,env,credentials,{now});
   const token=randomHex(32);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM account_sessions WHERE expires_at <= ?').bind(now),
@@ -65,5 +69,19 @@ export async function logout(request,env) {
   ensureConfigured(env);
   const token=sessionToken(request);
   if(token)await env.DB.prepare('DELETE FROM account_sessions WHERE token_hash = ?').bind(await hash(token)).run();
+  return sessionCookie('',0);
+}
+
+export async function changePassword(request,env,user,body,options={}) {
+  if(typeof body?.password!=='string'||body.password.length<6||body.password.length>256)throw Object.assign(new Error('La contraseña debe tener entre 6 y 256 caracteres.'),{status:400});
+  if(body.password!==body.confirmPassword)throw Object.assign(new Error('Las contraseñas nuevas no coinciden.'),{status:400});
+  let account;
+  try{account=await verifyCredentials(request,env,{username:user.username,password:body.currentPassword},options)}catch(error){if(error.status===401)error.message='La contraseña actual es incorrecta.';throw error}
+  const salt=randomHex(16),digest=await passwordHash(body.password,salt);
+  const result=await env.DB.batch([
+    env.DB.prepare('UPDATE accounts SET password_hash = ?, password_salt = ?, password_iterations = ? WHERE id = ? AND password_hash = ? AND active = 1').bind(digest,salt,PASSWORD_ITERATIONS,user.id,account.password_hash),
+    env.DB.prepare('DELETE FROM account_sessions WHERE user_id = ? AND EXISTS (SELECT 1 FROM accounts WHERE id = ? AND password_hash = ?)').bind(user.id,user.id,digest)
+  ]);
+  if(!result[0].meta.changes)throw Object.assign(new Error('La cuenta cambió. Volvé a ingresar antes de intentarlo de nuevo.'),{status:409});
   return sessionCookie('',0);
 }

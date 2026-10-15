@@ -39,5 +39,28 @@ const logout=await call('logout','POST',null,alice);assert.equal(logout.status,2
 for(let i=0;i<10;i++)assert.equal((await call('login','POST',{username:'limited',password:'wrong'})).status,401);
 assert.equal((await call('login','POST',{username:'limited',password:'wrong'})).status,429,'password guessing is limited');
 assert.ok(SESSION_COOKIE.startsWith('__Host-'));assert.equal((await hash('sample')).length,64);
+// Self-service password changes require a live session, the real Origin and current credentials.
+await user('change','change');const change=await signIn('change'),second=await signIn('change');
+const passwordBody={currentPassword:'test password with sufficient length',password:'newpass6',confirmPassword:'newpass6',id:'bob'};
+const sameOrigin={...change,Origin:'https://frangaflix.pages.dev'};
+assert.equal((await call('password','POST',passwordBody,{Origin:'https://frangaflix.pages.dev'})).status,401);
+assert.equal((await call('password','GET',null,sameOrigin)).status,405);
+assert.equal((await call('password','POST',passwordBody,change)).status,403);
+assert.equal((await call('password','POST',passwordBody,{...change,Origin:'https://evil.test'})).status,403);
+assert.equal((await call('password','POST',{...passwordBody,confirmPassword:'different'},sameOrigin)).status,400);
+assert.equal((await call('password','POST',{...passwordBody,password:'short',confirmPassword:'short'},sameOrigin)).status,400);
+assert.equal((await call('password','POST',{...passwordBody,currentPassword:'wrong'},sameOrigin)).status,401);
+assert.equal((await call('session','GET',null,change)).status,200,'wrong current password leaves session intact');
+await call('library','PATCH',{operations:[operation]},change);
+response=await call('password','POST',passwordBody,sameOrigin);assert.equal(response.status,200);assert.match(response.headers.get('Set-Cookie'),/Max-Age=0/);
+assert.equal((await call('session','GET',null,change)).status,401);assert.equal((await call('session','GET',null,second)).status,401,'all sessions are revoked');
+assert.equal((await call('login','POST',{username:'change',password:passwordBody.currentPassword})).status,401,'old password no longer works');
+response=await call('login','POST',{username:'change',password:'newpass6'});assert.equal(response.status,200);
+assert.equal((await(await call('library','GET',null,{Cookie:response.headers.get('Set-Cookie').split(';')[0]})).json()).records[0].value.title,'Test','library survives password changes');
+assert.equal(sqlite.prepare("SELECT password_hash FROM accounts WHERE id='bob'").get().password_hash.length,64,'body user id cannot target another account');
+// Invalid current-password guesses use the shared account/IP rate limiter.
+await user('change-limit','change-limit');const limitedChange=await signIn('change-limit');
+for(let i=0;i<9;i++)assert.equal((await call('password','POST',{...passwordBody,currentPassword:'wrong'},{...limitedChange,Origin:'https://frangaflix.pages.dev','CF-Connecting-IP':'192.0.2.2'})).status,401);
+assert.equal((await call('password','POST',{...passwordBody,currentPassword:'wrong'},{...limitedChange,Origin:'https://frangaflix.pages.dev','CF-Connecting-IP':'192.0.2.2'})).status,429);
 sqlite.close();
 console.log('Passed accounts: real SQL, password login, secure cookies, isolation, validation, conflicts, tombstones, disabled/expired sessions, logout, CSRF and rate limits.');

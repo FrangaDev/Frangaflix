@@ -1,4 +1,4 @@
-import {authenticate, login, logout} from './account-auth.js';
+import {authenticate, login, logout, changePassword} from './account-auth.js';
 import {adminRoute} from './account-admin.js';
 const collections = new Set(['favorites', 'history', 'watched']);
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
@@ -41,7 +41,7 @@ async function readBody(request,limit){
 export async function accountRoute(request, env, options) {
   try {
     const url = new URL(request.url), route = url.pathname;
-    if (!['/api/account/session','/api/account/library','/api/account/login','/api/account/logout','/api/account/admin/users'].includes(route)) return reply({error:'Ruta no encontrada.'},404);
+    if (!['/api/account/session','/api/account/library','/api/account/login','/api/account/logout','/api/account/password','/api/account/admin/users'].includes(route)) return reply({error:'Ruta no encontrada.'},404);
     if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) return reply({error:'Origen no permitido.'},403);
     if (request.headers.get('Sec-Fetch-Site')==='cross-site')return reply({error:'Origen no permitido.'},403);
     if(route==='/api/account/login'||route==='/api/account/logout'){
@@ -51,6 +51,14 @@ export async function accountRoute(request, env, options) {
       let credentials;
       try{const bytes=await readBody(request,2048);credentials=JSON.parse(new TextDecoder().decode(bytes))}catch{return reply({error:'Solicitud no válida.'},400)}
       const result=await login(request,env,credentials,options);return reply({user:result.user},200,{'Set-Cookie':result.cookie});
+    }
+    if(route==='/api/account/password'){
+      if(request.method!=='POST')return reply({error:'Método no permitido.'},405);
+      if(request.headers.get('Origin')!==url.origin)return reply({error:'Origen no permitido.'},403);
+      const user=await authenticate(request,env,options);
+      if(!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type')||''))return reply({error:'Se requiere JSON.'},415);
+      let body;try{body=JSON.parse(new TextDecoder().decode(await readBody(request,4096)))}catch{return reply({error:'Solicitud no válida.'},400)}
+      return reply({ok:true,signedOut:true},200,{'Set-Cookie':await changePassword(request,env,user,body,options)});
     }
     if(route==='/api/account/admin/users')return await adminRoute(request,env,await authenticate(request,env,options));
     if (request.method !== 'GET' && !(route === '/api/account/library' && request.method === 'PATCH')) return reply({error:'Método no permitido.'},405);

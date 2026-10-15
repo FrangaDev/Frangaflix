@@ -97,10 +97,8 @@ navegador hasta que se abra y sincronice nuevamente.
 
 Al iniciar sesión, la app recupera los datos de la cuenta. Cada treinta segundos y
 al volver a la pestaña consulta cambios de otros dispositivos. Los cambios sin
-conexión quedan en una cola local asociada al usuario. No se importan datos de
-un navegador compartido automáticamente: **Cuenta → Importar datos de este navegador
-a mi cuenta** es una acción explícita. Los datos originales se conservan, y los
-registros existentes en la cuenta, incluidas eliminaciones, tienen prioridad.
+conexión quedan en una cola local asociada al usuario. No se ofrece importar la biblioteca anterior del navegador a una cuenta.
+Cada usuario comienza con su propia biblioteca y recupera únicamente sus datos.
 
 Las escrituras usan versiones por registro. Cambios en títulos distintos se pueden
 combinar; ante un conflicto sobre el mismo registro se recupera el cambio ya
@@ -132,3 +130,10 @@ Usar `wrangler pages dev --local-protocol https`: las cookies `__Host-` requiere
 HTTPS. Verificar login, guardado y logout con el mismo directorio de persistencia
 usado al aplicar migraciones. Los procesos del servidor deben reiniciarse al abrir
 una nueva máquina; no se restauran desde un snapshot.
+
+Desde **Mi cuenta → Cambiar contraseña**, cada usuario puede ingresar su contraseña
+actual y confirmar dos veces la nueva (mínimo seis caracteres). Los campos tienen
+un botón para mostrar u ocultar lo escrito. El cambio verifica la contraseña actual
+con límites de intentos, conserva la biblioteca y cierra todas las sesiones: hay que
+volver a ingresar con la contraseña nueva. Administración también pide confirmación
+y permite mostrar las contraseñas al crear una cuenta o restablecerla.

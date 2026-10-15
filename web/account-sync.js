@@ -85,20 +85,6 @@ window.FxAccount = (() => {
     if(attempt!==generation)return state.mode;
     notify();if(state.mode==='locked'&&!dialog.open)openAccount();return state.mode;
   }
-  function importLocal(){
-    if(state.mode!=='account')return;
-    let count=0;
-    for(const [name,collection] of Object.entries(names)){
-      const incoming=load(name)||{},current=read(name);
-      for(const [key,value] of Object.entries(incoming)){
-        // Existing records, including deletions, take precedence over legacy data.
-        if(state.records[recordId(collection,key)]||state.pending[recordId(collection,key)])continue;
-        current[key]=value;count++;
-      }
-      save(name,current);
-    }
-    state.message=count?'Importando '+count+' registros de este navegador…':'No hay datos locales nuevos para importar.';notify();flush();
-  }
   let dialog,button;
   function positionAccount(){
     if(!dialog.open)return;
@@ -109,15 +95,17 @@ window.FxAccount = (() => {
     dialog.style.left=Math.max(left+edge,Math.min(rect.right-dialog.offsetWidth,left+width-dialog.offsetWidth-edge))+'px';
     dialog.style.top=Math.max(top+edge,Math.min(rect.bottom+gap,top+height-dialog.offsetHeight-edge))+'px';
   }
+  function resetPasswordForm(){const form=dialog.querySelector('[data-account-password]');form.reset();form.hidden=true;dialog.querySelector('[data-account-password-status]').textContent=''}
   function openAccount(){renderAccount();dialog.show();button.setAttribute('aria-expanded','true');positionAccount()}
-  function closeAccount(focus=false){dialog.close();button.setAttribute('aria-expanded','false');if(focus)button.focus()}
+  function closeAccount(focus=false){resetPasswordForm();dialog.close();button.setAttribute('aria-expanded','false');if(focus)button.focus()}
 
   function renderAccount(){
     if(!button)return;
     button.textContent=state.mode==='account'?'Mi cuenta':'Cuenta';
     const status=dialog.querySelector('[data-account-status]');status.textContent=state.message;
     dialog.querySelector('[data-account-username]').textContent=state.user?.username||'';
-    dialog.querySelector('[data-account-import]').hidden=state.mode!=='account';
+    dialog.querySelector('[data-account-change-password]').hidden=state.mode!=='account';
+    if(state.mode!=='account')resetPasswordForm();
     dialog.querySelector('[data-account-logout]').hidden=state.mode!=='account';
     dialog.querySelector('[data-account-retry]').disabled=state.mode==='loading';
     dialog.querySelector('[data-account-login]').hidden=state.mode!=='locked';
@@ -125,7 +113,7 @@ window.FxAccount = (() => {
   function mount(){
     button=document.createElement('button');button.id='account-button';button.type='button';button.textContent='Cuenta';
     document.querySelector('header').append(button);
-    dialog=document.createElement('dialog');dialog.id='account-dialog';dialog.innerHTML='<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><p data-account-username></p><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-import hidden>Importar datos del navegador</button><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
+    dialog=document.createElement('dialog');dialog.id='account-dialog';dialog.innerHTML='<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><p data-account-username></p><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-change-password hidden>Cambiar contraseña</button><form data-account-password hidden>'+FxPasswords.field('currentPassword','Contraseña actual','current-password',1)+FxPasswords.field('password','Nueva contraseña')+FxPasswords.field('confirmPassword','Repetir nueva contraseña')+'<p class="fine">Mínimo 6 caracteres. Al guardar, tendrás que volver a ingresar en tus dispositivos.</p><button type="submit" class="primary">Guardar contraseña</button><button type="button" data-account-password-cancel>Cancelar</button><p data-account-password-status role="status" aria-live="polite"></p></form><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
     document.body.append(dialog);button.setAttribute('aria-controls','account-dialog');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
     dialog.setAttribute('aria-labelledby','account-title');dialog.querySelector('h2').id='account-title';
     button.onclick=()=>{if(dialog.open){closeAccount();return}openAccount()};
@@ -138,7 +126,22 @@ window.FxAccount = (() => {
     window.visualViewport?.addEventListener('resize',positionAccount);
     window.visualViewport?.addEventListener('scroll',positionAccount);
     new ResizeObserver(positionAccount).observe(dialog);
-    dialog.querySelector('[data-account-import]').onclick=importLocal;
+    FxPasswords.bind(dialog);
+    const passwordForm=dialog.querySelector('[data-account-password]'),passwordStatus=dialog.querySelector('[data-account-password-status]');
+    dialog.querySelector('[data-account-change-password]').onclick=()=>{passwordForm.hidden=!passwordForm.hidden;if(!passwordForm.hidden)passwordForm.elements.currentPassword.focus();else resetPasswordForm()};
+    dialog.querySelector('[data-account-password-cancel]').onclick=resetPasswordForm;
+    dialog.addEventListener('close',resetPasswordForm);
+    passwordForm.onsubmit=async event=>{
+      event.preventDefault();if(state.mode!=='account'||!FxPasswords.matches(passwordForm))return;
+      const owner=state.user.id,submit=passwordForm.querySelector('[type="submit"]');submit.disabled=true;passwordStatus.textContent='Guardando…';
+      try{
+        await flush();if(state.mode!=='account'||state.user.id!==owner)return;
+        if(Object.keys(state.pending).length)throw Error('Quedan cambios sin sincronizar. Reintentá antes de cambiar la contraseña.');
+        await api('password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({currentPassword:passwordForm.elements.currentPassword.value,password:passwordForm.elements.password.value,confirmPassword:passwordForm.elements.confirmPassword.value})});
+        if(state.mode!=='account'||state.user.id!==owner)return;
+        lock();state.message='Contraseña actualizada. Volvé a ingresar.';renderAccount();
+      }catch(error){passwordStatus.textContent=error.message}finally{submit.disabled=false}
+    };
     const loginForm=dialog.querySelector('[data-account-login]');
     loginForm.onsubmit=async event=>{
       event.preventDefault();const submit=loginForm.querySelector('button');submit.disabled=true;
@@ -157,5 +160,5 @@ window.FxAccount = (() => {
   window.addEventListener('focus',()=>{if(state.mode==='account')flush()});
   setInterval(()=>{if(!document.hidden&&state.mode==='account')flush()},30000);
   const ready=initialize();
-  return {ready,read,save,flush,importLocal,refreshSession:initialize,handles:name=>Object.hasOwn(names,name),get mode(){return state.mode},get user(){return state.user}};
+  return {ready,read,save,flush,refreshSession:initialize,handles:name=>Object.hasOwn(names,name),get mode(){return state.mode},get user(){return state.user}};
 })();

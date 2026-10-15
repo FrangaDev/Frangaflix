@@ -199,3 +199,8 @@ body.route-watch #detail-summary,body.route-watch #detail-overview,#detail.cinem
 #account-dialog>button[hidden],#account-dialog form[hidden]{display:none}#account-dialog [data-account-username]{font-size:15px;font-weight:700;color:#fff}
 #account-dialog [data-account-logout]{color:#ff9aae}#account-dialog form{margin-top:12px;gap:10px}#account-dialog form input{padding:10px}
 #account-button[aria-expanded="true"]{border-color:var(--accent);background:#ffffff12}
+/* Contraseñas confirmadas y visibilidad por campo. */
+.password-field{position:relative;display:block;min-width:0;width:100%}.password-field input{width:100%;padding-right:46px!important}
+.password-field .password-eye,#account-dialog .password-eye,#admin-dialog .password-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:7px;margin:0;background:transparent;border:0;border-radius:8px;color:#c9c9d2}
+.password-eye:hover{color:#fff;background:#ffffff12!important}.password-eye svg{display:block}.password-eye[aria-pressed="false"] .password-eye-slash{display:none}
+#account-dialog [data-account-password]{padding-top:12px;border-top:1px solid #ffffff15}#account-dialog [data-account-password-status]{font-size:12px}

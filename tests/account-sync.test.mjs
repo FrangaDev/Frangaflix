@@ -7,6 +7,7 @@ const {env,sqlite,user}=await database();await user('alice','alice');await user(
 const source=await readFile(new URL('../web/account-sync.js',import.meta.url),'utf8');
 class Element{
  constructor(){this.nodes=new Map();this.attributes={};this.style={};this.offsetWidth=320;this.offsetHeight=300;this.hidden=false;this.open=false;this.listeners={};this.elements={username:{value:''},password:{value:''}}}
+ querySelectorAll(){return []}
  querySelector(selector){if(!this.nodes.has(selector))this.nodes.set(selector,new Element());return this.nodes.get(selector)}
  setAttribute(name,value){this.attributes[name]=value}getBoundingClientRect(){return {right:900,bottom:70}}focus(){this.focused=true}contains(target){return target===this}show(){this.open=true}
  append(){}addEventListener(name,fn){this.listeners[name]=fn}set innerHTML(value){}get innerHTML(){return ''}showModal(){this.open=true}close(){this.open=false}reset(){}
@@ -23,7 +24,7 @@ async function browser(username,storage=new Map(),enabled=true,validSession=true
    if(offline&&path.endsWith('library'))throw Error('offline');
    const response=await accountRoute(new Request('https://test'+path,{...options,headers:{...options.headers,Cookie:cookie}}),enabled?env:{});
    if(response.headers.has('Set-Cookie'))cookie=response.headers.get('Set-Cookie').split(';')[0];return response;
-  }};context.window=context;vm.createContext(context);vm.runInContext(source,context);await context.FxAccount.ready;
+  }};context.window=context;vm.createContext(context);vm.runInContext(await readFile(new URL('../web/password-fields.js',import.meta.url),'utf8'),context);vm.runInContext(source,context);await context.FxAccount.ready;
  return {account:context.FxAccount,storage,offline:value=>offline=value,created,documentListeners,context};
 }
 const legacy=new Map([['fran-cinema-favorites',JSON.stringify({'movie:9':{id:'9',type:'movie',title:'Legacy'}})]]);
@@ -38,7 +39,7 @@ a.context.innerWidth=360;a.context.innerHeight=440;accountButton.onclick();asser
 a.documentListeners.focusin({target:new Element()});assert.equal(accountMenu.open,false,'tabbing away closes the menu');
 const favorites='fran-cinema-favorites',history='fran-cinema-history',watched='frangaflix-watched';
 assert.equal(a.account.mode,'account');assert.equal(Object.keys(a.account.read(favorites)).length,0,'legacy data is never silently assigned to a new account');
-a.account.importLocal();await a.account.flush();await b.account.flush();assert.equal(b.account.read(favorites)['movie:9'].title,'Legacy');
+assert.equal(a.account.importLocal,undefined,'legacy browser import is no longer offered');a.account.save(favorites,{'movie:9':{id:'9',type:'movie',title:'Legacy'}});await a.account.flush();await b.account.flush();assert.equal(b.account.read(favorites)['movie:9'].title,'Legacy');
 a.account.save(history,{'tv:1':{id:'1',type:'tv',title:'Series',season:2,episode:3,time:123,duration:1200,updated:Date.now()}});await a.account.flush();await b.account.flush();assert.equal(b.account.read(history)['tv:1'].time,123,'resume position syncs between devices');
 a.account.save(watched,{'tv:1:2:3':{season:2,episode:3,updated:Date.now()}});await a.account.flush();await b.account.flush();assert.equal(b.account.read(watched)['tv:1:2:3'].episode,3);
 assert.equal(Object.keys(other.account.read(history)).length,0,'shared-browser accounts remain isolated');
@@ -54,4 +55,4 @@ const locked=await browser('alice',legacy,true,false);assert.equal(locked.accoun
 const local=await browser('alice',legacy,false);assert.equal(local.account.mode,'local');assert.equal(local.account.read(favorites)['movie:9'].title,'Legacy','disabled accounts preserve the original local workflow');
 assert.ok(!JSON.stringify([...legacy]).includes('test password with sufficient length'),'credentials never enter persistent library storage');
 sqlite.close();
-console.log('Passed sync: two-device list/progress/episodes, account isolation, explicit import, offline reload, conflicts/deletions and mutable playback state.');
+console.log('Passed sync: two-device list/progress/episodes, account isolation, no legacy import, offline reload, conflicts/deletions and mutable playback state.');
