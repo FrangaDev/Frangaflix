@@ -2,6 +2,8 @@
 
 ## En desarrollo · 2026-10-15
 
+- Buscar desde una ficha o reproducción vuelve al catálogo para mostrar resultados y errores; una carga de ficha anterior ya no puede ocultarlos.
+
 - Menú compacto inspirado en el boceto: altura automática, lista de calidades con selección marcada, interruptor de siguiente episodio y sección conservada al cerrar y reabrir.
 - Ocultar contenedores vacíos de controles reubicados y mostrar «Resolución no informada» en lugar de 0 kbps.
 
