@@ -4,7 +4,7 @@ import {accountRoute,sanitizeOperation} from '../server/account.js';
 import {onRequest as middleware} from '../functions/api/_middleware.js';
 import {SESSION_COOKIE,hash} from '../server/account-auth.js';
 const {env,sqlite,user}=await database();
-await user('alice','alice');await user('bob','bob');await user('limited','limited');
+await user('short','ab','short6');await user('alice','alice');await user('bob','bob');await user('limited','limited');
 function request(path,method='GET',body,headers={}){return new Request('https://frangaflix.pages.dev/api/account/'+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...headers},...(body?{body:JSON.stringify(body)}:{})})}
 const call=(path,method,body,headers,options)=>accountRoute(request(path,method,body,headers),env,options);
 assert.equal((await accountRoute(request('session'),{})).status,503);
@@ -13,6 +13,7 @@ assert.equal((await call('session','GET',null,{'Cf-Access-Authenticated-User-Use
 assert.equal((await call('register','POST',{})).status,404,'no public registration');
 assert.equal((await call('login','POST',{username:'alice',password:'wrong'})).status,401);
 async function signIn(username){const r=await call('login','POST',{username,password:'test password with sufficient length'});assert.equal(r.status,200);const cookie=r.headers.get('Set-Cookie');assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=Lax/);assert.ok(!sqlite.prepare('SELECT * FROM account_sessions WHERE token_hash = ?').get(cookie.split(';')[0].split('=')[1]),'raw tokens never stored');return {Cookie:cookie.split(';')[0]}}
+const shortLogin=await call('login','POST',{username:'ab',password:'short6'});assert.equal(shortLogin.status,200,'two-character usernames and six-character passwords work');
 const alice=await signIn('alice'),bob=await signIn('bob');
 const providerRequest=new Request('https://frangaflix.pages.dev/api/frame/providers');
 assert.equal((await middleware({request:providerRequest,env,next:()=>new Response('unexpected')})).status,401);

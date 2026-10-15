@@ -22,7 +22,7 @@ npm run users:add -- --username fran
 ```
 
 Wrangler abre el navegador para que autorices tu propia cuenta de Cloudflare.
-El alta pide y confirma una contraseña de entre 12 y 256 caracteres sin mostrarla.
+El alta pide y confirma una contraseña de entre 6 y 256 caracteres sin mostrarla.
 No pegues contraseñas, tokens ni hashes en GitHub, logs o el chat.
 
 Cuando terminen las migraciones y exista al menos una cuenta activa, cambiar
@@ -47,7 +47,7 @@ npm run users:password -- --username amigo1
 npm run users:disable -- --username amigo1
 ```
 
-Los nombres tienen entre 3 y 32 caracteres: letras sin acentos, números, punto,
+Los nombres tienen entre 2 y 32 caracteres: letras sin acentos, números, punto,
 guion o guion bajo. Se guardan en minúsculas; `Fran` y `fran` son la misma cuenta.
 Compartí cada contraseña con su destinatario por un canal privado.
 

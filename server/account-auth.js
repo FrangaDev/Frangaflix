@@ -36,7 +36,7 @@ export async function login(request,env,credentials,{now=Date.now()}={}) {
   ensureConfigured(env);
   const username=typeof credentials?.username==='string'?credentials.username.trim().toLowerCase():'';
   const password=credentials?.password;
-  if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||username.length>32||typeof password!=='string'||password.length<1||password.length>256) throw Object.assign(new Error('Usuario o contraseña incorrectos.'),{status:401});
+  if (!/^[a-z0-9][a-z0-9._-]{1,31}$/.test(username)||username.length>32||typeof password!=='string'||password.length<1||password.length>256) throw Object.assign(new Error('Usuario o contraseña incorrectos.'),{status:401});
   const ip=request.headers.get('CF-Connecting-IP')||'unknown';
   const buckets=[{id:await hash('username:'+username),max:10},{id:await hash('ip:'+ip),max:30}];
   // Atomic counters prevent concurrent guesses bypassing the limit.

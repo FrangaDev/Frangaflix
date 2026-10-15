@@ -11,7 +11,7 @@ import {randomUUID} from 'node:crypto';
 import {passwordHash,randomHex,PASSWORD_ITERATIONS} from '../server/account-auth.js';
 const {values,positionals}=parseArgs({allowPositionals:true,options:{username:{type:'string'},local:{type:'boolean',default:false},database:{type:'string',default:'frangaflix-users'},'persist-to':{type:'string'},config:{type:'string'}}});
 const action=positionals[0],username=(values.username||'').trim().toLowerCase();
-if(!['add','password','disable','list'].includes(action)||(action!=='list'&&(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)||username.length>32))){console.error('Uso: node scripts/manage-users.mjs add|password|disable|list --username nombre-de-usuario [--local]');process.exit(1)}
+if(!['add','password','disable','list'].includes(action)||(action!=='list'&&(!/^[a-z0-9][a-z0-9._-]{1,31}$/.test(username)||username.length>32))){console.error('Uso: node scripts/manage-users.mjs add|password|disable|list --username nombre-de-usuario [--local]');process.exit(1)}
 const quote=value=>"'"+String(value).replaceAll("'","''")+"'";
 let sql;
 if(action==='list'){sql='SELECT username, active, created_at FROM accounts ORDER BY username;'}else if(action==='disable'){
@@ -22,7 +22,7 @@ if(action==='list'){sql='SELECT username, active, created_at FROM accounts ORDER
  const output=new Writable({write(chunk,encoding,callback){if(!muted)process.stdout.write(chunk);callback()}});output.isTTY=process.stdout.isTTY;
  const terminal=createInterface({input:process.stdin,output,terminal:true});
  let password;
- try{process.stdout.write('Contraseña nueva (mínimo 12 caracteres): ');muted=true;password=await terminal.question('');process.stdout.write('\nRepetir contraseña: ');const confirm=await terminal.question('');process.stdout.write('\n');if(password!==confirm||password.length<12||password.length>256)throw Error('Las contraseñas deben coincidir y tener entre 12 y 256 caracteres.')}
+ try{process.stdout.write('Contraseña nueva (mínimo 6 caracteres): ');muted=true;password=await terminal.question('');process.stdout.write('\nRepetir contraseña: ');const confirm=await terminal.question('');process.stdout.write('\n');if(password!==confirm||password.length<6||password.length>256)throw Error('Las contraseñas deben coincidir y tener entre 6 y 256 caracteres.')}
  finally{muted=false;terminal.close()}
  const salt=randomHex(16),digest=await passwordHash(password,salt);password='';
  const assignment=`password_hash=${quote(digest)}, password_salt=${quote(salt)}, password_iterations=${PASSWORD_ITERATIONS}, active=1`;
