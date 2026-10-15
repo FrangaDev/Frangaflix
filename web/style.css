@@ -182,3 +182,6 @@ body.route-watch #detail-summary,body.route-watch #detail-overview,#detail.cinem
 .episode-watched-toggle[aria-pressed=true]{color:#6ee7b7;border-color:#31654e;background:#0d231b}
 .episode-watched-toggle:focus-visible{outline:2px solid #fafafa;outline-offset:3px}
 @media(max-width:560px){.episode-row{gap:6px}.episode-watched-toggle{width:34px;min-height:40px}.episode-row .episode-thumb{width:80px;flex-basis:80px}}
+
+.subtitle-active{margin:0 0 12px;padding:10px 12px;border:1px solid #303036;border-radius:8px;color:#d4d4dc;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.subtitle-unified-search{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:16px 0}.subtitle-unified-search>label{display:grid;gap:7px}.subtitle-unified-search>p{margin:0;font-size:11px;line-height:1.6}.subtitle-advanced{border-top:1px solid #303036;padding-top:12px;font-size:12px}.subtitle-advanced>summary{cursor:pointer;padding:8px 0}.subtitle-advanced .subtitle-preferences{display:grid;gap:12px;margin:12px 0}.subtitle-advanced .subtitle-search{display:grid;gap:10px}.subtitle-advanced .subtitle-search label{display:grid!important;gap:6px}.subtitle-advanced input:not([type=checkbox]){width:100%;max-width:100%;min-width:0}.subtitle-advanced .file-button{display:grid!important;gap:8px}

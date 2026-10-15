@@ -97,3 +97,20 @@ console.log('Passed: silent freezes, reconnect before failover, resume position,
 // A late source resolution must not resurrect a closed player.
 let finish;context.NativeSources.resolve=()=>new Promise(r=>finish=r);const pending=context.DirectPlayer.play({id:'2',type:'movie'}, {season:1,episode:1},0,()=>{});context.DirectPlayer.stop();finish({provider:'bowler',sources:[{url:'https://video.test/late'}]});await pending;assert.equal(get('player-toolbar').hidden,true);
 console.log('Passed: source and provider failover, resume, quality/audio preferences, captions, lock, next episode, stale-result cancellation.');
+// Every subtitle source uses one selector; searching never changes active captions.
+preferences.autoSubtitles=false;
+context.NativeSources.resolve=async()=>({provider:'miner',sources:[{url:'https://video.test/unified'},{url:'https://video.test/backup'}],subtitles:[]});
+const catSrt='1\n00:00:01,000 --> 00:00:04,000\nDesde Subtitle Cat';let catLoads=0;
+context.SubtitleCatSearch={search:async()=>[{path:'/subs/1/Prueba.html',title:'Prueba 2026',confident:true}],load:async()=>{catLoads++;return {text:catSrt,path:'/subs/1/Prueba-es-419.srt',version:'Prueba-es-419.srt',lang:'es-419'}}};
+await context.DirectPlayer.play({id:'44',type:'movie',title:'Prueba'}, {season:1,episode:1},0,()=>{});video=get('player').children[0];
+get('subtitle-search-source').value='subtitlecat';await get('subtitle-search').onclick();assert.equal(catLoads,0,'manual search only lists versions');assert.equal(get('subtitle-select').value,'');
+get('subtitle-select').value='0';await get('subtitle-select').onchange();assert.equal(catLoads,1);assert.equal(video.track.cues[0].text,'Desde Subtitle Cat');assert.equal(get('subtitle-select').value,'0');assert.match(get('subtitle-active').textContent,/Activo: Subtitle Cat.*latino/);
+get('subtitle-search-source').value='opensubtitles';await get('subtitle-search').onclick();assert.equal(get('subtitle-select').value,'0','search preserves active Cat version');assert.equal(video.track.cues[0].text,'Desde Subtitle Cat');
+get('subtitle-select').value='1';await get('subtitle-select').onchange();assert.equal(video.track.cues[0].text,'Hola');assert.doesNotMatch(get('subtitle-active').textContent,/Subtitle Cat/);
+get('subtitle-select').value='0';await get('subtitle-select').onchange();assert.equal(catLoads,1,'cached Cat version can be selected again');assert.equal(video.track.cues[0].text,'Desde Subtitle Cat');
+get('source-select').value='1';get('source-select').onchange();video=get('player').children[0];assert.equal(video.track.cues[0].text,'Desde Subtitle Cat');assert.equal(get('subtitle-select').value,'0');
+get('subtitle-select').value='';await get('subtitle-select').onchange();assert.equal(video.track.cues.length,0);assert.match(get('subtitle-active').textContent,/desactivados/);
+get('subtitle-file').files=[{name:'personal.srt',size:100,text:async()=>catSrt}];await get('subtitle-file').onchange();assert.match(get('subtitle-active').textContent,/Archivo.*personal.srt/);assert.notEqual(get('subtitle-select').value,'');
+get('subtitle-select').value='';await get('subtitle-select').onchange();assert.equal(video.track.cues.length,0,'Off also disables local files');
+context.DirectPlayer.stop();assert.equal(get('subtitle-select').options.length,1,'new title starts without old subtitle versions');
+console.log('Passed unified subtitles: list without applying, Cat/OpenSubtitles/local selection, active status, cached versions, source failover, Off and title cleanup.');

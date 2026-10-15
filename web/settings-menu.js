@@ -6,14 +6,14 @@ window.FxSettingsMenu=(()=>{
  const extraLabels=[...extras.children].filter(node=>node.tagName==='LABEL');
  const directLabels=[...direct.children].filter(node=>node.tagName==='LABEL');
  const [providerLabel,speedLabel]=extraLabels,[sourceLabel,profileLabel,qualityLabel,audioLabel,subtitleLabel]=directLabels;
- const preferences=subtitleTools.querySelector('.subtitle-preferences'),searches=[...subtitleTools.querySelectorAll('.subtitle-search')],appearance=subtitleTools.querySelector('.caption-settings'),fileButton=subtitleTools.querySelector('.file-button'),subtitleStatus=el('subtitle-status'),streamInfo=el('stream-info');
- if(preferences)preferences.dataset.settingsGroup='Preferencia automática';for(const search of searches)search.dataset.settingsGroup='Búsqueda y carga';if(appearance)appearance.open=true;
+ const appearance=subtitleTools.querySelector('.caption-settings'),fileButton=subtitleTools.querySelector('.file-button'),subtitleStatus=el('subtitle-status'),streamInfo=el('stream-info');
+ if(fileButton)el('subtitle-advanced')?.append(fileButton);if(appearance)appearance.open=true;
  const definitions=[
   {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel,streamInfo]},
   {id:'quality',icon:'☷',title:'Calidad',summary:()=>selectedText('quality-select'),nodes:[qualityLabel,profileLabel]},
   {id:'speed',icon:'▷',title:'Velocidad',summary:()=>selectedText('playback-speed'),nodes:[speedLabel]},
   {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
-  {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleLabel,preferences,...searches,fileButton,subtitleStatus]},
+  {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[el('subtitle-active'),subtitleLabel,subtitleTools.querySelector('.subtitle-unified-search'),el('subtitle-advanced'),subtitleStatus]},
   {id:'subtitle-style',icon:'Aa',title:'Estilo de subtítulos',summary:styleSummary,nodes:[appearance]}
  ];
  const hub=document.createElement('div');hub.className='settings-hub';hub.setAttribute('aria-label','Categorías de ajustes');
@@ -38,7 +38,7 @@ window.FxSettingsMenu=(()=>{
  if(next){const row=document.createElement('label');row.className='settings-autoplay';const title=document.createElement('span');title.textContent='Siguiente episodio';const toggle=document.createElement('input');toggle.type='checkbox';toggle.className='settings-autoplay-toggle';toggle.checked=next.checked;toggle.setAttribute('role','switch');toggle.onchange=()=>{next.checked=toggle.checked;next.dispatchEvent(new Event('change',{bubbles:true}))};row.append(title,toggle);hub.append(row);next.addEventListener('change',()=>{toggle.checked=next.checked})}
  panel.addEventListener('change',refresh);panel.addEventListener('input',event=>{if(event.target.name!=='player-quality')refresh()});
  function selectedText(id){const select=el(id),option=select?.selectedOptions?.[0]||select?.options?.[select.selectedIndex];return option?.textContent?.trim()||'Automático'}
- function subtitleSummary(){if(el('subtitle-select')?.value!=='')return selectedText('subtitle-select');const preferred=selectedText('subtitle-preference');return preferred==='Desactivados'?'Desactivados':preferred}
+ function subtitleSummary(){if(el('subtitle-select')?.value!=='')return selectedText('subtitle-select');return 'Desactivados'}
  function styleSummary(){const value=window.CaptionSettings?.getAppearance?.()||{position:'bottom',vertical:84,size:26};const label=({bottom:'Abajo',middle:'Intermedia',top:'Arriba'})[value.position]||value.vertical+'%';return label+' · '+value.size+' px'}
  function refreshQuality(){
   const signature=JSON.stringify([...qualitySelect.options].map(option=>[option.value,option.textContent]))+qualitySelect.disabled;
