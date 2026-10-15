@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const values=new Map(),nodes=new Map();
 const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'',replaceChildren(){},append(){},classList:{},files:[]});return nodes.get(id)};
-const context={window:{},document:{getElementById:el,createElement:()=>({})},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},AbortSignal,AbortController,URL,URLSearchParams,Date,console,setTimeout};context.window=context;
+const context={window:{},document:{getElementById:el,createElement:()=>({})},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},Event,dispatchEvent(){},AbortSignal,AbortController,URL,URLSearchParams,Date,console,setTimeout};context.window=context;
 vm.createContext(context);
 async function run(file){vm.runInContext(await readFile(new URL('../web/'+file,import.meta.url),'utf8'),context)}
 await run('timing.js');

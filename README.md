@@ -79,13 +79,19 @@ Al conectar la rama `main`, los próximos commits pueden disparar la actualizaci
 
 ## 🔐 Usuarios y acceso
 
-Los usuarios, perfiles y acceso privado de la web quedan para la última etapa. Un repositorio privado protege el código en GitHub; el acceso al sitio publicado se configura por separado. Los favoritos y el historial se guardan en cada navegador, sin sincronización entre dispositivos.
+Hay soporte de cuentas propias para Cloudflare Pages, con usuarios y contraseñas
+que administra el propietario, sin registro público. Sincroniza Mi lista,
+episodios vistos y progreso mediante D1. La activación queda deshabilitada hasta
+aplicar las migraciones y crear la primera cuenta; mientras tanto se mantiene el
+modo local del navegador.
 
-Antes de cambiar de dirección, usá **Mis datos → Descargar respaldo JSON** en la versión de prueba. Después importalo en la nueva dirección: el almacenamiento del navegador es independiente para cada dominio.
+La administración, activación e importación de datos existentes están explicadas
+en [Cuentas privadas en Cloudflare Pages](docs/cloudflare-accounts.md).
+Las preferencias del reproductor siguen siendo locales a cada navegador.
 
 ## 🛠️ Desarrollo
 
-Requiere Node.js 22 o posterior. No hay paquetes externos que instalar para compilar esta versión.
+Requiere Node.js 22.16 o posterior. No hay paquetes externos que instalar para compilar esta versión.
 
 ```bash
 npm test

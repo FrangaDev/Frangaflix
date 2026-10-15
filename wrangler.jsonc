@@ -1,5 +1,16 @@
 {
   "name": "frangaflix",
   "pages_build_output_dir": "./dist",
-  "compatibility_date": "2026-10-12"
+  "compatibility_date": "2026-10-12",
+  "vars": {
+    "ACCOUNTS_ENABLED": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "frangaflix-users",
+      "database_id": "fd3c021a-503e-498b-8fce-ff506948c743",
+      "migrations_dir": "migrations"
+    }
+  ]
 }

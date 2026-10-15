@@ -2,6 +2,10 @@
 
 ## En desarrollo · 2026-10-15
 
+- Cuentas privadas por nombre de usuario y contraseña, sin registro público; alta, bloqueo y cambio de contraseña mediante herramienta del administrador.
+- D1 para listas, vistos y progreso por usuario; importación local explícita, cola sin conexión, versiones y marcas de eliminación.
+- Configuración de cuentas desactivada hasta completar migraciones y primera alta.
+
 - Buscar desde una ficha o reproducción vuelve al catálogo para mostrar resultados y errores; una carga de ficha anterior ya no puede ocultarlos.
 
 - Menú compacto inspirado en el boceto: altura automática, lista de calidades con selección marcada, interruptor de siguiente episodio y sección conservada al cerrar y reabrir.

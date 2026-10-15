@@ -119,3 +119,13 @@ body.route-watch #player{max-height:none}
  .settings-category{min-height:44px}
 }
 #player-shell.custom-player:fullscreen #player-settings-panel,#player-shell.custom-player:-webkit-full-screen #player-settings-panel{position:absolute;inset:auto 12px 78px auto;width:min(310px,calc(100% - 24px));height:auto;max-height:calc(100dvh - 90px);margin:0}
+
+/* Estado de cuenta sin registro público. */
+#account-button{flex:0 0 auto;font-size:12px;min-height:34px;padding:7px 10px}
+#account-dialog{width:min(480px,calc(100vw - 28px));padding:20px;line-height:1.6}
+#account-dialog h2{font-size:24px}#account-dialog button,#account-dialog a{margin:6px 6px 6px 0}
+#account-dialog [data-account-username]{overflow-wrap:anywhere;color:#d4d4dc;font-size:13px}
+#account-dialog [data-account-status]{font-size:13px}#account-dialog a{display:inline-block;text-decoration:underline;font-size:13px}
+@media(max-width:600px){#account-button{margin-left:auto;font-size:11px}}
+#account-dialog form{display:grid;gap:12px;margin-top:18px}#account-dialog form label{display:grid;gap:5px;font-size:12px}#account-dialog form input{width:100%;min-width:0}#account-dialog form button{margin:0}#account-dialog .fine{margin-top:8px}
+#account-dialog .modal-head{position:static;inset:auto;margin:0 0 14px;padding:0 0 10px;background:transparent;backdrop-filter:none}#account-dialog .modal-head h2{margin:0}

@@ -1,0 +1,139 @@
+'use strict';
+window.FxAccount = (() => {
+  const names={'fran-cinema-favorites':'favorites','fran-cinema-history':'history','frangaflix-watched':'watched'};
+  const state={mode:'loading',user:null,records:{},pending:{},message:'Comprobando sesión…'};
+  let syncing=null,timer=null,retryTimer=null,generation=0;
+  const recordId=(collection,key)=>collection+'|'+key;
+  const load=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
+  const cacheKey=()=> 'frangaflix-account-v1:'+state.user.id;
+  const notify=()=>{window.dispatchEvent(new Event('frangaflix:library-updated'));renderAccount()};
+  function persist(){try{localStorage.setItem(cacheKey(),JSON.stringify({records:state.records,pending:state.pending}));return true}catch{state.message='Sin espacio local. Mantené esta pestaña abierta hasta sincronizar.';return false}}
+  function read(name,fallback={}){
+    if(!names[name])return load(name)||fallback;
+    if(state.mode==='local')return load(name)||fallback;
+    if(state.mode!=='account')return fallback;
+    const collection=names[name],out={};
+    for(const record of Object.values(state.records))if(record.collection===collection&&record.value!==null)out[record.key]=record.value;
+    for(const operation of Object.values(state.pending))if(operation.collection===collection){if(operation.value===null)delete out[operation.key];else out[operation.key]=operation.value}
+    // Return detached values: playback updates its history objects in place.
+    return JSON.parse(JSON.stringify(out));
+  }
+  function schedule(delay=1000){if(!timer)timer=setTimeout(()=>{timer=null;flush()},delay)}
+  function save(name,value){
+    if(!names[name]){localStorage.setItem(name,JSON.stringify(value));return}
+    if(state.mode==='local'){localStorage.setItem(name,JSON.stringify(value));return}
+    if(state.mode!=='account')throw Error('Iniciá sesión antes de modificar tu biblioteca.');
+    const collection=names[name],before=read(name),keys=new Set([...Object.keys(before),...Object.keys(value)]);
+    for(const key of keys){
+      const previous=before[key]??null,next=value[key]??null;
+      if(JSON.stringify(previous)===JSON.stringify(next))continue;
+      const id=recordId(collection,key),old=state.pending[id];
+      state.pending[id]={collection,key,value:JSON.parse(JSON.stringify(next)),baseVersion:old?.baseVersion??state.records[id]?.version??0,id:crypto.randomUUID()};
+    }
+    persist();renderAccount();schedule(collection==='history'?15000:1000);
+  }
+  async function api(path,options={}){
+    const response=await fetch('/api/account/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',...options,signal:AbortSignal.timeout(12000)});
+    let data;try{data=await response.json()}catch{throw Error('La sesión no respondió. Volvé a ingresar.')}
+    if(!response.ok)throw Object.assign(Error(data.error||'No se pudo sincronizar.'),{status:response.status,code:data.code});
+    return data;
+  }
+  function accept(records){state.records=Object.fromEntries(records.map(record=>[recordId(record.collection,record.key),record]));}
+  function lock(){generation++;state.mode='locked';state.user=null;state.records={};state.pending={};state.message='Iniciá sesión para recuperar tu biblioteca.';notify()}
+  async function sync(keepalive=false){
+    if(state.mode!=='account')return;
+    const owner=state.user.id,epoch=generation;
+    const current=()=>state.mode==='account'&&state.user?.id===owner&&generation===epoch;
+    const batch=[];let size=0;
+    for(const operation of Object.values(state.pending)){
+      const bytes=new TextEncoder().encode(JSON.stringify(operation)).length;
+      if(batch.length>=20||size+bytes>45000)break;
+      batch.push(operation);size+=bytes;
+    }
+    try{
+      const data=batch.length?await api('library',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({operations:batch}),keepalive}):await api('library');
+      if(!current())return;
+      accept(data.records);
+      for(const operation of batch){const id=recordId(operation.collection,operation.key);if(state.pending[id]?.id===operation.id)delete state.pending[id];else if(state.pending[id])state.pending[id].baseVersion=state.records[id]?.version||0}
+      state.message=data.conflicts?.length?'Se recuperaron cambios más recientes de otro dispositivo.':Object.keys(state.pending).length?'Guardando cambios…':'Sincronizado';
+      persist();notify();
+      if(Object.keys(state.pending).length)schedule();
+    }catch(error){
+      if(!current())return;
+      if(error.status===401||error.status===403){lock();return}
+      if(error.status>=400&&error.status<500){state.message='No se pudieron guardar algunos datos. Conservá el respaldo local y reintentá.';persist();renderAccount();return}
+      state.message='Sin conexión a tu biblioteca. Los cambios quedan pendientes en este dispositivo.';persist();renderAccount();
+      clearTimeout(retryTimer);retryTimer=setTimeout(()=>flush(),30000);
+    }
+  }
+  function flush(keepalive=false){
+    clearTimeout(timer);timer=null;
+    if(syncing)return syncing;
+    syncing=sync(keepalive).finally(()=>{syncing=null});return syncing;
+  }
+  async function initialize(){
+    const attempt=++generation;state.mode='loading';
+    try{
+      const {user}=await api('session');if(attempt!==generation)return state.mode;state.user=user;
+      const cached=load(cacheKey());state.records=cached?.records||{};state.pending=cached?.pending||{};
+      state.mode='account';state.message='Recuperando biblioteca…';await flush();
+    }catch(error){
+      if(attempt!==generation)return state.mode;
+      if(error.code==='NOT_CONFIGURED'){state.mode='local';state.message='Sincronización pendiente de configurar. Datos solo en este navegador.'}
+      else{state.mode='locked';state.message=error.status===401?'Iniciá sesión para recuperar tu biblioteca.':'No se pudo comprobar la sesión. Reintentá antes de reproducir.'}
+    }
+    if(attempt!==generation)return state.mode;
+    notify();if(state.mode==='locked'&&!dialog.open)dialog.showModal();return state.mode;
+  }
+  function importLocal(){
+    if(state.mode!=='account')return;
+    let count=0;
+    for(const [name,collection] of Object.entries(names)){
+      const incoming=load(name)||{},current=read(name);
+      for(const [key,value] of Object.entries(incoming)){
+        // Existing records, including deletions, take precedence over legacy data.
+        if(state.records[recordId(collection,key)]||state.pending[recordId(collection,key)])continue;
+        current[key]=value;count++;
+      }
+      save(name,current);
+    }
+    state.message=count?'Importando '+count+' registros de este navegador…':'No hay datos locales nuevos para importar.';notify();flush();
+  }
+  let dialog,button;
+  function renderAccount(){
+    if(!button)return;
+    button.textContent=state.mode==='account'?'Mi cuenta':'Cuenta';
+    const status=dialog.querySelector('[data-account-status]');status.textContent=state.message;
+    dialog.querySelector('[data-account-username]').textContent=state.user?.username||'';
+    dialog.querySelector('[data-account-import]').hidden=state.mode!=='account';
+    dialog.querySelector('[data-account-logout]').hidden=state.mode!=='account';
+    dialog.querySelector('[data-account-retry]').disabled=state.mode==='loading';
+    dialog.querySelector('[data-account-login]').hidden=state.mode!=='locked';
+  }
+  function mount(){
+    button=document.createElement('button');button.id='account-button';button.type='button';button.textContent='Cuenta';
+    document.querySelector('header').append(button);
+    dialog=document.createElement('dialog');dialog.id='account-dialog';dialog.innerHTML='<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><p data-account-username></p><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Reintentar sincronización</button><button type="button" data-account-import hidden>Importar datos de este navegador a mi cuenta</button><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
+    document.body.append(dialog);button.onclick=()=>{renderAccount();dialog.showModal()};
+    dialog.querySelector('[data-account-close]').onclick=()=>dialog.close();
+    dialog.querySelector('[data-account-import]').onclick=importLocal;
+    const loginForm=dialog.querySelector('[data-account-login]');
+    loginForm.onsubmit=async event=>{
+      event.preventDefault();const submit=loginForm.querySelector('button');submit.disabled=true;
+      try{await api('login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:loginForm.elements.username.value,password:loginForm.elements.password.value})});loginForm.elements.password.value='';await initialize()}
+      catch(error){state.message=error.message;renderAccount()}finally{submit.disabled=false}
+    };
+    dialog.querySelector('[data-account-logout]').onclick=async()=>{
+      await flush();
+      if(Object.keys(state.pending).length){state.message='Quedan cambios sin sincronizar. Reintentá antes de cerrar sesión.';renderAccount();return}
+      try{await api('logout',{method:'POST'});lock();loginForm.reset()}catch{state.message='No se pudo cerrar la sesión. Reintentá.';renderAccount()}
+    };
+    dialog.querySelector('[data-account-retry]').onclick=()=>state.mode==='account'?flush():initialize();renderAccount();
+  }
+  mount();
+  window.addEventListener('online',()=>state.mode==='account'?flush():initialize());
+  window.addEventListener('focus',()=>{if(state.mode==='account')flush()});
+  setInterval(()=>{if(!document.hidden&&state.mode==='account')flush()},30000);
+  const ready=initialize();
+  return {ready,read,save,flush,importLocal,handles:name=>Object.hasOwn(names,name),get mode(){return state.mode},get user(){return state.user}};
+})();
