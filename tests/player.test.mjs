@@ -52,6 +52,7 @@ get('quality-select').value='-1';get('quality-select').onchange();assert.equal(l
 get('quality-select').value='99';get('quality-select').onchange();assert.equal(latestHls.nextLevel,-1,'invalid selection does not reach HLS');assert.equal(preferences.quality,'auto');
 preferences.quality='3840x1600';latestHls.levels.reverse();latestHls.emit('manifest');assert.equal(get('quality-select').value,'0','restores dimensions across reordered manifests');assert.equal(latestHls.nextLevel,0);
 latestHls.levels=[{width:1280,height:720}];latestHls.emit('manifest');assert.equal(get('quality-select').disabled,true,'single-quality manifests have no misleading selector');assert.match(get('quality-select').options[0].textContent,/Calidad única/);assert.equal(latestHls.nextLevel,-1);assert.equal(preferences.quality,'3840x1600','fixed source does not erase manual preference');
+latestHls.levels=[{}];latestHls.emit('manifest');assert.match(get('quality-select').options[0].textContent,/Resolución no informada/);assert.doesNotMatch(get('quality-select').options[0].textContent,/0 kbps/);
 latestHls.levels=[{width:1280,height:720},{width:1920,height:800}];latestHls.emit('manifest');assert.equal(get('quality-select').disabled,false);assert.equal(get('quality-select').value,'-1','missing resolution falls back to Auto');
 preferences.playbackProfile='balanced';preferences.quality='800';latestHls.emit('manifest');
 console.log('Passed: manual quality, buffer preservation, automatic caps, resolution restoration, invalid selections and fixed-quality manifests.');

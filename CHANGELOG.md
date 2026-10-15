@@ -2,6 +2,9 @@
 
 ## En desarrollo · 2026-10-15
 
+- Menú compacto inspirado en el boceto: altura automática, lista de calidades con selección marcada, interruptor de siguiente episodio y sección conservada al cerrar y reabrir.
+- Ocultar contenedores vacíos de controles reubicados y mostrar «Resolución no informada» en lugar de 0 kbps.
+
 - Ajustes de calidad reorganizados: resolución primero, perfil de conexión después, resumen actualizado y cierre con Escape. En celular el panel queda debajo del video; en escritorio, sobre la barra de controles.
 
 - El selector de calidad respeta la elección manual durante el buffering, elimina límites automáticos en modo manual y restaura por dimensiones al cambiar de fuente.
