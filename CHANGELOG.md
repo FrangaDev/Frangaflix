@@ -2,6 +2,11 @@
 
 ## En desarrollo · 2026-10-15
 
+- Ajustes de calidad reorganizados: resolución primero, perfil de conexión después, resumen actualizado y cierre con Escape. En celular el panel queda debajo del video; en escritorio, sobre la barra de controles.
+
+- El selector de calidad respeta la elección manual durante el buffering, elimina límites automáticos en modo manual y restaura por dimensiones al cambiar de fuente.
+- Las fuentes de calidad fija y HLS nativo muestran su limitación; Automática recupera los límites del perfil Estable.
+
 - Detectar congelamientos durante la reproducción aunque no haya eventos de error; reconectar antes de cambiar de fuente conservando el minuto.
 - Cambiar de fuente ante enlaces rechazados (HTTP 401/403/404/410) o listas HLS inválidas, sin comprobaciones previas.
 - Evitar que eventos de una fuente anterior alteren la nueva reproducción; respetar pausa, búsqueda y pestañas en segundo plano.

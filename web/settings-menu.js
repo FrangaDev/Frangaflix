@@ -10,7 +10,7 @@ window.FxSettingsMenu=(()=>{
  if(preferences)preferences.dataset.settingsGroup='Preferencia automática';for(const search of searches)search.dataset.settingsGroup='Búsqueda y carga';if(appearance)appearance.open=true;
  const definitions=[
   {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel,streamInfo]},
-  {id:'quality',icon:'☷',title:'Calidad y conexión',summary:()=>selectedText('playback-profile'),nodes:[profileLabel,qualityLabel]},
+  {id:'quality',icon:'☷',title:'Calidad y conexión',summary:()=>selectedText('quality-select'),nodes:[qualityLabel,profileLabel]},
   {id:'speed',icon:'▷',title:'Velocidad',summary:()=>selectedText('playback-speed'),nodes:[speedLabel]},
   {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
   {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleLabel,preferences,...searches,fileButton,subtitleStatus]},
@@ -22,6 +22,11 @@ window.FxSettingsMenu=(()=>{
   const button=document.createElement('button');button.type='button';button.className='settings-category';button.dataset.settingsCategory=definition.id;button.innerHTML=`<span class="settings-category-icon" aria-hidden="true">${definition.icon}</span><strong>${definition.title}</strong><span class="settings-category-value"></span><span aria-hidden="true">›</span>`;button.onclick=()=>showPane(definition.id);hub.append(button);summaryNodes.set(definition.id,button.querySelector('.settings-category-value'));
   const pane=document.createElement('section');pane.className='settings-pane';pane.dataset.settingsPane=definition.id;pane.hidden=true;const header=document.createElement('div');header.className='settings-pane-head';const back=document.createElement('button');back.type='button';back.className='settings-back';back.textContent='← '+definition.title;back.onclick=showHub;header.append(back);pane.append(header);
   for(const node of definition.nodes)if(node)pane.append(node);
+  if(definition.id==='quality'){
+   qualityLabel?.classList.add('settings-primary-control');
+   const hint=document.createElement('p');hint.className='quality-hint';hint.textContent='Automática adapta el video a tu conexión. Una calidad manual se mantiene mientras cargás buffer. Las opciones dependen de cada fuente.';
+   qualityLabel?.after(hint);
+  }
   if(definition.id==='subtitles'&&subtitleLabel)subtitleLabel.classList.add('settings-primary-control');
   panel.append(pane);panes.set(definition.id,pane);
  }
@@ -32,7 +37,7 @@ window.FxSettingsMenu=(()=>{
  function styleSummary(){const value=window.CaptionSettings?.getAppearance?.()||{position:'bottom',vertical:84,size:26};const label=({bottom:'Abajo',middle:'Intermedia',top:'Arriba'})[value.position]||value.vertical+'%';return label+' · '+value.size+' px'}
  function refresh(){for(const definition of definitions){const node=summaryNodes.get(definition.id);if(node)node.textContent=definition.summary()}}
  function showHub(){for(const pane of panes.values())pane.hidden=true;hub.hidden=false;panel.scrollTop=0;refresh()}
- function showPane(id){hub.hidden=true;for(const [name,pane] of panes)pane.hidden=name!==id;panel.scrollTop=0}
+ function showPane(id){if(!panes.has(id))return;hub.hidden=true;for(const [name,pane] of panes)pane.hidden=name!==id;panel.scrollTop=0;refresh();panes.get(id).querySelector('.settings-back')?.focus()}
  refresh();showHub();
  return {showHub,showPane,refresh};
 })();

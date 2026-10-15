@@ -40,6 +40,21 @@ vm.createContext(context);vm.runInContext(await readFile(new URL('timing.js',dir
 await context.DirectPlayer.play({id:'1',type:'tv',title:'Prueba'}, {season:1,episode:2}, 100, (time,duration)=>progress.push([time,duration]));
 let video=get('player').children[0];video.duration=200;video.currentTime=0;video.emit('loadedmetadata');assert.equal(video.currentTime,100);
 latestHls.emit('manifest');assert.equal(latestHls.nextLevel,1,'restore resolution rather than fragile level index');assert.equal(latestHls.config.maxBufferLength,120,'keeps a resilient forward buffer');assert.equal(latestHls.config.fragLoadPolicy.default.timeoutRetry.maxNumRetry,4,'uses modern fragment retry policies');assert.equal(latestHls.config.fragLoadPolicy.default.errorRetry.maxNumRetry,6,'backs off repeated fragment errors');assert.equal(latestHls.config.capLevelToPlayerSize,true,'avoids wasting bandwidth above the screen size');
+// Manual quality survives buffering and overrides automatic profile caps.
+preferences.playbackProfile='stable';
+latestHls.levels=[{width:1280,height:720,bitrate:1500000},{width:1920,height:800,bitrate:4000000},{width:3840,height:1600,bitrate:12000000}];
+latestHls.emit('manifest');
+get('quality-select').value='2';get('quality-select').onchange();
+assert.equal(latestHls.nextLevel,2);assert.equal(latestHls.autoLevelCapping,-1);assert.equal(latestHls.capLevelToPlayerSize,false);assert.equal(preferences.quality,'3840x1600');
+video.currentTime=110;video.emit('waiting');assert.equal(get('quality-select').value,'2','buffering does not silently select Auto');assert.equal(preferences.quality,'3840x1600');assert.equal(latestHls.nextLevel,2,'buffering preserves manual HLS level');
+video.emit('playing');assert.match(get('player-status').textContent,/calidad elegida/);
+get('quality-select').value='-1';get('quality-select').onchange();assert.equal(latestHls.nextLevel,-1);assert.equal(latestHls.autoLevelCapping,1,'stable Auto excludes widescreen 4K');assert.equal(latestHls.capLevelToPlayerSize,true);assert.equal(preferences.quality,'auto');
+get('quality-select').value='99';get('quality-select').onchange();assert.equal(latestHls.nextLevel,-1,'invalid selection does not reach HLS');assert.equal(preferences.quality,'auto');
+preferences.quality='3840x1600';latestHls.levels.reverse();latestHls.emit('manifest');assert.equal(get('quality-select').value,'0','restores dimensions across reordered manifests');assert.equal(latestHls.nextLevel,0);
+latestHls.levels=[{width:1280,height:720}];latestHls.emit('manifest');assert.equal(get('quality-select').disabled,true,'single-quality manifests have no misleading selector');assert.match(get('quality-select').options[0].textContent,/Calidad única/);assert.equal(latestHls.nextLevel,-1);assert.equal(preferences.quality,'3840x1600','fixed source does not erase manual preference');
+latestHls.levels=[{width:1280,height:720},{width:1920,height:800}];latestHls.emit('manifest');assert.equal(get('quality-select').disabled,false);assert.equal(get('quality-select').value,'-1','missing resolution falls back to Auto');
+preferences.playbackProfile='balanced';preferences.quality='800';latestHls.emit('manifest');
+console.log('Passed: manual quality, buffer preservation, automatic caps, resolution restoration, invalid selections and fixed-quality manifests.');
 latestHls.emit('audio');assert.equal(latestHls.audioTrack,1,'restore preferred audio language');
 video.currentTime=123;latestHls.emit('error',{fatal:true,type:'other'});
 video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'source failover retains position');
