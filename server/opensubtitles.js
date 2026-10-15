@@ -10,7 +10,7 @@ async function read(address,limit,signal,download=false){
   if(download)downloadURL(url);
   const response=await fetch(url,{redirect:'manual',signal,headers:{Accept:download?'text/plain,application/x-subrip,*/*;q=0.5':'application/json'}});
   if(response.status>=300&&response.status<400){const location=response.headers.get('location');if(!download||!location)throw Error('Redirección no válida.');url=new URL(location,url);continue}
-  if(!response.ok)throw Error('OpenSubtitles no respondió ('+response.status+').');
+  if(!response.ok)throw Object.assign(Error('OpenSubtitles no respondió'),{upstreamStatus:response.status});
   const reader=response.body.getReader(),chunks=[];let size=0;
   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>limit)throw Error('Respuesta de subtítulos demasiado grande.');chunks.push(value)}}finally{await reader.cancel().catch(()=>{})}
   const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}return bytes;
@@ -39,5 +39,5 @@ export async function openSubtitlesRoute(request){
    return new Response(bytes,{headers:{...headers,'Content-Type':'application/octet-stream'}});
   }
   return reply({error:'No encontrado.'},404);
- }catch{return reply({error:'No pudimos consultar o descargar OpenSubtitles. Reintentá o elegí otra versión.'},502)}
+ }catch(error){const code=error.upstreamStatus?'UPSTREAM_HTTP_'+error.upstreamStatus:error.name==='TimeoutError'?'UPSTREAM_TIMEOUT':'UPSTREAM_UNAVAILABLE';return reply({error:'OpenSubtitles no pudo completar la consulta o descarga. Reintentá o elegí otra versión.',code},502)}
 }
