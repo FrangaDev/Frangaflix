@@ -1,33 +1,52 @@
 # Cambios
 
-## En desarrollo · 2026-10-15
+## 1.4.0 · 2026-10-15
 
-- Panel privado en Mi cuenta para `fran`: crear, listar, habilitar, deshabilitar y cambiar contraseñas sin consola ni migraciones nuevas.
-- Autorización administrativa comprobada en el servidor, revocación de sesiones al cambiar claves y bloqueo de deshabilitación propia.
+Esta versión reúne los cambios desde v1.3.0: adaptación a Cloudflare Pages, cuentas privadas con biblioteca sincronizada y mejoras del reproductor, las fichas y los subtítulos.
 
-- Cuentas privadas por nombre de usuario y contraseña, sin registro público; alta, bloqueo y cambio de contraseña mediante herramienta del administrador.
-- D1 para listas, vistos y progreso por usuario; importación local explícita, cola sin conexión, versiones y marcas de eliminación.
-- Configuración de cuentas desactivada hasta completar migraciones y primera alta.
+### Cuentas y biblioteca
 
-- Buscar desde una ficha o reproducción vuelve al catálogo para mostrar resultados y errores; una carga de ficha anterior ya no puede ocultarlos.
+- Acceso por nombre de usuario y contraseña, sin registro público.
+- Mi lista, capítulos vistos y progreso sincronizados entre dispositivos mediante Cloudflare D1, con cola sin conexión y resolución de conflictos.
+- Administración privada para crear cuentas, habilitarlas, deshabilitarlas y restablecer sus contraseñas desde la web.
+- Mi cuenta abre un menú desplegable compacto, adaptado a celular.
+- Cambio personal de contraseña con comprobación de la actual, doble ingreso de la nueva y botones para mostrar u ocultar los campos. La confirmación también se pide en administración.
+- Los cambios de contraseña revocan las sesiones anteriores y conservan la biblioteca. Se quitó la importación de datos antiguos del navegador al menú de cuenta.
 
-- Menú compacto inspirado en el boceto: altura automática, lista de calidades con selección marcada, interruptor de siguiente episodio y sección conservada al cerrar y reabrir.
-- Ocultar contenedores vacíos de controles reubicados y mostrar «Resolución no informada» en lugar de 0 kbps.
+### Reproductor y fuentes
 
-- Ajustes de calidad reorganizados: resolución primero, perfil de conexión después, resumen actualizado y cierre con Escape. En celular el panel queda debajo del video; en escritorio, sobre la barra de controles.
+- Recuperación de cortes y congelamientos: reconexión y cambio de fuente conservando el minuto, sin descartar videos por comprobaciones previas.
+- Mejor manejo de respuestas vacías, enlaces rechazados, listas HLS inválidas, reintentos y proveedores agotados.
+- Selección manual de calidad respetada durante el buffering y restaurada al cambiar de fuente cuando existe una resolución equivalente.
+- Ajustes compactos, altura según su contenido, iconos SVG y corrección del interruptor de siguiente episodio.
+- Correcciones de Reproducir al cambiar de ficha y de navegación en Brave con extensiones que modifican el historial.
 
-- El selector de calidad respeta la elección manual durante el buffering, elimina límites automáticos en modo manual y restaura por dimensiones al cambiar de fuente.
-- Las fuentes de calidad fija y HLS nativo muestran su limitación; Automática recupera los límites del perfil Estable.
+### Subtítulos
 
-- Detectar congelamientos durante la reproducción aunque no haya eventos de error; reconectar antes de cambiar de fuente conservando el minuto.
-- Cambiar de fuente ante enlaces rechazados (HTTP 401/403/404/410) o listas HLS inválidas, sin comprobaciones previas.
-- Evitar que eventos de una fuente anterior alteren la nueva reproducción; respetar pausa, búsqueda y pestañas en segundo plano.
+- Selector unificado para las fuentes del video, OpenSubtitles, Subtitle Cat y archivos locales, con indicación del subtítulo activo.
+- Consultas y descargas de OpenSubtitles mediante la API del sitio; identificación de títulos por TMDB/IMDb para evitar películas homónimas, incluido Obsession.
+- Comparación de versiones en español con datos de edición, episodio, FPS y tiempos reales del video. Se descartan incompatibilidades claras sin estirar ni desplazar automáticamente el texto.
+- Español y español latino visibles por defecto; la casilla Mostrar otros idiomas permite consultar el resto y recuerda la elección.
+- Mejor comunicación de errores y respaldo con Subtitle Cat cuando OpenSubtitles falla.
 
-- Respuesta vacía o malformada del resolvedor especial: probar la API alternativa.
-- Reintento único ante HTTP 502/503/504, con tiempo total limitado.
-- Evitar consultas repetidas a proveedores agotados durante la misma reproducción y URLs duplicadas.
-- Adaptadores Cloudflare Pages para video y Subtitle Cat, configuración del runtime y cabeceras.
-- Pruebas de regresión de fallback, cancelación y rutas Cloudflare; disponibilidad externa pendiente de comprobar.
+### Fichas, navegación y TV
+
+- Acciones de reproducción y Mi lista junto a la información del título, con distribución adaptada a escritorio y celular.
+- Botón compacto para marcar cada capítulo como visto junto a su episodio.
+- El buscador vuelve al catálogo desde una ficha o el reproductor para mostrar los resultados.
+- Cast disponible únicamente en el reproductor, con controles remotos, acceso autorizado del televisor a los medios, tipos MIME corregidos y avisos de carga fallida.
+
+### Cloudflare y validación
+
+- Adaptadores de Cloudflare Pages para proveedores, video y subtítulos, comando build:pages y configuración de D1 para cuentas.
+- Compatibilidad de los adaptadores de Netlify conservada.
+- Pruebas de regresión de cuentas, aislamiento, contraseñas, sincronización, navegación, fuentes, calidad, subtítulos y Cast; compilación y validación de recursos.
+
+### Límites conocidos
+
+- La disponibilidad de videos y subtítulos depende de servicios externos. Los controles de compatibilidad de subtítulos reducen errores evidentes, pero no garantizan sincronización perfecta entre todas las ediciones.
+- Cast todavía puede quedar sin iniciar con algunas películas o fuentes en ciertos receptores, incluido el caso reportado con Xiaomi Mi Box. Esta release incluye las mejoras implementadas, pero no da ese problema por resuelto.
+
 
 ## 1.3.0 · 2026-10-14
 
