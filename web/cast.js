@@ -1,70 +1,67 @@
 "use strict";
-// The default receiver can only fetch remote WebVTT subtitle URLs; local SRT files remain local.
 window.FxCast = (() => {
-  const el = (id) => document.getElementById(id),
-    APP_ID = "CC1AD845";
-  let ready = false,
-    context = null,
-    payload = null;
-  const supportedSubtitle = (sub) => {
-    const url = String(sub?.url || "");
-    return (
-      /^https:\/\//i.test(url) &&
-      (/\.vtt(?:[?#]|$)/i.test(url) ||
-        /vtt/i.test(String(sub.format || sub.type || sub.mime || "")))
-    );
-  };
-  const setButton = (enabled, label = "▣ Transmitir") => {
-    for (const id of ["player-cast", "detail-cast"]) {
-      const button = el(id);
-      if (!button) continue;
-      button.disabled = id === "player-cast" ? !enabled : !ready;
-      button.textContent = id === "detail-cast" ? "▣ Transmitir a TV" : label;
-      button.title = enabled
-        ? "Transmitir a un dispositivo Google Cast"
-        : id === "detail-cast" && ready
-          ? "Iniciá el reproductor propio para elegir una fuente y transmitirla"
-          : "Google Cast no está disponible en este navegador";
+  const el=id=>document.getElementById(id),APP_ID='CC1AD845';
+  let ready=false,context=null,payload=null,remote=null,controller=null,owned=false,loading=false,revision=0,settingsTimer=null,lastSignature='',finished=false,accessTicket='',preparedSource='',preparedURL='',preparedUntil=0,remotePlayed=false,audioBackup=null,audioSignature='',loadQueue=Promise.resolve(),queueGeneration=0;
+  const protectedControls=new Map();
+  const supportedSubtitle=sub=>/^https:\/\//i.test(String(sub?.url||''))&&(/\.vtt(?:[?#]|$)/i.test(sub.url)||/vtt/i.test(String(sub.format||sub.type||sub.mime||'')));
+  const status=message=>{if(el('player-status'))el('player-status').textContent=message};
+  const isRemote=video=>!!(owned&&remote?.isConnected&&payload&&(!video||payload.video===video));
+  const selectedSubtitle=()=>payload?.selectedSubtitle!==''&&payload?.selectedSubtitle!=null?payload.subtitles?.[Number(payload.selectedSubtitle)]:null;
+  function setButton(){
+    for(const id of ['player-cast','detail-cast']){const b=el(id);if(!b)continue;b.disabled=id==='player-cast'?!ready||!payload:!ready;b.textContent=isRemote()?'▣ En TV':id==='detail-cast'?'▣ Transmitir a TV':'▣ Transmitir';b.title=ready?'Transmitir a un dispositivo Google Cast':'Google Cast no está disponible en este navegador'}
+  }
+  function receiverAudio(){return (remote?.mediaInfo?.tracks||context?.getCurrentSession()?.getMediaSession?.()?.media?.tracks||[]).filter(track=>String(track.type).toUpperCase()==='AUDIO')}
+  function syncAudio(){
+    const control=el('audio-select');if(!control)return;
+    if(isRemote()){
+      if(!audioBackup)audioBackup={options:[...(control.options||[])].map(option=>[option.value,option.textContent]),value:control.value,disabled:control.disabled,title:control.title};
+      const tracks=receiverAudio(),signature=JSON.stringify(tracks.map(track=>[track.trackId,track.name,track.language]));
+      if(signature!==audioSignature){audioSignature=signature;control.replaceChildren();for(const track of tracks.length?tracks:[{trackId:'',name:'Predeterminado · TV'}]){const option=document.createElement('option');option.value='cast:'+track.trackId;option.textContent=track.name||track.language||'Audio '+track.trackId;control.append(option)}}
+      const active=context.getCurrentSession()?.getMediaSession?.()?.activeTrackIds||[];const selected=tracks.find(track=>active.includes(track.trackId));if(selected)control.value='cast:'+selected.trackId;
+      control.disabled=tracks.length<2;control.title=tracks.length<2?'El receptor de la TV no ofrece otras pistas de audio.':'Cambiar audio en la TV';
+    }else if(audioBackup){control.replaceChildren();for(const [value,label] of audioBackup.options){const option=document.createElement('option');option.value=value;option.textContent=label;control.append(option)}control.value=audioBackup.value;control.disabled=audioBackup.disabled;control.title=audioBackup.title;audioBackup=null;audioSignature=''}
+  }
+  function setAudio(value){const id=Number(String(value).replace(/^cast:/,''));if(!isRemote()||!receiverAudio().some(track=>track.trackId===id))return;const media=context.getCurrentSession()?.getMediaSession?.();const audioIds=new Set(receiverAudio().map(track=>track.trackId));const ids=(media.activeTrackIds||[]).filter(id=>!audioIds.has(id));ids.push(id);media.editTracksInfo(new chrome.cast.media.EditTracksInfoRequest(ids),()=>status('Audio actualizado en la TV.'),()=>status('La TV no pudo cambiar a esta pista de audio.'))}
+  function protectSettings(){
+    // These controls tune the local decoder/rendering; the default receiver chooses its own quality.
+    for(const id of ['quality-select','playback-profile','caption-vertical']){
+      const control=el(id);if(!control)continue;
+      if(isRemote()){if(!protectedControls.has(control))protectedControls.set(control,{disabled:control.disabled,title:control.title});control.disabled=true;control.title='Este ajuste no está disponible con el receptor estándar de Chromecast.'}
+      else if(protectedControls.has(control)){Object.assign(control,protectedControls.get(control));protectedControls.delete(control)}
     }
-  };
-  function initialize() {
-    if (ready) return true;
-    if (!window.cast?.framework || !window.chrome?.cast) return false;
-    try {
-      context = window.cast.framework.CastContext.getInstance();
-      context.setOptions({
-        receiverApplicationId: APP_ID,
-        autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
-      });
-      ready = true;
-      setButton(!!payload);
-      context.addEventListener(
-        window.cast.framework.CastContextEventType.CAST_STATE_CHANGED,
-        (event) =>
-          setButton(
-            !!payload,
-            event.castState === window.cast.framework.CastState.CONNECTED
-              ? "▣ En TV"
-              : "▣ Transmitir",
-          ),
-      );
-      return true;
-    } catch {
-      return false;
+    for(const button of document.querySelectorAll?.('[data-caption-position]')||[])button.disabled=isRemote();
+    const converted=['subtitlecat','opensubtitles-v3-stremio'].includes(selectedSubtitle()?.source);
+    for(const id of ['subtitle-offset','subtitle-rate','caption-earlier','caption-later','caption-offset-reset','subtitle-rate-reset']){const control=el(id);if(!control)continue;if(isRemote()&&!converted){if(!protectedControls.has(control))protectedControls.set(control,{disabled:control.disabled,title:control.title});control.disabled=true;control.title='Para sincronizar en TV, elegí Subtitle Cat u OpenSubtitles.'}else if(protectedControls.has(control)){Object.assign(control,protectedControls.get(control));protectedControls.delete(control)}}
+    window.FxSettingsMenu?.refresh?.();
+  }
+  function sync(){
+    if(isRemote()){
+      payload.video?.pause?.();
+      if(!loading&&Number.isFinite(remote.currentTime)&&remote.isMediaLoaded&&(!remote.mediaInfo?.contentId||remote.mediaInfo.contentId===preparedURL))payload.onProgress?.(remote.currentTime,remote.duration);
+      const media=context.getCurrentSession()?.getMediaSession?.();if(['PLAYING','PAUSED'].includes(remote.playerState)&&!loading)remotePlayed=true;
+      if(remote.playerState==='IDLE'&&media?.idleReason==='ERROR')status('La TV rechazó esta fuente o su formato. Elegí otra fuente desde Ajustes.');
+      if(!loading&&remotePlayed&&remote.playerState==='IDLE'&&media?.idleReason==='FINISHED'&&!finished){finished=true;payload.onEnded?.()}
     }
+    el('player-shell')?.classList.toggle('casting',isRemote());
+    if(el('cast-disconnect'))el('cast-disconnect').hidden=!isRemote();
+    protectSettings();syncAudio();setButton();window.FxControls?.current?.update?.();window.FxControls?.current?.updateVolume?.();
   }
-  function update(next) {
-    payload = next?.source?.url ? next : null;
-    setButton(ready && !!payload);
+  function initialize(){
+    if(ready)return true;
+    if(!window.cast?.framework||!window.chrome?.cast)return false;
+    try{
+      context=window.cast.framework.CastContext.getInstance();context.setOptions({receiverApplicationId:APP_ID,autoJoinPolicy:chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED});
+      if(window.cast.framework.RemotePlayer&&window.cast.framework.RemotePlayerController){
+        remote=new window.cast.framework.RemotePlayer();controller=new window.cast.framework.RemotePlayerController(remote);
+        controller.addEventListener(window.cast.framework.RemotePlayerEventType.ANY_CHANGE,()=>{
+          if(owned&&!remote.isConnected){owned=false;revision++;const v=payload?.video;if(v&&Number.isFinite(remote.currentTime))v.currentTime=remote.currentTime;status('Transmisión desconectada. Podés continuar en este dispositivo.')}
+          sync();
+        });
+      }
+      context.addEventListener(window.cast.framework.CastContextEventType.CAST_STATE_CHANGED,sync);ready=true;setButton();return true;
+    }catch{return false}
   }
-  function clear() {
-    payload = null;
-    setButton(false);
-  }
-  function language(sub) {
-    const raw = String(sub?.lang || sub?.language || "es").toLowerCase();
-    return raw === "spa" ? "es" : raw === "eng" ? "en" : raw;
-  }
+  function language(sub){const value=String(sub?.lang||sub?.language||'es').toLowerCase();return value==='spa'?'es':value==='eng'?'en':value}
   function captionStyle() {
     const style = new chrome.cast.media.TextTrackStyle(),
       color = el("caption-color")?.value || "#ffffff",
@@ -80,81 +77,71 @@ window.FxCast = (() => {
       style.backgroundColor += Math.round(opacity * 2.55)
         .toString(16)
         .padStart(2, "0");
+    style.edgeType=el('caption-shadow')?.checked?'DROP_SHADOW':'NONE';
     style.fontScale = Math.max(
       0.5,
       Math.min(2, Number(el("caption-size")?.value || 26) / 26),
     );
     return style;
   }
-  async function cast() {
-    if (!payload) {
-      el("player-status").textContent = "Elegí Frangaflix · propio y tocá Reproducir antes de transmitir.";
-      return;
+  function subtitleURL(sub){
+    if(!sub)return '';
+    if(sub.source==='subtitlecat'&&sub.path)return new URL('/api/cast/subtitle?'+new URLSearchParams({ticket:accessTicket,source:'subtitlecat',path:sub.path,offset:el('subtitle-offset')?.value||'0',rate:String((Number(el('subtitle-rate')?.value)||100)/100)}),location.origin).href;
+    if(sub.source==='opensubtitles-v3-stremio'){
+      try{const url=new URL(sub.url,location.origin),remoteURL=url.searchParams.get('url');if(url.pathname==='/api/opensubtitles/load'&&remoteURL)return new URL('/api/cast/subtitle?'+new URLSearchParams({ticket:accessTicket,source:'opensubtitles',url:remoteURL,offset:el('subtitle-offset')?.value||'0',rate:String((Number(el('subtitle-rate')?.value)||100)/100)}),location.origin).href}catch{}
     }
-    if (!initialize()) {
-      el("player-status").textContent =
-        "Google Cast no está disponible en este navegador.";
-      return;
-    }
-    const video = payload.video,
-      position = Number.isFinite(video?.currentTime) ? video.currentTime : 0;
-    try {
-      const session =
-          context.getCurrentSession() || (await context.requestSession()),
-        isHls = window.NativeSources?.kind?.(payload.source) === "hls",
-        media = new chrome.cast.media.MediaInfo(
-          payload.source.url,
-          isHls
-            ? "application/x-mpegURL"
-            : payload.source.mime || payload.source.type || "video/mp4",
-        ),
-        metadata = new chrome.cast.media.GenericMediaMetadata();
-      metadata.title = payload.media?.title || "Frangaflix";
-      metadata.subtitle = payload.episode
-        ? `Temporada ${payload.episode.season} · Episodio ${payload.episode.episode}`
-        : "Frangaflix";
-      if (payload.media?.poster)
-        metadata.images = [new chrome.cast.Image(payload.media.poster)];
-      media.metadata = metadata;
-      const selected = payload.subtitles?.[Number(payload.selectedSubtitle)];
-      if (supportedSubtitle(selected)) {
-        const track = new chrome.cast.media.Track(
-          1,
-          chrome.cast.media.TrackType.TEXT,
-        );
-        track.trackContentId = selected.url;
-        track.trackContentType = "text/vtt";
-        track.subtype = chrome.cast.media.TextTrackType.SUBTITLES;
-        track.name = selected.label || "Subtítulos";
-        track.language = language(selected);
-        media.tracks = [track];
-        media.textTrackStyle = captionStyle();
-      }
-      const request = new chrome.cast.media.LoadRequest(media);
-      request.currentTime = Math.max(0, position);
-      request.autoplay = !video?.paused;
-      if (media.tracks) request.activeTrackIds = [1];
-      await session.loadMedia(request);
-      el("player-status").textContent =
-        selected && !media.tracks
-          ? "Transmitiendo. Esta versión de subtítulos no es WebVTT, por eso no se pudo enviar al televisor."
-          : "Transmitiendo al televisor" +
-            (media.tracks ? " con subtítulos." : ".");
-    } catch (error) {
-      if (error !== chrome.cast.ErrorCode.CANCEL)
-        el("player-status").textContent =
-          "No pudimos iniciar la transmisión. Verificá que el Chromecast esté disponible y reintentá.";
-    }
+    return supportedSubtitle(sub)?sub.url:'';
   }
-  el("player-cast")?.addEventListener("click", cast);
-  el("detail-cast")?.addEventListener("click", cast);
-  if (!window.cast?.framework) {
-    const sdk = document.createElement("script");
-    sdk.src =
-      "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
-    sdk.async = true;
-    document.head.append(sdk);
+  function signature(){return JSON.stringify([payload?.source?.url,subtitleURL(selectedSubtitle()),el('caption-size')?.value,el('caption-color')?.value,el('caption-background')?.checked,el('caption-opacity')?.value])}
+  function load(position,paused){
+    const next=payload,generation=queueGeneration;
+    loadQueue=loadQueue.catch(()=>{}).then(()=>{if(generation!==queueGeneration||!payload||payload.video!==next?.video||payload.source.url!==next?.source.url)return;return performLoad(position,paused)});
+    return loadQueue;
   }
-  setTimeout(initialize, 0);
-  return { initialize, update, clear, cast, supportedSubtitle };
+  async function performLoad(position,paused){
+    const ticket=++revision,session=context.getCurrentSession();let next=payload;if(!next||!session)return;
+    loading=true;remotePlayed=false;
+    try{
+      if(preparedSource!==next.source.url||preparedUntil<Date.now()+60000){const response=await fetch('/api/cast/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:next.source.url})});if(!response.ok)throw Error('No se pudo autorizar la TV');const result=await response.json();if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;next=payload;accessTicket=result.ticket;preparedURL=result.url;preparedSource=next.source.url;preparedUntil=result.expires||Date.now()+5*3600000}
+      const sig=signature();
+      const media=new chrome.cast.media.MediaInfo(preparedURL,window.NativeSources?.kind?.(next.source)==='hls'?'application/x-mpegURL':next.source.mime||next.source.type||'video/mp4');
+      const metadata=new chrome.cast.media.GenericMediaMetadata();metadata.title=next.media?.title||'Frangaflix';metadata.subtitle=next.media?.type==='tv'?`Temporada ${next.episode.season} · Episodio ${next.episode.episode}`:'Frangaflix';if(next.media?.poster)metadata.images=[new chrome.cast.Image(next.media.poster)];media.metadata=metadata;
+      const sub=selectedSubtitle(),url=subtitleURL(sub);
+      if(url){const track=new chrome.cast.media.Track(1,chrome.cast.media.TrackType.TEXT);track.trackContentId=url;track.trackContentType='text/vtt';track.subtype=chrome.cast.media.TextTrackType.SUBTITLES;track.name=sub.label||'Subtítulos';track.language=language(sub);media.tracks=[track];media.textTrackStyle=captionStyle()}
+      const request=new chrome.cast.media.LoadRequest(media);request.currentTime=Math.max(0,position||0);request.autoplay=!paused;if(media.tracks)request.activeTrackIds=[1];
+      await session.loadMedia(request);if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;owned=true;lastSignature=sig;finished=false;next.video?.pause?.();
+      const receiver=session.getMediaSession?.();const speed=Number(el('playback-speed')?.value)||1;receiver?.setPlaybackRate?.(speed,()=>{},()=>status('La TV no admitió esta velocidad.'));
+      status(sub&&!url?'Transmitiendo. Este subtítulo local o de proveedor no puede enviarse con el receptor estándar. Usá Subtitle Cat u OpenSubtitles para verlo en TV.':'Transmitiendo al televisor. Los controles manejan la TV.');sync();
+    }catch(error){if(ticket===revision)status('La TV no pudo cargar esta fuente o sus ajustes. Probá otra fuente.')}finally{if(ticket===revision){loading=false;if(owned&&signature()!==lastSignature)scheduleSettings()}}
+  }
+  function update(next){
+    const previous=payload;payload=next?.source?.url?{...next,onProgress:next.onProgress||previous?.onProgress,onEnded:next.onEnded||previous?.onEnded}:null;setButton();
+    if(owned&&payload){const changed=previous?.source?.url!==payload.source.url;const paused=remote?.isPaused??false;if(changed)load(Number.isFinite(payload.start)?payload.start:payload.video?.currentTime||0,paused);else if(signature()!==lastSignature)scheduleSettings();sync()}
+  }
+  function scheduleSettings(){clearTimeout(settingsTimer);if(isRemote())settingsTimer=setTimeout(()=>{if(isRemote()&&!loading&&signature()!==lastSignature)load(remote.currentTime,remote.isPaused)},350)}
+  function clear(){queueGeneration++;revision++;loading=false;clearTimeout(settingsTimer);payload=null;sync()}
+  async function cast(){
+    if(!payload){status('Elegí Frangaflix · propio y tocá Reproducir antes de transmitir.');return}
+    if(!initialize()){status('Google Cast no está disponible en este navegador.');return}
+    try{if(!context.getCurrentSession())await context.requestSession();if(!payload)return;await load(isRemote()?remote.currentTime:payload.video?.currentTime||0,isRemote()?remote.isPaused:false)}catch(error){if(error!==chrome.cast.ErrorCode.CANCEL)status('No pudimos conectar con Chromecast. Revisá que esté disponible en la misma red.')}
+  }
+  const target=video=>{
+    if(!isRemote(video))return video;
+    return {
+      get currentTime(){return remote.currentTime||0},set currentTime(value){remote.currentTime=Math.max(0,Math.min(remote.duration||Infinity,value));controller.seek()},
+      get duration(){return remote.duration||0},get paused(){return remote.isPaused},get ended(){return finished},
+      get volume(){return remote.volumeLevel},set volume(value){remote.volumeLevel=Math.max(0,Math.min(1,value));controller.setVolumeLevel()},
+      get muted(){return remote.isMuted},set muted(value){if(!!value!==remote.isMuted)controller.muteOrUnmute()},
+      get buffered(){return {length:0}},
+      get playbackRate(){return Number(el('playback-speed')?.value)||1},set playbackRate(value){context.getCurrentSession()?.getMediaSession?.()?.setPlaybackRate?.(value,()=>{},()=>status('La TV no admitió esta velocidad.'))},
+      play(){if(remote.isPaused)controller.playOrPause();return Promise.resolve()},pause(){if(!remote.isPaused)controller.playOrPause()}
+    };
+  };
+  function disconnect(){const video=payload?.video,time=remote?.currentTime;owned=false;queueGeneration++;revision++;loading=false;context?.endCurrentSession?.(true);if(video&&Number.isFinite(time))video.currentTime=time;sync();status('Transmisión finalizada. Tocá reproducir para continuar acá.')}
+  for(const id of ['player-cast','detail-cast'])el(id)?.addEventListener('click',cast);
+  const disconnectButton=document.createElement('button');disconnectButton.id='cast-disconnect';disconnectButton.textContent='Dejar de transmitir';disconnectButton.hidden=true;disconnectButton.addEventListener('click',disconnect);el('player-shell')?.append(disconnectButton);
+  el('player-settings-panel')?.addEventListener('input',scheduleSettings);el('player-settings-panel')?.addEventListener('change',scheduleSettings);
+  if(!window.cast?.framework){const sdk=document.createElement('script');sdk.src='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';sdk.async=true;document.head.append(sdk)}
+  setTimeout(initialize,0);
+  return {initialize,update,clear,cast,supportedSubtitle,isRemote,target,scheduleSettings,disconnect,sync,setAudio};
 })();

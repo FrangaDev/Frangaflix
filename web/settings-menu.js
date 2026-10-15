@@ -10,7 +10,7 @@ window.FxSettingsMenu=(()=>{
  if(fileButton)el('subtitle-advanced')?.append(fileButton);if(appearance)appearance.open=true;
  const definitions=[
   {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel,streamInfo]},
-  {id:'quality',icon:'☷',title:'Calidad',summary:()=>selectedText('quality-select'),nodes:[qualityLabel,profileLabel]},
+  {id:'quality',icon:'☷',title:'Calidad',summary:()=>window.FxCast?.isRemote?.()?'Automática · TV':selectedText('quality-select'),nodes:[qualityLabel,profileLabel]},
   {id:'speed',icon:'▷',title:'Velocidad',summary:()=>selectedText('playback-speed'),nodes:[speedLabel]},
   {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
   {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[el('subtitle-active'),subtitleLabel,subtitleTools.querySelector('.subtitle-unified-search'),el('subtitle-advanced'),subtitleStatus]},

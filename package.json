@@ -6,7 +6,7 @@
     "build": "node scripts/build-netlify.mjs",
     "build:pages": "npm run build",
     "validate": "node scripts/validate-netlify.mjs",
-    "test": "node tests/player.test.mjs && node tests/features.test.mjs && node tests/controls.test.mjs && node tests/cast.test.mjs && node tests/sources.test.mjs && node tests/series.test.mjs && node tests/series-ui.test.mjs && node tests/routes.test.mjs && node tests/navigation.test.mjs && node tests/netlify.test.mjs && node tests/opensubtitles.test.mjs && node tests/frame.test.mjs && node tests/cloudflare.test.mjs && node tests/search.test.mjs && node tests/accounts.test.mjs && node tests/account-sync.test.mjs && node tests/account-admin.test.mjs",
+    "test": "node tests/player.test.mjs && node tests/features.test.mjs && node tests/controls.test.mjs && node tests/cast.test.mjs && node tests/cast-api.test.mjs && node tests/sources.test.mjs && node tests/series.test.mjs && node tests/series-ui.test.mjs && node tests/routes.test.mjs && node tests/navigation.test.mjs && node tests/netlify.test.mjs && node tests/opensubtitles.test.mjs && node tests/frame.test.mjs && node tests/cloudflare.test.mjs && node tests/search.test.mjs && node tests/accounts.test.mjs && node tests/account-sync.test.mjs && node tests/account-admin.test.mjs",
     "users:add": "node scripts/manage-users.mjs add",
     "users:password": "node scripts/manage-users.mjs password",
     "users:disable": "node scripts/manage-users.mjs disable",

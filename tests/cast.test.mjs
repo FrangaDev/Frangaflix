@@ -1,24 +1,32 @@
-import vm from 'node:vm';
-import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
 const source=await readFile(new URL('../web/cast.js',import.meta.url),'utf8');
 function fixture(available=true){
- const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',value:'',addEventListener(){}});return nodes.get(id)};
- const loads=[],scripts=[],timers=[];let options=0,requests=0,current=null;
- const session={loadMedia:async request=>loads.push(request)};
- const castContext={setOptions(){options++},addEventListener(){},getCurrentSession:()=>current,requestSession:async()=>{requests++;return current=session}};
- class MediaInfo{constructor(url,type){this.contentId=url;this.contentType=type}}
- class LoadRequest{constructor(media){this.media=media}}
- const sdk={cast:{framework:{CastContext:{getInstance:()=>castContext},CastContextEventType:{CAST_STATE_CHANGED:'state'},CastState:{CONNECTED:'connected'}}},chrome:{cast:{AutoJoinPolicy:{ORIGIN_SCOPED:'origin'},ErrorCode:{CANCEL:'cancel'},media:{MediaInfo,LoadRequest,GenericMediaMetadata:class{}}}}};
- const ctx={document:{getElementById:el,createElement:()=>({}),head:{append:s=>scripts.push(s)}},setTimeout:fn=>timers.push(fn),NativeSources:{kind:()=> 'hls'}};ctx.window=ctx;if(available)Object.assign(ctx,sdk);vm.createContext(ctx);vm.runInContext(source,ctx);for(const fn of timers)fn();
- return {ctx,el,loads,scripts,sdk,get options(){return options},get requests(){return requests}};
+ class Element{constructor(){this.textContent='';this.value='';this.children=[];this.disabled=false;this.classList={toggle(){}}}append(child){this.children.push(child)}replaceChildren(){this.children=[]}get options(){return this.children}addEventListener(){}}
+ const nodes=new Map(),el=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id)};
+ const loads=[],commands=[],scripts=[],timers=new Map();let options=0,requests=0,current=null,timerId=0,listener,receiver;
+ class RemotePlayer{constructor(){Object.assign(this,{isConnected:true,isMediaLoaded:true,currentTime:123,duration:500,isPaused:false,volumeLevel:.8,isMuted:false});receiver=this}}
+ class RemotePlayerController{constructor(player){this.player=player}addEventListener(type,fn){listener=fn}seek(){commands.push(['seek',this.player.currentTime])}setVolumeLevel(){commands.push(['volume',this.player.volumeLevel])}muteOrUnmute(){this.player.isMuted=!this.player.isMuted;commands.push(['mute',this.player.isMuted])}playOrPause(){this.player.isPaused=!this.player.isPaused;commands.push(['paused',this.player.isPaused])}}
+ const mediaSession={activeTrackIds:[2],setPlaybackRate(value){commands.push(['speed',value])},editTracksInfo(request,ok){commands.push(['tracks',request.activeTrackIds]);this.activeTrackIds=request.activeTrackIds;ok()}};
+ const session={loadMedia:async request=>loads.push(request),getMediaSession:()=>mediaSession};
+ const castContext={setOptions(){options++},addEventListener(){},getCurrentSession:()=>current,requestSession:async()=>{requests++;current=session;/* Real CAF resolves void, not a CastSession. */},endCurrentSession(){current=null;commands.push(['disconnect'])}};
+ class MediaInfo{constructor(url,type){this.contentId=url;this.contentType=type}}class LoadRequest{constructor(media){this.media=media}}
+ const sdk={cast:{framework:{CastContext:{getInstance:()=>castContext},CastContextEventType:{CAST_STATE_CHANGED:'state'},RemotePlayerEventType:{ANY_CHANGE:'any'},RemotePlayer,RemotePlayerController}},chrome:{cast:{AutoJoinPolicy:{ORIGIN_SCOPED:'origin'},ErrorCode:{CANCEL:'cancel'},media:{MediaInfo,LoadRequest,GenericMediaMetadata:class{},TextTrackStyle:class{},EditTracksInfoRequest:class{constructor(ids){this.activeTrackIds=ids}},Track:class{constructor(id,type){this.trackId=id;this.type=type}},TrackType:{TEXT:'TEXT'},TextTrackType:{SUBTITLES:'SUBTITLES'}}}}};
+ const ctx={document:{getElementById:el,createElement:()=>new Element(),head:{append:s=>scripts.push(s)}},location:{origin:'https://frangaflix.pages.dev'},URL,URLSearchParams,fetch:async(path,options)=>{assert.equal(path,'/api/cast/prepare');assert.equal(options.method,'POST');return Response.json({url:'https://frangaflix.pages.dev/api/cast/media?ticket=signed',ticket:'signed'})},setTimeout:fn=>{timers.set(++timerId,fn);return timerId},clearTimeout:id=>timers.delete(id),NativeSources:{kind:()=> 'hls'}};ctx.window=ctx;if(available)Object.assign(ctx,sdk);vm.createContext(ctx);vm.runInContext(source,ctx);for(const [id,fn] of timers){timers.delete(id);fn()}
+ return {ctx,el,loads,commands,scripts,sdk,mediaSession,fire:()=>listener?.(),async flush(){for(const [id,fn] of timers){timers.delete(id);fn()}await new Promise(r=>setImmediate(r))},get receiver(){return receiver},get options(){return options},get requests(){return requests}};
 }
-const f=fixture();
-assert.equal(f.ctx.FxCast.initialize(),true,'already initialized SDK stays available');
-assert.equal(f.ctx.FxCast.initialize(),true);assert.equal(f.options,1,'configure receiver once');
-f.ctx.FxCast.update({source:{url:'https://example.test/movie.m3u8'},media:{title:'Prueba'},episode:{season:1,episode:2},video:{currentTime:123,paused:false}});
-await f.ctx.FxCast.cast();assert.equal(f.requests,1);assert.equal(f.loads.length,1);assert.equal(f.loads[0].currentTime,123);assert.equal(f.loads[0].media.contentType,'application/x-mpegURL');assert.equal(f.loads[0].autoplay,true);assert.match(f.el('player-status').textContent,/Transmitiendo/);
-await f.ctx.FxCast.cast();assert.equal(f.requests,1,'reuse connected receiver');assert.equal(f.loads.length,2);
-f.ctx.FxCast.clear();await f.ctx.FxCast.cast();assert.equal(f.loads.length,2);assert.match(f.el('player-status').textContent,/Reproducir/);
-const late=fixture(false);assert.equal(late.scripts.length,1);late.ctx.FxCast.update({source:{url:'https://example.test/movie.mp4'}});await late.ctx.FxCast.cast();assert.match(late.el('player-status').textContent,/no está disponible/);Object.assign(late.ctx,late.sdk);assert.equal(late.ctx.FxCast.initialize(),true);await late.ctx.FxCast.cast();assert.equal(late.loads.length,1,'SDK that loads later can cast');
-console.log('Passed Cast: repeated initialization, receiver selection/reuse, playback position, empty source, unavailable and delayed SDK.');
+const f=fixture();let paused=0,progress=[],ended=0;const video={currentTime:123,paused:false,pause(){paused++}};
+assert.equal(f.ctx.FxCast.initialize(),true);assert.equal(f.ctx.FxCast.initialize(),true);assert.equal(f.options,1);
+f.ctx.FxCast.update({source:{url:'https://example.test/movie.m3u8'},media:{title:'Prueba'},episode:{season:1,episode:2},video,onProgress:(...args)=>progress.push(args),onEnded:()=>ended++});
+await f.ctx.FxCast.cast();assert.equal(f.requests,1);assert.equal(f.loads.length,1);assert.equal(f.loads[0].currentTime,123);assert.match(f.loads[0].media.contentId,/api\/cast\/media/);assert.equal(f.loads[0].autoplay,true);assert.ok(paused);assert.equal(f.ctx.FxCast.isRemote(video),true);
+const target=f.ctx.FxCast.target(video);target.pause();assert.deepEqual(f.commands.at(-1),['paused',true]);target.play();assert.deepEqual(f.commands.at(-1),['paused',false]);target.currentTime=180;assert.deepEqual(f.commands.at(-1),['seek',180]);target.volume=.4;assert.deepEqual(f.commands.at(-1),['volume',.4]);target.muted=true;assert.deepEqual(f.commands.at(-1),['mute',true]);target.playbackRate=1.5;assert.deepEqual(f.commands.at(-1),['speed',1.5]);f.fire();assert.deepEqual(progress.at(-1),[180,500]);
+assert.equal(f.el('quality-select').disabled,true);assert.equal(f.el('audio-select').disabled,true);
+f.ctx.FxCast.update({source:{url:'https://example.test/movie.m3u8'},media:{title:'Prueba'},video,subtitles:[{source:'subtitlecat',path:'/subs/1/Prueba-es.srt',lang:'es',label:'Cat'}],selectedSubtitle:'0'});await f.flush();assert.match(f.loads.at(-1).media.tracks[0].trackContentId,/api\/cast\/subtitle\?ticket=signed/);assert.equal(f.loads.at(-1).currentTime,180);assert.equal(f.loads.at(-1).autoplay,true);
+f.ctx.FxCast.update({source:{url:'https://example.test/movie.m3u8'},media:{title:'Prueba'},video,subtitles:[],selectedSubtitle:''});await f.flush();assert.equal(f.loads.at(-1).media.tracks,undefined,'Off removes remote subtitles');
+f.receiver.mediaInfo={tracks:[{trackId:2,type:'AUDIO',name:'Inglés'},{trackId:3,type:'AUDIO',name:'Español'}]};f.fire();assert.equal(f.el('audio-select').disabled,false);f.ctx.FxCast.setAudio('cast:3');assert.deepEqual(f.commands.at(-1),['tracks',[3]]);
+f.receiver.playerState='PLAYING';f.fire();f.mediaSession.idleReason='FINISHED';f.receiver.playerState='IDLE';f.fire();f.fire();assert.equal(ended,1,'remote end fires once');
+f.ctx.FxCast.update({source:{url:'https://example.test/next.m3u8'},media:{title:'Next'},video,start:0});await f.flush();assert.equal(f.loads.at(-1).currentTime,0,'next episode does not inherit previous episode position');
+
+f.ctx.FxCast.disconnect();assert.equal(f.ctx.FxCast.isRemote(video),false);assert.equal(video.currentTime,180);assert.equal(f.el('quality-select').disabled,false);
+f.ctx.FxCast.clear();await f.ctx.FxCast.cast();assert.match(f.el('player-status').textContent,/Reproducir/);
+const late=fixture(false);assert.equal(late.scripts.length,1);late.ctx.FxCast.update({source:{url:'https://example.test/movie.mp4'}});await late.ctx.FxCast.cast();assert.match(late.el('player-status').textContent,/no está disponible/);Object.assign(late.ctx,late.sdk);assert.equal(late.ctx.FxCast.initialize(),true);await late.ctx.FxCast.cast();assert.equal(late.loads.length,1);
+console.log('Passed Cast: void session request, authorized media, local pause, remote transport/volume/speed/progress, captions/Off, restricted settings, disconnect/resume and delayed SDK.');
