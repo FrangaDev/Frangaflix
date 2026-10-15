@@ -34,6 +34,27 @@ El automático conserva todos los proveedores disponibles y cambia si una fuente
 
 Las funciones dependen de servicios externos. La presencia de un título en el catálogo no garantiza video disponible. Las fuentes se prueban en el reproductor, sin comprobadores de audio que puedan descartarlas prematuramente. Los idiomas se priorizan cuando el proveedor los identifica, pero ninguna fuente se elimina únicamente por no declarar idioma.
 
+## ☁️ Cloudflare Pages
+
+El destino actual es Cloudflare Pages. Usá la raíz del repositorio, `npm run build`
+como comando de compilación y `dist` como directorio de salida. Las funciones
+`functions/api/frame/[[path]].js` y `functions/api/subtitlecat/[[path]].js`
+atienden las APIs en el mismo dominio; no basta con subir solamente `dist`.
+No requiere claves API. Se conserva el adaptador anterior de Netlify.
+
+Para desarrollo local, después de compilar:
+
+```bash
+npx wrangler@4.151.0 pages dev dist
+```
+
+`wrangler.jsonc` fija la fecha de compatibilidad y el directorio de salida.
+Pages usa su fallback SPA predeterminado para las rutas `/title/*` y `/watch/*`
+(no agregar un `404.html` al frontend). El runtime local permite comprobar las
+rutas, pero la disponibilidad de catálogo, videos y subtítulos depende de los
+proveedores externos y de la red. No se ha verificado un despliegue público en
+Cloudflare ni la reproducción real con estos cambios.
+
 ## 🚀 Cargarlo en Netlify
 
 Importá **este repositorio** desde Netlify, en lugar de arrastrar únicamente la carpeta `dist`. Así se publican también las funciones necesarias para Subtitle Cat.

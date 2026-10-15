@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 const calls=[];
-const context={window:{},location:{href:'https://frangaflix.test/'},URL,URLSearchParams,AbortSignal,fetch:async address=>{calls.push(String(address));return new Response(JSON.stringify({success:true,sources:[{url:'https://media.test/russian.m3u8',type:'hls',language:'ru',quality:'2160p'},{url:'https://media.test/english.m3u8',type:'hls',language:'en',quality:'1080p'}],subtitles:[]}))},FxSourceHealth:{order:list=>list}};
+const context={window:{},location:{href:'https://frangaflix.test/'},URL,URLSearchParams,AbortSignal,fetch:async address=>{calls.push(String(address));return new Response(JSON.stringify({success:true,sources:[{url:'https://media.test/russian.m3u8',type:'hls',language:'ru',quality:'2160p'},{url:'https://media.test/english.m3u8',type:'hls',language:'en',quality:'1080p'}],subtitles:[]}))},FxSourceHealth:{order:list=>list,record(){}}};
 context.window=context;vm.createContext(context);vm.runInContext(await readFile(new URL('../web/sources.js',import.meta.url),'utf8'),context);
 const result=await context.NativeSources.resolve({id:'969681',type:'movie',title:'Test'},{season:1,episode:1},'',new AbortController().signal,()=>{});
 assert.match(calls[0],/^\/api\/frame\/api\/stream\?/);
@@ -22,3 +22,27 @@ assert.match(calls[0],/[?&]provider=bowler(?:&|$)/);
 const ids=context.NativeSources.setProviders([{id:'headhunter',name:'Headhunter XXXI',category:'movie_tv',status:'available'},{id:'new_source',name:'New',category:'movie_tv',status:'available'},{id:'offline',name:'Offline',category:'movie_tv',status:'unavailable'}]);
 assert.deepEqual(Array.from(ids),['headhunter','new_source']);
 console.log('Passed: same-origin FrameX route, Miner priority, English/quality ranking, Bowler manual-only and dynamic providers.');
+
+// A nominal extractor success must not hide usable API fallback sources.
+context.FxProviderExtractors={resolve:async()=>({success:true,sources:[null,{}, {url:'javascript:bad'}]})};
+let attempts=0;
+context.fetch=async()=>{attempts++;if(attempts===1)return new Response('Unavailable',{status:503});return Response.json({success:true,sources:[null,{}, {url:'https://media.test/fallback.mp4'},{url:'https://media.test/fallback.mp4'}]})};
+const fallback=await context.NativeSources.resolve({id:'1',type:'movie'},{season:1,episode:1},'miner',new AbortController().signal,()=>{});
+assert.equal(attempts,2,'transient API failure is retried once');
+assert.equal(fallback.sources.length,1,'malformed and duplicate entries do not break fallback');
+assert.equal(fallback.sources[0].url,'https://media.test/fallback.mp4');
+
+context.FxProviderExtractors.resolve=async()=>null;
+context.NativeSources.setProviders([{id:'miner',category:'movie_tv',status:'available'},{id:'headhunter',category:'movie_tv',status:'available'},{id:'valkyrie',category:'movie_tv',status:'available'}]);
+context.fetch=async address=>Response.json({success:true,sources:String(address).includes('provider=headhunter')?[{url:'https://media.test/working.m3u8'}]:[]});
+const recovered=await context.NativeSources.resolve({id:'1',type:'movie'},{season:1,episode:1},'',new AbortController().signal,()=>{});
+assert.deepEqual(Array.from(recovered.attemptedProviders),['miner','valkyrie','headhunter'],'failed attempts travel with the result for playback recovery');
+const excluded=new Set(recovered.attemptedProviders);
+let repeated=0;context.fetch=async()=>{repeated++;throw Error('must not repeat')};
+await assert.rejects(context.NativeSources.resolve({id:'1',type:'movie'},{season:1,episode:1},'',new AbortController().signal,()=>{},excluded));
+assert.equal(repeated,0,'exhausted providers are not queried again');
+const controller=new AbortController();
+context.FxProviderExtractors.resolve=async()=>{controller.abort();return {success:true,sources:[{url:'https://media.test/stale.mp4'}]}};
+await assert.rejects(context.NativeSources.resolve({id:'1',type:'movie'},{season:1,episode:1},'miner',controller.signal,()=>{}));
+assert.equal(repeated,0,'cancellation never starts the API fallback');
+console.log('Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers and cancellation.');

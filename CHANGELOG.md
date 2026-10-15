@@ -1,5 +1,13 @@
 # Cambios
 
+## En desarrollo · 2026-10-15
+
+- Respuesta vacía o malformada del resolvedor especial: probar la API alternativa.
+- Reintento único ante HTTP 502/503/504, con tiempo total limitado.
+- Evitar consultas repetidas a proveedores agotados durante la misma reproducción y URLs duplicadas.
+- Adaptadores Cloudflare Pages para video y Subtitle Cat, configuración del runtime y cabeceras.
+- Pruebas de regresión de fallback, cancelación y rutas Cloudflare; disponibilidad externa pendiente de comprobar.
+
 ## 1.3.0 · 2026-10-14
 
 - Inicio, ficha y reproducción pasan a pantallas independientes sin reescribir el reproductor en React.

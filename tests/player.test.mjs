@@ -35,7 +35,7 @@ class Hls {
 const timers=new Map();let timerId=0;
 const context={window:{},document:{getElementById:get,createElement:t=>new Element(t),addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},AbortController,AbortSignal,TextDecoder,URL,URLSearchParams,VTTCue:class{constructor(start,end,text){this.startTime=start;this.endTime=end;this.text=text}},setTimeout(fn){timers.set(++timerId,fn);return timerId},clearTimeout(id){timers.delete(id)},setInterval(fn){timers.set(++timerId,fn);return timerId},clearInterval(id){timers.delete(id)},fetch:async()=>({ok:true,json:async()=>({providers:[]}),arrayBuffer:async()=>new TextEncoder().encode('1\n00:00:01,000 --> 00:00:02,000\nHola').buffer}),Hls,FxPreferences:{get:n=>preferences[n],set(n,v){preferences[n]=v}},NativeSources:null};
 context.window=context;context.CaptionSettings={getOffset:()=>0,describeOffset(){},rememberOffset(){}};
-context.NativeSources={kind:()=> 'hls',resolve:async(m,e,p,signal,status,excluded)=>{resolveCalls.push(excluded?Array.from(excluded):[]);return {provider:excluded?'headhunter':'bowler',sources:(excluded?['https://video.test/3']:['https://video.test/1','https://video.test/2']).map(url=>({url,type:'hls'})),subtitles:[]}}};
+context.NativeSources={kind:()=> 'hls',resolve:async(m,e,p,signal,status,excluded)=>{resolveCalls.push(excluded?Array.from(excluded):[]);return {provider:excluded?'headhunter':'bowler',attemptedProviders:excluded?['headhunter']:['miner','valkyrie','bowler'],sources:(excluded?['https://video.test/3']:['https://video.test/1','https://video.test/2']).map(url=>({url,type:'hls'})),subtitles:[]}}};
 vm.createContext(context);vm.runInContext(await readFile(new URL('timing.js',directory),'utf8'),context);vm.runInContext(await readFile(new URL('direct.js',directory),'utf8'),context);
 await context.DirectPlayer.play({id:'1',type:'tv',title:'Prueba'}, {season:1,episode:2}, 100, (time,duration)=>progress.push([time,duration]));
 let video=get('player').children[0];video.duration=200;video.currentTime=0;video.emit('loadedmetadata');assert.equal(video.currentTime,100);
@@ -44,7 +44,7 @@ latestHls.emit('audio');assert.equal(latestHls.audioTrack,1,'restore preferred a
 video.currentTime=123;latestHls.emit('error',{fatal:true,type:'other'});
 video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'source failover retains position');
 latestHls.emit('error',{fatal:true,type:'other'});await new Promise(resolve=>setImmediate(resolve));
-video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'provider failover retains position');assert.deepEqual(resolveCalls[1],['bowler'],'failed provider excluded');
+video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'provider failover retains position');assert.deepEqual(resolveCalls[1],['miner','valkyrie','bowler'],'all exhausted providers excluded');
 get('player-lock').click();assert.equal(video.controls,false);get('player-lock').click();assert.equal(video.controls,true);
 get('seek-forward').click();assert.equal(video.currentTime,133);
 video.emit('ended');assert.equal(get('next-episode-prompt').hidden,false);assert.deepEqual(progress.at(-1),[200,200]);
