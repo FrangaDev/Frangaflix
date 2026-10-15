@@ -21,3 +21,11 @@ let resolveLookup,opened=0;
 const routeContext={routeGeneration:0,routeState:()=>({kind:'detail',type:'movie',id:'1'}),knownMedia:()=>null,api:()=>new Promise(resolve=>resolveLookup=resolve),normalize:item=>item,openDetail:()=>opened++,routeClasses(){},notice(){},setRoute(){},document:{title:''}};
 vm.createContext(routeContext);vm.runInContext(app.slice(app.indexOf('async function applyRoute('),app.indexOf('function stop()')),routeContext);
 const lookup=routeContext.applyRoute();routeContext.routeGeneration++;resolveLookup({results:[{id:'1',type:'movie'}]});await lookup;assert.equal(opened,0,'stale route lookup cannot hide search results');
+
+// Signing in while a watch URL is open must start playback once; ordinary sync must not restart it.
+let starts=0;const controls=new Map();const control=id=>{if(!controls.has(id))controls.set(id,{hidden:true,disabled:true});return controls.get(id)};
+const playbackContext={window:{FxAccount:{mode:'account'}},libraryMode:'locked',selected:{type:'movie'},read:()=>({}),render(){},favoriteLabel(){},renderEpisodes(){},stop(){control('player-shell').hidden=true},$:control,routeState:()=>({kind:'watch'}),play(){starts++;control('player-shell').hidden=false}};
+vm.createContext(playbackContext);vm.runInContext(app.slice(app.indexOf('function refreshLibrary('),app.indexOf("window.addEventListener('frangaflix:library-updated'")),playbackContext);
+playbackContext.refreshLibrary();assert.equal(starts,1);playbackContext.refreshLibrary();assert.equal(starts,1,'routine synchronization does not restart video');
+playbackContext.window.FxAccount.mode='locked';playbackContext.refreshLibrary();assert.equal(control('player-shell').hidden,true);assert.equal(control('play').disabled,true);
+playbackContext.window.FxAccount.mode='account';playbackContext.refreshLibrary();assert.equal(starts,2,'sign-in restores a previously locked watch URL');
