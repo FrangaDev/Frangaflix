@@ -6,14 +6,16 @@ import {accountRoute} from '../server/account.js';
 const {env,sqlite,user}=await database();await user('alice','alice');await user('bob','bob');
 const source=await readFile(new URL('../web/account-sync.js',import.meta.url),'utf8');
 class Element{
- constructor(){this.nodes=new Map();this.hidden=false;this.open=false;this.listeners={};this.elements={username:{value:''},password:{value:''}}}
+ constructor(){this.nodes=new Map();this.attributes={};this.style={};this.offsetWidth=320;this.offsetHeight=300;this.hidden=false;this.open=false;this.listeners={};this.elements={username:{value:''},password:{value:''}}}
  querySelector(selector){if(!this.nodes.has(selector))this.nodes.set(selector,new Element());return this.nodes.get(selector)}
+ setAttribute(name,value){this.attributes[name]=value}getBoundingClientRect(){return {right:900,bottom:70}}focus(){this.focused=true}contains(target){return target===this}show(){this.open=true}
  append(){}addEventListener(name,fn){this.listeners[name]=fn}set innerHTML(value){}get innerHTML(){return ''}showModal(){this.open=true}close(){this.open=false}reset(){}
 }
 async function browser(username,storage=new Map(),enabled=true,validSession=true){
  const login=await accountRoute(new Request('https://test/api/account/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password:'test password with sufficient length'})}),env);assert.equal(login.status,200);
  let cookie=validSession?login.headers.get('Set-Cookie').split(';')[0]:'',offline=false;const events=new EventTarget(),timers=new Map();let id=0;
- const context={window:null,document:{hidden:false,body:new Element(),createElement:()=>new Element(),querySelector:()=>new Element()},crypto,Event,TextEncoder,AbortSignal,Date,JSON,Object,Map,Set,console,
+ const created=[],documentListeners={};
+ const context={window:null,innerWidth:1000,innerHeight:800,ResizeObserver:class{observe(){}},document:{hidden:false,body:new Element(),createElement:()=>{const node=new Element();created.push(node);return node},querySelector:()=>new Element(),addEventListener:(name,fn)=>documentListeners[name]=fn},crypto,Event,TextEncoder,AbortSignal,Date,JSON,Object,Map,Set,console,
   localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},
   setTimeout(fn){timers.set(++id,fn);return id},clearTimeout(key){timers.delete(key)},setInterval(){},
   addEventListener:(...args)=>events.addEventListener(...args),dispatchEvent:(...args)=>events.dispatchEvent(...args),
@@ -22,10 +24,18 @@ async function browser(username,storage=new Map(),enabled=true,validSession=true
    const response=await accountRoute(new Request('https://test'+path,{...options,headers:{...options.headers,Cookie:cookie}}),enabled?env:{});
    if(response.headers.has('Set-Cookie'))cookie=response.headers.get('Set-Cookie').split(';')[0];return response;
   }};context.window=context;vm.createContext(context);vm.runInContext(source,context);await context.FxAccount.ready;
- return {account:context.FxAccount,storage,offline:value=>offline=value};
+ return {account:context.FxAccount,storage,offline:value=>offline=value,created,documentListeners,context};
 }
 const legacy=new Map([['fran-cinema-favorites',JSON.stringify({'movie:9':{id:'9',type:'movie',title:'Legacy'}})]]);
 const a=await browser('alice',legacy),b=await browser('alice'),other=await browser('bob',legacy);
+const [accountButton,accountMenu]=a.created;
+accountButton.onclick();assert.equal(accountMenu.open,true);assert.equal(accountButton.attributes['aria-expanded'],'true');assert.equal(accountMenu.style.left,'580px');assert.equal(accountMenu.style.top,'78px');
+accountButton.onclick();assert.equal(accountMenu.open,false,'second click closes the account dropdown');
+accountButton.onclick();a.documentListeners.pointerdown({target:accountMenu});assert.equal(accountMenu.open,true,'inside interactions keep the menu open');
+a.documentListeners.pointerdown({target:new Element()});assert.equal(accountMenu.open,false,'outside tap dismisses the menu');
+accountButton.onclick();a.documentListeners.keydown({key:'Escape',preventDefault(){},stopPropagation(){}});assert.equal(accountMenu.open,false);assert.equal(accountButton.focused,true,'Escape returns focus to the account trigger');
+a.context.innerWidth=360;a.context.innerHeight=440;accountButton.onclick();assert.equal(accountMenu.style.left,'28px');assert.equal(accountMenu.style.top,'78px','mobile menu remains within the viewport');
+a.documentListeners.focusin({target:new Element()});assert.equal(accountMenu.open,false,'tabbing away closes the menu');
 const favorites='fran-cinema-favorites',history='fran-cinema-history',watched='frangaflix-watched';
 assert.equal(a.account.mode,'account');assert.equal(Object.keys(a.account.read(favorites)).length,0,'legacy data is never silently assigned to a new account');
 a.account.importLocal();await a.account.flush();await b.account.flush();assert.equal(b.account.read(favorites)['movie:9'].title,'Legacy');

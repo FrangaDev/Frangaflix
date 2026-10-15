@@ -83,7 +83,7 @@ window.FxAccount = (() => {
       else{state.mode='locked';state.message=error.status===401?'Iniciá sesión para recuperar tu biblioteca.':'No se pudo comprobar la sesión. Reintentá antes de reproducir.'}
     }
     if(attempt!==generation)return state.mode;
-    notify();if(state.mode==='locked'&&!dialog.open)dialog.showModal();return state.mode;
+    notify();if(state.mode==='locked'&&!dialog.open)openAccount();return state.mode;
   }
   function importLocal(){
     if(state.mode!=='account')return;
@@ -100,6 +100,18 @@ window.FxAccount = (() => {
     state.message=count?'Importando '+count+' registros de este navegador…':'No hay datos locales nuevos para importar.';notify();flush();
   }
   let dialog,button;
+  function positionAccount(){
+    if(!dialog.open)return;
+    const rect=button.getBoundingClientRect(),gap=8,edge=12;
+    const viewport=window.visualViewport,width=viewport?.width||window.innerWidth,height=viewport?.height||window.innerHeight;
+    const left=viewport?.offsetLeft||0,top=viewport?.offsetTop||0;
+    dialog.style.maxHeight=Math.max(120,height-edge*2)+'px';
+    dialog.style.left=Math.max(left+edge,Math.min(rect.right-dialog.offsetWidth,left+width-dialog.offsetWidth-edge))+'px';
+    dialog.style.top=Math.max(top+edge,Math.min(rect.bottom+gap,top+height-dialog.offsetHeight-edge))+'px';
+  }
+  function openAccount(){renderAccount();dialog.show();button.setAttribute('aria-expanded','true');positionAccount()}
+  function closeAccount(focus=false){dialog.close();button.setAttribute('aria-expanded','false');if(focus)button.focus()}
+
   function renderAccount(){
     if(!button)return;
     button.textContent=state.mode==='account'?'Mi cuenta':'Cuenta';
@@ -113,9 +125,19 @@ window.FxAccount = (() => {
   function mount(){
     button=document.createElement('button');button.id='account-button';button.type='button';button.textContent='Cuenta';
     document.querySelector('header').append(button);
-    dialog=document.createElement('dialog');dialog.id='account-dialog';dialog.innerHTML='<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><p data-account-username></p><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Reintentar sincronización</button><button type="button" data-account-import hidden>Importar datos de este navegador a mi cuenta</button><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
-    document.body.append(dialog);button.onclick=()=>{renderAccount();dialog.showModal()};
-    dialog.querySelector('[data-account-close]').onclick=()=>dialog.close();
+    dialog=document.createElement('dialog');dialog.id='account-dialog';dialog.innerHTML='<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><p data-account-username></p><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-import hidden>Importar datos del navegador</button><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
+    document.body.append(dialog);button.setAttribute('aria-controls','account-dialog');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');
+    dialog.setAttribute('aria-labelledby','account-title');dialog.querySelector('h2').id='account-title';
+    button.onclick=()=>{if(dialog.open){closeAccount();return}openAccount()};
+    dialog.querySelector('[data-account-close]').onclick=()=>closeAccount(true);
+    dialog.addEventListener('close',()=>button.setAttribute('aria-expanded',String(dialog.open)));
+    document.addEventListener('pointerdown',event=>{if(dialog.open&&!dialog.contains(event.target)&&!button.contains(event.target))closeAccount()});
+    document.addEventListener('keydown',event=>{if(dialog.open&&event.key==='Escape'){event.preventDefault();event.stopPropagation();closeAccount(true)}},true);
+    document.addEventListener('focusin',event=>{if(dialog.open&&!dialog.contains(event.target)&&!button.contains(event.target))closeAccount()});
+    window.addEventListener('resize',positionAccount);window.addEventListener('scroll',positionAccount,true);
+    window.visualViewport?.addEventListener('resize',positionAccount);
+    window.visualViewport?.addEventListener('scroll',positionAccount);
+    new ResizeObserver(positionAccount).observe(dialog);
     dialog.querySelector('[data-account-import]').onclick=importLocal;
     const loginForm=dialog.querySelector('[data-account-login]');
     loginForm.onsubmit=async event=>{
