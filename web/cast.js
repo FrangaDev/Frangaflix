@@ -28,7 +28,8 @@ window.FxCast = (() => {
     }
   };
   function initialize() {
-    if (ready || !window.cast?.framework || !window.chrome?.cast) return false;
+    if (ready) return true;
+    if (!window.cast?.framework || !window.chrome?.cast) return false;
     try {
       context = window.cast.framework.CastContext.getInstance();
       context.setOptions({
