@@ -5,6 +5,7 @@ window.FxSubtitleMatch=(()=>{
  const release=sub=>[sub.release,sub.releaseName,sub.fileName,sub.filename,sub.subtitleFileName,sub.movieReleaseName,sub.label].filter(Boolean).join(' ');
  const edition=text=>{const s=normalize(text);return ['extended','unrated','uncut','remastered','theatrical'].filter(word=>new RegExp('\\b'+word+'\\b').test(s)).concat(/director.?s? cut/.test(s)?['directors cut']:[])};
  const fps=value=>{if(typeof value==='string'&&/^\d+(?:\.\d+)?\/\d+(?:\.\d+)?$/.test(value)){const [a,b]=value.split('/').map(Number);return b?a/b:0}const n=Number(value);return Number.isFinite(n)&&n>=10&&n<=120?n:0};
+ function isSpanish(sub){const explicit=normalize(sub.lang||sub.language||'');const known=explicit&&!/^(unknown|undefined|und|sin idioma)$/.test(explicit),name=known?explicit:normalize(sub.label);return /^(es(?: |$)|spa$|spl$|spanish(?: |$)|espanol(?: |$)|castellano(?: |$)|latino$|latam$|lat$)/.test(name)||(!known&&/\b(espanol|spanish|castellano)\b/.test(name))}
  function assess(sub,context={},cues=sub.cues){
   const preference=context.preference||'es-419',name=release(sub),language=normalize(sub.lang||sub.language||name);
   const spanish=/\b(es|spa|spl|spanish|espanol)\b/.test(language)||/\bes 419\b/.test(language),english=/\b(en|eng|english|ingles)\b/.test(language);
@@ -41,5 +42,5 @@ window.FxSubtitleMatch=(()=>{
   for(let start=0;start<candidates.length;start+=2){signal?.throwIfAborted();const batch=await Promise.allSettled(candidates.slice(start,start+2).map(async item=>{const cues=await load(item.sub,signal);return {...item,cues,...assess(item.sub,context,cues)}}));for(const result of batch)if(result.status==='fulfilled'&&result.value.eligible)results.push(result.value)}
   signal?.throwIfAborted();return results.sort((a,b)=>b.score-a.score||a.index-b.index)[0]||null;
  }
- return {assess,rank,select};
+ return {assess,rank,select,isSpanish};
 })();

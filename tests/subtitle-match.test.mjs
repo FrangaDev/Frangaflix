@@ -25,3 +25,5 @@ const original=cues(6900);await match.select([exact],context,async()=>original);
 console.log('Passed subtitle matching: editions/FPS, language, episodes, time bounds, incomplete files, credits, unknown metadata, bounded concurrency, failures, cancellation and untouched timing.');
 
 const proxied='https://frangaflix.pages.dev/api/frame/media?'+new URLSearchParams({path:'/api/proxy?'+new URLSearchParams({url:'https://cdn.test/Movie.Extended-GROUP.mp4?token=private'})});assert.ok(match.assess(exact,{...context,source:{url:proxied}},cues(6900)).reasons.includes('Misma edición'),'extract release filename through proxy without using its token');assert.equal(match.assess(exact,context,[]).compatible,false);
+for(const lang of ['es','es-419','es_MX','spa','spl','Spanish','Español','Español latino','Castellano','Latino','Latam'])assert.equal(match.isSpanish({lang}),true,lang);
+assert.equal(match.isSpanish({lang:'en',label:'Movie.Spanish.Release'}),false);assert.equal(match.isSpanish({lang:'und',label:'OpenSubtitles · Español'}),true);assert.equal(match.isSpanish({lang:'fr'}),false);
