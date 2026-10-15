@@ -1,5 +1,5 @@
 const UPSTREAM='https://api.framextv.tech';
-const routes=new Set(['home','search','providers','stream']);
+const routes=new Set(['home','search','providers','stream','details']);
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 function address(value,origin){try{const u=new URL(value);if(u.origin===UPSTREAM&&u.pathname==='/api/proxy'){const local=new URL('/api/frame/media',origin);local.searchParams.set('path',u.pathname+u.search);return local.href}return value}catch{return value}}
 function rewrite(data,origin){if(typeof data==='string')return address(data,origin);if(Array.isArray(data))return data.map(v=>rewrite(v,origin));if(data&&typeof data==='object')return Object.fromEntries(Object.entries(data).map(([k,v])=>[k,rewrite(v,origin)]));return data}
@@ -14,8 +14,9 @@ export async function frameRoute(request){
   else{
    if(!routes.has(route))return json({success:false,error:'Ruta no encontrada'},404);
    target=new URL('/api/'+route,UPSTREAM);
-   const allowed={home:[],providers:[],search:['q','type','page'],stream:['id','type','season','episode','provider','title','year']}[route];
+   const allowed={details:['id','type'],home:[],providers:[],search:['q','type','page'],stream:['id','type','season','episode','provider','title','year']}[route];
    for(const [key,value] of incoming.searchParams){if(!allowed.includes(key)||value.length>300)return json({success:false,error:'Consulta no válida'},400);target.searchParams.set(key,value)}
+   if(route==='details'&&(!/^\d{1,12}$/.test(target.searchParams.get('id')||'')||!['movie','tv'].includes(target.searchParams.get('type'))))return json({success:false,error:'Título no válido'},400);
    if(route==='stream'&&(!/^\d{1,12}$/.test(target.searchParams.get('id')||'')||!['movie','tv'].includes(target.searchParams.get('type'))||!/^[a-z0-9_]{1,50}$/.test(target.searchParams.get('provider')||'')))return json({success:false,error:'Título o proveedor no válido'},400);
   }
   const headers={Accept:route==='media'?'*/*':'application/json'};

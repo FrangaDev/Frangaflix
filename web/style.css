@@ -206,3 +206,9 @@ body.route-watch #detail-summary,body.route-watch #detail-overview,#detail.cinem
 #account-dialog [data-account-password]{padding-top:12px;border-top:1px solid #ffffff15}#account-dialog [data-account-password-status]{font-size:12px}
 /* Puntaje y quitar de Seguir viendo en esquinas separadas. */
 #resume .rating{left:7px;right:auto}
+/* Reparto y sugeridos en filas horizontales para cada ficha. */
+.detail-discovery{margin-top:36px;min-width:0}.discovery-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px}.discovery-head h3,#related-section .discovery-head h3{margin:0;font-size:21px}.discovery-head .fine{margin:0;white-space:nowrap;font-size:10px}
+.cast-rail{display:flex;gap:14px;overflow-x:auto;padding:0 0 14px;scroll-snap-type:x proximity;overscroll-behavior-x:contain}.cast-member{flex:0 0 112px;min-width:0;scroll-snap-align:start}.cast-portrait{position:relative;aspect-ratio:3/4;border-radius:7px;overflow:hidden;background:#17171c;display:grid;place-items:center;border:1px solid #ffffff12}.cast-portrait>span{color:#686873;font-size:26px;font-weight:700}.cast-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.cast-member strong,.cast-member>span{display:block;overflow-wrap:anywhere}.cast-member strong{font-size:12px;margin-top:8px;line-height:1.35}.cast-member>span{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.4}
+#related-titles{scroll-snap-type:x proximity}#related-titles .card-wrap{flex-basis:180px;scroll-snap-align:start}#related-titles .card-meta{line-height:1.5}
+body.route-watch #cast-section,#detail.cinema #cast-section{display:none!important}
+@media(max-width:600px){.detail-discovery{margin-top:28px}.discovery-head h3,#related-section .discovery-head h3{font-size:19px}.cast-rail{gap:12px}.cast-member{flex-basis:96px}#related-titles .card-wrap{flex-basis:145px}}
