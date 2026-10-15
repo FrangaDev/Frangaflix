@@ -129,3 +129,17 @@ body.route-watch #player{max-height:none}
 @media(max-width:600px){#account-button{margin-left:auto;font-size:11px}}
 #account-dialog form{display:grid;gap:12px;margin-top:18px}#account-dialog form label{display:grid;gap:5px;font-size:12px}#account-dialog form input{width:100%;min-width:0}#account-dialog form button{margin:0}#account-dialog .fine{margin-top:8px}
 #account-dialog .modal-head{position:static;inset:auto;margin:0 0 14px;padding:0 0 10px;background:transparent;backdrop-filter:none}#account-dialog .modal-head h2{margin:0}
+
+/* Administración privada de cuentas. */
+#admin-dialog{width:min(680px,calc(100vw - 28px));max-height:90dvh;padding:20px;overflow:auto;line-height:1.5}
+#admin-dialog .modal-head{position:static;inset:auto;margin:0 0 12px;padding:0 0 12px;background:transparent;backdrop-filter:none}
+#admin-dialog .modal-head h2{font-size:24px;margin:0}#admin-dialog .modal-head button{min-width:36px}
+#admin-dialog form{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;padding:14px;background:#141418;border:1px solid #303036;border-radius:9px}
+#admin-dialog form h3,#admin-dialog form>.fine,#admin-dialog form>.admin-actions{grid-column:1/-1;margin:0}
+#admin-dialog form label{display:grid;gap:6px;font-size:12px;min-width:0}#admin-dialog form input{width:100%;min-width:0;min-height:40px;padding:9px;font-size:13px}
+#admin-dialog form>button{min-height:40px}#admin-dialog [data-admin-status]{font-size:13px;color:#a7f3d0}#admin-dialog [data-admin-status].error{color:#fca5a5}
+.admin-list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px}.admin-list-head h3{font-size:18px}
+.admin-users{max-height:min(380px,45dvh);overflow:auto}.admin-user{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #29292f}
+.admin-user>div:first-child{min-width:0}.admin-user strong{display:block;font-size:13px;overflow-wrap:anywhere}.admin-user-state{display:block;color:#a1a1ad;font-size:11px;margin-top:3px}
+.admin-actions{display:flex;flex-wrap:wrap;gap:6px}.admin-actions button{font-size:12px;min-height:36px}
+@media(max-width:600px){#admin-dialog{padding:16px}#admin-dialog form{grid-template-columns:1fr}#admin-dialog .modal-head h2{font-size:22px}.admin-user{align-items:flex-start;flex-direction:column}.admin-actions{width:100%}.admin-actions button{flex:1}}

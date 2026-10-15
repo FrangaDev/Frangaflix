@@ -135,5 +135,5 @@ window.FxAccount = (() => {
   window.addEventListener('focus',()=>{if(state.mode==='account')flush()});
   setInterval(()=>{if(!document.hidden&&state.mode==='account')flush()},30000);
   const ready=initialize();
-  return {ready,read,save,flush,importLocal,handles:name=>Object.hasOwn(names,name),get mode(){return state.mode},get user(){return state.user}};
+  return {ready,read,save,flush,importLocal,refreshSession:initialize,handles:name=>Object.hasOwn(names,name),get mode(){return state.mode},get user(){return state.user}};
 })();

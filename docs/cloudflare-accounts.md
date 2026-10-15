@@ -1,16 +1,19 @@
 # Cuentas privadas en Cloudflare Pages
 
 Frangaflix usa nombres de usuario y contraseñas elegidos por el administrador.
-No hay registro público, alta por correo ni endpoint para crear cuentas desde la web.
+No hay registro público ni alta por correo. El alta web requiere una sesión de administrador.
 El sitio sigue en `https://frangaflix.pages.dev` y los datos se guardan en D1,
 base `frangaflix-users`, binding `DB`. No necesita Cloudflare Access ni un dominio propio.
 
 ## Activación inicial
 
-La configuración incluye la base D1 proporcionada por el propietario. El código
-se publica primero con `ACCOUNTS_ENABLED: "false"` para que la web siga funcionando
-mientras se crean las tablas y la primera cuenta. En ese estado los datos siguen
-siendo locales; **todavía no hay sincronización de producción**.
+La configuración actual habilita las cuentas y asigna la administración a `fran`
+mediante `vars.ADMIN_USERNAME`. El propietario ya confirmó la aplicación de las
+migraciones y el alta inicial. El panel nuevo no necesita otra migración.
+
+Para una instalación nueva, mantener `ACCOUNTS_ENABLED: "false"` hasta crear las
+tablas y la primera cuenta. Estos pasos iniciales también pueden hacerse desde
+Codespaces; no es necesario instalar herramientas en una computadora propia.
 
 En tu computadora, con Node.js 22.16 o posterior, abrí una terminal en la raíz de
 este repositorio actualizado y ejecutá:
@@ -36,7 +39,29 @@ en otro navegador con el mismo usuario. Marcar un episodio, pausar un video y
 comprobar también el minuto guardado. Luego cerrar sesión y verificar que otra
 cuenta tenga su propia biblioteca. La validación local no reemplaza esta prueba.
 
-## Dar de alta y administrar amigos
+## Dar de alta y administrar amigos desde la web
+
+1. Ingresar con `fran` y abrir **Mi cuenta → Administrar usuarios**.
+2. En **Nueva cuenta**, elegir usuario y contraseña y tocar **Crear usuario**.
+3. En la lista, usar **Cambiar contraseña**, **Deshabilitar** o **Habilitar**.
+
+Los nombres tienen de 2 a 32 caracteres y las contraseñas, de 6 a 256.
+Crear un nombre existente devuelve un error y no modifica su contraseña.
+Cambiar una contraseña cierra las sesiones de esa cuenta y conserva sus datos.
+Deshabilitar bloquea el acceso y conserva la biblioteca. No se permite deshabilitar
+la propia cuenta administradora. Para cambiar tu propia contraseña, elegir esa
+acción en tu fila y volver a iniciar sesión con la nueva.
+
+Solo el servidor asigna la administración comparando el usuario autenticado con
+`ADMIN_USERNAME` de la configuración. No existe un selector de roles ni una clave
+administradora en el navegador, y las cuentas nuevas no pueden otorgarse ese permiso.
+Un cambio en `ADMIN_USERNAME` exige un nuevo despliegue. Si no está configurado,
+ningún usuario tiene acceso al panel.
+
+## Terminal opcional y recuperación
+
+La consola sigue disponible como alternativa para recuperar acceso si perdés la
+contraseña del administrador. No hace falta usarla para las altas normales.
 
 Siempre desde la terminal del administrador, autenticada con Wrangler:
 

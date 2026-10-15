@@ -81,9 +81,9 @@ Al conectar la rama `main`, los próximos commits pueden disparar la actualizaci
 
 Hay soporte de cuentas propias para Cloudflare Pages, con usuarios y contraseñas
 que administra el propietario, sin registro público. Sincroniza Mi lista,
-episodios vistos y progreso mediante D1. La activación queda deshabilitada hasta
-aplicar las migraciones y crear la primera cuenta; mientras tanto se mantiene el
-modo local del navegador.
+episodios vistos y progreso mediante D1. La configuración habilita las cuentas y
+asigna el panel **Mi cuenta → Administrar usuarios** al usuario `fran`, para crear,
+habilitar, deshabilitar y cambiar contraseñas desde la web sin usar la consola.
 
 La administración, activación e importación de datos existentes están explicadas
 en [Cuentas privadas en Cloudflare Pages](docs/cloudflare-accounts.md).

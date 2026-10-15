@@ -1,4 +1,5 @@
 import {authenticate, login, logout} from './account-auth.js';
+import {adminRoute} from './account-admin.js';
 const collections = new Set(['favorites', 'history', 'watched']);
 const plain = value => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value, limit = 300) => typeof value === 'string' ? value.slice(0, limit) : '';
@@ -40,7 +41,7 @@ async function readBody(request,limit){
 export async function accountRoute(request, env, options) {
   try {
     const url = new URL(request.url), route = url.pathname;
-    if (!['/api/account/session','/api/account/library','/api/account/login','/api/account/logout'].includes(route)) return reply({error:'Ruta no encontrada.'},404);
+    if (!['/api/account/session','/api/account/library','/api/account/login','/api/account/logout','/api/account/admin/users'].includes(route)) return reply({error:'Ruta no encontrada.'},404);
     if (request.headers.get('Origin') && request.headers.get('Origin') !== url.origin) return reply({error:'Origen no permitido.'},403);
     if (request.headers.get('Sec-Fetch-Site')==='cross-site')return reply({error:'Origen no permitido.'},403);
     if(route==='/api/account/login'||route==='/api/account/logout'){
@@ -51,6 +52,7 @@ export async function accountRoute(request, env, options) {
       try{const bytes=await readBody(request,2048);credentials=JSON.parse(new TextDecoder().decode(bytes))}catch{return reply({error:'Solicitud no válida.'},400)}
       const result=await login(request,env,credentials,options);return reply({user:result.user},200,{'Set-Cookie':result.cookie});
     }
+    if(route==='/api/account/admin/users')return await adminRoute(request,env,await authenticate(request,env,options));
     if (request.method !== 'GET' && !(route === '/api/account/library' && request.method === 'PATCH')) return reply({error:'Método no permitido.'},405);
     const user = await authenticate(request, env, options);
     if (route === '/api/account/session') return reply({user});

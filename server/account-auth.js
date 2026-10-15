@@ -22,6 +22,7 @@ export function sessionToken(request) {
 export function sessionCookie(token,maxAge=SESSION_SECONDS) {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
+export function publicUser(account,env){return {id:account.id,username:account.username,isAdmin:!!env.ADMIN_USERNAME&&account.username===String(env.ADMIN_USERNAME).trim().toLowerCase()}}
 export async function authenticate(request,env,{now=Date.now()}={}) {
   ensureConfigured(env);
   const token=sessionToken(request);
@@ -30,7 +31,7 @@ export async function authenticate(request,env,{now=Date.now()}={}) {
     JOIN accounts ON accounts.id = account_sessions.user_id
     WHERE account_sessions.token_hash = ? AND account_sessions.expires_at > ? AND accounts.active = 1`).bind(await hash(token),now).first();
   if (!user) throw Object.assign(new Error('Tu sesión venció. Volvé a ingresar.'),{status:401});
-  return user;
+  return publicUser(user,env);
 }
 export async function login(request,env,credentials,{now=Date.now()}={}) {
   ensureConfigured(env);
@@ -58,7 +59,7 @@ export async function login(request,env,credentials,{now=Date.now()}={}) {
     env.DB.prepare('DELETE FROM login_attempts WHERE resets_at <= ?').bind(now),
     env.DB.prepare('INSERT INTO account_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await hash(token),account.id,now+SESSION_SECONDS*1000)
   ]);
-  return {user:{id:account.id,username:account.username},cookie:sessionCookie(token)};
+  return {user:publicUser(account,env),cookie:sessionCookie(token)};
 }
 export async function logout(request,env) {
   ensureConfigured(env);

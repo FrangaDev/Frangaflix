@@ -3,7 +3,8 @@
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-10-12",
   "vars": {
-    "ACCOUNTS_ENABLED": "true"
+    "ACCOUNTS_ENABLED": "true",
+    "ADMIN_USERNAME": "fran"
   },
   "d1_databases": [
     {

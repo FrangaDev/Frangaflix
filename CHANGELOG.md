@@ -2,6 +2,9 @@
 
 ## En desarrollo · 2026-10-15
 
+- Panel privado en Mi cuenta para `fran`: crear, listar, habilitar, deshabilitar y cambiar contraseñas sin consola ni migraciones nuevas.
+- Autorización administrativa comprobada en el servidor, revocación de sesiones al cambiar claves y bloqueo de deshabilitación propia.
+
 - Cuentas privadas por nombre de usuario y contraseña, sin registro público; alta, bloqueo y cambio de contraseña mediante herramienta del administrador.
 - D1 para listas, vistos y progreso por usuario; importación local explícita, cola sin conexión, versiones y marcas de eliminación.
 - Configuración de cuentas desactivada hasta completar migraciones y primera alta.

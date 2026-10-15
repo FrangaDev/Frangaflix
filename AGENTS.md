@@ -5,7 +5,7 @@
 - El usuario hará la primera importación a Netlify. No crear ni publicar un proyecto de Netlify sin que lo solicite.
 - Antes de subir cambios funcionales: ejecutar `npm test`, `npm run build` y `npm run validate` según corresponda.
 - `web/` es la fuente del frontend; `dist/` se genera y se ignora. Mantener el adaptador de Netlify y el servicio de Subtitle Cat.
-- Por pedido del usuario, las cuentas se administran con nombres de usuario y contraseñas mediante `scripts/manage-users.mjs`, sin registro público. D1 sincroniza lista, vistos y progreso; ver `docs/cloudflare-accounts.md`. No activar `ACCOUNTS_ENABLED` antes de migrar la base y crear la primera cuenta.
+- Por pedido del usuario, las cuentas usan nombres de usuario y contraseñas, sin registro público. El panel web de administración se asigna al usuario verificado indicado por `ADMIN_USERNAME` (actualmente `fran`); `scripts/manage-users.mjs` queda como alternativa de recuperación. D1 sincroniza lista, vistos y progreso; ver `docs/cloudflare-accounts.md`. No activar `ACCOUNTS_ENABLED` antes de migrar la base y crear la primera cuenta.
 - Por pedido posterior del usuario (13/10/2026), la red del usuario bloquea FrameXTV: el reproductor propio es principal, sin comprobadores previos que descarten fuentes. Usar /api/frame/* en Netlify para consultas al proveedor; el embed es opcional y requiere acceso directo.
 - Mantener modo oscuro, legibilidad en celular, cantidades de temporadas/episodios de fuentes verificadas y prioridad de audio inglés (pedido del 13/10/2026); por pedido posterior del usuario, probar todas las fuentes sin bloquear por idioma ni por comprobaciones previas.
 - No guardar credenciales, cookies, archivos personales, videos ni URL temporales de fuentes en Git.
