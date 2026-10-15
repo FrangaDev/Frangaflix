@@ -36,7 +36,7 @@ Las funciones dependen de servicios externos. La presencia de un título en el c
 
 ## ☁️ Cloudflare Pages
 
-El destino actual es Cloudflare Pages. Usá la raíz del repositorio, `npm run build`
+El destino actual es Cloudflare Pages. Usá la raíz del repositorio, `npm run build:pages`
 como comando de compilación y `dist` como directorio de salida. Las funciones
 `functions/api/frame/[[path]].js` y `functions/api/subtitlecat/[[path]].js`
 atienden las APIs en el mismo dominio; no basta con subir solamente `dist`.
