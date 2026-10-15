@@ -143,3 +143,25 @@ body.route-watch #player{max-height:none}
 .admin-user>div:first-child{min-width:0}.admin-user strong{display:block;font-size:13px;overflow-wrap:anywhere}.admin-user-state{display:block;color:#a1a1ad;font-size:11px;margin-top:3px}
 .admin-actions{display:flex;flex-wrap:wrap;gap:6px}.admin-actions button{font-size:12px;min-height:36px}
 @media(max-width:600px){#admin-dialog{padding:16px}#admin-dialog form{grid-template-columns:1fr}#admin-dialog .modal-head h2{font-size:22px}.admin-user{align-items:flex-start;flex-direction:column}.admin-actions{width:100%}.admin-actions button{flex:1}}
+
+
+/* Acciones principales al inicio de la ficha, antes de sinopsis y episodios. */
+#detail-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:12px 28px;margin:14px 0 22px;padding-bottom:22px;border-bottom:1px solid #242428}
+#detail-summary.has-poster{grid-template-columns:180px minmax(0,1fr)}
+#detail-summary #detail-info{display:contents}
+#detail-summary #detail-info>img{grid-column:1;grid-row:1 / span 2;align-self:start;width:180px;aspect-ratio:2/3;object-fit:cover}
+#detail-summary #detail-info>div,#detail-quick-actions{grid-column:1;min-width:0}
+#detail-summary.has-poster #detail-info>div,#detail-summary.has-poster #detail-quick-actions{grid-column:2}
+#detail-summary #detail-info h2{margin:0 0 8px}#detail-summary #detail-info p{margin:0}
+#detail-quick-actions .actions{display:grid;grid-template-columns:minmax(140px,1.2fr) repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+#detail-quick-actions .actions button{min-height:44px;padding:10px 12px;font-size:14px}
+.detail-episode-summary{margin:0 0 10px;color:#d4d4dc;font-size:12px;line-height:1.5}
+#detail-quick-actions #episode-controls{margin:0 0 12px;padding:10px 0;border-top:1px solid #242428;gap:8px}
+#detail-quick-actions #episode-controls button{min-height:38px;font-size:12px}
+.detail-playback-options{font-size:12px;color:#a1a1ad}.detail-playback-options>summary{width:fit-content;cursor:pointer;padding:6px 0;min-height:32px}
+.detail-playback-options .playback-mode{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin-top:8px;padding:12px}
+.detail-playback-options select{width:100%;min-width:0;font-size:12px}
+.detail-overview{max-width:85ch;margin:0 0 20px;color:#b5b5bd;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+body.route-watch #detail-summary,body.route-watch #detail-overview,#detail.cinema #detail-summary,#detail.cinema #detail-overview{display:none!important}
+@media(max-width:900px){#detail-summary.has-poster{grid-template-columns:120px minmax(0,1fr);column-gap:18px}#detail-summary #detail-info>img{width:120px}#detail-quick-actions .actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#detail-summary.has-poster{grid-template-columns:80px minmax(0,1fr);gap:14px}#detail-summary #detail-info>img{width:80px;grid-row:1}#detail-summary #detail-quick-actions,#detail-summary.has-poster #detail-quick-actions{grid-column:1/-1}#detail-quick-actions .actions button{font-size:13px;padding:10px 8px}.detail-overview{font-size:12px}#detail-quick-actions #episode-controls{align-items:center}#detail-quick-actions #episode-controls>label{font-size:11px}}
