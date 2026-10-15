@@ -17,6 +17,7 @@ const shortLogin=await call('login','POST',{username:'ab',password:'short6'});as
 const alice=await signIn('alice'),bob=await signIn('bob');
 const providerRequest=new Request('https://frangaflix.pages.dev/api/frame/providers');
 assert.equal((await middleware({request:providerRequest,env,next:()=>new Response('unexpected')})).status,401);
+assert.equal((await middleware({request:new Request('https://frangaflix.pages.dev/api/opensubtitles/search?type=movie&id=tt0133093'),env,next:()=>new Response('unexpected')})).status,401);
 assert.equal(await (await middleware({request:providerRequest,env:{},next:()=>new Response('legacy')})).text(),'legacy');
 assert.equal(await (await middleware({request:new Request(providerRequest,{headers:alice}),env,next:()=>new Response('authenticated')})).text(),'authenticated');
 assert.equal((await (await call('session','GET',null,alice)).json()).user.id,'alice');

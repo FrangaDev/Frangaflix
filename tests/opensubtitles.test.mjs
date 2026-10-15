@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+import {onRequest} from '../functions/api/opensubtitles/[[path]].js';
+import handler from '../netlify/functions/opensubtitles.mjs';
+const original=globalThis.fetch,calls=[];let mode='ok';
+const remote='https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/23792';
+const srt='1\n00:00:01,000 --> 00:00:03,000\nHola, película.\n';
+const request=path=>new Request('https://frangaflix.pages.dev/api/opensubtitles/'+path);
+globalThis.fetch=async(address,options)=>{
+ const url=new URL(address);calls.push(url);assert.equal(options.redirect,'manual');
+ if(url.hostname==='opensubtitles-v3.strem.io'){
+  if(mode==='outage')return new Response('down',{status:503});
+  if(mode==='invalid')return Response.json({});
+  return Response.json({subtitles:[{url:remote,lang:'spa',subtitleFileName:'Version.srt'},{url:'https://evil.test/file',lang:'spa'}]});
+ }
+ assert.equal(url.hostname,'subs5.strem.io');
+ if(mode==='redirect')return new Response(null,{status:302,headers:{Location:'http://127.0.0.1/private'}});
+ if(mode==='large')return new Response('x'.repeat(3000001));
+ return new Response(srt);
+};
+try{
+ const response=await onRequest({request:request('search?type=series&id=tt0944947%3A1%3A2')});assert.equal(response.status,200);assert.match(calls[0].pathname,/series\/tt0944947%3A1%3A2.json$/);
+ const data=await response.json();assert.equal(data.subtitles.length,1);assert.match(data.subtitles[0].url,/^\/api\/opensubtitles\/load\?/);
+ const loaded=await handler(new Request('https://frangaflix.pages.dev'+data.subtitles[0].url));assert.equal(loaded.status,200);assert.equal(await loaded.text(),srt);assert.equal(loaded.headers.get('cache-control'),'private, no-store');
+ const ctx={window:{},URL,URLSearchParams,AbortSignal,fetch:async address=>{assert.match(address,/^\/api\/opensubtitles\/search\?/);return Response.json(data)}};ctx.window=ctx;vm.createContext(ctx);vm.runInContext(await readFile(new URL('../web/subtitles.js',import.meta.url),'utf8'),ctx);
+ const found=await ctx.OpenSubtitleSearch.search({type:'tv',imdb:'tt0944947',title:'Prueba'},{season:1,episode:2},new AbortController().signal);assert.equal(found.subtitles.length,1);assert.equal(found.subtitles[0].lang,'es');assert.equal(found.subtitles[0].url,data.subtitles[0].url);
+ const count=calls.length;
+ for(const bad of ['http://127.0.0.1/private','https://subs5.strem.io.evil.test/en/download/subencoding-stremio-utf8/src-api/file/1','https://subs5.strem.io/other','https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/1?url=evil'])assert.equal((await handler(request('load?'+new URLSearchParams({url:bad})))).status,400);
+ assert.equal((await handler(request('search?type=series&id=tt0944947:0:2'))).status,400);assert.equal(calls.length,count);
+ assert.equal((await handler(new Request(request('search?type=movie&id=tt0133093'),{headers:{Origin:'https://evil.test'}}))).status,403);
+ assert.equal((await handler(new Request(request('load'),{method:'POST'}))).status,405);
+ for(const failure of ['redirect','large']){mode=failure;assert.equal((await handler(request('load?'+new URLSearchParams({url:remote})))).status,502)}
+ for(const failure of ['outage','invalid']){mode=failure;assert.equal((await handler(request('search?type=movie&id=tt0133093'))).status,502)}
+}finally{globalThis.fetch=original}
+console.log('Passed OpenSubtitles: search → normalized same-origin URL → SRT download, Cloudflare/Netlify, language, episode identity, URL/redirect restrictions, size limits and upstream errors.');
