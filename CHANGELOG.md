@@ -2,6 +2,10 @@
 
 ## En desarrollo · 2026-10-15
 
+- Detectar congelamientos durante la reproducción aunque no haya eventos de error; reconectar antes de cambiar de fuente conservando el minuto.
+- Cambiar de fuente ante enlaces rechazados (HTTP 401/403/404/410) o listas HLS inválidas, sin comprobaciones previas.
+- Evitar que eventos de una fuente anterior alteren la nueva reproducción; respetar pausa, búsqueda y pestañas en segundo plano.
+
 - Respuesta vacía o malformada del resolvedor especial: probar la API alternativa.
 - Reintento único ante HTTP 502/503/504, con tiempo total limitado.
 - Evitar consultas repetidas a proveedores agotados durante la misma reproducción y URLs duplicadas.

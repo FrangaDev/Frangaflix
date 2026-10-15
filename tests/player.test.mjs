@@ -23,17 +23,17 @@ const elements=new Map();
 const get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id)};
 get('provider-select').value='';get('subtitle-offset').value=0;
 const preferences={quality:'800',audio:'es',subtitle:'es-419',autoSubtitles:false,autoNext:false,provider:''};
-let latestHls,resolveCalls=[],progress=[];
+let latestHls,resolveCalls=[],progress=[],clock=Date.now();
 class Hls {
  static isSupported(){return true}
  static Events={ERROR:'error',MANIFEST_PARSED:'manifest',AUDIO_TRACKS_UPDATED:'audio',LEVEL_SWITCHED:'level'};
  static ErrorTypes={MEDIA_ERROR:'media',NETWORK_ERROR:'network'};
  constructor(config){latestHls=this;this.config=config;this.listeners={};this.levels=[{width:1280,height:720},{width:1920,height:800}];this.audioTracks=[{lang:'en'},{lang:'es'}];this.audioTrack=0}
  on(n,fn){this.listeners[n]=fn} emit(n,data){this.listeners[n]?.(n,data)}
- loadSource(url){this.url=url} attachMedia(video){this.video=video} destroy(){} startLoad(){} recoverMediaError(){}
+ loadSource(url){this.url=url} attachMedia(video){this.video=video} destroy(){} startLoad(){this.restarts=(this.restarts||0)+1} recoverMediaError(){}
 }
-const timers=new Map();let timerId=0;
-const context={window:{},document:{getElementById:get,createElement:t=>new Element(t),addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},AbortController,AbortSignal,TextDecoder,URL,URLSearchParams,VTTCue:class{constructor(start,end,text){this.startTime=start;this.endTime=end;this.text=text}},setTimeout(fn){timers.set(++timerId,fn);return timerId},clearTimeout(id){timers.delete(id)},setInterval(fn){timers.set(++timerId,fn);return timerId},clearInterval(id){timers.delete(id)},fetch:async()=>({ok:true,json:async()=>({providers:[]}),arrayBuffer:async()=>new TextEncoder().encode('1\n00:00:01,000 --> 00:00:02,000\nHola').buffer}),Hls,FxPreferences:{get:n=>preferences[n],set(n,v){preferences[n]=v}},NativeSources:null};
+const timers=new Map(),intervals=new Map();let timerId=0;
+const context={Date:class extends Date{static now(){return clock}},window:{},document:{getElementById:get,createElement:t=>new Element(t),addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},AbortController,AbortSignal,TextDecoder,URL,URLSearchParams,VTTCue:class{constructor(start,end,text){this.startTime=start;this.endTime=end;this.text=text}},setTimeout(fn){timers.set(++timerId,fn);return timerId},clearTimeout(id){timers.delete(id)},setInterval(fn){timers.set(++timerId,fn);intervals.set(timerId,fn);return timerId},clearInterval(id){timers.delete(id);intervals.delete(id)},fetch:async()=>({ok:true,json:async()=>({providers:[]}),arrayBuffer:async()=>new TextEncoder().encode('1\n00:00:01,000 --> 00:00:02,000\nHola').buffer}),Hls,FxPreferences:{get:n=>preferences[n],set(n,v){preferences[n]=v}},NativeSources:null};
 context.window=context;context.CaptionSettings={getOffset:()=>0,describeOffset(){},rememberOffset(){}};
 context.NativeSources={kind:()=> 'hls',resolve:async(m,e,p,signal,status,excluded)=>{resolveCalls.push(excluded?Array.from(excluded):[]);return {provider:excluded?'headhunter':'bowler',attemptedProviders:excluded?['headhunter']:['miner','valkyrie','bowler'],sources:(excluded?['https://video.test/3']:['https://video.test/1','https://video.test/2']).map(url=>({url,type:'hls'})),subtitles:[]}}};
 vm.createContext(context);vm.runInContext(await readFile(new URL('timing.js',directory),'utf8'),context);vm.runInContext(await readFile(new URL('direct.js',directory),'utf8'),context);
@@ -56,6 +56,28 @@ video=get('player').children[0];assert.equal(get('subtitle-select').value,'1');a
 video.currentTime=30;get('source-select').value='1';get('source-select').onchange();video=get('player').children[0];assert.equal(video.track.cues[0].text,'Hola','captions retained on source switch');
 get('subtitle-offset').value=2;get('subtitle-rate').value=104;get('subtitle-rate').oninput();assert.equal(video.track.cues[0].startTime,3.04,'rate applies to original subtitle times');get('subtitle-offset').value=0;get('subtitle-rate').value=100;get('subtitle-rate').oninput();assert.equal(video.track.cues[0].startTime,1,'reset does not accumulate timing changes');
 context.DirectPlayer.stop();
+// Playback freezes are detected even when the browser emits no waiting event.
+preferences.autoSubtitles=false;
+const startPlayback=async()=>{await context.DirectPlayer.play({id:'1',type:'movie'}, {season:1,episode:1},100,()=>{});const v=get('player').children[0];v.duration=500;v.emit('loadedmetadata');v.currentTime=146;v.emit('playing');return v};
+const tick=()=>{for(const fn of [...intervals.values()])fn()};
+video=await startPlayback();const stuck=video,stuckHls=latestHls;
+tick();clock+=11000;tick();assert.equal(stuckHls.restarts,1,'tries reconnecting a stalled HLS stream first');
+clock+=15000;tick();video=get('player').children[0];assert.notEqual(video,stuck,'frozen playback changes source without waiting events');video.duration=500;video.emit('loadedmetadata');assert.equal(video.currentTime,146,'freeze failover keeps last position');
+// Late events from the previous source cannot clear timers or disturb playback.
+const timerCount=timers.size;stuck.emit('playing');stuck.emit('waiting');stuckHls.emit('error',{fatal:true,type:'network'});assert.equal(timers.size,timerCount);assert.equal(get('player').children[0],video);
+context.DirectPlayer.stop();assert.equal(intervals.size,0,'stop cleans up the playback watchdog');
+for(const state of ['paused','seeking','hidden']){
+ video=await startPlayback();tick();
+ if(state==='hidden')context.document.hidden=true;else video[state]=true;
+ clock+=60000;tick();assert.equal(get('player').children[0],video,state+' must not trigger failover');
+ context.document.hidden=false;video.paused=false;video.seeking=false;clock+=1000;tick();assert.equal(get('player').children[0],video,'resuming gets a fresh stall budget');context.DirectPlayer.stop();
+}
+video=await startPlayback();tick();clock+=20000;video.currentTime+=1;tick();clock+=10000;tick();assert.equal(get('player').children[0],video,'advancing playback resets the freeze deadline');context.DirectPlayer.stop();
+for(const error of [{fatal:false,type:'network',response:{code:403}},{fatal:true,type:'network',response:{code:410}},{fatal:true,type:'network',details:'manifestParsingError'}]){
+ video=await startPlayback();const previous=video;latestHls.emit('error',error);video=get('player').children[0];assert.notEqual(video,previous,'rejected links and invalid manifests fail over immediately');video.duration=500;video.emit('loadedmetadata');assert.equal(video.currentTime,146);context.DirectPlayer.stop();
+}
+video=await startPlayback();const retryHls=latestHls;latestHls.emit('error',{fatal:true,type:'network',response:{code:503}});assert.equal(get('player').children[0],video,'transient failures retain HLS recovery');assert.equal(latestHls,retryHls);context.DirectPlayer.stop();
+console.log('Passed: silent freezes, reconnect before failover, resume position, stale events, pause/seek/background, progress, rejected links and invalid manifests.');
 // A late source resolution must not resurrect a closed player.
 let finish;context.NativeSources.resolve=()=>new Promise(r=>finish=r);const pending=context.DirectPlayer.play({id:'2',type:'movie'}, {season:1,episode:1},0,()=>{});context.DirectPlayer.stop();finish({provider:'bowler',sources:[{url:'https://video.test/late'}]});await pending;assert.equal(get('player-toolbar').hidden,true);
 console.log('Passed: source and provider failover, resume, quality/audio preferences, captions, lock, next episode, stale-result cancellation.');
