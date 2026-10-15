@@ -15,13 +15,17 @@ window.FxCast = (() => {
     );
   };
   const setButton = (enabled, label = "▣ Transmitir") => {
-    const button = el("player-cast");
-    if (!button) return;
-    button.disabled = !enabled;
-    button.textContent = label;
-    button.title = enabled
-      ? "Transmitir a un dispositivo Google Cast"
-      : "Google Cast no está disponible en este navegador";
+    for (const id of ["player-cast", "detail-cast"]) {
+      const button = el(id);
+      if (!button) continue;
+      button.disabled = id === "player-cast" ? !enabled : !ready;
+      button.textContent = id === "detail-cast" ? "▣ Transmitir a TV" : label;
+      button.title = enabled
+        ? "Transmitir a un dispositivo Google Cast"
+        : id === "detail-cast" && ready
+          ? "Iniciá el reproductor propio para elegir una fuente y transmitirla"
+          : "Google Cast no está disponible en este navegador";
+    }
   };
   function initialize() {
     if (ready || !window.cast?.framework || !window.chrome?.cast) return false;
@@ -82,7 +86,10 @@ window.FxCast = (() => {
     return style;
   }
   async function cast() {
-    if (!payload) return;
+    if (!payload) {
+      el("player-status").textContent = "Elegí Frangaflix · propio y tocá Reproducir antes de transmitir.";
+      return;
+    }
     if (!initialize()) {
       el("player-status").textContent =
         "Google Cast no está disponible en este navegador.";
@@ -139,9 +146,11 @@ window.FxCast = (() => {
     }
   }
   el("player-cast")?.addEventListener("click", cast);
+  el("detail-cast")?.addEventListener("click", cast);
   if (!window.cast?.framework) {
     const sdk = document.createElement("script");
-    sdk.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
+    sdk.src =
+      "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
     sdk.async = true;
     document.head.append(sdk);
   }
