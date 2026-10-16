@@ -26,7 +26,7 @@ const preferences={quality:'800',audio:'es',subtitle:'es-419',autoSubtitles:fals
 let latestHls,resolveCalls=[],progress=[],clock=Date.now();
 class Hls {
  static isSupported(){return true}
- static Events={ERROR:'error',MANIFEST_PARSED:'manifest',AUDIO_TRACKS_UPDATED:'audio',LEVEL_SWITCHED:'level'};
+ static Events={ERROR:'error',MANIFEST_PARSED:'manifest',AUDIO_TRACKS_UPDATED:'audio',LEVEL_SWITCHED:'level',LEVEL_LOADED:'levelLoaded'};
  static ErrorTypes={MEDIA_ERROR:'media',NETWORK_ERROR:'network'};
  constructor(config){latestHls=this;this.config=config;this.listeners={};this.levels=[{width:1280,height:720},{width:1920,height:800}];this.audioTracks=[{lang:'en'},{lang:'es'}];this.audioTrack=0}
  on(n,fn){this.listeners[n]=fn} emit(n,data){this.listeners[n]?.(n,data)}
@@ -144,6 +144,8 @@ console.log('Passed Spanish subtitle filter: default list, opt-in others, persis
 let castPayload;context.FxCast={update(next){castPayload={...castPayload,...next}},clear(){castPayload=null},isRemote:()=>true};
 context.NativeSources.resolve=async()=>({provider:'miner',sources:[{url:'https://video.test/1',type:'hls'},{url:'https://video.test/2',type:'hls'}],subtitles:[]});
 preferences.autoSubtitles=false;await context.DirectPlayer.play({id:'901',type:'movie',title:'Cast recovery'},{season:1,episode:1},0,()=>{});
+latestHls.emit(Hls.Events.LEVEL_LOADED,{details:{fragments:[{initSegment:{url:'https://video.test/init.mp4'}}]}});assert.equal(castPayload.source.hlsSegmentFormat,'fmp4','Cast gets actual fragmented-MP4 metadata from the local player');
+latestHls.emit(Hls.Events.LEVEL_LOADED,{details:{fragments:[{url:'https://video.test/segment.ts'}]}});assert.equal(castPayload.source.hlsSegmentFormat,'ts','TS playlists are not forced to fragmented MP4');
 const beforeCastRecovery=castPayload;castPayload.video.currentTime=7;
 assert.equal(await beforeCastRecovery.onSourceFailure(180,'TV_START_TIMEOUT'),true);assert.equal(castPayload.source.url,'https://video.test/2');assert.equal(castPayload.start,180,'receiver time wins over the paused local video');
 assert.equal(await beforeCastRecovery.onSourceFailure(99,'TV_MEDIA_ERROR'),false,'a stale receiver failure cannot replace the current source');
