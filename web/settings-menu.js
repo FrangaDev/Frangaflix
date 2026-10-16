@@ -8,7 +8,7 @@ window.FxSettingsMenu=(()=>{
  const [providerLabel,speedLabel]=extraLabels,[sourceLabel,profileLabel,qualityLabel,audioLabel,subtitleLabel]=directLabels;
  const appearance=subtitleTools.querySelector('.caption-settings'),fileButton=subtitleTools.querySelector('.file-button'),subtitleStatus=el('subtitle-status'),streamInfo=el('stream-info');
  if(fileButton)el('subtitle-advanced')?.append(fileButton);if(appearance)appearance.open=true;
- const downloads=document.createElement('div');
+ const downloads=document.createElement('div'),aspectChoices=document.createElement('div');aspectChoices.setAttribute('role','menu');aspectChoices.setAttribute('aria-label','Relación de aspecto');
  const definitions=[
   {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel,streamInfo]},
   {id:'quality',icon:'☷',title:'Calidad',summary:()=>window.FxCast?.isRemote?.()?'Automática · TV':selectedText('quality-select'),nodes:[qualityLabel,profileLabel]},
@@ -16,6 +16,7 @@ window.FxSettingsMenu=(()=>{
   {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
   {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleTools.querySelector('.caption-timing'),el('subtitle-active'),subtitleLabel,el('subtitle-language-filter'),subtitleTools.querySelector('.subtitle-unified-search'),el('subtitle-advanced'),subtitleStatus]},
   {id:'subtitle-style',icon:'Aa',title:'Estilo de subtítulos',summary:styleSummary,nodes:[appearance]},
+  {id:'aspect-ratio',icon:'▭',title:'Relación de aspecto',summary:()=>window.FxAspectRatio?.label()||'Auto (original)',nodes:[aspectChoices]},
   {id:'download',icon:'↓',title:'Descargar',summary:()=>window.FxDownloads?.choices(window.DirectPlayer?.getDownloadState?.()).length?'MP4':'No disponible',nodes:[downloads]}
  ];
  const hub=document.createElement('div');hub.className='settings-hub';hub.setAttribute('aria-label','Categorías de ajustes');
@@ -56,7 +57,7 @@ window.FxSettingsMenu=(()=>{
   }
   for(const radio of qualityChoices.querySelectorAll('input'))radio.checked=radio.value===qualitySelect.value;
  }
- function refresh(){window.FxDownloads?.render(downloads,window.DirectPlayer?.getDownloadState?.());refreshQuality();for(const definition of definitions){const node=summaryNodes.get(definition.id);if(node)node.textContent=definition.summary()}}
+ function refresh(){window.FxAspectRatio?.render(aspectChoices);window.FxDownloads?.render(downloads,window.DirectPlayer?.getDownloadState?.());refreshQuality();for(const definition of definitions){const node=summaryNodes.get(definition.id);if(node)node.textContent=definition.summary()}}
  function showHub(){activePane=null;for(const pane of panes.values())pane.hidden=true;hub.hidden=false;panel.scrollTop=0;refresh()}
  function showPane(id){if(!panes.has(id))return;activePane=id;hub.hidden=true;for(const [name,pane] of panes)pane.hidden=name!==id;panel.scrollTop=0;refresh();panes.get(id).querySelector('.settings-back')?.focus()}
  refresh();showHub();

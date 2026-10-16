@@ -1,6 +1,6 @@
 'use strict';
 window.FxPreferences = (() => {
-  const defaults = { quality: 'auto', playbackProfile: 'balanced', audio: '', subtitle: 'es-419', autoSubtitles: true, showOtherSubtitleLanguages: false, autoNext: true, mode: 'direct', provider: '', speed: 1, volume: 1, muted: false };
+  const defaults = { quality: 'auto', aspectRatio: 'auto', playbackProfile: 'balanced', audio: '', subtitle: 'es-419', autoSubtitles: true, showOtherSubtitleLanguages: false, autoNext: true, mode: 'direct', provider: '', speed: 1, volume: 1, muted: false };
   let values;
   try { values = { ...defaults, ...JSON.parse(localStorage.getItem('frangaflix-preferences') || '{}') }; }
   catch { values = { ...defaults }; }
