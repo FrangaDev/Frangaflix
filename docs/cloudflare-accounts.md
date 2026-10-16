@@ -151,3 +151,10 @@ fechas verificadas de las series guardadas y muestra capítulos de los últimos
 sin una migración adicional de D1. Las consultas se hacen con dos series a la
 vez y se reutilizan durante una hora; «Actualizar» permite forzar una revisión.
 Una fecha de estreno no confirma que los proveedores ya tengan el video.
+
+Las series cuya fuente de metadatos agrupa temporadas por año (por ejemplo Naruto
+y One Piece) consultan las listas reales de `/api/frame/season`. Se conserva la
+numeración del proveedor de video; no se convierten años a temporadas por orden.
+Los enlaces de reproducción esperan la lista confirmada antes de pedir video.
+La equivalencia de enlaces antiguos por año solo se aplica cuando se identifica
+un episodio único por título (y fecha, si hace falta). No requiere migrar D1.

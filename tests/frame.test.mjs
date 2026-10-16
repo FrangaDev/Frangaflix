@@ -25,3 +25,7 @@ try{
  assert.equal((await frameRoute(new Request('https://frangaflix.test/api/frame/providers',{headers:{Origin:'https://evil.test'}}))).status,403);assert.equal(calls.length,before,'invalid requests never reach upstream');
 }finally{globalThis.fetch=originalFetch}
 console.log('Pasó Netlify Frame: Headhunter, origen, rutas fijas, URLs externas, listas HLS y rangos de video.');
+// Fixed season endpoint: validate IDs and the existing playback season range.
+const oldSeasonFetch=globalThis.fetch;let seasonCalls=0;globalThis.fetch=async address=>{const u=new URL(address);seasonCalls++;assert.equal(u.origin,'https://api.framextv.tech');assert.equal(u.pathname,'/api/season');return Response.json({success:true,season_number:1,episodes:[{episode_number:1}]})};
+try{for(const prefix of ['/api/frame/season','/api/frame/api/season']){const response=await frameRoute(new Request('https://frangaflix.test'+prefix+'?id=46260&season=1'));assert.equal(response.status,200);assert.equal((await response.json()).episodes.length,1)}const count=seasonCalls;for(const query of ['id=x&season=1','id=46260&season=0','id=46260&season=2002','id=46260&season=1&url=https://evil.test','id=46260&season=-1'])assert.equal((await frameRoute(new Request('https://frangaflix.test/api/frame/season?'+query))).status,400);assert.equal(seasonCalls,count)}finally{globalThis.fetch=oldSeasonFetch}
+console.log('Passed season adapter: canonical upstream route, both public prefixes, strict IDs/query keys and no year-as-season forwarding.');
