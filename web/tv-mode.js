@@ -47,6 +47,7 @@ window.FxTV=(()=>{
  function handle(event){
   if(!enabled||event.defaultPrevented||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
   const key=({13:'Enter',37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',19:'ArrowUp',20:'ArrowDown',21:'ArrowLeft',22:'ArrowRight',23:'Enter',4:'BrowserBack',166:'BrowserBack',461:'BrowserBack',10009:'BrowserBack',179:'MediaPlayPause',10252:'MediaPlayPause',227:'MediaRewind',228:'MediaFastForward'})[event.keyCode]||({Return:'Enter',OK:'Enter',Back:'BrowserBack'})[event.key]||event.key;
+  if(event.target?.id==='query'&&event.target.getAttribute('aria-expanded')==='true'&&['ArrowDown','ArrowUp','Enter','Escape'].includes(key))return;
   const control=window.FxControls?.current,video=control?(window.FxCast?.target?.(control.video)||control.video):null;
   if(['BrowserBack','GoBack','Escape'].includes(key)){if(back()){event.preventDefault();event.stopImmediatePropagation()}return}
   if(['MediaPlayPause','MediaPlay','MediaPause','MediaRewind','MediaFastForward'].includes(key)&&control){

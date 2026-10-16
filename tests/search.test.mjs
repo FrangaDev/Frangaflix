@@ -29,3 +29,12 @@ vm.createContext(playbackContext);vm.runInContext(app.slice(app.indexOf('functio
 playbackContext.refreshLibrary();assert.equal(starts,1);playbackContext.refreshLibrary();assert.equal(starts,1,'routine synchronization does not restart video');
 playbackContext.window.FxAccount.mode='locked';playbackContext.refreshLibrary();assert.equal(control('player-shell').hidden,true);assert.equal(control('play').disabled,true);
 playbackContext.window.FxAccount.mode='account';playbackContext.refreshLibrary();assert.equal(starts,2,'sign-in restores a previously locked watch URL');
+
+// Local spelling tolerance is bounded; do not rewrite queries or mix media types.
+const matcher={window:{}};vm.createContext(matcher);vm.runInContext(await readFile(new URL('../web/search-match.js',import.meta.url),'utf8'),matcher);const match=matcher.window.FxSearchMatch;
+const titles=[{id:'1',type:'movie',title:'The Matrix'},{id:'2',type:'movie',title:'Obsession'},{id:'3',type:'tv',title:'Harry Potter y la piedra filosofal'},{id:'4',type:'tv',title:'Spider-Man'},{id:'5',type:'movie',title:'El señor de los anillos'}];
+for(const [query,id] of [['Matrxi','1'],['obssesion','2'],['harry poter','3'],['spiderman','4'],['SENOR','5']])assert.equal(match.rank(query,titles)[0]?.id,id,query);
+assert.equal(match.rank('zzzz',titles).length,0);assert.equal(match.rank('xy',titles).length,0);assert.equal(match.rank('matrix',[titles[0],titles[0]]).length,1);
+const tolerant={request:0,searchTerm:'',page:1,totalPages:1,results:[],view:'home',favorites:{},$:id=>({query:{value:'Matrxi'},more:{},content:{replaceChildren(){}},heading:{}})[id],routeState:()=>({kind:'home'}),window:{FxSearchMatch:match},FxSearchMatch:match,searchCandidates:()=>titles,notice(){},render(){},normalize:m=>m,key:m=>m.type+':'+m.id,api:async()=>({results:[],totalPages:1})};
+vm.createContext(tolerant);vm.runInContext(code,tolerant);await tolerant.search();assert.equal(tolerant.results[0].title,'The Matrix');assert.equal(tolerant.searchTerm,'Matrxi','show original query instead of silently changing it');assert.equal(tolerant.totalPages,1);
+console.log('Passed tolerant search: accents, spacing, transpositions, bounded typos, deduplication and explicit fallback with original query.');
