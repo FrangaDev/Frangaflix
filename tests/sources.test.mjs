@@ -53,3 +53,19 @@ await context.NativeSources.resolve({id:'10',type:'movie'},{season:1,episode:1},
 assert.deepEqual(providerEvents,[['miner','loading'],['miner','failed'],['valkyrie','loading'],['valkyrie','failed'],['headhunter','loading'],['headhunter','ready']]);
 context.NativeSources.setProviders([{id:'miner',name:'Miner XIX',category:'movie_tv',status:'available',tagline:'4K'},{id:'offline',name:'Sin servicio',category:'movie_tv',status:'unavailable'}]);assert.equal(context.NativeSources.providerInfo()[1].status,'unavailable');assert.equal(context.NativeSources.providerName('miner'),'Miner XIX');
 console.log('Passed provider menu data: real resolver states, disabled catalog entries and provider labels without extra probing.');
+
+// Bowler labels often carry the audio language in `quality`, not `language`.
+context.fetch=async()=>Response.json({success:true,sources:[
+ {url:'https://media.test/hindi.m3u8',quality:'2160p | Hindi'},
+ {url:'https://media.test/english.m3u8',quality:'720p | English'},
+ {url:'https://media.test/spanish.m3u8',quality:'1080p | Español latino'},
+ {url:'https://media.test/coded.m3u8',language:'es-419',quality:'480p'},
+ {url:'https://media.test/unknown.m3u8',quality:'1080p'},
+ {url:'https://media.test/conflicting.m3u8',language:'hi',quality:'1080p | English'}]});
+const bowler=await context.NativeSources.resolve({id:'671',type:'movie'},{season:1,episode:1},'bowler',new AbortController().signal,()=>{});
+assert.deepEqual(Array.from(bowler.sources,s=>s.language),['en','es','es']);
+assert.deepEqual(Array.from(bowler.sources,s=>s.url),['https://media.test/english.m3u8','https://media.test/spanish.m3u8','https://media.test/coded.m3u8']);
+context.fetch=async()=>Response.json({success:true,sources:[{url:'https://media.test/hindi.m3u8',quality:'1080p | Hindi'}]});
+await assert.rejects(context.NativeSources.resolve({id:'603',type:'movie'},{season:1,episode:1},'bowler',new AbortController().signal,()=>{}),/inglés o español/);
+const other=await context.NativeSources.resolve({id:'603',type:'movie'},{season:1,episode:1},'miner',new AbortController().signal,()=>{});assert.equal(other.sources.length,1,'other providers retain their existing language behavior');
+console.log('Passed Bowler language restriction: quality labels, explicit language codes, English priority, unknown/other-language exclusion and clear empty result.');
