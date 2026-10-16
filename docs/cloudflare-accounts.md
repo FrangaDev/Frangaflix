@@ -151,3 +151,9 @@ fechas verificadas de las series guardadas y muestra capítulos de los últimos
 sin una migración adicional de D1. Las consultas se hacen con dos series a la
 vez y se reutilizan durante una hora; «Actualizar» permite forzar una revisión.
 Una fecha de estreno no confirma que los proveedores ya tengan el video.
+
+En Ajustes → Audio, el reproductor prioriza el idioma original conocido del título
+y muestra las pistas HLS o nativas que expone la fuente/navegador. Un cambio
+manual se conserva para ese título durante la sesión. No se hereda como idioma
+preferido para otras películas. Una fuente sin pistas alternativas mantiene su
+audio y ofrece acceso a «Elegir otra fuente»; no se descartan fuentes por idioma.
