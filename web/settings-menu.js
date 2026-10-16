@@ -12,7 +12,7 @@ window.FxSettingsMenu=(()=>{
   {id:'source',icon:'⌁',title:'Fuente',summary:()=>selectedText('control-provider-select'),nodes:[providerLabel,sourceLabel,streamInfo]},
   {id:'quality',icon:'☷',title:'Calidad',summary:()=>window.FxCast?.isRemote?.()?'Automática · TV':selectedText('quality-select'),nodes:[qualityLabel,profileLabel]},
   {id:'speed',icon:'▷',title:'Velocidad',summary:()=>selectedText('playback-speed'),nodes:[speedLabel]},
-  {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel,el('audio-status'),el('audio-change-source')]},
+  {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
   {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleTools.querySelector('.caption-timing'),el('subtitle-active'),subtitleLabel,el('subtitle-language-filter'),subtitleTools.querySelector('.subtitle-unified-search'),el('subtitle-advanced'),subtitleStatus]},
   {id:'subtitle-style',icon:'Aa',title:'Estilo de subtítulos',summary:styleSummary,nodes:[appearance]}
  ];

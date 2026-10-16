@@ -54,12 +54,12 @@ window.FxCast = (() => {
   function syncAudio(){
     const control=el('audio-select');if(!control)return;
     if(isRemote()){
-      if(!audioBackup)audioBackup={options:[...(control.options||[])].map(option=>[option.value,option.textContent]),value:control.value,disabled:control.disabled,title:control.title,hint:el('audio-status')?.textContent};
+      if(!audioBackup)audioBackup={options:[...(control.options||[])].map(option=>[option.value,option.textContent]),value:control.value,disabled:control.disabled,title:control.title};
       const tracks=receiverAudio(),signature=JSON.stringify(tracks.map(track=>[track.trackId,track.name,track.language]));
       if(signature!==audioSignature){audioSignature=signature;control.replaceChildren();for(const track of tracks.length?tracks:[{trackId:'',name:'Predeterminado · TV'}]){const option=document.createElement('option');option.value='cast:'+track.trackId;option.textContent=track.name||track.language||'Audio '+track.trackId;control.append(option)}}
       const active=context.getCurrentSession()?.getMediaSession?.()?.activeTrackIds||[];const selected=tracks.find(track=>active.includes(track.trackId));if(selected)control.value='cast:'+selected.trackId;
-      control.disabled=tracks.length<2;control.title=tracks.length<2?'El receptor de la TV no ofrece otras pistas de audio.':'Cambiar audio en la TV';const hint=el('audio-status');if(hint)hint.textContent=tracks.length>1?'La TV ofrece '+tracks.length+' pistas de audio. Elegí una para cambiarla en el receptor.':'La TV no informa pistas de audio alternativas para esta fuente.';
-    }else if(audioBackup){control.replaceChildren();for(const [value,label] of audioBackup.options){const option=document.createElement('option');option.value=value;option.textContent=label;control.append(option)}control.value=audioBackup.value;control.disabled=audioBackup.disabled;control.title=audioBackup.title;if(el('audio-status'))el('audio-status').textContent=audioBackup.hint||'';audioBackup=null;audioSignature=''}
+      control.disabled=tracks.length<2;control.title=tracks.length<2?'El receptor de la TV no ofrece otras pistas de audio.':'Cambiar audio en la TV';
+    }else if(audioBackup){control.replaceChildren();for(const [value,label] of audioBackup.options){const option=document.createElement('option');option.value=value;option.textContent=label;control.append(option)}control.value=audioBackup.value;control.disabled=audioBackup.disabled;control.title=audioBackup.title;audioBackup=null;audioSignature=''}
   }
   function setAudio(value){const id=Number(String(value).replace(/^cast:/,''));if(!isRemote()||!receiverAudio().some(track=>track.trackId===id))return;const media=context.getCurrentSession()?.getMediaSession?.();const audioIds=new Set(receiverAudio().map(track=>track.trackId));const ids=(media.activeTrackIds||[]).filter(id=>!audioIds.has(id));ids.push(id);media.editTracksInfo(new chrome.cast.media.EditTracksInfoRequest(ids),()=>status('Audio actualizado en la TV.'),()=>status('La TV no pudo cambiar a esta pista de audio.'))}
   function protectSettings(){

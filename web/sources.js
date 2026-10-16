@@ -8,7 +8,7 @@ window.NativeSources=(()=>{
  function kind(source){if(['mp4','file'].includes(String(source.type).toLowerCase()))return 'mp4';if(String(source.type).toLowerCase()==='hls')return 'hls';return /\.mp4(?:[?#]|$)/i.test(source.url)?'mp4':'hls'}
  function languageRank(source){const label=[source.language,source.lang,source.audioLanguage,source.audio_language,source.audioLang,source.name,source.server].filter(Boolean).join(' ').toLowerCase();if(/\b(en|eng|english|ingl[eé]s)\b/.test(label))return 0;if(!label||/unknown|undefined|auto|default/.test(label))return 1;return 2}
  function quality(source){const label=[source.quality,source.resolution,source.name,source.server].filter(Boolean).join(' '),match=label.match(/(?:2160|1440|1080|720|480|360)/);return match?Number(match[0]):0}
- function sources(data,media){const seen=new Set();return (Array.isArray(data?.sources)?data.sources:[]).filter(source=>source&&typeof source==='object').map((source,index)=>({...source,url:url(source.url),type:kind(source),sourceIndex:index})).filter(source=>source.url&&!seen.has(source.url)&&seen.add(source.url)).sort((a,b)=>(window.FxAudio?FxAudio.sourceRank(a,media)-FxAudio.sourceRank(b,media):languageRank(a)-languageRank(b))||quality(b)-quality(a)||a.sourceIndex-b.sourceIndex)}
+ function sources(data){const seen=new Set();return (Array.isArray(data?.sources)?data.sources:[]).filter(source=>source&&typeof source==='object').map((source,index)=>({...source,url:url(source.url),type:kind(source),sourceIndex:index})).filter(source=>source.url&&!seen.has(source.url)&&seen.add(source.url)).sort((a,b)=>languageRank(a)-languageRank(b)||quality(b)-quality(a)||a.sourceIndex-b.sourceIndex)}
  async function backend(media,episode,provider,parent){
   try{
    const direct=await window.FxProviderExtractors?.resolve(provider,media,episode,parent);
@@ -38,8 +38,8 @@ window.NativeSources=(()=>{
   for(const provider of providers){
    if(parent.aborted)throw parent.reason;
    attemptedProviders.push(provider);window.FxServerMenu?.providerState?.(provider,'loading');
-   onStatus('Consultando '+(names[provider]||provider)+' · buscando video y audio original disponible…');
-   try{const data=await backend(media,episode,provider,parent),usable=sources(data,media);if(parent.aborted)throw parent.reason;if(usable.length){window.FxServerMenu?.providerState?.(provider,'ready');return {...data,sources:usable,provider,attemptedProviders}}}
+   onStatus('Consultando '+(names[provider]||provider)+' · prioridad inglés y alta calidad…');
+   try{const data=await backend(media,episode,provider,parent),usable=sources(data);if(parent.aborted)throw parent.reason;if(usable.length){window.FxServerMenu?.providerState?.(provider,'ready');return {...data,sources:usable,provider,attemptedProviders}}}
    catch(error){if(parent.aborted)throw parent.reason;last=error.message}
    window.FxServerMenu?.providerState?.(provider,'failed');window.FxSourceHealth?.record(provider,false);
    onStatus('Ese servidor no devolvió fuentes. '+(selected?'Probá Automático.':'Probando la siguiente alternativa…'));
