@@ -1,3 +1,4 @@
+import {sanitizePlaybackState} from './resume-state.js';
 import {authenticate, login, logout, changePassword} from './account-auth.js';
 import {adminRoute} from './account-admin.js';
 const collections = new Set(['favorites', 'history', 'watched']);
@@ -21,7 +22,7 @@ export function sanitizeOperation(operation) {
     } else {
       if (!['movie', 'tv'].includes(value.type) || !/^\d{1,12}$/.test(String(value.id)) || operation.key !== value.type+':'+value.id) throw Error('Título no válido.');
       value = {id: String(value.id), type: value.type, title: text(value.title), year: text(String(value.year||''),4), rating: number(value.rating,10), poster: image(value.poster), backdrop: image(value.backdrop), overview: text(value.overview,6000), imdb: /^tt\d+$/.test(value.imdb||'')?value.imdb:'', genres: Array.isArray(value.genres)?value.genres.filter(g=>typeof g==='string').slice(0,15).map(g=>g.slice(0,60)):[], language: text(value.language,30),
-        ...(operation.collection === 'history' ? {season: Math.max(1,Math.floor(number(value.season,1000))), episode: Math.max(1,Math.floor(number(value.episode,10000))), time: number(value.time), duration: number(value.duration), updated: number(value.updated,1e14), completed: value.completed===true, dismissed: value.dismissed===true} : {})};
+        ...(operation.collection === 'history' ? {season: Math.max(1,Math.floor(number(value.season,1000))), episode: Math.max(1,Math.floor(number(value.episode,10000))), time: number(value.time), duration: number(value.duration), updated: number(value.updated,1e14), completed: value.completed===true, dismissed: value.dismissed===true,playback:sanitizePlaybackState(value.playback)} : {})};
     }
   }
   return {collection: operation.collection, key: operation.key, baseVersion: operation.baseVersion, value};

@@ -88,8 +88,15 @@ Quien tenga permisos de edición sobre D1/Cloudflare también puede administrar 
 
 ## Datos, dispositivos y recuperación
 
-Se sincronizan Mi lista, episodios vistos y el historial/minuto por título. Las
-preferencias de volumen, calidad, subtítulos y fuentes siguen siendo de cada navegador.
+Se sincronizan Mi lista, episodios vistos y el historial/minuto por título.
+Seguir viendo abre directamente el episodio y minuto guardados, con el proveedor y
+la versión de subtítulos elegidos, incluidos apariencia, desfase y velocidad. Esta
+configuración se guarda al reproducir; los registros anteriores la incorporan en
+la próxima reproducción. Si falla el proveedor guardado, se intenta una alternativa
+conservando el minuto. No se guardan enlaces temporales de video o subtítulos; los
+archivos personales de subtítulos deben volver a cargarse en cada dispositivo.
+Las preferencias de volumen y calidad siguen siendo de cada navegador. No hace
+falta una migración de D1 para estos datos.
 El progreso se conserva localmente cada cinco segundos y se envía por lotes cada
 quince segundos aproximadamente, además de al pausar o pasar a segundo plano.
 Salir de golpe o perder la conexión puede dejar el último intervalo solo en ese

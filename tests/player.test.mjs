@@ -157,3 +157,24 @@ const providerOption=new Element('option');providerOption.value='headhunter';pro
 context.FxCast.target=()=>({currentTime:231});await context.DirectPlayer.play({id:'902',type:'movie',title:'Provider switch'},{season:1,episode:1},20,()=>{});assert.equal(await context.DirectPlayer.selectProvider('invalid/provider'),false);
 assert.equal(await context.DirectPlayer.selectProvider('headhunter'),true);assert.equal(castPayload.start,231);assert.equal(get('provider-select').value,'headhunter');assert.equal(get('control-provider-select').value,'headhunter');assert.equal(preferences.provider,'headhunter');context.DirectPlayer.stop();
 console.log('Passed quick provider switch: remote position, preference and both settings selectors stay synchronized.');
+
+// Restore a title's provider, explicit subtitles Off and appearance independently of global preferences.
+vm.runInContext(await readFile(new URL('resume-state.js',directory),'utf8'),context);let appearanceRestored;context.CaptionSettings.restore=value=>appearanceRestored=value;context.CaptionSettings.getAppearance=()=>appearanceRestored||{};
+const providersUsed=[];context.NativeSources.resolve=async(m,e,p)=>{providersUsed.push(p);return {provider:p||'miner',sources:[{url:'https://video.test/resume',type:'hls'}],subtitles:[]}};
+const savedResume={provider:'headhunter',subtitle:{enabled:false},subtitlePreference:'es',autoSubtitles:false,offset:3,rate:1.04,appearance:{size:34,color:'#ffff00',vertical:16,position:'top'}};let savedState;
+await context.DirectPlayer.play({id:'903',type:'movie',title:'Resume'}, {season:1,episode:1},222,()=>{},{resume:savedResume,onSettings:state=>savedState=state});video=get('player').children[0];video.duration=1000;video.emit('loadedmetadata');await new Promise(r=>setImmediate(r));assert.equal(video.currentTime,222);assert.equal(providersUsed[0],'headhunter');assert.equal(get('subtitle-select').value,'');assert.equal(get('subtitle-offset').value,3);assert.equal(get('subtitle-rate').value,104);assert.equal(appearanceRestored.size,34);assert.equal(savedState.subtitle.enabled,false);
+// Exact Cat restoration still applies when automatic subtitles are disabled.
+context.SubtitleCatSearch={load:async()=>({path:'/subs/1/Chosen-es.srt',version:'Elegida',text:'1\n00:00:01,000 --> 00:00:03,000\nRestaurado',language:'es'})};
+await context.DirectPlayer.play({id:'904',type:'movie',title:'Cat resume'}, {season:1,episode:1},100,()=>{},{resume:{...savedResume,subtitle:{enabled:true,source:'subtitlecat',path:'/subs/1/Chosen-es.srt',label:'Cat elegida',lang:'es'}}});video=get('player').children[0];video.emit('loadedmetadata');await new Promise(r=>setImmediate(r));assert.match(get('subtitle-active').textContent,/Subtitle Cat/);assert.equal(video.track.cues[0].text,'Restaurado');
+// Preferred provider failure falls back at the same minute instead of hanging.
+context.NativeSources.resolve=async(m,e,p)=>{if(p==='headhunter')throw Error('sin fuente');return {provider:'miner',sources:[{url:'https://video.test/fallback',type:'hls'}],subtitles:[]}};
+await context.DirectPlayer.play({id:'905',type:'movie',title:'Resume fallback'},{season:1,episode:1},333,()=>{},{resume:savedResume});video=get('player').children[0];video.duration=1000;video.emit('loadedmetadata');assert.equal(video.currentTime,333);assert.equal(context.DirectPlayer.getPlaybackState().provider,'miner');context.DirectPlayer.stop();
+console.log('Passed resume integration: exact position/provider, subtitles Off, saved style/timing, manual Cat restoration and expired-provider fallback.');
+
+// Restore the exact OpenSubtitles file even when search ordering changes.
+context.location={origin:'https://frangaflix.test'};
+context.NativeSources.resolve=async()=>({provider:'miner',sources:[{url:'https://video.test/open-resume',type:'hls'}],subtitles:[]});
+context.OpenSubtitleSearch={search:async()=>({subtitles:['111','222'].map(id=>({url:'/api/opensubtitles/load?url='+encodeURIComponent('https://subs1.strem.io/file/'+id),label:'Versión '+id,lang:'es',source:'opensubtitles-v3-stremio'}))})};
+await context.DirectPlayer.play({id:'906',type:'movie',title:'Open resume',imdb:'tt0133093'},{season:1,episode:1},90,()=>{},{resume:{...savedResume,provider:'miner',subtitle:{enabled:true,source:'opensubtitles-v3-stremio',fileId:'222',imdb:'tt0133093',lang:'es',label:'Versión 222'}}});
+video=get('player').children[0];video.emit('loadedmetadata');for(let i=0;i<3;i++)await new Promise(r=>setImmediate(r));assert.match(get('subtitle-active').textContent,/Versión 222/);assert.equal(context.DirectPlayer.getPlaybackState().subtitle.fileId,'222');context.DirectPlayer.stop();
+console.log('Passed exact OpenSubtitles restoration despite reordered results and automatic subtitles disabled.');

@@ -26,5 +26,5 @@ window.CaptionSettings=(()=>{
  el('subtitle-offset').addEventListener('input',describeOffset);el('subtitle-offset').addEventListener('change',()=>setOffset(describeOffset()));controls();apply();describeOffset();
  function getRate(media,episode){return clamp(read(OFFSET_KEY)[offsetKey(media,episode)]?.rate,.85,1.15,1)}
  function rememberRate(media,episode,rate){const key=offsetKey(media,episode);if(!key)return;const stored=read(OFFSET_KEY);stored[key]={...stored[key],rate:clamp(rate,.85,1.15,1),updated:Date.now()};save(OFFSET_KEY,Object.fromEntries(Object.entries(stored).sort((a,b)=>(b[1].updated||0)-(a[1].updated||0)).slice(0,100)))}
- return {sanitize,getOffset,rememberOffset,describeOffset,getRate,rememberRate,getPosition:()=>appearance.position,getVertical:()=>appearance.vertical,getAppearance:()=>({...appearance})};
+ return {restore:value=>{appearance=sanitize(value);controls();apply()},sanitize,getOffset,rememberOffset,describeOffset,getRate,rememberRate,getPosition:()=>appearance.position,getVertical:()=>appearance.vertical,getAppearance:()=>({...appearance})};
 })();
