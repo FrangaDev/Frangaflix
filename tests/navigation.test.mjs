@@ -15,3 +15,9 @@ context.history.pushState=()=>{throw new TypeError('Illegal invocation')};contex
 context.history.replaceState=()=>{throw new TypeError('Illegal invocation')};context.setRoute('/',true);assert.deepEqual(calls.at(-1),['replace','/']);
 context.history.pushState=()=>{const error=Error('Blocked navigation');error.name='SecurityError';throw error};assert.throws(()=>context.setRoute('/bad'),/Blocked navigation/);
 console.log('Passed navigation: unshadowed global History, injected wrappers, Illegal invocation fallback, push/replace and real errors.');
+// AniList IDs must never be treated as movie/TV IDs when opening Anime.
+let openedAnime=null,animeNotice='';context.notice=message=>animeNotice=message;context.openDetail=media=>openedAnime=media;context.normalize=media=>media;context.api=async()=>({results:[{id:'46260',type:'tv',title:'Naruto',year:'2002'},{id:'999',type:'movie',title:'Naruto',year:'2014'}]});
+vm.runInContext(app.slice(app.indexOf('async function openAnime('),app.indexOf('function grid(')),context);
+await context.openAnime({id:'20',type:'anime',title:'Naruto',year:'2002'});assert.equal(openedAnime.id,'46260');assert.equal(openedAnime.type,'tv');
+openedAnime=null;context.api=async()=>({results:[{id:'1',type:'tv',title:'Naruto',year:'2002'},{id:'2',type:'movie',title:'Naruto',year:'2002'}]});await context.openAnime({id:'20',title:'Naruto',year:'2002'});assert.equal(openedAnime,null);assert.match(animeNotice,/única/);
+console.log('Passed Anime navigation: AniList identity resolves to matching title/year and ambiguous matches do not open the wrong title.');
