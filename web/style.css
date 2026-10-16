@@ -271,3 +271,5 @@ header nav{gap:5px;align-items:center}header nav button{display:inline-flex;alig
 
 /* El contorno del HUD indica navegación por teclado/control, no ajustes de volumen. */
 #player-shell:not(.fx-keyboard-focus) .fx-chrome button:focus{outline:none}#player-shell.fx-keyboard-focus .fx-chrome button:focus{outline:2px solid #fff;outline-offset:2px}
+
+#saga-section{margin:28px 0 32px;padding-top:20px;border-top:1px solid #252529}#saga-section h3{margin:0 0 7px}#saga-position{margin:0 0 14px}#saga-section .rail{padding-top:4px;scroll-snap-type:x proximity}#saga-section .card-wrap{position:relative;scroll-snap-align:start}#saga-section .card:disabled{opacity:1;cursor:default}.saga-current .poster{border-color:#fafafa}.saga-current-label{position:absolute;top:8px;left:7px;max-width:70%;padding:4px 6px;border-radius:4px;background:#fafafa;color:#090909;font:600 10px var(--font-ui);pointer-events:none}#saga-section h4{font:600 14px var(--font-ui);margin:14px 0}#saga-status:empty{display:none}body.route-watch #saga-section{display:none}@media(max-width:600px){#saga-section{margin-top:22px}.saga-current-label{font-size:9px}}
