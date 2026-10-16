@@ -266,3 +266,5 @@ header nav{gap:5px;align-items:center}header nav button{display:inline-flex;alig
 @media(max-width:360px){header nav:has(.nav-count:not([hidden])){gap:1px}header nav:has(.nav-count:not([hidden])) button{font-size:9px;padding-left:3px;padding-right:3px;gap:2px}header nav .nav-count{min-width:14px;height:14px;padding:0 3px;font-size:8px}}
 
 .detail-play-action{min-width:0}.detail-play-action #play{width:100%}#play-resume-hint{margin:6px 1px 4px;font:11px/1.5 var(--font-ui);color:#a7a7b4}#play-resume-hint[hidden]{display:none}body.tv-mode #play-resume-hint{font-size:15px}
+
+#resume .resume-detail{display:block;width:100%;min-height:0;padding:0;border:0;border-radius:2px;background:transparent;color:#fff;text-align:left;font-family:inherit;line-height:1.4}#resume .resume-detail:hover{text-decoration:underline;text-underline-offset:3px}
