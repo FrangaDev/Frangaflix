@@ -151,3 +151,9 @@ assert.equal(await beforeCastRecovery.onSourceFailure(180,'TV_START_TIMEOUT'),tr
 assert.equal(await beforeCastRecovery.onSourceFailure(99,'TV_MEDIA_ERROR'),false,'a stale receiver failure cannot replace the current source');
 context.DirectPlayer.stop();assert.equal(await castPayload?.onSourceFailure?.(100,'TV_MEDIA_ERROR'),undefined);
 console.log('Passed player Cast integration: source fallback at receiver time and stale-failure cancellation.');
+
+// Quick provider selection preserves the live remote minute and synchronizes both existing selectors.
+const providerOption=new Element('option');providerOption.value='headhunter';providerOption.textContent='Headhunter XXXI';get('provider-select').append(providerOption);
+context.FxCast.target=()=>({currentTime:231});await context.DirectPlayer.play({id:'902',type:'movie',title:'Provider switch'},{season:1,episode:1},20,()=>{});assert.equal(await context.DirectPlayer.selectProvider('invalid/provider'),false);
+assert.equal(await context.DirectPlayer.selectProvider('headhunter'),true);assert.equal(castPayload.start,231);assert.equal(get('provider-select').value,'headhunter');assert.equal(get('control-provider-select').value,'headhunter');assert.equal(preferences.provider,'headhunter');context.DirectPlayer.stop();
+console.log('Passed quick provider switch: remote position, preference and both settings selectors stay synchronized.');

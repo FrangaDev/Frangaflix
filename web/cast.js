@@ -4,7 +4,7 @@ window.FxCast = (() => {
   let ready=false,context=null,payload=null,remote=null,controller=null,owned=false,loading=false,revision=0,settingsTimer=null,lastSignature='',finished=false,accessTicket='',preparedSource='',preparedURL='',preparedUntil=0,remotePlayed=false,audioBackup=null,audioSignature='',loadQueue=Promise.resolve(),queueGeneration=0,tvStartupTimer=null,startupTimedOut=false;
   const protectedControls=new Map(),failedTVSources=new Set();
   let failedRevision=-1,loadPosition=0,loadPaused=false,remoteCaptionsMissing=false;
-  function currentMedia(){const media=context?.getCurrentSession()?.getMediaSession?.();if(!media||!remote?.isMediaLoaded)return false;const id=media.media?.contentId||remote.mediaInfo?.contentId;return !id||id===preparedURL}
+  function currentMedia(){const media=context?.getCurrentSession()?.getMediaSession?.();if(!media||!remote?.isMediaLoaded||preparedSource!==payload?.source?.url)return false;const id=media.media?.contentId||remote.mediaInfo?.contentId;return !id||id===preparedURL}
   function recoverTV(code,expected=revision){
     if(expected!==revision||failedRevision===expected||!owned||!payload)return;failedRevision=expected;clearTimeout(tvStartupTimer);startupTimedOut=true;renderTVState();
     const next=payload,sameSource=()=>payload?.video===next.video&&payload?.source?.url===next.source.url,position=currentMedia()&&Number.isFinite(remote.currentTime)?remote.currentTime:loadPosition;failedTVSources.add(next.source.url);
@@ -76,7 +76,7 @@ window.FxCast = (() => {
   }
   function sync(){
     if(isRemote()){
-      if(currentMedia()&&['PLAYING','PAUSED'].includes(remote.playerState))clearTimeout(tvStartupTimer);
+      if(currentMedia()&&['PLAYING','PAUSED'].includes(remote.playerState)){clearTimeout(tvStartupTimer);window.FxServerMenu?.connected?.(payload.source.provider,payload.source)}
       payload.video?.pause?.();
       if(!loading&&Number.isFinite(remote.currentTime)&&currentMedia()){loadPosition=remote.currentTime;payload.onProgress?.(remote.currentTime,remote.duration)}
       const media=context.getCurrentSession()?.getMediaSession?.();if(currentMedia()&&['PLAYING','PAUSED'].includes(remote.playerState)&&!loading)remotePlayed=true;

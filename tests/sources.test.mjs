@@ -46,3 +46,10 @@ context.FxProviderExtractors.resolve=async()=>{controller.abort();return {succes
 await assert.rejects(context.NativeSources.resolve({id:'1',type:'movie'},{season:1,episode:1},'miner',controller.signal,()=>{}));
 assert.equal(repeated,0,'cancellation never starts the API fallback');
 console.log('Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers and cancellation.');
+
+const providerEvents=[];context.FxServerMenu={providerState:(id,state)=>providerEvents.push([id,state])};context.FxProviderExtractors.resolve=async()=>null;
+context.fetch=async address=>Response.json({success:true,sources:String(address).includes('provider=headhunter')?[{url:'https://media.test/working.m3u8'}]:[]});
+await context.NativeSources.resolve({id:'10',type:'movie'},{season:1,episode:1},'',new AbortController().signal,()=>{});
+assert.deepEqual(providerEvents,[['miner','loading'],['miner','failed'],['valkyrie','loading'],['valkyrie','failed'],['headhunter','loading'],['headhunter','ready']]);
+context.NativeSources.setProviders([{id:'miner',name:'Miner XIX',category:'movie_tv',status:'available',tagline:'4K'},{id:'offline',name:'Sin servicio',category:'movie_tv',status:'unavailable'}]);assert.equal(context.NativeSources.providerInfo()[1].status,'unavailable');assert.equal(context.NativeSources.providerName('miner'),'Miner XIX');
+console.log('Passed provider menu data: real resolver states, disabled catalog entries and provider labels without extra probing.');

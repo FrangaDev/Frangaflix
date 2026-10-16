@@ -9,6 +9,7 @@ window.FxTV=(()=>{
  function visible(node){if(!node?.isConnected||node.disabled||node.tabIndex<0||node.closest('[hidden],[inert],[aria-hidden="true"]'))return false;const style=getComputedStyle(node);return style.display!=='none'&&style.visibility!=='hidden'&&node.getClientRects().length>0}
  function scope(){
   const dialogs=[...document.querySelectorAll('dialog[open]')].filter(d=>d.id!=='detail');if(dialogs.length)return dialogs[dialogs.length-1];
+  const servers=document.getElementById('server-popup');if(servers&&!servers.hidden)return servers;
   const panel=document.getElementById('player-settings-panel');if(panel&&!panel.hidden&&panel.getClientRects().length)return panel;
   return document.fullscreenElement||document;
  }

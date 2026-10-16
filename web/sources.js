@@ -3,7 +3,7 @@ window.NativeSources=(()=>{
  const API='/api/frame';
  const preferred=['miner','valkyrie','headhunter','barbarian','electro_wizard','super_pekka','pekka','golem','lavahound','super_dragon','archer','goblin','wizard','witch','dragon','mini_pekka','giant','wall_breaker','yeti','super_barbarian','hog_rider','ice_golem','bowler'];
  const names={barbarian:'Barbarian I',archer:'Archer II',goblin:'Goblin III',pekka:'P.E.K.K.A IV',wizard:'Wizard V',valkyrie:'Valkyrie VI',golem:'Golem VII',witch:'Witch VIII',dragon:'Dragon IX',mini_pekka:'Pekka X',giant:'Giant XI',lavahound:'Lava Hound XII',super_dragon:'Super Dragon XIII',wall_breaker:'Wall Breaker XIV',yeti:'Yeti XV',super_barbarian:'Super Barbarian XVI',super_pekka:'Super PEKKA XVII',miner:'Miner XIX',hog_rider:'Hog Rider XX',headhunter:'Headhunter XXXI',electro_wizard:'Electro Wizard XXXII',ice_golem:'Ice Golem',bowler:'Bowler XVIII'};
- let available=[...preferred];
+ let available=[...preferred],catalog=[];
  function url(value){if(typeof value!=='string'||!value.trim())return '';try{const u=new URL(value,location.href);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
  function kind(source){if(['mp4','file'].includes(String(source.type).toLowerCase()))return 'mp4';if(String(source.type).toLowerCase()==='hls')return 'hls';return /\.mp4(?:[?#]|$)/i.test(source.url)?'mp4':'hls'}
  function languageRank(source){const label=[source.language,source.lang,source.audioLanguage,source.audio_language,source.audioLang,source.name,source.server].filter(Boolean).join(' ').toLowerCase();if(/\b(en|eng|english|ingl[eé]s)\b/.test(label))return 0;if(!label||/unknown|undefined|auto|default/.test(label))return 1;return 2}
@@ -27,22 +27,24 @@ window.NativeSources=(()=>{
   }
  }
 
- function setProviders(list=[]){const valid=list.filter(item=>item?.category==='movie_tv'&&item.status==='available'&&/^[a-z0-9_]+$/.test(item.id)).map(item=>item.id);if(valid.length){available=[...new Set([...preferred.filter(id=>valid.includes(id)),...valid])];for(const item of list)if(valid.includes(item.id)&&item.name)names[item.id]=item.name}return [...available]}
+ function setProviders(list=[]){catalog=list.filter(item=>item?.category==='movie_tv'&&/^[a-z0-9_]{1,50}$/.test(item.id)).map(({id,name,status,tagline})=>({id,name:name||names[id]||id,status:status||'unknown',tagline:tagline||''}));const valid=list.filter(item=>item?.category==='movie_tv'&&item.status==='available'&&/^[a-z0-9_]+$/.test(item.id)).map(item=>item.id);if(valid.length){available=[...new Set([...preferred.filter(id=>valid.includes(id)),...valid])];for(const item of list)if(valid.includes(item.id)&&item.name)names[item.id]=item.name}return [...available]}
  function providerList(){return [...available]}
+ function providerInfo(){return catalog.length?catalog.map(p=>({...p})) :available.map(id=>({id,name:names[id]||id,status:'unknown'}))}
+ function providerName(id){return names[id]||id||'Automático'}
  async function resolve(media,episode,selected,parent,onStatus,excluded=new Set()){
   const automatic=available.filter(provider=>provider!=='bowler');
   const ordered=selected?[selected]:(window.FxSourceHealth?.order(automatic)||automatic);
   const providers=ordered.filter(provider=>!excluded.has(provider)),attemptedProviders=[];let last='';
   for(const provider of providers){
    if(parent.aborted)throw parent.reason;
-   attemptedProviders.push(provider);
+   attemptedProviders.push(provider);window.FxServerMenu?.providerState?.(provider,'loading');
    onStatus('Consultando '+(names[provider]||provider)+' · prioridad inglés y alta calidad…');
-   try{const data=await backend(media,episode,provider,parent),usable=sources(data);if(usable.length)return {...data,sources:usable,provider,attemptedProviders}}
+   try{const data=await backend(media,episode,provider,parent),usable=sources(data);if(parent.aborted)throw parent.reason;if(usable.length){window.FxServerMenu?.providerState?.(provider,'ready');return {...data,sources:usable,provider,attemptedProviders}}}
    catch(error){if(parent.aborted)throw parent.reason;last=error.message}
-   window.FxSourceHealth?.record(provider,false);
+   window.FxServerMenu?.providerState?.(provider,'failed');window.FxSourceHealth?.record(provider,false);
    onStatus('Ese servidor no devolvió fuentes. '+(selected?'Probá Automático.':'Probando la siguiente alternativa…'));
   }
   throw Error(last||'No encontramos fuentes en los servidores disponibles');
  }
- return {resolve,kind,setProviders,providerList,languageRank,quality};
+ return {resolve,kind,setProviders,providerList,providerInfo,providerName,languageRank,quality};
 })();
