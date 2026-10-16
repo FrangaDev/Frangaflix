@@ -144,3 +144,10 @@ un botón para mostrar u ocultar lo escrito. El cambio verifica la contraseña a
 con límites de intentos, conserva la biblioteca y cierra todas las sesiones: hay que
 volver a ingresar con la contraseña nueva. Administración también pide confirmación
 y permite mostrar las contraseñas al crear una cuenta o restablecerla.
+
+La sección «Nuevos capítulos de tu lista», en Inicio y Mi lista, consulta las
+fechas verificadas de las series guardadas y muestra capítulos de los últimos
+30 días que todavía no están vistos. Usa la lista y los vistos de la cuenta,
+sin una migración adicional de D1. Las consultas se hacen con dos series a la
+vez y se reutilizan durante una hora; «Actualizar» permite forzar una revisión.
+Una fecha de estreno no confirma que los proveedores ya tengan el video.
