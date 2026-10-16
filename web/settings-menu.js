@@ -13,7 +13,7 @@ window.FxSettingsMenu=(()=>{
   {id:'quality',icon:'☷',title:'Calidad',summary:()=>window.FxCast?.isRemote?.()?'Automática · TV':selectedText('quality-select'),nodes:[qualityLabel,profileLabel]},
   {id:'speed',icon:'▷',title:'Velocidad',summary:()=>selectedText('playback-speed'),nodes:[speedLabel]},
   {id:'audio',icon:'◉',title:'Audio',summary:()=>selectedText('audio-select'),nodes:[audioLabel]},
-  {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[el('subtitle-active'),subtitleLabel,el('subtitle-language-filter'),subtitleTools.querySelector('.subtitle-unified-search'),el('subtitle-advanced'),subtitleStatus]},
+  {id:'subtitles',icon:'▤',title:'Subtítulos',summary:subtitleSummary,nodes:[subtitleTools.querySelector('.caption-timing'),el('subtitle-active'),subtitleLabel,el('subtitle-language-filter'),subtitleTools.querySelector('.subtitle-unified-search'),el('subtitle-advanced'),subtitleStatus]},
   {id:'subtitle-style',icon:'Aa',title:'Estilo de subtítulos',summary:styleSummary,nodes:[appearance]}
  ];
  const hub=document.createElement('div');hub.className='settings-hub';hub.setAttribute('aria-label','Categorías de ajustes');
