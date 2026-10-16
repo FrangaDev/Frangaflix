@@ -9,12 +9,12 @@ window.OpenSubtitleSearch=(()=>{
  async function identify(media,parent,manual=''){
   const supplied=String(manual||media.imdb||'').match(/\btt\d+\b/);if(supplied)return {match:{id:supplied[0],title:media.title,year:media.year},candidates:[]};
   const type=media.type==='tv'?'series':'movie',cacheKey=type+':'+media.id;if(/^\d+$/.test(String(media.id||''))&&identities.has(cacheKey))return {match:identities.get(cacheKey),candidates:[]};
-  const data=await json('https://v3-cinemeta.strem.io/catalog/'+type+'/top/search='+encodeURIComponent(media.title.replace(/\s*\(\d{4}\)\s*$/,''))+'.json',parent),found=choose(media,data.metas||[]);
+  const data=await json('/api/opensubtitles/catalog/'+type+'/top/search='+encodeURIComponent(media.title.replace(/\s*\(\d{4}\)\s*$/,''))+'.json',parent),found=choose(media,data.metas||[]);
   if(!/^\d+$/.test(String(media.id||'')))return found;
   const sameTitle=found.candidates.filter(candidate=>normalized(candidate.title)===normalized(media.title));
   const pool=[...sameTitle,...found.candidates.filter(candidate=>!sameTitle.includes(candidate))].slice(0,8),mismatches=new Set();
   for(let start=0;start<pool.length;start+=4){
-   parent?.throwIfAborted();const batch=await Promise.allSettled(pool.slice(start,start+4).map(async candidate=>{const data=await json('https://v3-cinemeta.strem.io/meta/'+type+'/'+candidate.id+'.json',parent);return {candidate,meta:data.meta}}));
+   parent?.throwIfAborted();const batch=await Promise.allSettled(pool.slice(start,start+4).map(async candidate=>{const data=await json('/api/opensubtitles/meta/'+type+'/'+candidate.id+'.json',parent);return {candidate,meta:data.meta}}));
    parent?.throwIfAborted();for(const result of batch){if(result.status!=='fulfilled')continue;const {candidate,meta}=result.value;if(!meta?.moviedb_id)continue;if(String(meta.moviedb_id)===String(media.id)){const match={...candidate,title:meta.name||candidate.title,year:String(meta.releaseInfo||candidate.year).slice(0,4)};identities.set(cacheKey,match);return {match,candidates:[]}}mismatches.add(candidate.id)}
   }
   const candidates=found.candidates.filter(candidate=>!mismatches.has(candidate.id));

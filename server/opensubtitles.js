@@ -25,6 +25,12 @@ export async function openSubtitlesRoute(request){
  if(request.method!=='GET')return reply({error:'Método no permitido.'},405);
  const signal=AbortSignal.any([request.signal,AbortSignal.timeout(20000)]);
  try{
+  // Fixed Cinemeta routes keep title identification on the site's origin too.
+  if(url.pathname.startsWith('/api/opensubtitles/catalog/')||url.pathname.startsWith('/api/opensubtitles/meta/')){
+   const catalog=url.pathname.match(/^\/api\/opensubtitles\/catalog\/(movie|series)\/top\/search=([^/]{1,900})\.json$/),meta=url.pathname.match(/^\/api\/opensubtitles\/meta\/(movie|series)\/(tt\d{5,12})\.json$/);let path;
+   if(catalog){let q;try{q=decodeURIComponent(catalog[2])}catch{return reply({error:'Consulta no válida.'},400)}if(!q.trim()||q.length>200)return reply({error:'Consulta no válida.'},400);path='/catalog/'+catalog[1]+'/top/search='+encodeURIComponent(q)+'.json'}else if(meta)path='/meta/'+meta[1]+'/'+meta[2]+'.json';else return reply({error:'Consulta no válida.'},400);
+   const data=JSON.parse(new TextDecoder().decode(await read('https://v3-cinemeta.strem.io'+path,2000000,signal)));return reply(data);
+  }
   if(url.pathname==='/api/opensubtitles/search'){
    const type=url.searchParams.get('type'),id=url.searchParams.get('id')||'';
    if(!['movie','series'].includes(type)||!(type==='series'?/^tt\d{5,12}:[1-9]\d{0,3}:[1-9]\d{0,4}$/:/^tt\d{5,12}$/).test(id))return reply({error:'Título o episodio no válido.'},400);
