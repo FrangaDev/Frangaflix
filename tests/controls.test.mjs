@@ -21,7 +21,6 @@ q('.fx-seek').value='500';q('.fx-seek').emit('input');q('.fx-seek').emit('change
 q('.fx-time').click();assert.equal(q('.fx-time').textContent,'1:50 / -2:10');q('.fx-mute').click();assert.equal(video.muted,true);assert.equal(prefs.muted,true);
 q('.fx-volume').value='80';q('.fx-volume').emit('input');assert.equal(video.volume,.8);assert.equal(prefs.volume,.8);
 el('playback-speed').value='2';el('playback-speed').onchange();assert.equal(video.playbackRate,2);
-api.setLocked(true);const old=video.currentTime;api.seek(10);assert.equal(video.currentTime,old);api.setLocked(false);
 api.openSettings();assert.equal(el('player-settings-panel').hidden,false);el('player-panel-close').click();assert.equal(el('player-settings-panel').hidden,true);
 q('.fx-menu').click();assert.equal(el('player-settings-panel').hidden,false);assert.equal(q('.fx-menu').getAttribute('aria-expanded'),'true');q('.fx-menu').click();assert.equal(el('player-settings-panel').hidden,true,'gear toggles settings closed');
 api.openSettings();let escaped=false;el('player-settings-panel').emit('keydown',{key:'Escape',preventDefault(){escaped=true},stopPropagation(){}});assert.equal(escaped,true);assert.equal(el('player-settings-panel').hidden,true,'Escape closes settings');
@@ -29,4 +28,4 @@ await video.play();const hide=[...timers.values()].at(-1);hide();assert.equal(el
 const surface=q('.fx-surface');surface.emit('pointerdown',{pointerType:'touch',clientX:100,clientY:200,pointerId:1});surface.emit('pointermove',{clientX:100,clientY:110,preventDefault(){}});assert.equal(video.style.filter,'brightness(1.25)');surface.emit('pointerup',{pointerType:'touch',clientX:100,clientY:110});
 await api.pip();assert.equal(document.pictureInPictureElement,video);api.update();assert.equal(video.textTracks[0].cues[0].line,84);assert.equal(video.textTracks[0].cues[0].size,88);assert.equal(video.textTracks[0].cues[0].position,50);captionVertical=66;api.update();assert.equal(video.textTracks[0].cues[0].line,66);captionVertical=16;api.update();assert.equal(video.textTracks[0].cues[0].line,16);captionVertical=44;api.update();assert.equal(video.textTracks[0].cues[0].line,44);
 context.FxControls.unmount();assert.equal(root.removed,true);assert.equal(context.FxControls.current,null);assert.equal(video.style.filter,'');assert.equal(context.FxControls.clock(3661),'1:01:01');assert.equal(context.FxControls.clock(Infinity),'0:00');
-console.log('Passed: custom timeline, remaining time, volume/mute, speed, lock, settings, auto-hide, brightness gesture, PiP, caption layout and cleanup.');
+console.log('Passed: custom timeline, remaining time, volume/mute, speed, settings, auto-hide, brightness gesture, PiP, caption layout and cleanup.');

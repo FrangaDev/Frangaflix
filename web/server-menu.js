@@ -12,7 +12,7 @@ window.FxServerMenu=(()=>{
  const providerName=id=>window.NativeSources?.providerName?.(id)||[...el('provider-select').options].find(o=>o.value===id)?.textContent||id||'Automático';
  function attach(){root.hidden=!active;if(active&&!stage.contains(root))stage.append(root);shell.classList.toggle('server-connecting',active&&connecting)}
  function place(){if(!menuOpen)return;popup.style.maxHeight=Math.min(480,innerHeight-24)+'px';const r=trigger.getBoundingClientRect(),p=popup.getBoundingClientRect();popup.style.left=Math.max(12,Math.min(r.right-p.width,innerWidth-p.width-12))+'px';popup.style.top=Math.max(12,Math.min(r.bottom+8,innerHeight-p.height-12))+'px'}
- function closeMenu(restore=false){if(!menuOpen)return;menuOpen=false;if(popup.hidePopover)try{popup.hidePopover()}catch{}popup.hidden=true;trigger.setAttribute('aria-expanded','false');if(restore)trigger.focus()}
+ function closeMenu(restore=false){if(!menuOpen)return;menuOpen=false;if(popup.hidePopover)try{popup.hidePopover()}catch{}popup.hidden=true;trigger.setAttribute('aria-expanded','false');window.FxControls?.current?.show();if(restore)trigger.focus()}
  async function choose(id){closeMenu();try{await window.DirectPlayer?.selectProvider?.(id)}catch{message('No se pudo cambiar el servidor. Reintentá desde Ajustes.',true)}}
  function renderRows(){
   const focused=document.activeElement?.dataset?.providerId;rows.replaceChildren();
@@ -34,7 +34,7 @@ window.FxServerMenu=(()=>{
  function connected(id,next){if(!active)return;const changed=connecting||states.get(id||current)!=='connected';current=id||current;source=next||source;connecting=false;states.set(current,'connected');if(changed)refresh();else attach()}
  function message(text,error=false){if(!active)return;detail=text;if(error||/^Video listo|^Reproduciendo|^Terminaste/.test(text))connecting=false;refresh()}
  function clear(){closeMenu();active=false;connecting=false;attach()}
- function openMenu(){if(!active)return;menuOpen=true;renderRows();popup.hidden=false;if(popup.showPopover)popup.showPopover();trigger.setAttribute('aria-expanded','true');place();rows.querySelector('button:not(:disabled)')?.focus()}
+ function openMenu(){if(!active)return;menuOpen=true;renderRows();popup.hidden=false;if(popup.showPopover)popup.showPopover();trigger.setAttribute('aria-expanded','true');window.FxControls?.current?.show();place();rows.querySelector('button:not(:disabled)')?.focus()}
  trigger.onclick=()=>menuOpen?closeMenu():openMenu();close.onclick=()=>closeMenu(true);
  popup.addEventListener('toggle',event=>{if(event.newState==='closed'&&menuOpen&&!popup.matches(':popover-open')){menuOpen=false;popup.hidden=true;trigger.setAttribute('aria-expanded','false')}});
  document.addEventListener('pointerdown',event=>{if(menuOpen&&!popup.contains(event.target)&&!trigger.contains(event.target))closeMenu()});

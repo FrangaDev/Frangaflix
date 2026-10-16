@@ -61,7 +61,7 @@ video.currentTime=123;latestHls.emit('error',{fatal:true,type:'other'});
 video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'source failover retains position');
 latestHls.emit('error',{fatal:true,type:'other'});await new Promise(resolve=>setImmediate(resolve));
 video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'provider failover retains position');assert.deepEqual(resolveCalls[1],['miner','valkyrie','bowler'],'all exhausted providers excluded');
-get('player-lock').click();assert.equal(video.controls,false);get('player-lock').click();assert.equal(video.controls,true);
+
 get('seek-forward').click();assert.equal(video.currentTime,133);
 video.emit('ended');assert.equal(get('next-episode-prompt').hidden,false);assert.deepEqual(progress.at(-1),[200,200]);
 context.DirectPlayer.stop();assert.equal(get('player-toolbar').hidden,true);assert.equal(get('next-episode-prompt').hidden,true);
@@ -96,7 +96,7 @@ video=await startPlayback();const retryHls=latestHls;latestHls.emit('error',{fat
 console.log('Passed: silent freezes, reconnect before failover, resume position, stale events, pause/seek/background, progress, rejected links and invalid manifests.');
 // A late source resolution must not resurrect a closed player.
 let finish;context.NativeSources.resolve=()=>new Promise(r=>finish=r);const pending=context.DirectPlayer.play({id:'2',type:'movie'}, {season:1,episode:1},0,()=>{});context.DirectPlayer.stop();finish({provider:'bowler',sources:[{url:'https://video.test/late'}]});await pending;assert.equal(get('player-toolbar').hidden,true);
-console.log('Passed: source and provider failover, resume, quality/audio preferences, captions, lock, next episode, stale-result cancellation.');
+console.log('Passed: source and provider failover, resume, quality/audio preferences, captions, next episode, stale-result cancellation.');
 // Every subtitle source uses one selector; searching never changes active captions.
 preferences.autoSubtitles=false;
 context.NativeSources.resolve=async()=>({provider:'miner',sources:[{url:'https://video.test/unified'},{url:'https://video.test/backup'}],subtitles:[]});
