@@ -198,5 +198,5 @@ window.DirectPlayer=(()=>{
   const state=getPlaybackState();if(state)state.provider=provider;await play(activeMedia,activeEpisode,time,progressCallback,{resume:state,onSettings:settingsCallback});return true;
  }
  el('player-settings-panel').addEventListener('input',()=>{if(activeMedia)queueMicrotask(notifySettings)});el('player-settings-panel').addEventListener('change',()=>{if(activeMedia)queueMicrotask(notifySettings)});
- return {play,stop,selectProvider,getPlaybackState,parseSubtitles,recover,preferredSubtitle};
+ return {play,stop,selectProvider,getPlaybackState,parseSubtitles,recover,preferredSubtitle,getDownloadState:()=>({media:activeMedia,episode:activeEpisode,sources:sources.map(source=>({...source}))})};
 })();

@@ -7,6 +7,8 @@ function rewrite(data,origin){if(typeof data==='string')return address(data,orig
 function mediaPath(path){const target=new URL(path,UPSTREAM);if(target.origin!==UPSTREAM||target.pathname!=='/api/proxy'||target.username||target.password)throw Error('Ruta multimedia no permitida');return target}
 export async function frameRoute(request){
  const incoming=new URL(request.url),route=incoming.pathname.split('/').at(-1);
+ const download=incoming.searchParams.get('download');
+ if(download!==null&&(route!=='media'||download.length>200||!download.endsWith('.mp4')||/[\\/:*?"<>|\u0000-\u001f\u007f]/.test(download)))return json({success:false,error:'Nombre de descarga no válido'},400);
  if(request.method!=='GET')return json({success:false,error:'Método no permitido'},405);
  if(request.headers.get('Origin')&&request.headers.get('Origin')!==incoming.origin)return json({success:false,error:'Origen no permitido'},403);
  try{
@@ -35,6 +37,7 @@ export async function frameRoute(request){
     return json(rewrite(data,incoming.origin))}
   const type=response.headers.get('Content-Type')||'application/octet-stream';
   const outHeaders=new Headers({'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+  if(download!==null){if(!/^(video\/mp4|application\/octet-stream)(?:;|$)/i.test(type)){await response.body?.cancel();return json({success:false,error:'Esta fuente no ofrece una descarga MP4'},422)}outHeaders.set('Content-Disposition',"attachment; filename=video.mp4; filename*=UTF-8''"+encodeURIComponent(download));}
   for(const name of ['Content-Range','Accept-Ranges'])if(response.headers.has(name))outHeaders.set(name,response.headers.get(name));
   const embeddedPath=target.searchParams.get('url')||'';
   if(/mpegurl/i.test(type)||/\.m3u8(?:[?&]|$)/i.test(embeddedPath)){
