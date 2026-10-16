@@ -11,6 +11,7 @@ window.FxTV=(()=>{
   const dialogs=[...document.querySelectorAll('dialog[open]')].filter(d=>d.id!=='detail');if(dialogs.length)return dialogs[dialogs.length-1];
   const servers=document.getElementById('server-popup');if(servers&&!servers.hidden)return servers;
   const panel=document.getElementById('player-settings-panel');if(panel&&!panel.hidden&&panel.getClientRects().length)return panel;
+  const next=document.getElementById('next-episode-prompt');if(next&&!next.hidden)return next;
   return document.fullscreenElement||document;
  }
  function candidates(root=scope()){return [...root.querySelectorAll(selector)].filter(visible)}
@@ -36,6 +37,7 @@ window.FxTV=(()=>{
   const modal=[...document.querySelectorAll('dialog[open]')].filter(d=>d.id!=='detail').pop();
   if(modal){const close=modal.querySelector('[data-account-close],[data-admin-close],#data-close,#help-close');if(close)close.click();else modal.close();schedule();return true}
   const panel=document.getElementById('player-settings-panel');if(panel&&!panel.hidden){const pane=[...panel.querySelectorAll('.settings-pane')].find(p=>!p.hidden);const close=pane?.querySelector('.settings-back')||document.getElementById('player-panel-close');close?.click();schedule();return true}
+  const next=document.getElementById('next-episode-prompt');if(next&&!next.hidden){document.getElementById('next-episode-cancel')?.click();schedule();return true}
   if(document.fullscreenElement){document.exitFullscreen?.().catch(()=>{});return true}
   const active=document.activeElement;if(active?.matches('input,textarea,select')){active.blur();schedule();return true}
   if(document.body.classList.contains('route-watch')&&typeof selected!=='undefined'&&selected&&typeof setRoute==='function'){setRoute(detailURL(selected));applyRoute();schedule();return true}

@@ -63,7 +63,7 @@ latestHls.emit('error',{fatal:true,type:'other'});await new Promise(resolve=>set
 video=get('player').children[0];video.duration=200;video.emit('loadedmetadata');assert.equal(video.currentTime,123,'provider failover retains position');assert.deepEqual(resolveCalls[1],['miner','valkyrie','bowler'],'all exhausted providers excluded');
 
 get('seek-forward').click();assert.equal(video.currentTime,133);
-video.emit('ended');assert.equal(get('next-episode-prompt').hidden,false);assert.deepEqual(progress.at(-1),[200,200]);
+context.FxGetNext=()=>({season:2,episode:1,title:'Nueva temporada',runtime:'22 min'});video.emit('ended');assert.equal(get('next-episode-title').textContent,'Nueva temporada');assert.equal(get('next-episode-detail').textContent,'Temporada 2 · Episodio 1 · 22 min');assert.equal(get('next-episode-prompt').hidden,false);assert.deepEqual(progress.at(-1),[200,200]);
 context.DirectPlayer.stop();assert.equal(get('player-toolbar').hidden,true);assert.equal(get('next-episode-prompt').hidden,true);
 // Automatic subtitles prioritize latino; they survive source replacement.
 preferences.autoSubtitles=true;preferences.subtitle='es-419';context.OpenSubtitleSearch={search:async()=>({candidates:[],title:{title:'Prueba'},subtitles:[{url:'https://sub.test/es',lang:'es',label:'Español'},{url:'https://sub.test/lat',lang:'es',label:'Español latino'}]})};
@@ -178,3 +178,16 @@ context.OpenSubtitleSearch={search:async()=>({subtitles:['111','222'].map(id=>({
 await context.DirectPlayer.play({id:'906',type:'movie',title:'Open resume',imdb:'tt0133093'},{season:1,episode:1},90,()=>{},{resume:{...savedResume,provider:'miner',subtitle:{enabled:true,source:'opensubtitles-v3-stremio',fileId:'222',imdb:'tt0133093',lang:'es',label:'Versión 222'}}});
 video=get('player').children[0];video.emit('loadedmetadata');for(let i=0;i<3;i++)await new Promise(r=>setImmediate(r));assert.match(get('subtitle-active').textContent,/Versión 222/);assert.equal(context.DirectPlayer.getPlaybackState().subtitle.fileId,'222');context.DirectPlayer.stop();
 console.log('Passed exact OpenSubtitles restoration despite reordered results and automatic subtitles disabled.');
+
+// Rich next-episode prompt: verified episode, bounded countdown and cancellation.
+context.FxCast=null;preferences.autoNext=true;preferences.autoSubtitles=false;let nextClicks=0;get('next').onclick=()=>nextClicks++;
+context.FxMetadata={safeImage:value=>value?.startsWith('https://image.tmdb.org/')?value:''};context.FxGetNext=()=>({season:2,episode:1,title:'El regreso',image:'https://image.tmdb.org/t/p/w500/test.jpg',runtime:'24 min'});
+async function endedEpisode(id){await context.DirectPlayer.play({id,type:'tv',title:'Serie'},{season:1,episode:10},0,()=>{});const v=get('player').children[0];v.duration=200;v.emit('ended');return v}
+let ended=await endedEpisode('1001');assert.equal(get('next-episode-title').textContent,'El regreso');assert.equal(get('next-episode-image').hidden,false);assert.equal(get('next-episode-countdown').value,10);const countdown=[...intervals.values()].at(-1);countdown();assert.equal(get('next-episode-countdown').value,9);ended.emit('ended');assert.equal(get('next-episode-countdown').value,9,'duplicate ended cannot restart countdown');get('next-episode-cancel').click();for(let i=0;i<12;i++)countdown();assert.equal(nextClicks,0,'cancellation prevents auto-advance');ended.emit('ended');assert.equal(get('next-episode-prompt').hidden,true,'duplicate Cast ended cannot reopen cancelled prompt');
+ended=await endedEpisode('1002');const auto=[...intervals.values()].at(-1);for(let i=0;i<10;i++)auto();assert.equal(nextClicks,1);get('next-episode-now').click();assert.equal(nextClicks,1,'advance is single-use');
+preferences.autoNext=false;await endedEpisode('1003');assert.equal(get('next-episode-countdown').hidden,true);get('next-episode-now').click();assert.equal(nextClicks,2,'manual next still works with autoplay off');
+preferences.autoNext=true;ended=await endedEpisode('1004');ended.emit('play');assert.equal(get('next-episode-prompt').hidden,true,'replaying current episode cancels the prompt');
+await endedEpisode('1005');const stale=[...intervals.values()].at(-1);context.DirectPlayer.stop();for(let i=0;i<12;i++)stale();assert.equal(nextClicks,2,'leaving cancels countdown');
+context.FxGetNext=()=>null;await endedEpisode('1006');assert.equal(get('next-episode-prompt').hidden,true);assert.match(get('player-status').textContent,/último episodio/);context.DirectPlayer.stop();
+context.FxGetNext=()=>undefined;await endedEpisode('1007');assert.equal(get('next-episode-prompt').hidden,true,'missing metadata cannot invent a next episode');context.DirectPlayer.stop();
+console.log('Passed next episode: title/image, season boundary, 10-second countdown, cancel, manual choice, replay, duplicate Cast events, cleanup and last/unknown episode.');
