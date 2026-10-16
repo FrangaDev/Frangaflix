@@ -139,3 +139,13 @@ await context.DirectPlayer.play({id:'60',type:'movie',title:'Idiomas'},{season:1
 get('subtitle-show-other-languages').checked=true;get('subtitle-show-other-languages').onchange();assert.equal(get('subtitle-select').options.length,5);assert.equal(preferences.showOtherSubtitleLanguages,true);assert.ok(get('subtitle-preference').options.some(option=>option.value==='en'));
 get('subtitle-select').value='2';await get('subtitle-select').onchange();assert.match(get('subtitle-active').textContent,/Inglés/);get('subtitle-preference').value='en';preferences.subtitle='en';get('subtitle-show-other-languages').checked=false;get('subtitle-show-other-languages').onchange();assert.equal(get('subtitle-select').value,'');assert.equal(video.track.cues.length,0,'hiding other languages also clears an active foreign track');assert.equal(get('subtitle-select').options.length,3);assert.equal(preferences.subtitle,'es-419');assert.equal(preferences.showOtherSubtitleLanguages,false);assert.ok(!get('subtitle-preference').options.some(option=>option.value==='en'));context.DirectPlayer.stop();
 console.log('Passed Spanish subtitle filter: default list, opt-in others, persistence, original track IDs, foreign-track Off and Spanish preference reset.');
+
+// Receiver failures reuse source/provider recovery while keeping the TV's minute.
+let castPayload;context.FxCast={update(next){castPayload={...castPayload,...next}},clear(){castPayload=null},isRemote:()=>true};
+context.NativeSources.resolve=async()=>({provider:'miner',sources:[{url:'https://video.test/1',type:'hls'},{url:'https://video.test/2',type:'hls'}],subtitles:[]});
+preferences.autoSubtitles=false;await context.DirectPlayer.play({id:'901',type:'movie',title:'Cast recovery'},{season:1,episode:1},0,()=>{});
+const beforeCastRecovery=castPayload;castPayload.video.currentTime=7;
+assert.equal(await beforeCastRecovery.onSourceFailure(180,'TV_START_TIMEOUT'),true);assert.equal(castPayload.source.url,'https://video.test/2');assert.equal(castPayload.start,180,'receiver time wins over the paused local video');
+assert.equal(await beforeCastRecovery.onSourceFailure(99,'TV_MEDIA_ERROR'),false,'a stale receiver failure cannot replace the current source');
+context.DirectPlayer.stop();assert.equal(await castPayload?.onSourceFailure?.(100,'TV_MEDIA_ERROR'),undefined);
+console.log('Passed player Cast integration: source fallback at receiver time and stale-failure cancellation.');

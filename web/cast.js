@@ -2,7 +2,16 @@
 window.FxCast = (() => {
   const el=id=>document.getElementById(id),APP_ID='CC1AD845';
   let ready=false,context=null,payload=null,remote=null,controller=null,owned=false,loading=false,revision=0,settingsTimer=null,lastSignature='',finished=false,accessTicket='',preparedSource='',preparedURL='',preparedUntil=0,remotePlayed=false,audioBackup=null,audioSignature='',loadQueue=Promise.resolve(),queueGeneration=0,tvStartupTimer=null,startupTimedOut=false;
-  const protectedControls=new Map();
+  const protectedControls=new Map(),failedTVSources=new Set();
+  let failedRevision=-1,loadPosition=0,loadPaused=false;
+  function currentMedia(){const media=context?.getCurrentSession()?.getMediaSession?.();if(!media||!remote?.isMediaLoaded)return false;const id=media.media?.contentId||remote.mediaInfo?.contentId;return !id||id===preparedURL}
+  function recoverTV(code,expected=revision){
+    if(expected!==revision||failedRevision===expected||!owned||!payload)return;failedRevision=expected;clearTimeout(tvStartupTimer);startupTimedOut=true;renderTVState();
+    const next=payload,sameSource=()=>payload?.video===next.video&&payload?.source?.url===next.source.url,position=currentMedia()&&Number.isFinite(remote.currentTime)?remote.currentTime:loadPosition;failedTVSources.add(next.source.url);
+    if(!next.onSourceFailure||failedTVSources.size>=4){status('La TV no pudo iniciar el video. Elegí otra fuente desde Ajustes. Código: '+code+'.');return}
+    status('La TV no pudo iniciar esta fuente. Probando otra sin desconectar… Código: '+code+'.');
+    Promise.resolve().then(()=>{if(expected!==revision||!owned||!sameSource())return;return next.onSourceFailure(position,code)}).then(recovered=>{if(expected===revision&&sameSource()&&recovered===false)status('No quedan fuentes para transmitir este título. Probá otro proveedor. Código: '+code+'.')}).catch(()=>{if(expected===revision)status('No se pudo recuperar el video en la TV. Probá otro proveedor. Código: '+code+'.')});
+  }
   const supportedSubtitle=sub=>/^https:\/\//i.test(String(sub?.url||''))&&(/\.vtt(?:[?#]|$)/i.test(sub.url)||/vtt/i.test(String(sub.format||sub.type||sub.mime||'')));
   const status=message=>{if(el('player-status'))el('player-status').textContent=message};
   const isRemote=video=>!!(owned&&remote?.isConnected&&payload&&(!video||payload.video===video));
@@ -13,11 +22,15 @@ window.FxCast = (() => {
     if(kind==='mp4'||/^(mp4|file)$/i.test(source?.type||''))return 'video/mp4';
     return /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(source?.mime||source?.type||'')?source.mime||source.type:'video/mp4';
   }
+  function compatibilityRank(source){
+    const description=[source?.codecs,source?.codec,source?.videoCodec,source?.audioCodec,source?.quality,source?.resolution,source?.name,source?.server].filter(Boolean).join(' '),height=Number(source?.height)||Number(description.match(/(?:2160|1440|1080|720|480|360)/)?.[0])||0;
+    return (/hevc|h[ ._-]?265|hvc1|hev1|av01|av1|vp9/i.test(description)?20:0)+(/eac3|ec-3|dts|truehd/i.test(description)?8:0)+(height>1080?5:height?0:1);
+  }
   function renderTVState(){
     const shell=el('player-shell');if(!shell)return;
-    const playing=remote?.isMediaLoaded&&remote.playerState==='PLAYING';
+    const playing=currentMedia()&&remote.playerState==='PLAYING';
     if(playing)startupTimedOut=false;
-    const message=startupTimedOut?'La TV no inició el video · Probá otra fuente':playing?'Reproduciendo en la TV · Usá estos controles':remote?.isMediaLoaded&&remote.isPaused?'Video pausado en la TV':'Conectado a la TV · Cargando video…';
+    const message=startupTimedOut?'La TV no inició el video · Probá otra fuente':playing?'Reproduciendo en la TV · Usá estos controles':currentMedia()&&remote.isPaused?'Video pausado en la TV':'Conectado a la TV · Cargando video…';
     shell.setAttribute?.('data-cast-message',message);
   }
   function setButton(){
@@ -49,11 +62,11 @@ window.FxCast = (() => {
   }
   function sync(){
     if(isRemote()){
-      if(remote.playerState==='PLAYING')clearTimeout(tvStartupTimer);
+      if(currentMedia()&&['PLAYING','PAUSED'].includes(remote.playerState))clearTimeout(tvStartupTimer);
       payload.video?.pause?.();
-      if(!loading&&Number.isFinite(remote.currentTime)&&remote.isMediaLoaded&&(!remote.mediaInfo?.contentId||remote.mediaInfo.contentId===preparedURL))payload.onProgress?.(remote.currentTime,remote.duration);
-      const media=context.getCurrentSession()?.getMediaSession?.();if(['PLAYING','PAUSED'].includes(remote.playerState)&&!loading)remotePlayed=true;
-      if(remote.playerState==='IDLE'&&media?.idleReason==='ERROR')status('La TV rechazó esta fuente o su formato. Elegí otra fuente desde Ajustes.');
+      if(!loading&&Number.isFinite(remote.currentTime)&&currentMedia()){loadPosition=remote.currentTime;payload.onProgress?.(remote.currentTime,remote.duration)}
+      const media=context.getCurrentSession()?.getMediaSession?.();if(currentMedia()&&['PLAYING','PAUSED'].includes(remote.playerState)&&!loading)remotePlayed=true;
+      if(!loading&&remote.playerState==='IDLE'&&media?.idleReason==='ERROR'&&(!media.media?.contentId||media.media.contentId===preparedURL))recoverTV('TV_MEDIA_ERROR');
       if(!loading&&remotePlayed&&remote.playerState==='IDLE'&&media?.idleReason==='FINISHED'&&!finished){finished=true;payload.onEnded?.()}
     }
     el('player-shell')?.classList.toggle('casting',isRemote());renderTVState();
@@ -68,7 +81,7 @@ window.FxCast = (() => {
       if(window.cast.framework.RemotePlayer&&window.cast.framework.RemotePlayerController){
         remote=new window.cast.framework.RemotePlayer();controller=new window.cast.framework.RemotePlayerController(remote);
         controller.addEventListener(window.cast.framework.RemotePlayerEventType.ANY_CHANGE,()=>{
-          if(owned&&!remote.isConnected){owned=false;revision++;const v=payload?.video;if(v&&Number.isFinite(remote.currentTime))v.currentTime=remote.currentTime;status('Transmisión desconectada. Podés continuar en este dispositivo.')}
+          if(owned&&!remote.isConnected){owned=false;revision++;const v=payload?.video;if(v&&Number.isFinite(loadPosition))v.currentTime=loadPosition;status('Transmisión desconectada. Podés continuar en este dispositivo.')}
           sync();
         });
       }
@@ -114,9 +127,9 @@ window.FxCast = (() => {
   }
   async function performLoad(position,paused){
     const ticket=++revision,session=context.getCurrentSession();let next=payload;if(!next||!session)return;
-    loading=true;remotePlayed=false;startupTimedOut=false;clearTimeout(tvStartupTimer);let applied=false,stage='authorize';
+    loading=true;remotePlayed=false;startupTimedOut=false;failedRevision=-1;loadPosition=Math.max(0,Number(position)||0);loadPaused=!!paused;clearTimeout(tvStartupTimer);let applied=false,stage='authorize';
     try{
-      if(preparedSource!==next.source.url||preparedUntil<Date.now()+60000){const response=await fetch('/api/cast/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:next.source.url})});if(!response.ok)throw Object.assign(Error('No se pudo autorizar la TV'),{code:'HTTP_'+response.status});const result=await response.json();if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;next=payload;accessTicket=result.ticket;preparedURL=result.url;preparedSource=next.source.url;preparedUntil=result.expires||Date.now()+5*3600000}
+      if(preparedSource!==next.source.url||preparedUntil<Date.now()+60000){const response=await fetch('/api/cast/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:next.source.url}),signal:AbortSignal.timeout(15000)});if(!response.ok)throw Object.assign(Error('No se pudo autorizar la TV'),{code:'HTTP_'+response.status});const result=await response.json();if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;next=payload;accessTicket=result.ticket;preparedURL=result.url;preparedSource=next.source.url;preparedUntil=result.expires||Date.now()+5*3600000}
       const sig=signature();
       const media=new chrome.cast.media.MediaInfo(preparedURL,mediaType(next.source));
       media.streamType=chrome.cast.media.StreamType?.BUFFERED||'BUFFERED';
@@ -124,39 +137,39 @@ window.FxCast = (() => {
       const sub=selectedSubtitle(),url=subtitleURL(sub);
       if(url){const track=new chrome.cast.media.Track(1,chrome.cast.media.TrackType.TEXT);track.trackContentId=url;track.trackContentType='text/vtt';track.subtype=chrome.cast.media.TextTrackType.SUBTITLES;track.name=sub.label||'Subtítulos';track.language=language(sub);media.tracks=[track];media.textTrackStyle=captionStyle()}
       const request=new chrome.cast.media.LoadRequest(media);request.currentTime=Math.max(0,position||0);request.autoplay=!paused;if(media.tracks)request.activeTrackIds=[1];
-      stage='media';status('Conectando el video con la TV…');let waitTimer;try{await Promise.race([session.loadMedia(request),new Promise((resolve,reject)=>{waitTimer=setTimeout(()=>reject(Object.assign(Error('La TV no respondió'),{code:'CAST_LOAD_TIMEOUT'})),35000)})])}finally{clearTimeout(waitTimer)}if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;owned=true;applied=true;lastSignature=sig;finished=false;next.video?.pause?.();tvStartupTimer=setTimeout(()=>{if(isRemote()&&remote.playerState!=='PLAYING'&&!remote.isPaused&&remote.currentTime<=Math.max(0,position||0)+.25){startupTimedOut=true;renderTVState();status('La TV quedó cargando sin iniciar. Probá otra fuente desde Ajustes. Código: TV_START_TIMEOUT.')}},35000);
+      stage='media';status('Conectando el video con la TV…');let waitTimer;try{await Promise.race([session.loadMedia(request),new Promise((resolve,reject)=>{waitTimer=setTimeout(()=>reject(Object.assign(Error('La TV no respondió'),{code:'CAST_LOAD_TIMEOUT'})),35000)})])}finally{clearTimeout(waitTimer)}if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;owned=true;applied=true;lastSignature=sig;finished=false;next.video?.pause?.();tvStartupTimer=setTimeout(()=>{if(ticket!==revision||!isRemote())return;const started=currentMedia()&&(['PLAYING','PAUSED'].includes(remote.playerState)||remote.currentTime>Math.max(0,Number(position)||0)+.25);if(!started)recoverTV('TV_START_TIMEOUT',ticket)},25000);
       const receiver=session.getMediaSession?.();const speed=Number(el('playback-speed')?.value)||1;receiver?.setPlaybackRate?.(speed,()=>{},()=>status('La TV no admitió esta velocidad.'));
       status(sub&&!url?'Transmitiendo. Este subtítulo local o de proveedor no puede enviarse con el receptor estándar. Usá Subtitle Cat u OpenSubtitles para verlo en TV.':'Transmitiendo al televisor. Los controles manejan la TV.');sync();
-    }catch(error){if(ticket===revision){if(error?.code==='CAST_LOAD_TIMEOUT'){owned=false;context.endCurrentSession?.(true);sync()}const code=String(error?.code||'');const detail=/^[a-zA-Z0-9_.-]{1,40}$/.test(code)?' Código: '+code+'.':'';status((stage==='authorize'?'No pudimos autorizar el acceso de la TV. Reintentá iniciar sesión.':'La TV no pudo cargar esta fuente. Probá otra desde Ajustes.')+detail)}}finally{if(ticket===revision){loading=false;if(applied&&owned&&signature()!==lastSignature)scheduleSettings()}}
+    }catch(error){if(ticket===revision){const raw=String(error?.code||''),code=/^[a-zA-Z0-9_.-]{1,40}$/.test(raw)?raw:'TV_LOAD_FAILED';if(stage==='authorize'){owned=false;sync();status('No pudimos autorizar el acceso de la TV. Reintentá iniciar sesión. Código: '+code+'.')}else if(payload?.onSourceFailure){recoverTV(code,ticket)}else{if(code==='CAST_LOAD_TIMEOUT'){owned=false;context.endCurrentSession?.(true);sync()}status('La TV no pudo cargar esta fuente. Probá otra desde Ajustes. Código: '+code+'.')}}}finally{if(ticket===revision){loading=false;if(applied&&owned){if(signature()!==lastSignature)scheduleSettings();sync()}}}
   }
   function update(next){
-    const previous=payload;payload=next?.source?.url?{...next,onProgress:next.onProgress||previous?.onProgress,onEnded:next.onEnded||previous?.onEnded}:null;setButton();
-    if(owned&&payload){const changed=previous?.source?.url!==payload.source.url;const paused=remote?.isPaused??false;if(changed)load(Number.isFinite(payload.start)?payload.start:payload.video?.currentTime||0,paused);else if(signature()!==lastSignature)scheduleSettings();sync()}
+    const previous=payload;payload=next?.source?.url?{...next,onProgress:next.onProgress||previous?.onProgress,onEnded:next.onEnded||previous?.onEnded,onSourceFailure:next.onSourceFailure||previous?.onSourceFailure}:null;setButton();
+    if(owned&&payload){const changed=previous?.source?.url!==payload.source.url;const paused=currentMedia()?remote.isPaused:loadPaused;if(changed)load(Number.isFinite(payload.start)?payload.start:payload.video?.currentTime||0,paused);else if(signature()!==lastSignature)scheduleSettings();sync()}
   }
   function scheduleSettings(){clearTimeout(settingsTimer);if(isRemote())settingsTimer=setTimeout(()=>{if(isRemote()&&!loading&&signature()!==lastSignature)load(remote.currentTime,remote.isPaused)},350)}
-  function clear(){clearTimeout(tvStartupTimer);queueGeneration++;revision++;loading=false;clearTimeout(settingsTimer);payload=null;sync()}
+  function clear(){loadPosition=0;loadPaused=false;failedTVSources.clear();failedRevision=-1;clearTimeout(tvStartupTimer);queueGeneration++;revision++;loading=false;clearTimeout(settingsTimer);payload=null;sync()}
   async function cast(){
     if(!payload){status('Elegí Frangaflix · propio y tocá Reproducir antes de transmitir.');return}
     if(!initialize()){status('Google Cast no está disponible en este navegador.');return}
-    try{if(!context.getCurrentSession())await context.requestSession();if(!payload)return;await load(isRemote()?remote.currentTime:payload.video?.currentTime||0,isRemote()?remote.isPaused:false)}catch(error){if(error!==chrome.cast.ErrorCode.CANCEL&&error?.code!==chrome.cast.ErrorCode.CANCEL)status('No pudimos conectar con Chromecast. Revisá que esté disponible en la misma red.')}
+    try{if(!context.getCurrentSession())await context.requestSession();if(!payload)return;const position=isRemote()?(currentMedia()?remote.currentTime:loadPosition):payload.video?.currentTime||0,paused=isRemote()&&currentMedia()?remote.isPaused:false;failedTVSources.clear();owned=true;payload.video?.pause?.();await load(position,paused)}catch(error){if(error!==chrome.cast.ErrorCode.CANCEL&&error?.code!==chrome.cast.ErrorCode.CANCEL)status('No pudimos conectar con Chromecast. Revisá que esté disponible en la misma red.')}
   }
   const target=video=>{
     if(!isRemote(video))return video;
     return {
-      get currentTime(){return remote.currentTime||0},set currentTime(value){remote.currentTime=Math.max(0,Math.min(remote.duration||Infinity,value));controller.seek()},
-      get duration(){return remote.duration||0},get paused(){return !remote.isMediaLoaded||remote.isPaused},get ended(){return finished},
+      get currentTime(){return currentMedia()?remote.currentTime||0:loadPosition},set currentTime(value){remote.currentTime=Math.max(0,Math.min(remote.duration||Infinity,value));controller.seek()},
+      get duration(){return currentMedia()?remote.duration||0:0},get paused(){return !currentMedia()||remote.isPaused},get ended(){return finished},
       get volume(){return remote.volumeLevel},set volume(value){remote.volumeLevel=Math.max(0,Math.min(1,value));controller.setVolumeLevel()},
       get muted(){return remote.isMuted},set muted(value){if(!!value!==remote.isMuted)controller.muteOrUnmute()},
       get buffered(){return {length:0}},
       get playbackRate(){return Number(el('playback-speed')?.value)||1},set playbackRate(value){context.getCurrentSession()?.getMediaSession?.()?.setPlaybackRate?.(value,()=>{},()=>status('La TV no admitió esta velocidad.'))},
-      play(){if(!remote.isMediaLoaded)return load(remote.currentTime||0,false);if(remote.isPaused)controller.playOrPause();return Promise.resolve()},pause(){if(!remote.isPaused)controller.playOrPause()}
+      play(){if(!currentMedia())return load(loadPosition,false);if(remote.isPaused)controller.playOrPause();return Promise.resolve()},pause(){if(!remote.isPaused)controller.playOrPause()}
     };
   };
-  function disconnect(){clearTimeout(tvStartupTimer);const video=payload?.video,time=remote?.currentTime;owned=false;queueGeneration++;revision++;loading=false;context?.endCurrentSession?.(true);if(video&&Number.isFinite(time))video.currentTime=time;sync();status('Transmisión finalizada. Tocá reproducir para continuar acá.')}
+  function disconnect(){failedTVSources.clear();clearTimeout(tvStartupTimer);const video=payload?.video,time=currentMedia()?remote.currentTime:loadPosition;owned=false;queueGeneration++;revision++;loading=false;context?.endCurrentSession?.(true);if(video&&Number.isFinite(time))video.currentTime=time;sync();status('Transmisión finalizada. Tocá reproducir para continuar acá.')}
   for(const id of ['player-cast'])el(id)?.addEventListener('click',cast);
   const disconnectButton=document.createElement('button');disconnectButton.id='cast-disconnect';disconnectButton.textContent='Dejar de transmitir';disconnectButton.hidden=true;disconnectButton.addEventListener('click',disconnect);el('player-shell')?.append(disconnectButton);
   el('player-settings-panel')?.addEventListener('input',scheduleSettings);el('player-settings-panel')?.addEventListener('change',scheduleSettings);
   if(!window.cast?.framework){const sdk=document.createElement('script');sdk.src='https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';sdk.async=true;document.head.append(sdk)}
   setTimeout(initialize,0);
-  return {initialize,update,clear,cast,supportedSubtitle,isRemote,target,scheduleSettings,disconnect,sync,setAudio,mediaType};
+  return {initialize,update,clear,cast,supportedSubtitle,isRemote,target,scheduleSettings,disconnect,sync,setAudio,mediaType,compatibilityRank};
 })();
