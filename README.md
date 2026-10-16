@@ -128,3 +128,22 @@ La versión estable quedó comprobada en ChatGPT Sites antes de publicarse en es
 - [HLS.js](https://github.com/video-dev/hls.js): licencia incluida en `web/vendor/HLS-LICENSE.txt`.
 
 El uso de los contenidos está sujeto a los permisos de sus titulares y a las condiciones de cada proveedor.
+
+## Modo TV / TV Box
+
+El sitio reconoce identificadores habituales de Android TV, Fire TV, Tizen y webOS.
+Si el navegador del dispositivo usa un identificador genérico, se puede activar
+**Mi cuenta → Modo TV**; la elección queda guardada en ese navegador. La misma
+opción permite desactivarlo.
+
+El modo amplía textos y controles y resalta el elemento seleccionado. Las flechas
+mueven el foco y desplazan las filas; OK/Enter activa la selección. Atrás cierra
+primero los menús, vuelve de los ajustes y luego del reproductor a la ficha.
+Los botones multimedia de reproducir/pausar y adelantar/retroceder se usan cuando
+el navegador los entrega a la página. Los campos de texto, selectores y barras
+conservan sus controles nativos.
+
+Esta adaptación funciona dentro del navegador del TV/TV Box; no genera una APK ni
+modifica Cast. La reproducción y el teclado en pantalla dependen de las capacidades
+del navegador instalado. La validación automatizada simula el control remoto en
+Chromium; la compatibilidad física debe comprobarse en cada dispositivo.
