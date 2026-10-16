@@ -1,3 +1,4 @@
+import {recoverProvider} from './provider-recovery.js';
 const UPSTREAM='https://api.framextv.tech';
 const routes=new Set(['home','search','providers','stream','details','season']);
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -22,10 +23,16 @@ export async function frameRoute(request){
   }
   const headers={Accept:route==='media'?'*/*':'application/json'};
   if(route==='media'&&request.headers.has('Range')){const range=request.headers.get('Range');if(!/^bytes=\d+-\d*$/.test(range))return json({success:false,error:'Rango no válido'},400);headers.Range=range}
-  const response=await fetch(target,{headers,redirect:'manual',signal:AbortSignal.any([request.signal,AbortSignal.timeout(route==='media'?50000:22000)])});
+  const recovery=async()=>{if(route!=='stream')return null;try{const data=await recoverProvider(target.searchParams,request.signal);return data?.sources?.length?json(rewrite(data,incoming.origin)):null}catch(error){if(request.signal.aborted)throw error;return null}};
+  let response;
+  try{response=await fetch(target,{headers,redirect:'manual',signal:AbortSignal.any([request.signal,AbortSignal.timeout(route==='media'?50000:22000)])})}catch(error){const recovered=await recovery();if(recovered)return recovered;throw error}
+  if(route==='stream'&&!response.ok){const recovered=await recovery();if(recovered){await response.body?.cancel();return recovered}}
+
   if(response.status>=300&&response.status<400){await response.body?.cancel();return json({success:false,error:'El proveedor redirigió la consulta; probá otra fuente'},502)}
   if(!response.ok){await response.body?.cancel();return json({success:false,error:'Proveedor HTTP '+response.status},response.status===404?404:502)}
-  if(route!=='media'){const text=await response.text();if(text.length>5000000)return json({success:false,error:'Respuesta demasiado grande'},502);return json(rewrite(JSON.parse(text),incoming.origin))}
+  if(route!=='media'){const text=await response.text();if(text.length>5000000)return json({success:false,error:'Respuesta demasiado grande'},502);const data=JSON.parse(text);
+    if(route==='stream'&&(data.success===false||(data.success===true&&!data.sources?.length))){const recovered=await recovery();if(recovered)return recovered}
+    return json(rewrite(data,incoming.origin))}
   const type=response.headers.get('Content-Type')||'application/octet-stream';
   const outHeaders=new Headers({'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
   for(const name of ['Content-Range','Accept-Ranges'])if(response.headers.has(name))outHeaders.set(name,response.headers.get(name));

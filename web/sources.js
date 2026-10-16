@@ -17,7 +17,7 @@ window.NativeSources=(()=>{
   }catch(error){if(parent.aborted)throw parent.reason}
   const query=new URLSearchParams({id:media.id,type:media.type,season:episode.season,episode:episode.episode,provider,title:media.title||'',year:media.year||''});
   // Retry a transient API failure once, within one shared time budget.
-  const signal=AbortSignal.any([parent,AbortSignal.timeout(25000)]);
+  const signal=AbortSignal.any([parent,AbortSignal.timeout(['headhunter','hog_rider','lavahound'].includes(provider)?45000:25000)]);
   for(let attempt=0;attempt<2;attempt++){
    const response=await fetch(API+'/api/stream?'+query,{signal});
    if(attempt===0&&[502,503,504].includes(response.status)){await response.body?.cancel();continue}

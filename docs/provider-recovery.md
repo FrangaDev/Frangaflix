@@ -1,0 +1,12 @@
+# Recuperación de Headhunter, Hog Rider y Lava Hound
+
+Cuando `/api/stream` responde `success: false`, el adaptador intenta una extracción alternativa en `server/provider-recovery.js`. Una respuesta válida de la API conserva su ruta habitual.
+
+- Headhunter (VidLink): cifra el TMDB ID con `enc-dec.app/api/enc-vidlink` y consulta `/api/b/movie` o `/api/b/tv`.
+- Hog Rider (VidUp) y Lava Hound (VidFast): obtienen el token de la página, preparan las dos etapas de consulta y descifran la lista de servidores. Prueban hasta cuatro servidores internos hasta encontrar fuentes.
+- Los destinos de extracción están limitados a los orígenes fijos de cada proveedor y `enc-dec.app`; no se siguen redirecciones. Los videos siguen usando el proxy multimedia existente.
+- La extracción adicional tiene un límite conjunto de 18 segundos. El cliente permite 45 segundos para esos tres proveedores. No se realizan comprobaciones previas de reproducción ni se descargan videos.
+
+Referencias del protocolo: https://github.com/smy778/EncDecEndpoints/tree/main/samples (`vidlink.py`, `vidup.py`, `vidfast.py`).
+
+Diagnóstico del 16/10/2026: la API respondió sin fuentes de Headhunter y con errores `unexpected EOF` al abrir VidUp/VidFast para Matrix (TMDB 603); Hog Rider también falló para Harry Potter (671). Los ejemplos oficiales confirman el protocolo implementado. Las pruebas automatizadas usan respuestas simuladas, incluidas fallas del primer servidor, validación de origen y parámetros de episodios. Los orígenes pueden bloquear solicitudes desde Cloudflare o no tener un título: esta alternativa no garantiza disponibilidad ni reproducción real.
