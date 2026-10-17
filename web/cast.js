@@ -1,12 +1,14 @@
 "use strict";
 window.FxCast = (() => {
   const el=id=>document.getElementById(id),APP_ID='CC1AD845';
-  let ready=false,context=null,payload=null,remote=null,controller=null,owned=false,loading=false,revision=0,settingsTimer=null,lastSignature='',finished=false,accessTicket='',preparedSource='',preparedURL='',preparedUntil=0,remotePlayed=false,audioBackup=null,audioSignature='',loadQueue=Promise.resolve(),queueGeneration=0,tvStartupTimer=null,startupTimedOut=false;
+  let ready=false,context=null,payload=null,remote=null,controller=null,owned=false,loading=false,revision=0,settingsTimer=null,lastSignature='',finished=false,accessTicket='',preparedSource='',preparedCaption='',preparedFallback='',preparedURL='',preparedUntil=0,remotePlayed=false,audioBackup=null,audioSignature='',loadQueue=Promise.resolve(),queueGeneration=0,tvStartupTimer=null,startupTimedOut=false;
   const protectedControls=new Map(),failedTVSources=new Set();
   let failedRevision=-1,loadPosition=0,loadPaused=false,remoteCaptionsMissing=false;
   function currentMedia(){const media=context?.getCurrentSession()?.getMediaSession?.();if(!media||!remote?.isMediaLoaded||preparedSource!==payload?.source?.url)return false;const id=media.media?.contentId||remote.mediaInfo?.contentId;return !id||id===preparedURL}
   function recoverTV(code,expected=revision){
-    if(expected!==revision||failedRevision===expected||!owned||!payload)return;failedRevision=expected;clearTimeout(tvStartupTimer);startupTimedOut=true;renderTVState();
+    if(expected!==revision||failedRevision===expected||!owned||!payload)return;
+    if(preparedFallback&&preparedURL!==preparedFallback&&preparedSource===payload.source.url){clearTimeout(tvStartupTimer);preparedURL=preparedFallback;status('La TV no inició desde el puente. Reintentando el enlace directo…');load(loadPosition,loadPaused);return}
+    failedRevision=expected;clearTimeout(tvStartupTimer);startupTimedOut=true;renderTVState();
     const next=payload,sameSource=()=>payload?.video===next.video&&payload?.source?.url===next.source.url,position=currentMedia()&&Number.isFinite(remote.currentTime)?remote.currentTime:loadPosition;failedTVSources.add(next.source.url);
     if(!next.onSourceFailure||failedTVSources.size>=4){status('La TV no pudo iniciar el video. Elegí otra fuente desde Ajustes. Código: '+code+'.');return}
     status('La TV no pudo iniciar esta fuente. Probando otra sin desconectar… Código: '+code+'.');
@@ -70,8 +72,8 @@ window.FxCast = (() => {
       else if(protectedControls.has(control)){Object.assign(control,protectedControls.get(control));protectedControls.delete(control)}
     }
     for(const button of document.querySelectorAll?.('[data-caption-position]')||[])button.disabled=isRemote();
-    const converted=['subtitlecat','opensubtitles-v3-stremio'].includes(selectedSubtitle()?.source);
-    for(const id of ['subtitle-offset','subtitle-rate','caption-earlier','caption-later','caption-offset-reset','subtitle-rate-reset']){const control=el(id);if(!control)continue;if(isRemote()&&!converted){if(!protectedControls.has(control))protectedControls.set(control,{disabled:control.disabled,title:control.title});control.disabled=true;control.title='Para sincronizar en TV, elegí Subtitle Cat u OpenSubtitles.'}else if(protectedControls.has(control)){Object.assign(control,protectedControls.get(control));protectedControls.delete(control)}}
+    const converted=['subtitlecat','opensubtitles-v3-stremio'].includes(selectedSubtitle()?.source)||!!providerSubtitle(selectedSubtitle());
+    for(const id of ['subtitle-offset','subtitle-rate','caption-earlier','caption-later','caption-offset-reset','subtitle-rate-reset']){const control=el(id);if(!control)continue;if(isRemote()&&!converted){if(!protectedControls.has(control))protectedControls.set(control,{disabled:control.disabled,title:control.title});control.disabled=true;control.title='Para sincronizar en TV, elegí un subtítulo del proveedor, Subtitle Cat u OpenSubtitles.'}else if(protectedControls.has(control)){Object.assign(control,protectedControls.get(control));protectedControls.delete(control)}}
     window.FxSettingsMenu?.refresh?.();
   }
   function sync(){
@@ -102,7 +104,7 @@ window.FxCast = (() => {
       context.addEventListener(window.cast.framework.CastContextEventType.CAST_STATE_CHANGED,sync);ready=true;setButton();return true;
     }catch{return false}
   }
-  function language(sub){const value=String(sub?.lang||sub?.language||'es').toLowerCase();return value==='spa'?'es':value==='eng'?'en':value}
+  function language(sub){const value=String(sub?.lang||sub?.language||'es').toLowerCase();if(/^(es[-_]419|es[-_]mx|spl)$|latino|latam/.test(value))return 'es-419';if(/^(es|spa|spanish|español|espanol|castellano)$/.test(value))return 'es';if(/^(en|eng|english|inglés|ingles)$/.test(value))return 'en';return /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(value)?value:'und'}
   function captionStyle() {
     const style = new chrome.cast.media.TextTrackStyle(),
       color = el("caption-color")?.value || "#ffffff",
@@ -110,7 +112,7 @@ window.FxCast = (() => {
         0,
         Math.min(100, Number(el("caption-opacity")?.value) || 0),
       );
-    style.foregroundColor = color;
+    style.foregroundColor = color+'ff';
     style.backgroundColor = el("caption-background")?.checked
       ? "#000000"
       : "#00000000";
@@ -125,15 +127,16 @@ window.FxCast = (() => {
     );
     return style;
   }
+  function providerSubtitle(sub){return sub&&!['subtitlecat','opensubtitles-v3-stremio','local'].includes(sub.source)&&/^https:\/\//i.test(String(sub.url||''))?sub.url:''}
   function subtitleURL(sub){
     if(!sub)return '';
     if(sub.source==='subtitlecat'&&sub.path)return new URL('/api/cast/subtitle?'+new URLSearchParams({ticket:accessTicket,source:'subtitlecat',path:sub.path,offset:el('subtitle-offset')?.value||'0',rate:String((Number(el('subtitle-rate')?.value)||100)/100)}),location.origin).href;
     if(sub.source==='opensubtitles-v3-stremio'){
       try{const url=new URL(sub.url,location.origin),remoteURL=url.searchParams.get('url');if(url.pathname==='/api/opensubtitles/load'&&remoteURL)return new URL('/api/cast/subtitle?'+new URLSearchParams({ticket:accessTicket,source:'opensubtitles',url:remoteURL,offset:el('subtitle-offset')?.value||'0',rate:String((Number(el('subtitle-rate')?.value)||100)/100)}),location.origin).href}catch{}
     }
-    return supportedSubtitle(sub)?sub.url:'';
+    return providerSubtitle(sub)?new URL('/api/cast/subtitle?'+new URLSearchParams({ticket:accessTicket,source:'provider',offset:el('subtitle-offset')?.value||'0',rate:String((Number(el('subtitle-rate')?.value)||100)/100)}),location.origin).href:'';
   }
-  function signature(){return JSON.stringify([payload?.source?.url,subtitleURL(selectedSubtitle()),el('caption-size')?.value,el('caption-color')?.value,el('caption-background')?.checked,el('caption-opacity')?.value,segmentFormat(payload?.source)])}
+  function signature(){return JSON.stringify([payload?.source?.url,providerSubtitle(selectedSubtitle()),subtitleURL(selectedSubtitle()),el('caption-size')?.value,el('caption-color')?.value,el('caption-background')?.checked,el('caption-opacity')?.value,el('caption-shadow')?.checked,segmentFormat(payload?.source)])}
   function load(position,paused){
     const next=payload,generation=queueGeneration;
     loadQueue=loadQueue.catch(()=>{}).then(()=>{if(generation!==queueGeneration||!payload||payload.video!==next?.video||payload.source.url!==next?.source.url)return;return performLoad(position,paused)});
@@ -143,7 +146,7 @@ window.FxCast = (() => {
     const ticket=++revision,session=context.getCurrentSession();let next=payload;if(!next||!session)return;
     loading=true;remotePlayed=false;remoteCaptionsMissing=false;startupTimedOut=false;failedRevision=-1;loadPosition=Math.max(0,Number(position)||0);loadPaused=!!paused;clearTimeout(tvStartupTimer);sync();let applied=false,stage='authorize';
     try{
-      if(preparedSource!==next.source.url||preparedUntil<Date.now()+60000){const response=await fetch('/api/cast/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:next.source.url}),signal:AbortSignal.timeout(15000)});if(!response.ok)throw Object.assign(Error('No se pudo autorizar la TV'),{code:'HTTP_'+response.status});const result=await response.json();if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;next=payload;accessTicket=result.ticket;preparedURL=result.url;preparedSource=next.source.url;preparedUntil=result.expires||Date.now()+5*3600000}
+      if(preparedSource!==next.source.url||preparedCaption!==providerSubtitle(selectedSubtitle())||preparedUntil<Date.now()+60000){const response=await fetch('/api/cast/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:next.source.url,subtitle:providerSubtitle(selectedSubtitle())||undefined}),signal:AbortSignal.timeout(15000)});if(!response.ok)throw Object.assign(Error('No se pudo autorizar la TV'),{code:'HTTP_'+response.status});const result=await response.json();if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;next=payload;accessTicket=result.ticket;preparedURL=result.url;preparedFallback=result.fallbackUrl||'';preparedSource=next.source.url;preparedCaption=providerSubtitle(selectedSubtitle());preparedUntil=result.expires||Date.now()+5*3600000}
       const sig=signature();
       const media=new chrome.cast.media.MediaInfo(preparedURL,mediaType(next.source));
       media.streamType=chrome.cast.media.StreamType?.BUFFERED||'BUFFERED';
@@ -152,10 +155,11 @@ window.FxCast = (() => {
       const sub=selectedSubtitle(),url=subtitleURL(sub);
       if(url){const track=new chrome.cast.media.Track(1,chrome.cast.media.TrackType.TEXT);track.trackContentId=url;track.trackContentType='text/vtt';track.subtype=chrome.cast.media.TextTrackType.SUBTITLES;track.name=sub.label||'Subtítulos';track.language=language(sub);media.tracks=[track];media.textTrackStyle=captionStyle()}
       const request=new chrome.cast.media.LoadRequest(media);request.currentTime=Math.max(0,position||0);request.autoplay=!paused;if(media.tracks)request.activeTrackIds=[1];
-      stage='media';status('Conectando el video con la TV…');const send=async()=>{let waitTimer;try{await Promise.race([session.loadMedia(request),new Promise((resolve,reject)=>{waitTimer=setTimeout(()=>reject(Object.assign(Error('La TV no respondió'),{code:'CAST_LOAD_TIMEOUT'})),35000)})])}finally{clearTimeout(waitTimer)}};let captionsDropped=false;
+      stage='media';status('Conectando el video con la TV…');const sendOnce=async()=>{let waitTimer;try{await Promise.race([session.loadMedia(request),new Promise((resolve,reject)=>{waitTimer=setTimeout(()=>reject(Object.assign(Error('La TV no respondió'),{code:'CAST_LOAD_TIMEOUT'})),35000)})])}finally{clearTimeout(waitTimer)}};
+      const send=async()=>{try{await sendOnce()}catch(error){if(!preparedFallback||media.contentId===preparedFallback||error?.code==='CAST_LOAD_TIMEOUT'||ticket!==revision)throw error;media.contentId=preparedFallback;preparedURL=preparedFallback;status('Reintentando el enlace directo del proveedor en la TV…');await sendOnce()}};let captionsDropped=false;
       try{await send()}catch(error){if(!media.tracks?.length||error?.code==='CAST_LOAD_TIMEOUT')throw error;if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;media.tracks=[];delete media.textTrackStyle;delete request.activeTrackIds;captionsDropped=true;status('La TV rechazó los subtítulos. Reintentando el video sin ellos…');await send()}if(ticket!==revision||!payload||payload.video!==next.video||payload.source.url!==next.source.url)return;owned=true;applied=true;remoteCaptionsMissing=captionsDropped||!!(sub&&!url);lastSignature=sig;finished=false;next.video?.pause?.();tvStartupTimer=setTimeout(()=>{if(ticket!==revision||!isRemote())return;const started=currentMedia()&&(['PLAYING','PAUSED'].includes(remote.playerState)||remote.currentTime>Math.max(0,Number(position)||0)+.25);if(!started)recoverTV('TV_START_TIMEOUT',ticket)},25000);
       const receiver=session.getMediaSession?.();const speed=Number(el('playback-speed')?.value)||1;receiver?.setPlaybackRate?.(speed,()=>{},()=>status('La TV no admitió esta velocidad.'));
-      status(captionsDropped?'Video enviado sin subtítulos: la TV rechazó la pista seleccionada. Podés elegir otra versión desde Ajustes.':sub&&!url?'Transmitiendo. Este subtítulo local o de proveedor no puede enviarse con el receptor estándar. Usá Subtitle Cat u OpenSubtitles para verlo en TV.':'Transmitiendo al televisor. Los controles manejan la TV.');sync();
+      status(captionsDropped?'Video enviado sin subtítulos: la TV rechazó la pista seleccionada. Podés elegir otra versión desde Ajustes.':sub&&!url?'Transmitiendo. Este subtítulo local o de proveedor no puede enviarse con el receptor estándar. Usá un subtítulo del proveedor, Subtitle Cat u OpenSubtitles para verlo en TV.':'Transmitiendo al televisor. Los controles manejan la TV.');sync();
     }catch(error){if(ticket===revision){const raw=String(error?.code||''),code=/^[a-zA-Z0-9_.-]{1,40}$/.test(raw)?raw:'TV_LOAD_FAILED';if(stage==='authorize'){owned=false;sync();status('No pudimos autorizar el acceso de la TV. Reintentá iniciar sesión. Código: '+code+'.')}else if(payload?.onSourceFailure){recoverTV(code,ticket)}else{if(code==='CAST_LOAD_TIMEOUT'){owned=false;context.endCurrentSession?.(true);sync()}status('La TV no pudo cargar esta fuente. Probá otra desde Ajustes. Código: '+code+'.')}}}finally{if(ticket===revision){loading=false;if(applied&&owned){if(signature()!==lastSignature)scheduleSettings();sync()}}}
   }
   function update(next){

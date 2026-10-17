@@ -4,7 +4,7 @@ El reproductor usa el receptor estándar `CC1AD845`. El SDK confirma la conexió
 
 ## Acceso de la TV
 
-La TV no tiene la cookie del navegador. `POST /api/cast/prepare` requiere la sesión del usuario y genera un pase firmado de hasta seis horas. Para fuentes `/api/frame/media`, entrega una URL `/api/cast/media` que puede abrir el receptor. Las listas HLS, variantes, claves y segmentos reciben pases propios; se conservan los rangos y los parámetros del proxy del proveedor.
+La TV no tiene la cookie del navegador. `POST /api/cast/prepare` requiere la sesión del usuario y genera un pase firmado de hasta seis horas. Para fuentes `/api/frame/media` y del proxy `spatula.hybrows.workers.dev`, entrega una URL `/api/cast/media` que puede abrir el receptor con CORS. Otros destinos externos conservan su entrega directa. Las listas HLS, variantes, claves y segmentos reciben pases propios; se conservan los rangos y los parámetros del proxy del proveedor.
 
 Los pases quedan limitados a su recurso y a una sesión activa. Se verifican con HMAC y el verificador privado de la cuenta; no contienen la cookie, contraseña ni su hash. Cerrar sesión, deshabilitar la cuenta o cambiar la contraseña revoca el acceso. No se necesitan migraciones ni secretos nuevos; se reutiliza el binding D1 `DB` ya configurado. El receptor usa CORS sin cookies. Cada solicitud autorizada verifica la sesión en D1.
 
@@ -16,10 +16,22 @@ Las fuentes HTTPS externas se envían directamente. Deben permitir acceso desde 
 - Cambiar de fuente conserva el minuto remoto. Al dejar de transmitir, el reproductor local queda pausado en ese minuto, listo para continuar.
 - La velocidad se solicita al receptor; puede rechazarla según el formato/modelo.
 - Audio: se ofrecen las pistas que el receptor expone, no los índices del decodificador local.
-- Subtitle Cat y OpenSubtitles se convierten a WebVTT en `/api/cast/subtitle`, con pase de sesión, desfase y corrección de velocidad. Tamaño, color, fondo y sombra se envían al receptor. Cambiar versión o estilo recarga el medio conservando minuto y pausa.
+- Subtitle Cat, OpenSubtitles y los subtítulos HTTPS del proveedor se convierten a WebVTT en `/api/cast/subtitle`, con pase de sesión, desfase y corrección de velocidad. Tamaño, color, fondo y sombra se envían al receptor. Cambiar versión o estilo recarga el medio conservando minuto y pausa.
 - Los WebVTT HTTPS públicos del proveedor se pueden enviar sin conversión. Los archivos locales no están publicados para la TV; el reproductor lo indica.
 - Calidad manual, perfil de búfer, brillo y posición de subtítulos dependen del decodificador/renderizador local y no se pueden trasladar al receptor estándar. Calidad y ajustes no aplicables se deshabilitan o se indican en el menú. La calidad en TV queda automática.
 
 ## Validación
 
 `npm test` incluye receptor simulado, controles, progreso, subtítulos, audio, sesión SQL real, pases, rangos y listas HLS anidadas. Para confirmar compatibilidad física: transmitir una fuente, pausar/avanzar desde el teléfono, cambiar subtítulos y desconectar conservando el minuto. Las pruebas simuladas no confirman códecs ni acceso de red de un televisor concreto.
+
+
+## Correcciones de compatibilidad
+
+- Las fuentes del proxy externo se consultan únicamente mediante ese origen fijo, sin cookies del navegador y sin seguir redirecciones. Los pases firmados siguen vinculados a la sesión del usuario y se revocan al cerrar sesión.
+- Las listas HLS del proxy externo resuelven las rutas relativas contra la URL multimedia original, mantienen el referente del proveedor y firman variantes, claves, mapas de inicialización y segmentos. Se reconocen listas `.m3u8` aunque lleguen como `application/octet-stream`.
+- Los subtítulos HTTPS del proveedor quedan vinculados al pase firmado en la preparación de Cast. Se convierten de SRT/VTT a WebVTT con desfase y velocidad; el receptor recibe códigos de idioma y colores RGBA compatibles. Cambiar la URL de la pista obliga a preparar una nueva autorización.
+- Los archivos locales `blob:` siguen sin poder enviarse al receptor estándar: no existe un almacenamiento remoto para esos archivos.
+- Headhunter conserva la información de códec que entrega el proveedor para que la recuperación pueda priorizar opciones compatibles.
+- Las pruebas locales cubren el transporte y la conversión con respuestas simuladas. No hay un Chromecast/Mi Box conectado a este entorno: estos cambios no equivalen a una comprobación de reproducción física. El códec, los límites del proveedor y la disponibilidad del enlace pueden seguir impidiendo algunos títulos.
+
+Si el puente es rechazado o la sesión de video no llega a iniciarse, se conserva un único reintento con el enlace directo del proxy, antes de agotar la fuente. Así se mantiene una alternativa para receptores que sí podían usar esa ruta.

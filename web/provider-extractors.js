@@ -27,7 +27,7 @@ window.FxProviderExtractors=(()=>{
   const target=origin+path,response=await fetch(PROXY+'?'+new URLSearchParams({url:target,ref:origin+'/',referer:origin+'/',origin,xpe:'hls'}),{signal});if(!response.ok)throw Error('Headhunter no respondió');
   const data=await response.json(),stream=data?.stream,sources=[];
   if(stream?.playlist){const url=mediaURL(stream.playlist,origin);if(url)sources.push({url,quality:'Auto',type:'hls',server:'Headhunter'})}
-  for(const [quality,item] of Object.entries(stream?.qualities||{})){const url=mediaURL(item?.url,origin);if(url)sources.push({url,quality,type:'mp4',server:'Headhunter'})}
+  for(const [quality,item] of Object.entries(stream?.qualities||{})){const url=mediaURL(item?.url,origin);if(url)sources.push({url,quality,type:'mp4',server:'Headhunter',codec:item?.codecName||item?.codec||''})}
   const subtitles=(Array.isArray(stream?.captions)?stream.captions:[]).map(item=>({url:mediaURL(item?.url,origin),label:item?.language||'Subtítulos',language:item?.language||'',source:'native'})).filter(item=>item.url);
   if(!sources.length)throw Error('Headhunter no devolvió fuentes activas');return {success:true,provider:'headhunter',sources,subtitles};
  }
