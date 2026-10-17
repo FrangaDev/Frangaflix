@@ -79,3 +79,14 @@ const slowSdk=fixture();slowSdk.receiver.isConnected=false;let sdkRecovered=0;sl
 const stalePause=fixture();let pauseRecovered=0;stalePause.ctx.FxCast.update({source:{url:'https://example.test/stale-paused.m3u8'},video:{currentTime:140,pause(){}},onSourceFailure:()=>{pauseRecovered++;return false}});await stalePause.ctx.FxCast.cast();stalePause.receiver.playerState='PAUSED';stalePause.receiver.isPaused=true;stalePause.fire();await stalePause.flush();assert.equal(pauseRecovered,1,'an unexpected paused state does not count as successful autoplay');
 const diagnostic=JSON.stringify(slowSdk.ctx.FxCast.diagnostics());assert.ok(!diagnostic.includes('https://'));assert.ok(!diagnostic.includes('signed'));assert.match(diagnostic,/receiverConnected/);
 console.log('Passed Cast startup races: live session before SDK flag, missing media ID, stale PAUSED state and redacted diagnostics.');
+
+// Backrooms report: load resolves, connected receiver stays IDLE without a media session.
+const silentCaptions=fixture();silentCaptions.missingMedia();let silentFailures=0;
+const silentVideo={currentTime:87,pause(){}};
+silentCaptions.ctx.FxCast.update({source:{url:'https://example.test/backrooms.m3u8',provider:'miner',hlsSegmentFormat:'fmp4'},video:silentVideo,subtitles:[{source:'subtitlecat',path:'/subs/1/Backrooms-es.srt',lang:'es'}],selectedSubtitle:'0',onSourceFailure:()=>{silentFailures++;return false}});
+await silentCaptions.ctx.FxCast.cast();assert.equal(silentCaptions.loads[0].media.tracks.length,1);await silentCaptions.flush();
+assert.equal(silentCaptions.loads.length,2,'silent startup failure retries the same source without external captions');assert.equal(silentCaptions.loads[1].media.tracks,undefined);assert.equal(silentCaptions.loads[1].currentTime,87);assert.equal(silentCaptions.loads[1].autoplay,true);assert.equal(silentFailures,0,'captionless retry precedes source recovery');
+await silentCaptions.flush();assert.equal(silentFailures,1,'captionless retry is bounded if video still cannot start');assert.equal(silentCaptions.ctx.FxCast.diagnostics().captionsDropped,true);
+
+const pendingSettings=fixture();pendingSettings.missingMedia();pendingSettings.ctx.FxCast.update({source:{url:'https://example.test/pending.m3u8'},video:{currentTime:246,pause(){}}});await pendingSettings.ctx.FxCast.cast();pendingSettings.el('caption-size').value='30';pendingSettings.ctx.FxCast.scheduleSettings();await pendingSettings.flush();assert.equal(pendingSettings.loads.at(-1).currentTime,246,'settings while receiver is empty retain intended start position');assert.equal(pendingSettings.loads.at(-1).autoplay,true,'empty receiver paused flag cannot disable pending autoplay');
+console.log('Passed reported Backrooms state: silent caption retry, preserved position/autoplay, bounded recovery and pending settings.');

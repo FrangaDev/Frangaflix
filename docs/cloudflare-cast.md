@@ -41,3 +41,12 @@ Si el puente es rechazado o la sesión de video no llega a iniciarse, se conserv
 El estado de conexión se comprueba con la sesión de CAF: `RemotePlayer.isConnected` puede actualizarse después de que se abra la sesión. La reproducción solo se considera asociada al envío actual si el receptor ofrece su identificador de contenido. Una pausa inesperada no cancela el límite de espera de un envío que solicitó reproducción automática.
 
 El panel de Cast incluye **Copiar diagnóstico**. Copia únicamente estados de conexión/carga, proveedor, formato/códec y ruta de transporte; excluye enlaces, pases firmados y datos de cuenta. Si el portapapeles no está disponible, muestra el mismo texto en el estado del reproductor. Esta información permite investigar el Mi Box sin pedir cookies ni enlaces temporales.
+
+
+## Caso Backrooms / Miner sin sesión de video
+
+El diagnóstico reportado mostró sesión Cast conectada, envío aceptado y receptor `IDLE` sin sesión multimedia, con subtítulos activos. Se añadió un reintento acotado del mismo video sin subtítulos también cuando el envío es aceptado pero nunca inicia; antes ese intento solo ocurría ante rechazo explícito. Los cambios de ajustes durante la espera conservan el minuto y la intención de reproducción, en vez de copiar los valores vacíos del receptor. El diagnóstico incluye los segundos transcurridos.
+
+La lista de Miner consultada para Backrooms (TMDB 1083381) respondió HTTP 200; su inicialización MP4 respondió HTTP 206 y contenía H.264/AAC. No se descargó la película ni se verificó reproducción en un televisor físico.
+
+Las listas externas largas ahora reutilizan pases firmados por directorio en vez de calcular una firma por segmento. Cada pase fija el origen, directorio, proxy, referente y sesión; los recursos relativos no pueden salir del directorio ni cambiar de origen. Se admiten hasta 32 grupos por lista. La prueba local de la lista observada redujo 1.106 firmas a una; esta optimización no constituye evidencia de que Cloudflare estuviera rechazando esa lista.
