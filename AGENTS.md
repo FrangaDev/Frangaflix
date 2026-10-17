@@ -1,5 +1,6 @@
 # Frangaflix
 
+- A partir de ahora, escribir los títulos y las descripciones de los nuevos commits en español, por pedido del usuario.
 - Repositorio principal: `Frangallardo30/Frangaflix`, privado, rama `main`.
 - Por instrucción del usuario, todos los cambios posteriores deben aplicarse a este repositorio de GitHub y quedar en commits verificables. No usar la copia anterior de Sites como fuente principal ni publicar allí por defecto.
 - El usuario hará la primera importación a Netlify. No crear ni publicar un proyecto de Netlify sin que lo solicite.
