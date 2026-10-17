@@ -35,3 +35,9 @@ Las fuentes HTTPS externas se envían directamente. Deben permitir acceso desde 
 - Las pruebas locales cubren el transporte y la conversión con respuestas simuladas. No hay un Chromecast/Mi Box conectado a este entorno: estos cambios no equivalen a una comprobación de reproducción física. El códec, los límites del proveedor y la disponibilidad del enlace pueden seguir impidiendo algunos títulos.
 
 Si el puente es rechazado o la sesión de video no llega a iniciarse, se conserva un único reintento con el enlace directo del proxy, antes de agotar la fuente. Así se mantiene una alternativa para receptores que sí podían usar esa ruta.
+
+## Sesión abierta sin video
+
+El estado de conexión se comprueba con la sesión de CAF: `RemotePlayer.isConnected` puede actualizarse después de que se abra la sesión. La reproducción solo se considera asociada al envío actual si el receptor ofrece su identificador de contenido. Una pausa inesperada no cancela el límite de espera de un envío que solicitó reproducción automática.
+
+El panel de Cast incluye **Copiar diagnóstico**. Copia únicamente estados de conexión/carga, proveedor, formato/códec y ruta de transporte; excluye enlaces, pases firmados y datos de cuenta. Si el portapapeles no está disponible, muestra el mismo texto en el estado del reproductor. Esta información permite investigar el Mi Box sin pedir cookies ni enlaces temporales.
