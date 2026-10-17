@@ -1,5 +1,47 @@
 # Cambios
 
+## 1.5.0 · 2026-10-16
+
+Esta versión reúne los cambios posteriores a v1.4.0 y conserva la compatibilidad con Cloudflare Pages y Netlify.
+
+## Reproductor y continuidad
+
+- Selector rápido de servidores sobre el video, con estados de conexión y tarjeta de carga animada. El selector se oculta junto con los controles.
+- Seguir viendo restaura el minuto, episodio, proveedor y configuración guardada de subtítulos. La portada reanuda la reproducción y el nombre abre la ficha, manteniendo la tipografía del catálogo.
+- El botón de reproducción de la ficha indica dónde continuar y muestra el tiempo guardado y restante.
+- Vista previa del siguiente episodio con cuenta regresiva cancelable para reproducción automática.
+- Eliminación del candado y ajustes del HUD: los botones de volumen del sistema no lo muestran y los contornos de foco se reservan para navegación con teclado.
+- Desfase de subtítulos al principio de sus ajustes.
+- Descarga desde Ajustes para fuentes MP4, con selección de calidad y nombre de película o episodio. Los subtítulos externos no se incluyen; HLS no se descarga.
+- Relación de aspecto guardada en este navegador: original, 16:9, 4:3, 21:9 y 1:1, con adaptación al tamaño disponible.
+
+## Fuentes, subtítulos y Cast
+
+- Extracción alternativa para Headhunter, Hog Rider y Lava Hound cuando falla la API, con límites de tiempo y destinos de consulta restringidos.
+- Ruta de extracción desde el navegador para Headhunter, comprobada para obtener fuentes de Ben 10 T1 E1.
+- Bowler muestra únicamente fuentes identificadas como inglés o español, con prioridad del inglés y aviso cuando no encuentra ninguna compatible.
+- Correcciones de consultas de identificación de OpenSubtitles y de selección pendiente de subtítulos: una búsqueda tardía no cancela la descarga elegida de Subtitle Cat.
+- Recuperación de cargas vacías o rechazadas en Cast, conservando sesión y posición, mejoras del transporte fMP4 y panel de estado del receptor.
+
+## Catálogo, fichas y navegación
+
+- Búsqueda con sugerencias, consultas recientes y tolerancia a errores de escritura.
+- Sección de episodios nuevos sin ver de las series guardadas.
+- Reparto y personajes en las fichas, con sugerencias enriquecidas.
+- Secciones de sagas y universos compartidos para los títulos incluidos en el catálogo curado.
+- Corrección de temporadas de anime agrupadas por años: se utiliza la numeración de episodios del proveedor y se adaptan enlaces antiguos cuando existe una correspondencia verificada.
+- Modo TV con controles más grandes y navegación mediante mando.
+- Navegación superior compacta, nueva pestaña Anime y mejoras de espaciado en Seguir viendo; puntuación separada de la cruz de quitar.
+
+## Validación y límites conocidos
+
+- Pruebas automatizadas completas, compilación para Pages y validación de recursos y rutas. Las funciones nuevas del reproductor también tienen pruebas específicas y comprobaciones locales en Chromium.
+- La disponibilidad de videos, idiomas, subtítulos y descargas depende de los proveedores. Las nuevas rutas de extracción no garantizan reproducción para todos los títulos. Algunos servicios responden con límites de solicitudes.
+- Titan puede devolver contenido incorrecto; no se implementó una validación visual del video recibido.
+- Cast aún puede fallar con algunas fuentes o receptores. La relación de aspecto se aplica al reproductor local; la TV controla el formato durante Cast.
+- El cambio experimental de prioridad al audio original fue revertido y no forma parte del comportamiento final de esta versión.
+- IPTV todavía no está implementado y no forma parte de esta release.
+
 ## 1.4.0 · 2026-10-15
 
 Esta versión reúne los cambios desde v1.3.0: adaptación a Cloudflare Pages, cuentas privadas con biblioteca sincronizada y mejoras del reproductor, las fichas y los subtítulos.
