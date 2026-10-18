@@ -1,0 +1,63 @@
+// @ts-check
+import { Hono } from 'hono';
+import { authenticate } from './account-auth.js';
+import { accountRoute } from './account.js';
+import { castRoute } from './cast.js';
+import { frameRoute } from './frame.js';
+import { openSubtitlesRoute } from './opensubtitles.js';
+import { subtitleCatRoute } from './subtitlecat.js';
+
+/**
+ * Conserva el alcance del middleware anterior; Cast valida sus propios pases.
+ * @param {import('hono').Context} c
+ * @param {import('hono').Next} next
+ * @returns {Promise<Response | void>}
+ */
+export async function protectProviders(c, next) {
+  const path = new URL(c.req.raw.url).pathname;
+  if (
+    c.env.ACCOUNTS_ENABLED === 'true' &&
+    (path.startsWith('/api/frame/') ||
+      path.startsWith('/api/subtitlecat/') ||
+      path.startsWith('/api/opensubtitles/'))
+  ) {
+    try {
+      await authenticate(c.req.raw, c.env);
+    } catch (error) {
+      return Response.json(
+        {
+          error:
+            error.status === 401
+              ? 'Iniciá sesión para continuar.'
+              : 'No se pudo verificar tu cuenta.',
+        },
+        { status: error.status || 503, headers: { 'Cache-Control': 'private, no-store' } },
+      );
+    }
+  }
+  await next();
+}
+
+const app = new Hono();
+app.use('/api/*', protectProviders);
+// Cada handler conserva sus controles de método, origen y autorización.
+app.all('/api/frame/*', (c) => frameRoute(c.req.raw));
+app.all('/api/account/*', (c) => accountRoute(c.req.raw, c.env));
+app.all('/api/cast/*', (c) => castRoute(c.req.raw, c.env));
+app.all('/api/opensubtitles/*', (c) => openSubtitlesRoute(c.req.raw));
+app.all('/api/subtitlecat/*', (c) => subtitleCatRoute(c.req.raw));
+app.notFound(() =>
+  Response.json(
+    { error: 'No encontrado' },
+    { status: 404, headers: { 'Cache-Control': 'no-store' } },
+  ),
+);
+app.onError(() =>
+  // Evitar excepciones o logs que puedan contener URL de medios o credenciales.
+  Response.json(
+    { error: 'No se pudo procesar la solicitud.' },
+    { status: 500, headers: { 'Cache-Control': 'no-store' } },
+  ),
+);
+
+export default app;

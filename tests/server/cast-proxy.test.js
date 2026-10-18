@@ -2,8 +2,9 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { database } from '../fixtures/d1-fixture.mjs';
-import { accountRoute } from '../../server/account.js';
-import { castRoute } from '../../server/cast.js';
+import app from '../../server/app.js';
+const accountRoute = (request, env) => app.fetch(request, env);
+const castRoute = (request, env) => app.fetch(request, env);
 
 describe('cast-proxy', () => {
   it('conserva los casos de regresión existentes', async () => {

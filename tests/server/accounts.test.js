@@ -3,7 +3,14 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { database } from '../fixtures/d1-fixture.mjs';
 import { accountRoute, sanitizeOperation } from '../../server/account.js';
-import { onRequest as middleware } from '../../functions/api/_middleware.js';
+import { protectProviders } from '../../server/app.js';
+const middleware = async ({ request, env, next }) => {
+  let response;
+  const blocked = await protectProviders({ req: { raw: request }, env }, async () => {
+    response = await next();
+  });
+  return blocked || response;
+};
 import { SESSION_COOKIE, hash } from '../../server/account-auth.js';
 
 describe('accounts', () => {

@@ -2,8 +2,10 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { database } from '../fixtures/d1-fixture.mjs';
-import { accountRoute } from '../../server/account.js';
-import { castRoute, vtt } from '../../server/cast.js';
+import app from '../../server/app.js';
+const accountRoute = (request, env) => app.fetch(request, env);
+const castRoute = (request, env) => app.fetch(request, env);
+import { vtt } from '../../server/cast.js';
 
 describe('cast-api', () => {
   it('conserva los casos de regresión existentes', async () => {

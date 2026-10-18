@@ -1,11 +1,8 @@
 // @ts-check
+import app from '../../server/app.js';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { database } from '../fixtures/d1-fixture.mjs';
-import { onRequest as middleware } from '../../functions/api/_middleware.js';
-import { accountRoute } from '../../server/account.js';
-import { castRoute } from '../../server/cast.js';
-import { frameRoute } from '../../server/frame.js';
 
 describe('api-auth-contract', () => {
   it('conserva los casos de regresión existentes', async () => {
@@ -14,16 +11,7 @@ describe('api-auth-contract', () => {
     await user('route-user', 'route-user');
 
     function through(request) {
-      const path = new URL(request.url).pathname;
-      return middleware({
-        request,
-        env,
-        next: () => {
-          if (path.startsWith('/api/account/')) return accountRoute(request, env);
-          if (path.startsWith('/api/cast/')) return castRoute(request, env);
-          return frameRoute(request);
-        },
-      });
+      return app.fetch(request, env);
     }
 
     const originalFetch = globalThis.fetch;
@@ -79,11 +67,13 @@ describe('api-auth-contract', () => {
         405,
         'ROUTE-N02',
       );
-      assert.equal(
-        (await through(new Request(origin + '/api/frame/providers', { headers }))).status,
-        200,
-        'ROUTE-H03',
-      );
+      for (const path of ['/api/frame/providers', '/api/frame/api/providers']) {
+        assert.equal(
+          (await through(new Request(origin + path, { headers }))).status,
+          200,
+          'ROUTE-H03',
+        );
+      }
 
       const source =
         origin +

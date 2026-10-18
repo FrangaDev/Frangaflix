@@ -1,8 +1,8 @@
 // @ts-check
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { onRequest as frame } from '../../functions/api/frame/[[path]].js';
-import { onRequest as subtitle } from '../../functions/api/subtitlecat/[[path]].js';
+import { onRequest as frame } from '../../functions/api/[[path]].js';
+const subtitle = frame;
 
 describe('cloudflare', () => {
   it('conserva los casos de regresión existentes', async () => {

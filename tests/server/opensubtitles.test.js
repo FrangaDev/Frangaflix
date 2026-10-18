@@ -4,7 +4,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { onRequest } from '../../functions/api/opensubtitles/[[path]].js';
+import { onRequest } from '../../functions/api/[[path]].js';
 
 describe('opensubtitles', () => {
   it('conserva los casos de regresión existentes', async () => {

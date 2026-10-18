@@ -10,7 +10,7 @@ Describe el código **como está hoy**. La estructura objetivo está en
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `web/`                          | Fuente del frontend: `index.html`, scripts clásicos, `style.css`, `sw.js`, manifest, íconos, `catalog.json`, `vendor/hls.min.js` |
 | `server/`                       | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`)                                       |
-| `functions/api/`                | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js`                                                      |
+| `functions/api/`                | Entrada única `[[path]].js` de Pages mediante handle(app) de Hono                                                                |
 | `migrations/`                   | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`)                                                                 |
 | `scripts/`                      | `build.mjs` (copia `web/` a `dist/`), `validate.mjs`, `manage-users.mjs`                                                         |
 | `tests/`                        | Vitest: client (happy-dom), server (Node) y fixtures (D1 en memoria con node:sqlite)                                             |
@@ -36,7 +36,8 @@ Describe el código **como está hoy**. La estructura objetivo está en
 
 ## Backend
 
-Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions/api/<api>/[[path]].js`.
+`server/app.js` monta Hono y delega cada familia de API en su módulo de server/. La entrada de
+Pages es functions/api/[[path]].js con handle(app), sin adaptadores ni middleware adicionales.
 
 | Ruta                                                       | Módulo                          | Qué hace                                                              |
 | ---------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------- |
@@ -48,9 +49,8 @@ Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions
 | `/api/opensubtitles/*`                                     | `opensubtitles.js`              | Búsqueda y descarga de subtítulos                                     |
 | `/api/subtitlecat/*`                                       | `subtitlecat.js`                | Búsqueda y descarga de subtítulos                                     |
 
-- `functions/api/_middleware.js` exige sesión en `/api/frame/*`, `/api/subtitlecat/*` y
-  `/api/opensubtitles/*` cuando `ACCOUNTS_ENABLED` es `true`. **Ese middleware solo existe en
-  Cloudflare.**
+- `protectProviders` en `server/app.js` exige sesión en `/api/frame/*`, `/api/subtitlecat/*` y
+  `/api/opensubtitles/*` cuando `ACCOUNTS_ENABLED` es `true`. El mismo middleware se ejecuta en las pruebas del router y en Cloudflare.
 - `provider-recovery.js` resuelve fuentes alternativas cuando falla un proveedor.
 - Las respuestas de error no tienen un formato único: `frame.js` usa `{success:false,error}` y el
   resto `{error}`.

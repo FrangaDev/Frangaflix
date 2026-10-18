@@ -1,7 +1,7 @@
 // @ts-check
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { onRequest } from '../../functions/api/subtitlecat/[[path]].js';
+import { onRequest } from '../../functions/api/[[path]].js';
 
 describe('subtitlecat-api', () => {
   it('conserva los casos de regresión existentes', async () => {

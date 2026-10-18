@@ -3,9 +3,9 @@
 Catálogo y reproductor personal con cuentas privadas, biblioteca sincronizada, subtítulos y Cast.
 
 - Producción: https://frangaflix.pages.dev/
-- Código del frontend: `web/`; APIs: `server/`; adaptadores: `functions/api/`.
+- Código del frontend: `web/`; APIs y router Hono: `server/`; entrada única Pages: `functions/api/[[path]].js`.
 - Las ramas de reestructuración se unificaron en el [plan canónico](docs/reestructuracion.md).
-  FGX-001 a FGX-003 están completadas; FGX-004, FGX-007 y FGX-005 siguen pendientes.
+  FGX-001 a FGX-004 están completadas; FGX-007 y FGX-005 siguen pendientes.
 
 ## Desarrollo y comprobación
 

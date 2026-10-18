@@ -30,17 +30,14 @@ assert.equal(manifest.name, 'Frangaflix');
 for (const icon of manifest.icons) await resource(icon.src);
 await resource('/icon-192.png');
 
-for (const api of ['frame', 'subtitlecat', 'opensubtitles', 'account', 'cast']) {
-  const adapter = await import(new URL('functions/api/' + api + '/[[path]].js', root));
-  assert.equal(typeof adapter.onRequest, 'function', api);
-}
-const middleware = await import(new URL('functions/api/_middleware.js', root));
-assert.equal(typeof middleware.onRequest, 'function');
+const adapter = await import(new URL('functions/api/[[path]].js', root));
+assert.equal(typeof adapter.onRequest, 'function');
+assert.deepEqual(await readdir(new URL('functions/api/', root)), ['[[path]].js']);
 
 const headers = await readFile(new URL('_headers', output), 'utf8');
 assert.match(headers, /X-Content-Type-Options: nosniff/);
 assert.match(headers, /Referrer-Policy: strict-origin-when-cross-origin/);
 assert.match(headers, /\/sw\.js\s+Cache-Control: no-cache\s+Service-Worker-Allowed: \//);
 console.log(
-  'Validados: scripts, recursos, manifest, iconos, headers y adaptadores de Cloudflare Pages.',
+  'Validados: scripts, recursos, manifest, iconos, headers y router único de Cloudflare Pages.',
 );

@@ -10,7 +10,7 @@
 - `npm run test:watch`: modo interactivo de Vitest.
 - `npm run build`: `scripts/build.mjs` copia `web/` a `dist/`.
 - `npm run validate`: `scripts/validate.mjs` comprueba scripts, recursos, manifest, iconos,
-  headers y los cinco adaptadores y middleware de Cloudflare.
+  headers y la entrada única de Cloudflare; rechaza adaptadores antiguos que queden en functions/api.
 - `npm run format:check`: comprueba el formato Prettier (comillas simples, punto y coma, ancho 100).
 - `npm run lint`: ESLint con reglas mínimas de errores; globals de navegador, workers y Node según carpeta.
 - `npm run check`: formato → lint → tests → build → validate; se detiene ante el primer fallo.

@@ -1,6 +1,6 @@
 ---
 name: backend-cloudflare
-description: Escribir o cambiar el backend de Frangaflix en Cloudflare Pages Functions y D1 (hoy server/ + functions/api/, después de FGX-004 un router Hono en server/app.js, trasladado a src/server en FGX-005) — rutas de /api, proxies de proveedores, auth, sesiones y biblioteca. Usar para cualquier cambio del lado del servidor; ver code-review.md al revisar y database.md para D1 y migraciones.
+description: Escribir o cambiar el backend de Frangaflix en Cloudflare Pages Functions y D1 (hoy router Hono en server/app.js y entrada única functions/api/[[path]].js, trasladado a src/server en FGX-005) — rutas de /api, proxies de proveedores, auth, sesiones y biblioteca. Usar para cualquier cambio del lado del servidor; ver code-review.md al revisar y database.md para D1 y migraciones.
 ---
 
 # Backend (Cloudflare Pages Functions + D1)
@@ -12,8 +12,8 @@ Arquitectura: `.claude/context/architecture.md`. Reglas: `.claude/rules/rules.md
 
 - La lógica vive en `server/<api>.js`: una función que recibe `(request, env)` y devuelve un
   `Response`. No depende de la plataforma.
-- `functions/api/<api>/[[path]].js` es un adaptador de 3 líneas que llama a esa función.
-- `functions/api/_middleware.js` exige sesión en las rutas de proveedores y subtítulos.
+- `server/app.js` delega en los handlers y exige sesión para proveedores y búsquedas de subtítulos.
+- `functions/api/[[path]].js` expone handle(app) de hono/cloudflare-pages. Cast conserva pases sin cookie.
 - Auth en `server/account-auth.js` (`authenticate`, `login`, `verifyCredentials`). No reescribirla:
   usarla.
 
