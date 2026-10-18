@@ -8,8 +8,8 @@
 - `npm run test:client`: `tests/client/**/*.test.js` con happy-dom.
 - `npm run test:server`: `tests/server/**/*.test.js` con Node.
 - `npm run test:watch`: modo interactivo de Vitest.
-- `npm run build`: `scripts/build.mjs` invoca Vite 8.3.4 con vite.config.js; genera dist desde web.
-- `npm run validate`: `scripts/validate.mjs` comprueba orden/modo/bytes de scripts, recursos, referencias HTML/CSS, manifest, iconos,
+- `npm run build`: `scripts/build.mjs` invoca Vite 8.3.4 con vite.config.js; genera dist desde src/client y public.
+- `npm run validate`: `scripts/validate.mjs` comprueba entrada modular única, chunks, bytes de recursos públicos, referencias HTML/CSS, manifest, iconos,
   headers y la entrada única de Cloudflare; rechaza adaptadores antiguos que queden en functions/api.
 - `npm run format:check`: comprueba el formato Prettier (comillas simples, punto y coma, ancho 100).
 - `npm run lint`: ESLint con reglas mínimas de errores; globals de navegador, workers y Node según carpeta.
@@ -40,50 +40,38 @@ Git push. El build protegido en Pages funciona independientemente de ese ruleset
 Las pruebas locales no acreditan que exista esa protección, ni que Actions esté habilitado, ni
 que se haya desplegado el último commit. Esos estados se informan por separado.
 
-## Huecos conocidos
+## Análisis estático y pruebas
 
-Las aserciones heredadas de node:assert se ejecutan dentro de describe/it de Vitest. Formato y lint forman parte del bloqueo de CI y Pages. Vite compila HTML/CSS y copia explícitamente los scripts clásicos; la conversión a módulos sigue pendiente en FGX-005.
+Se excluyen vendor, dist, node_modules y .wrangler. Prettier excluye public/catalog.json.
+ESLint activa no-undef en frontend, servidor, scripts y pruebas, y prohíbe imports entre features.
+Las funcionalidades se conectan desde main mediante contratos explícitos.
 
-## Alcance del análisis estático
+Vitest importa módulos directamente, sin VM ni DOM hecho a mano. happy-dom usa el HTML real;
+los dobles de video, HLS, Cast, almacenamiento bloqueado y D1 conservan sus contratos específicos.
+Las pruebas mixtas usan Request nativo y SQLite. Fetch no simulado falla; se restauran mocks,
+globals y timers. No se hacen consultas reales a proveedores.
 
-Se excluyen vendor, dist, node_modules y .wrangler. Prettier también excluye web/catalog.json.
-ESLint comprueba bloques vacíos, variables sin uso, código inalcanzable, claves duplicadas,
-finally inseguros y condiciones constantes. Los bucles constantes con salida explícita conservan
-el criterio predeterminado de ESLint. Los argumentos finales sin uso se detectan; los parámetros
-catch pueden omitirse del análisis cuando solo interesa el flujo de recuperación.
-`no-undef` está activa en servidor, funciones, scripts y pruebas; queda desactivada en los scripts
-clásicos de web hasta FGX-005. `watchEpisode` está declarada como exportación global para su
-consumidor new-episodes.js. Los fallos opcionales ignorados documentan su motivo sin registrar
-URLs, tokens ni datos del usuario. El commit de formato está en .git-blame-ignore-revs.
+## Build modular de Vite
 
-## Entornos de prueba
+- Raíz src/client, recursos public, dist limpio, assetsInlineLimit=0 y target es2022.
+- index.html carga una sola entrada main.js. Vite empaqueta imports y estilos con hash.
+- El HLS vendorizado mantiene su URL y licencia; main espera su carga antes de inicializar.
+- validateFrontend comprueba entrada única tipo module, concordancia con .vite/manifest.json,
+  chunks/imports presentes y no vacíos, recursos públicos byte por byte y referencias HTML/CSS.
+- validate verifica además sintaxis del bundle, headers y entrada única Pages.
+- SW mantiene su comportamiento: no cachea páginas autenticadas ni videos. No se modifican
+  bindings, métodos de API, cookie, D1 ni claves de almacenamiento.
+- FGX-005 conserva 56 pruebas y 895 aserciones heredadas, y agrega dos pruebas de aislamiento:
+  58 pruebas en 34 archivos. Los siete contratos de build ahora validan módulos y recursos públicos;
+  el caso de orden clásico se transforma en rechazo de entradas duplicadas.
 
-Vitest y happy-dom son dependencias de desarrollo con versiones fijas. Vite también es una dependencia directa de desarrollo para el build de producción. El runner usa
-vitest.config.js y el build usa vite.config.js; no se convierten los scripts a módulos.
-Los scripts clásicos se siguen cargando mediante VM. play-action y las nuevas pruebas de estado
-usan elementos DOM reales; los simuladores de video, Cast y D1 conservan sus contratos específicos.
-Las pruebas mixtas de sincronización, descargas, OpenSubtitles y resume se ejecutan en server:
-comparan cliente y API usando Request nativo y SQLite. No se debilitan las restricciones de origen
-para acomodarlas al navegador simulado. Cada archivo se aísla; fetch no simulado lanza error y al
-terminar cada caso se restauran globals, mocks y timers. No se accede a proveedores reales.
-Las fixtures de D1 están en tests/fixtures y usan base en memoria.
+## Revertir FGX-005
 
-## Build de Vite y recursos clásicos
-
-- Raíz web/, salida dist/ limpia, publicDir desactivado y assetsInlineLimit=0.
-- Vite procesa HTML/CSS y genera CSS, manifest e ícono referenciados desde assets con hash.
-- classic-assets copia explícitamente todos los archivos de web salvo index.html al terminar el
-  bundle. Conserva los scripts sin minificar ni convertir a módulos, vendor/hls.min.js y su licencia,
-  catalog.json, sw.js, manifest, íconos y \_headers. Las copias originales de CSS/manifest/íconos
-  conservan sus URLs anteriores aunque el HTML compilado use las variantes de assets.
-- El plugin usa vite-ignore temporal en los scripts, retirado por Vite del HTML final; no se
-  suprimen avisos genéricos ni se confía en que Vite empaquete scripts clásicos por su cuenta.
-- validateFrontend compara cada script de HTML en orden (src, type, defer, async, nomodule e
-  inline), cada archivo estático byte por byte, las referencias de recursos de HTML y CSS,
-  el manifest emitido y sus íconos. validate comprueba además sintaxis de los JS de dist,
-  seguridad de \_headers y entrada única de Pages. Un fallo termina check/build:pages con error.
-- SW mantiene su comportamiento anterior: no cachea páginas autenticadas ni videos. El build no
-  modifica Functions, D1, bindings ni métodos de las APIs. No requiere variables ni migraciones.
+Referencia previa: **2ada3de**. La migración tiene commits separados para backend, core y features,
+seguidos por integración y documentación. Para deshacerla, crear una rama, revertir esos commits
+completos del último al primero y ejecutar npm ci y npm run check con Node 22. Integrar mediante
+avance normal; nunca reset ni force-push. Pages permite restaurar temporalmente la implementación
+anterior comprobando su hash. No hay migraciones que revertir ni datos que borrar.
 
 ## Revertir FGX-007
 

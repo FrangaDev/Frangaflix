@@ -1,6 +1,5 @@
 ---
 paths:
-  - 'web/**'
   - 'src/client/**'
   - 'public/**'
 ---
@@ -38,10 +37,10 @@ paths:
   la cuenta cuando hay sesión.
 - Toda lectura de `localStorage` va en `try/catch` con un valor por defecto: puede no estar
   disponible.
-- Después de `FGX-005`: el estado compartido vive en `core/store.js`; una feature no lee el estado
+- El estado compartido vive en `core/store.js`; una feature no lee el estado
   interno de otra.
 
 ## CSS
 
-- Después de `FGX-005`: un archivo por feature en `styles/`. Hasta entonces, cambios en
-  `web/style.css` agrupados por sección.
+- Estilos por funcionalidad en `src/client/styles/`; conservar el orden de cascada explícito
+  en index.css.

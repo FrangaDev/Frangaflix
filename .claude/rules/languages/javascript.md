@@ -6,7 +6,7 @@ paths:
 
 # JavaScript
 
-Aplica a todo el código, cliente y servidor. Excepción: `web/vendor/` (código de terceros, no se toca).
+Aplica a todo el código, cliente y servidor. Excepción: `public/vendor/` (código de terceros, no se toca).
 
 ## Estilo
 
@@ -22,9 +22,8 @@ Aplica a todo el código, cliente y servidor. Excepción: `web/vendor/` (código
 ## Módulos
 
 - Código nuevo en ES modules con `import`/`export` explícitos.
-- Mientras existan los scripts clásicos de `web/`: no agregar variables nuevas de nivel superior que
-  otros scripts usen implícitamente, ni objetos `window.Fx*` nuevos. Si hace falta compartir algo,
-  dejarlo anotado para `FGX-005`.
+- No publicar servicios de aplicación en window ni compartir variables implícitas. Conectar
+  contratos de las features desde main y mantener el estado compartido en core.
 - Un archivo exporta una sola responsabilidad. Nada de módulos "utils" que crecen sin límite.
 
 ## Tipos

@@ -1,6 +1,6 @@
 ---
 name: frontend-web
-description: Escribir o cambiar el frontend de Frangaflix (JavaScript sin framework, hls.js, Cast, modo TV; hoy en web/, después de FGX-005 en src/client/ con Vite). Usar para cualquier cambio de UI o del reproductor; ver code-review.md al revisar y testing.md para verificar.
+description: Escribir o cambiar el frontend de Frangaflix (JavaScript sin framework, hls.js, Cast, modo TV; en src/client/ con Vite). Usar para cualquier cambio de UI o del reproductor; ver code-review.md al revisar y testing.md para verificar.
 ---
 
 # Frontend (JavaScript sin framework)
@@ -8,26 +8,16 @@ description: Escribir o cambiar el frontend de Frangaflix (JavaScript sin framew
 Arquitectura: `.claude/context/architecture.md`. Reglas: `.claude/rules/languages/javascript.md` y
 `frontend.md`. No repetirlas; seguirlas.
 
-## Forma actual (`web/`)
+## Forma actual (`src/client/`)
 
-- Scripts clásicos cargados en orden desde `index.html`. Comparten variables de nivel superior y
-  objetos `window.Fx*`.
-- Un script nuevo se agrega a `index.html` en el lugar correcto del orden y, si tiene lógica, a los
-  tests (`npm test`).
-- `app.js` tiene estado y ruteo; `direct.js` el reproductor; `sources.js` y
-  `provider-extractors.js` las fuentes; `subtitles.js`, `subtitlecat.js` y `subtitle-match.js` los
-  subtítulos; `cast.js` Chromecast; `tv-mode.js` el control remoto; `account-sync.js` la
-  sincronización.
-- `sw.js` no cachea nada: solo muestra una página sin conexión. No guardar en caché páginas con
-  sesión, archivos personales ni videos.
-
-## Forma objetivo (`src/client/`, después de `FGX-005`)
-
-- `main.js` es el único punto de entrada.
-- `core/`: `api.js` (fetch a `/api`, errores, timeouts), `router.js`, `store.js`, `dom.js`.
-- `features/<feature>/`: un `index.js` que exporta la API pública de la feature y los módulos
-  internos al lado. Una feature solo importa de `core/`, nunca de otra feature.
-- `styles/<feature>.css` importado desde la feature.
+- `main.js` es la única entrada modular y compone las dependencias explícitas de cada factory.
+- `core/` concentra API compartida, rutas, biblioteca y DOM; no la lógica de player o subtítulos.
+- `features/<feature>/index.js` exporta la API pública; los módulos internos viven al lado.
+  Una feature importa sus propios módulos y core, nunca otra feature. ESLint controla ese límite.
+- No usar objetos window.Fx ni variables compartidas implícitas. Los contratos tardíos se conectan
+  en main, manteniendo el estado privado de cada instancia.
+- `styles/index.css` importa las secciones por funcionalidad en su orden de cascada.
+- Recursos sin transformar en public. El SW no cachea páginas con sesión, archivos ni videos.
 
 ## Red
 

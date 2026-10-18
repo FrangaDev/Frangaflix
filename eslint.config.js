@@ -32,7 +32,7 @@ export default [
               .filter((other) => other !== feature)
               .flatMap((other) => [
                 {
-                  group: ['../' + other + '/**', '**/features/' + other + '/**'],
+                  group: ['**/' + other + '/**', '**/features/' + other + '/**'],
                   message: 'Las features se conectan mediante contratos explícitos en main y core.',
                 },
               ]),

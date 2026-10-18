@@ -7,7 +7,7 @@ un arreglo.
 ## Estructura
 
 - Sin globales nuevas (`window.Fx*` o variables compartidas implícitamente entre scripts).
-- Después de `FGX-005`: la feature solo importa de `core/`; estado compartido en `store.js`.
+- La feature importa sus propios módulos y core; estado compartido en store y composición en main.
 - Código legible, sin minificar a mano, funciones chicas.
 
 ## Correctitud
@@ -31,5 +31,5 @@ un arreglo.
 
 ## Tests y verificación
 
-- Test de la lógica nueva en el proyecto `client` (o con el harness de `vm` antes de `FGX-003`).
+- Test de la lógica nueva en el proyecto `client` con imports directos y DOM real.
 - Evidencia de que el flujo se recorrió en el navegador para cambios de UI.

@@ -1,6 +1,6 @@
 # API y autenticación
 
-Contrato actual, verificado en `server/app.js`, `server/account.js` y `server/cast.js`.
+Contrato actual, verificado en `src/server/index.js`, `src/server/routes/account.js` y `src/server/routes/cast.js`.
 Los futuros routers conservan métodos, códigos, formatos y encabezados; un traslado no cambia la API.
 
 | Ruta                                         | Métodos    | Autorización                                                        |
@@ -37,7 +37,7 @@ eso no sustituye una preview remota ni una prueba física de Cast.
 
 ## Router vigente
 
-`server/app.js` crea Hono 4.13.13 y delega en los handlers actuales con `c.req.raw` y `c.env`.
+`src/server/index.js` crea Hono 4.13.13 y delega en los handlers actuales con `c.req.raw` y `c.env`.
 `functions/api/[[path]].js` usa `handle(app)` de hono/cloudflare-pages. No quedan adaptadores por API
 ni un segundo middleware de Pages: la autorización de proveedores ocurre una sola vez en Hono.
 Se conservan los prefijos normales y heredados de Frame, métodos y respuestas de cada handler,

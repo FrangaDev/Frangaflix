@@ -2,11 +2,10 @@
 
 ## Tests automáticos
 
-- **Hoy:** los tests cargan los scripts de `web/` con `node:vm` y un DOM falso definido en cada
-  archivo (ver `tests/player.test.mjs`). Correr con Node 22: `npm test`.
-- **Después de `FGX-003`:** proyecto `client` de Vitest con `happy-dom`
-  (`npm run test:client`). Se dispara el evento como lo haría el usuario y se verifica lo que se
-  ve en el DOM, no variables internas.
+- Vitest importa los módulos directamente, sin VM ni DOM hecho a mano. Usar happy-dom y
+  `tests/helpers/browser.js` para el HTML real, simulando únicamente APIs multimedia/externas.
+- Node 22: `npm test`; solo cliente: `npm run test:client`. Disparar eventos de usuario y verificar
+  el DOM visible y los contratos, evitando pruebas que solo repitan la implementación.
 - `fetch` simulado con respuestas guardadas en `tests/fixtures/`; nunca red real.
 
 ## Navegador

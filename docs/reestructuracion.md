@@ -17,6 +17,9 @@ Ordenar el proyecto, testearlo automáticamente y dejarlo listo para crecer.<br>
 </div>
 
 > [!NOTE]
+> **Estado al 18/10/2026:** implementación completada hasta FGX-005; arquitectura vigente en
+> `.claude/context/architecture.md`. Las comprobaciones remotas se registran por separado.
+>
 > **Plan canónico.** Integra las dos propuestas revisadas. Las tareas pendientes no describen
 > funcionalidades ya implementadas. Los contratos actuales se conservan durante cada etapa.
 

@@ -3,7 +3,7 @@
 Catálogo y reproductor personal con cuentas privadas, biblioteca sincronizada, subtítulos y Cast.
 
 - Producción: https://frangaflix.pages.dev/
-- Código del frontend: `web/`; APIs y router Hono: `server/`; entrada única Pages: `functions/api/[[path]].js`.
+- Código del frontend: `src/client/`; recursos: `public/`; APIs y router Hono: `src/server/`; entrada única Pages: `functions/api/[[path]].js`.
 - Las ramas de reestructuración se unificaron en el [plan canónico](docs/reestructuracion.md).
   FGX-001 a FGX-004 y FGX-007 están completadas; FGX-005 sigue pendiente.
 
@@ -36,10 +36,11 @@ npm run build
 npx wrangler@4.151.0 pages dev dist
 ```
 
-`npm run build` usa Vite con raíz en web/. Compila HTML/CSS y copia los scripts clásicos y
-recursos estáticos conservando su contenido, URLs y orden. No convierte todavía JavaScript en
-módulos. `npm run validate` rechaza scripts faltantes, alterados o reordenados y referencias
-rotas de HTML/CSS. Ver [build y reversión](docs/specs/despliegue-y-validacion.md).
+`npm run build` usa Vite con raíz en `src/client/`. Compila la entrada modular única
+`main.js` y los estilos, y conserva los recursos de `public/`. Las features se componen mediante
+contratos explícitos, sin objetos globales de la aplicación ni imports entre funcionalidades.
+`npm run validate` verifica la entrada, los chunks y sus referencias, los recursos públicos byte
+por byte y las referencias de HTML/CSS. Ver [build y reversión](docs/specs/despliegue-y-validacion.md).
 
 Las cuentas requieren D1 local y sus migraciones: [configuración](docs/cloudflare-accounts.md).
 No usar el binding de producción para pruebas de escritura.

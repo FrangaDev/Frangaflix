@@ -24,7 +24,7 @@ público.
 | Subtitle Cat               | Subtítulos descargables                            | `/api/subtitlecat/*`                                                 |
 | Cinemeta / Stremio         | Identificación y fichas                            | Directo desde el navegador                                           |
 | TVmaze                     | Temporadas, episodios y miniaturas                 | Directo desde el navegador                                           |
-| hls.js                     | Reproducción HLS                                   | Vendorizado en `web/vendor/`                                         |
+| hls.js                     | Reproducción HLS                                   | Vendorizado en `public/vendor/`                                      |
 
 La disponibilidad de video depende de terceros: que un título esté en el catálogo no garantiza que
 tenga fuentes.

@@ -1,6 +1,6 @@
 # Fuentes y prioridad de idioma
 
-`web/sources.js` normaliza los enlaces y ordena las fuentes: primero inglés, después idioma sin
+`src/client/features/player/sources.js` normaliza los enlaces y ordena las fuentes: primero inglés, después idioma sin
 identificar y luego otros idiomas, usando calidad como segundo criterio. En general no descarga
 ni comprueba un video antes de probarlo en el reproductor. La disponibilidad depende de terceros.
 
