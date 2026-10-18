@@ -359,3 +359,91 @@ body.tv-mode .server-option-status {
 #player-shell.casting.server-connecting .fx-bottom {
   display: block !important;
 }
+/* Estados como insignias: color, punto y texto, legibles también a 375 px y en modo TV. */
+:root {
+  --server-ok: #13c997;
+  --server-busy: #fbbf24;
+  --server-bad: #ff798a;
+  --server-manual: #8fb4ff;
+  --server-off: #7a7a86;
+}
+.server-option {
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.server-option:not(:disabled):hover,
+.server-option:not(:disabled):focus-visible {
+  border-color: #ffffff30;
+  background: #ffffff0d;
+}
+.server-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.server-option[data-state='connected'] {
+  border-color: color-mix(in srgb, var(--server-ok) 55%, transparent);
+  background: color-mix(in srgb, var(--server-ok) 10%, transparent);
+}
+.server-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.server-option-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--server-off);
+}
+.server-option-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.server-option-status[data-state='available'],
+.server-option-status[data-state='ready'] {
+  color: var(--server-ok);
+}
+.server-option-status[data-state='connected'] {
+  color: #06140f;
+  border-color: var(--server-ok);
+  background: var(--server-ok);
+}
+.server-option-status[data-state='loading'] {
+  color: var(--server-busy);
+}
+.server-option-status[data-state='loading']::before {
+  animation: server-pulse 1s ease-in-out infinite;
+}
+.server-option-status[data-state='failed'] {
+  color: var(--server-bad);
+}
+.server-option-status[data-state='manual'] {
+  color: var(--server-manual);
+}
+.server-option-status[data-state='disabled'],
+.server-option-status[data-state='unknown'] {
+  color: var(--server-off);
+}
+@keyframes server-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+body.tv-mode .server-option-status {
+  padding: 4px 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-option-status[data-state='loading']::before {
+    animation: none;
+  }
+}

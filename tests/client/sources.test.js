@@ -248,6 +248,8 @@ describe('sources', () => {
       'Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers, cancellation and automatic deadline.',
     );
 
+    // Las consultas canceladas por el plazo anterior terminan de informar antes de medir esta.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const providerEvents = [];
     context.FxServerMenu = { providerState: (id, state) => providerEvents.push([id, state]) };
     context.FxProviderExtractors.resolve = async () => null;

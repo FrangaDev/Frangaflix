@@ -75,7 +75,18 @@ export function createServers(dependencies, host = globalThis) {
   const note = environment.document.createElement('p');
   note.className = 'server-popup-note';
   note.textContent =
-    'Disponible: el proveedor está habilitado. El video se confirma al reproducir. Si falló, podés reintentarlo.';
+    'Disponible: habilitado, sin probar en este título. Con video: ya entregó fuentes. Sin video: no respondió; tocalo para reintentar.';
+  // Texto y acción de cada estado; el color sale de data-state en CSS.
+  const BADGES = {
+    connected: ['En uso', 'Se está reproduciendo desde este servidor'],
+    loading: ['Probando…', 'Consultando este servidor'],
+    ready: ['Con video', 'Tocá para usar este servidor'],
+    failed: ['Sin video · reintentar', 'No entregó video; tocá para reintentar'],
+    disabled: ['No disponible', 'El proveedor está deshabilitado'],
+    manual: ['Solo manual', 'Tocá para usar este servidor'],
+    available: ['Disponible', 'Tocá para usar este servidor'],
+    unknown: ['Sin comprobar', 'Tocá para usar este servidor'],
+  };
   popup.append(head, rows, note);
   root.append(trigger, card, popup);
   const providerName = (id) =>
@@ -163,25 +174,20 @@ export function createServers(dependencies, host = globalThis) {
           : 'Calidad máxima anunciada; depende del título';
         row.append(badge);
       }
+      const badgeState = disabled
+        ? 'disabled'
+        : state || (provider.id === 'bowler' ? 'manual' : provider.status);
+      const [badgeText, action] = BADGES[badgeState] || BADGES.unknown;
       const status = environment.document.createElement('span');
       status.className = 'server-option-status';
-      status.dataset.state = state || provider.status;
-      status.textContent =
-        state === 'connected'
-          ? 'Conectado'
-          : state === 'loading'
-            ? 'Conectando…'
-            : state === 'ready'
-              ? 'Con fuentes'
-              : state === 'failed'
-                ? 'Sin respuesta'
-                : disabled
-                  ? 'No disponible'
-                  : provider.id === 'bowler'
-                    ? 'Solo manual'
-                    : provider.status === 'available'
-                      ? 'Disponible'
-                      : 'Sin comprobar';
+      status.dataset.state = badgeState;
+      status.textContent = badgeText;
+      row.dataset.state = badgeState;
+      row.title = action;
+      row.setAttribute(
+        'aria-label',
+        (provider.name || providerName(provider.id)) + ': ' + badgeText + '. ' + action,
+      );
       row.append(status);
       row.onclick = () => choose(provider.id);
       rows.append(row);
@@ -195,7 +201,9 @@ export function createServers(dependencies, host = globalThis) {
     attach();
     label.textContent = providerName(current);
     trigger.dataset.state = connecting ? 'loading' : states.get(current) || 'unknown';
-    title.textContent = 'Conectando con ' + providerName(current);
+    title.textContent = current
+      ? 'Conectando con ' + providerName(current)
+      : 'Buscando el mejor servidor';
     if (description.textContent !== detail) description.textContent = detail;
     card.hidden = !connecting;
     if (menuOpen) renderRows();
@@ -216,9 +224,11 @@ export function createServers(dependencies, host = globalThis) {
   }
   function providerState(id, state) {
     if (!active) return;
-    states.set(id, state);
+    // Una consulta cancelada porque ganó otro proveedor vuelve a su estado de catálogo.
+    if (state === 'idle') states.delete(id);
+    else states.set(id, state);
+    // Con consultas en paralelo, el servidor en uso lo fija mount(), no la última consulta.
     if (state === 'loading') {
-      current = id;
       connecting = true;
       source = null;
     }

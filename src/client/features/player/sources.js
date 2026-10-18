@@ -416,7 +416,11 @@ export function createSources(dependencies, host = globalThis) {
         return { ...data, sources: usable, provider };
       } catch (error) {
         // Las consultas canceladas por otra ganadora o por el plazo no cuentan como fallo.
-        if (scoped.aborted) throw error;
+        if (scoped.aborted) {
+          // Si se cambió de título, la búsqueda nueva maneja sus propios estados.
+          if (!parent.aborted) dependencies.servers?.providerState?.(provider, 'idle');
+          throw error;
+        }
         attemptedProviders.push(provider);
         dependencies.servers?.providerState?.(provider, 'failed');
         dependencies.sourceHealth?.record(provider, false);
