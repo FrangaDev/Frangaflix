@@ -1,9 +1,8 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createMetadata } from '../../src/client/features/catalog/metadata.js';
+import { createSeries } from '../../src/client/features/series/index.js';
 
 describe('series', () => {
   it('conserva los casos de regresión existentes', async () => {
@@ -80,12 +79,19 @@ describe('series', () => {
       },
     };
     context.window = context;
-    vm.createContext(context);
-    for (const name of ['metadata.js', 'series.js'])
-      vm.runInContext(
-        await readFile(new FileURL('../../web/' + name, import.meta.url), 'utf8'),
-        context,
-      );
+    const dependencies = {
+      get metadata() {
+        return context.FxMetadata;
+      },
+      get series() {
+        return context.FxSeries;
+      },
+      get openSubtitles() {
+        return context.OpenSubtitleSearch;
+      },
+    };
+    context.FxMetadata = createMetadata(dependencies, context);
+    context.FxSeries = createSeries(dependencies, context);
     const signal = new AbortController().signal;
     let data = await context.FxMetadata.load(
       { id: '1399', type: 'tv', title: 'Juego de Tronos', year: '2012' },
