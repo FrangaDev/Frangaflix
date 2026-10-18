@@ -128,6 +128,9 @@ account = createAccount({
   get passwords() {
     return passwords;
   },
+  get onSettings() {
+    return (settings) => sources?.setTransportPolicy(settings);
+  },
 });
 createAccountAdmin({
   get account() {
@@ -135,6 +138,9 @@ createAccountAdmin({
   },
   get passwords() {
     return passwords;
+  },
+  get diagnostics() {
+    return () => sourceHealth.readSources();
   },
 });
 searchMatch = createSearchMatch();
@@ -212,6 +218,8 @@ sources = createSources({
     return sourceHealth;
   },
 });
+// La sesión puede haber llegado antes de crear las fuentes.
+sources.setTransportPolicy(account.settings);
 openSubtitles = createOpenSubtitles();
 subtitleCat = createSubtitleCat();
 captions = createCaptions({

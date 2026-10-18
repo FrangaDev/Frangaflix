@@ -53,12 +53,24 @@ export function sessionToken(request) {
 export function sessionCookie(token, maxAge = SESSION_SECONDS) {
   return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
+/**
+ * Cuentas administradoras: `ADMIN_USERNAME` acepta uno o varios nombres separados por coma.
+ * @param {any} env Bindings de Pages.
+ * @returns {Set<string>}
+ */
+export function adminUsernames(env) {
+  return new Set(
+    String(env.ADMIN_USERNAME || '')
+      .split(',')
+      .map((name) => name.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
 export function publicUser(account, env) {
   return {
     id: account.id,
     username: account.username,
-    isAdmin:
-      !!env.ADMIN_USERNAME && account.username === String(env.ADMIN_USERNAME).trim().toLowerCase(),
+    isAdmin: adminUsernames(env).has(account.username),
   };
 }
 export async function authenticate(request, env, { now = Date.now() } = {}) {

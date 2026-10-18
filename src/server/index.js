@@ -41,7 +41,7 @@ export async function protectProviders(c, next) {
 const app = new Hono();
 app.use('/api/*', protectProviders);
 // Cada handler conserva sus controles de método, origen y autorización.
-app.all('/api/frame/*', (c) => frameRoute(c.req.raw));
+app.all('/api/frame/*', (c) => frameRoute(c.req.raw, c.env));
 app.all('/api/account/*', (c) => accountRoute(c.req.raw, c.env));
 app.all('/api/cast/*', (c) => castRoute(c.req.raw, c.env));
 app.all('/api/opensubtitles/*', (c) => openSubtitlesRoute(c.req.raw));

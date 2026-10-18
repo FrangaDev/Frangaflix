@@ -3,7 +3,7 @@ import { browserEnvironment } from '../../core/environment.js';
 
 /**
  * Crea una instancia aislada de Account.
- * @param {{passwords: any}} dependencies Contratos suministrados desde main.
+ * @param {{passwords: any, onSettings?: (settings: {frameProxy: boolean}) => void}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -20,8 +20,11 @@ export function createAccount(dependencies, host = globalThis) {
     user: null,
     records: {},
     pending: {},
+    settings: { frameProxy: true },
     message: 'Comprobando sesión…',
   };
+  const USER_ICON =
+    '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   let syncing = null,
     timer = null,
     retryTimer = null,
@@ -66,6 +69,21 @@ export function createAccount(dependencies, host = globalThis) {
       }
     // Return detached values: playback updates its history objects in place.
     return JSON.parse(JSON.stringify(out));
+  }
+  /** Ajustes globales que llegan con la sesión o que cambia un administrador. */
+  function applySettings(settings) {
+    if (typeof settings?.frameProxy !== 'boolean') return { ...state.settings };
+    state.settings = { frameProxy: settings.frameProxy };
+    dependencies.onSettings?.({ ...state.settings });
+    return { ...state.settings };
+  }
+  function counts() {
+    const history = Object.values(read('fran-cinema-history'));
+    return {
+      favorites: Object.keys(read('fran-cinema-favorites')).length,
+      history: history.filter((item) => !item?.completed && !item?.dismissed).length,
+      watched: Object.keys(read('frangaflix-watched')).length,
+    };
   }
   function schedule(delay = 1000) {
     if (!timer)
@@ -212,9 +230,10 @@ export function createAccount(dependencies, host = globalThis) {
     const attempt = ++generation;
     state.mode = 'loading';
     try {
-      const { user } = await api('session');
+      const { user, settings } = await api('session');
       if (attempt !== generation) return state.mode;
       state.user = user;
+      applySettings(settings);
       const cached = load(cacheKey());
       state.records = cached?.records || {};
       state.pending = cached?.pending || {};
@@ -271,6 +290,7 @@ export function createAccount(dependencies, host = globalThis) {
     dialog.show();
     button.setAttribute('aria-expanded', 'true');
     positionAccount();
+    environment.window.dispatchEvent(new environment.Event('frangaflix:account-opened'));
   }
   function closeAccount(focus = false) {
     resetPasswordForm();
@@ -281,10 +301,26 @@ export function createAccount(dependencies, host = globalThis) {
 
   function renderAccount() {
     if (!button) return;
-    button.textContent = state.mode === 'account' ? 'Mi cuenta' : 'Cuenta';
+    const signedIn = state.mode === 'account',
+      name = state.user?.username || '';
+    button.setAttribute('aria-label', signedIn ? 'Tu cuenta: ' + name : 'Cuenta');
+    button.title = signedIn ? name : 'Cuenta';
+    button.classList.toggle('signed-in', signedIn);
     const status = dialog.querySelector('[data-account-status]');
     status.textContent = state.message;
-    dialog.querySelector('[data-account-username]').textContent = state.user?.username || '';
+    dialog.querySelector('[data-account-username]').textContent = name;
+    dialog.querySelector('[data-account-avatar]').textContent = name.slice(0, 1).toUpperCase();
+    dialog.querySelector('[data-account-role]').textContent = signedIn
+      ? state.user?.isAdmin
+        ? 'Administrador'
+        : 'Usuario'
+      : '';
+    dialog.querySelector('[data-account-profile]').hidden = !signedIn;
+    const stats = dialog.querySelector('[data-account-stats]');
+    stats.hidden = !(signedIn || state.mode === 'local');
+    if (!stats.hidden)
+      for (const [key, value] of Object.entries(counts()))
+        stats.querySelector('[data-stat="' + key + '"]').textContent = String(value);
     dialog.querySelector('[data-account-change-password]').hidden = state.mode !== 'account';
     if (state.mode !== 'account') resetPasswordForm();
     dialog.querySelector('[data-account-logout]').hidden = state.mode !== 'account';
@@ -295,12 +331,14 @@ export function createAccount(dependencies, host = globalThis) {
     button = environment.document.createElement('button');
     button.id = 'account-button';
     button.type = 'button';
-    button.textContent = 'Cuenta';
+    button.className = 'account-icon-button';
+    button.innerHTML = USER_ICON;
+    button.setAttribute('aria-label', 'Cuenta');
     environment.document.querySelector('header').append(button);
     dialog = environment.document.createElement('dialog');
     dialog.id = 'account-dialog';
     dialog.innerHTML =
-      '<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><p data-account-username></p><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-change-password hidden>Cambiar contraseña</button><form data-account-password hidden>' +
+      '<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><div class="account-profile" data-account-profile hidden><span class="account-avatar" data-account-avatar aria-hidden="true"></span><div><p data-account-username></p><p class="account-role" data-account-role></p></div></div><dl class="account-stats" data-account-stats hidden><div><dt>Mi lista</dt><dd data-stat="favorites">0</dd></div><div><dt>Seguir viendo</dt><dd data-stat="history">0</dd></div><div><dt>Vistos</dt><dd data-stat="watched">0</dd></div></dl><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-change-password hidden>Cambiar contraseña</button><form data-account-password hidden>' +
       dependencies.passwords.field('currentPassword', 'Contraseña actual', 'current-password', 1) +
       dependencies.passwords.field('password', 'Nueva contraseña') +
       dependencies.passwords.field('confirmPassword', 'Repetir nueva contraseña') +
@@ -447,7 +485,11 @@ export function createAccount(dependencies, host = globalThis) {
     save,
     flush,
     refreshSession: initialize,
+    applySettings,
     handles: (name) => Object.hasOwn(names, name),
+    get settings() {
+      return { ...state.settings };
+    },
     get mode() {
       return state.mode;
     },

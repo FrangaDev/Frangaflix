@@ -1,0 +1,101 @@
+// @ts-check
+import { describe, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { database } from '../fixtures/d1-fixture.mjs';
+import { accountRoute } from '../../src/server/routes/account.js';
+import { adminUsernames } from '../../src/server/lib/auth.js';
+
+const ORIGIN = 'https://frangaflix.pages.dev';
+
+async function setup() {
+  const fixture = await database();
+  fixture.env.ADMIN_USERNAME = 'frangallardo, FranLopez';
+  await fixture.user('a1', 'frangallardo', 'admin6pass');
+  await fixture.user('a2', 'franlopez', 'admin6pass');
+  await fixture.user('u1', 'juan', 'amigo6');
+  const call = (path, method = 'GET', body, headers = {}) =>
+    accountRoute(
+      new Request(ORIGIN + '/api/account/' + path, {
+        method,
+        headers: {
+          ...(body !== undefined ? { 'Content-Type': 'application/json', Origin: ORIGIN } : {}),
+          ...headers,
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      }),
+      fixture.env,
+    );
+  const signIn = async (username, password) => {
+    const response = await call('login', 'POST', { username, password });
+    assert.equal(response.status, 200);
+    return { Cookie: response.headers.get('Set-Cookie').split(';')[0] };
+  };
+  return { ...fixture, call, signIn };
+}
+
+describe('varios administradores y ajustes globales', () => {
+  it('ADMIN-H01 ADMIN_USERNAME acepta una lista separada por comas', () => {
+    assert.deepEqual(
+      [...adminUsernames({ ADMIN_USERNAME: ' frangallardo, FranLopez ,' })],
+      ['frangallardo', 'franlopez'],
+    );
+    assert.equal(adminUsernames({}).size, 0);
+  });
+
+  it('ADMIN-H02 los dos administradores lo son y un amigo no', async () => {
+    const { call, signIn } = await setup();
+    for (const [name, expected] of [
+      ['frangallardo', true],
+      ['franlopez', true],
+    ]) {
+      const session = await (
+        await call('session', 'GET', undefined, await signIn(name, 'admin6pass'))
+      ).json();
+      assert.equal(session.user.isAdmin, expected, name);
+      assert.equal(session.settings.frameProxy, true);
+    }
+    const friend = await (
+      await call('session', 'GET', undefined, await signIn('juan', 'amigo6'))
+    ).json();
+    assert.equal(friend.user.isAdmin, false);
+  });
+
+  it('ADMIN-H03 un administrador apaga FrameXTV y el otro ve el cambio', async () => {
+    const { call, signIn } = await setup();
+    const first = await signIn('frangallardo', 'admin6pass'),
+      second = await signIn('franlopez', 'admin6pass');
+    const saved = await call('admin/settings', 'PUT', { frameProxy: false }, first);
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).settings.updatedBy, 'frangallardo');
+    const read = await (await call('admin/settings', 'GET', undefined, second)).json();
+    assert.equal(read.settings.frameProxy, false);
+    const session = await (await call('session', 'GET', undefined, second)).json();
+    assert.equal(session.settings.frameProxy, false);
+  });
+
+  it('ADMIN-N01 un usuario común no puede leer ni cambiar los ajustes', async () => {
+    const { call, signIn } = await setup();
+    const friend = await signIn('juan', 'amigo6');
+    assert.equal((await call('admin/settings', 'GET', undefined, friend)).status, 403);
+    assert.equal((await call('admin/settings', 'PUT', { frameProxy: false }, friend)).status, 403);
+    assert.equal((await call('admin/settings')).status, 401);
+  });
+
+  it('ADMIN-N02 rechaza origen ajeno, campos extra y tipos inválidos', async () => {
+    const { call, signIn } = await setup();
+    const admin = await signIn('frangallardo', 'admin6pass');
+    const foreign = await call(
+      'admin/settings',
+      'PUT',
+      { frameProxy: false },
+      {
+        ...admin,
+        Origin: 'https://evil.test',
+      },
+    );
+    assert.equal(foreign.status, 403);
+    for (const body of [{ frameProxy: 'no' }, { frameProxy: false, extra: 1 }, {}])
+      assert.equal((await call('admin/settings', 'PUT', body, admin)).status, 400);
+    assert.equal((await call('admin/settings', 'DELETE', undefined, admin)).status, 405);
+  });
+});

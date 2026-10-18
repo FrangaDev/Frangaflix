@@ -4,9 +4,7 @@ import assert from 'node:assert/strict';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { createSourceHealth } from '../../src/client/features/player/health.js';
 
-// Casos de docs/test-specs/fuentes-rendimiento.md. Los `it.fails` documentan el comportamiento
-// actual que FGX-013 corrige: pasan mientras el defecto exista y fallan cuando se arregla, para
-// obligar a convertirlos en `it` dentro del mismo cambio.
+// Casos de docs/test-specs/fuentes-rendimiento.md con reloj virtual: sin hora real ni red.
 
 const PROVIDERS = ['miner', 'valkyrie', 'headhunter', 'lavahound', 'super_barbarian', 'hog_rider'];
 const MEDIA = { id: '27205', type: 'movie', title: 'Prueba', year: '2010' };
@@ -99,12 +97,12 @@ function harness(plan, { extractor = async () => null } = {}) {
     clearTimeout: clock.clearTimeout,
     fetch,
   };
-  let extractorCalls = 0;
+  const extractorCalls = [];
   const sources = createSources(
     {
       extractors: {
         resolve: (...args) => {
-          extractorCalls++;
+          extractorCalls.push(args[0]);
           return extractor(...args);
         },
       },
@@ -118,7 +116,7 @@ function harness(plan, { extractor = async () => null } = {}) {
     calls,
     peak: () => peak,
     inFlight: () => inFlight.size,
-    extractorCalls: () => extractorCalls,
+    extractorCalls: (provider) => extractorCalls.filter((name) => name === provider).length,
   };
 }
 
@@ -150,16 +148,16 @@ describe('rendimiento de fuentes', () => {
     assert.equal(result.settled, false);
     await clock.advance(1);
     assert.equal(result.value?.provider, 'miner');
-    assert.equal(extractorCalls(), 0, 'el extractor no se inicia si la API respondió antes');
+    assert.equal(extractorCalls('miner'), 0, 'el extractor no se inicia si la API respondió antes');
   });
 
   it('PERF-B01 no inicia el extractor a los 799 ms y lo inicia a los 800 ms', async () => {
     const { sources, clock, extractorCalls } = harness({ miner: 'hang' });
     track(sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}));
     await clock.advance(799);
-    assert.equal(extractorCalls(), 0);
+    assert.equal(extractorCalls('miner'), 0);
     await clock.advance(1);
-    assert.equal(extractorCalls(), 1);
+    assert.equal(extractorCalls('miner'), 1);
   });
 
   it('PERF-B02 Automático sigue buscando a los 59.999 ms y corta a los 60.000 ms', async () => {
@@ -184,7 +182,7 @@ describe('rendimiento de fuentes', () => {
       assert.equal(calls.filter((name) => name === provider).length, 1, provider);
   });
 
-  it.fails('PERF-S01 un proveedor colgado no retrasa a los siguientes', async () => {
+  it('PERF-S01 un proveedor colgado no retrasa a los siguientes', async () => {
     const { sources, clock } = harness({
       miner: 'hang',
       valkyrie: { after: 200, sources: hls('valkyrie') },
@@ -196,7 +194,7 @@ describe('rendimiento de fuentes', () => {
     assert.equal(result.value?.provider, 'valkyrie', 'la primera fuente llega antes de 1 s');
   });
 
-  it.fails('PERF-B03 consulta hasta 3 proveedores a la vez, nunca más', async () => {
+  it('PERF-B03 consulta hasta 3 proveedores a la vez, nunca más', async () => {
     const { sources, clock, peak, inFlight } = harness(
       Object.fromEntries(PROVIDERS.map((id) => [id, 'hang'])),
     );
@@ -207,7 +205,7 @@ describe('rendimiento de fuentes', () => {
     assert.equal(peak(), 3, 'el máximo simultáneo nunca supera tres');
   });
 
-  it.fails('PERF-N02 la selección manual nunca queda cargando más de 60 s', async () => {
+  it('PERF-N02 la selección manual nunca queda cargando más de 60 s', async () => {
     const { sources, clock } = harness({ miner: 'hang' }, { extractor: hangUntilAbort });
     const result = track(
       sources.resolve(MEDIA, EPISODE, 'miner', new AbortController().signal, () => {}),
@@ -252,7 +250,7 @@ describe('medición de calidad por fuente', () => {
     assert.doesNotMatch(saved, /token-secreto|sign=abc|index\.m3u8/);
   });
 
-  it.fails('PERF-E01 distingue el servidor real de una fuente que pasa por el proxy', () => {
+  it('PERF-E01 distingue el servidor real de una fuente que pasa por el proxy', () => {
     const health = createSourceHealth({ localStorage: storage(), URL, Date });
     const proxied =
       'https://frangaflix.test/api/frame/media?path=' +

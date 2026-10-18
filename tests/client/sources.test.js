@@ -158,9 +158,10 @@ describe('sources', () => {
       new AbortController().signal,
       () => {},
     );
+    // Las consultas son paralelas: el reproductor usa estos intentos como conjunto.
     assert.deepEqual(
-      Array.from(recovered.attemptedProviders),
-      ['miner', 'valkyrie', 'headhunter'],
+      new Set(recovered.attemptedProviders),
+      new Set(['miner', 'valkyrie', 'headhunter']),
       'failed attempts travel with the result for playback recovery',
     );
     const excluded = new Set(recovered.attemptedProviders);
@@ -241,7 +242,8 @@ describe('sources', () => {
       ),
       /tardaron demasiado/,
     );
-    assert.equal(abortedRequests, 1, 'the deadline aborts the in-flight request');
+    // Tres proveedores habilitados se consultan a la vez; el plazo cancela las tres consultas.
+    assert.equal(abortedRequests, 3, 'the deadline aborts every in-flight request');
     console.log(
       'Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers, cancellation and automatic deadline.',
     );
@@ -263,14 +265,17 @@ describe('sources', () => {
       new AbortController().signal,
       () => {},
     );
-    assert.deepEqual(providerEvents, [
+    // Las tres consultas arrancan juntas, en orden de prioridad; cada una informa su resultado.
+    assert.deepEqual(providerEvents.slice(0, 3), [
       ['miner', 'loading'],
-      ['miner', 'failed'],
       ['valkyrie', 'loading'],
-      ['valkyrie', 'failed'],
       ['headhunter', 'loading'],
-      ['headhunter', 'ready'],
     ]);
+    const statesOf = (provider) =>
+      providerEvents.filter(([name]) => name === provider).map(([, state]) => state);
+    assert.deepEqual(statesOf('miner'), ['loading', 'failed']);
+    assert.deepEqual(statesOf('valkyrie'), ['loading', 'failed']);
+    assert.deepEqual(statesOf('headhunter'), ['loading', 'ready']);
     context.NativeSources.setProviders([
       { id: 'miner', name: 'Miner XIX', category: 'movie_tv', status: 'available', tagline: '4K' },
       { id: 'offline', name: 'Sin servicio', category: 'movie_tv', status: 'unavailable' },

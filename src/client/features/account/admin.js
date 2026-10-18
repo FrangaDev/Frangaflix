@@ -3,7 +3,7 @@ import { browserEnvironment } from '../../core/environment.js';
 
 /**
  * Crea una instancia aislada de AccountAdmin.
- * @param {{account: any, passwords: any}} dependencies Contratos suministrados desde main.
+ * @param {{account: any, passwords: any, diagnostics?: () => Record<string, any>}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -12,6 +12,17 @@ export function createAccountAdmin(dependencies, host = globalThis) {
 
   const account = environment.document.getElementById('account-dialog');
   if (!account || !dependencies.account) return {};
+  const DIAGNOSTIC_ROWS = 6;
+  const LAYER_NAMES = { direct: 'directa', signed: 'Frangaflix', frame: 'FrameXTV' };
+  const panel = environment.document.createElement('section');
+  panel.className = 'account-admin';
+  panel.hidden = true;
+  panel.innerHTML =
+    '<h3>Administración</h3><label class="account-switch"><input type="checkbox" role="switch" data-frame-switch><span>Usar FrameXTV como respaldo de video</span></label><p class="fine" data-frame-status role="status" aria-live="polite"></p><h3>Últimas reproducciones</h3><ul class="account-diagnostics" data-diagnostics></ul>';
+  account.append(panel);
+  const frameSwitch = panel.querySelector('[data-frame-switch]'),
+    frameStatus = panel.querySelector('[data-frame-status]'),
+    diagnostics = panel.querySelector('[data-diagnostics]');
   const button = environment.document.createElement('button');
   button.type = 'button';
   button.hidden = true;
@@ -64,8 +75,107 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   }
   function refresh() {
     button.hidden = !authorized();
+    panel.hidden = !authorized();
     if (!authorized()) reset();
   }
+  function describeSettings(settings) {
+    frameSwitch.checked = settings.frameProxy !== false;
+    const when = settings.updatedAt
+      ? new environment.Date(settings.updatedAt).toLocaleString('es-AR', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '';
+    frameStatus.textContent =
+      (settings.frameProxy === false
+        ? 'Desactivado para todas las cuentas: el video usa solo la conexión directa y la de Frangaflix.'
+        : 'Activado: FrameXTV queda como último respaldo de cada fuente.') +
+      (settings.updatedBy ? ' Último cambio: ' + settings.updatedBy + ' · ' + when : '');
+  }
+  async function settingsRequest(method, body) {
+    const response = await environment.fetch('/api/account/admin/settings', {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: environment.AbortSignal.timeout(12000),
+    });
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      throw Error('No se pudieron leer los ajustes.');
+    }
+    if (!response.ok) throw Error(data.error || 'No se pudo guardar el ajuste.');
+    return data.settings;
+  }
+  async function loadSettings() {
+    if (!authorized()) return;
+    try {
+      describeSettings(await settingsRequest('GET'));
+    } catch (error) {
+      frameStatus.textContent = error.message;
+    }
+  }
+  function renderDiagnostics() {
+    const entries = Object.values(dependencies.diagnostics?.() || {})
+      .sort(
+        (a, b) =>
+          (b.updatedAt || Math.max(b.lastSuccess || 0, b.lastFailure || 0)) -
+          (a.updatedAt || Math.max(a.lastSuccess || 0, a.lastFailure || 0)),
+      )
+      .slice(0, DIAGNOSTIC_ROWS);
+    diagnostics.replaceChildren();
+    if (!entries.length) {
+      const empty = environment.document.createElement('li');
+      empty.className = 'fine';
+      empty.textContent = 'Todavía no hay reproducciones medidas en este dispositivo.';
+      diagnostics.append(empty);
+      return;
+    }
+    for (const entry of entries) {
+      const row = environment.document.createElement('li'),
+        ok = (entry.lastSuccess || 0) >= (entry.lastFailure || 0);
+      row.className = ok ? 'ok' : 'failed';
+      row.textContent = [
+        (ok ? '✓ ' : '✕ ') + (entry.provider || 'Automático'),
+        entry.host,
+        entry.transport ? 'conexión ' + (LAYER_NAMES[entry.transport] || entry.transport) : '',
+        Number.isFinite(entry.startupMs)
+          ? 'arranque ' + (entry.startupMs / 1000).toFixed(1).replace('.', ',') + ' s'
+          : '',
+        Number.isFinite(entry.rebufferCount) ? entry.rebufferCount + ' cortes' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      diagnostics.append(row);
+    }
+  }
+  frameSwitch.onchange = async () => {
+    if (!authorized()) return;
+    const wanted = frameSwitch.checked;
+    frameSwitch.disabled = true;
+    frameStatus.textContent = 'Guardando…';
+    try {
+      const settings = await settingsRequest('PUT', { frameProxy: wanted });
+      dependencies.account.applySettings?.(settings);
+      describeSettings(settings);
+    } catch (error) {
+      frameSwitch.checked = !wanted;
+      frameStatus.textContent = error.message;
+    } finally {
+      frameSwitch.disabled = false;
+    }
+  };
+  environment.window.addEventListener('frangaflix:account-opened', () => {
+    if (!authorized()) return;
+    renderDiagnostics();
+    loadSettings();
+  });
   async function request(method, body) {
     const response = await environment.fetch('/api/account/admin/users', {
       method,

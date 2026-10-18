@@ -1,6 +1,7 @@
 import { sanitizePlaybackState } from '../lib/resume-state.js';
 import { authenticate, login, logout, changePassword } from '../lib/auth.js';
-import { adminRoute } from '../lib/account-admin.js';
+import { adminRoute, adminSettingsRoute } from '../lib/account-admin.js';
+import { readSettings } from '../lib/settings.js';
 const collections = new Set(['favorites', 'history', 'watched']);
 const plain = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value, limit = 300) => (typeof value === 'string' ? value.slice(0, limit) : '');
@@ -148,6 +149,7 @@ export async function accountRoute(request, env, options) {
         '/api/account/logout',
         '/api/account/password',
         '/api/account/admin/users',
+        '/api/account/admin/settings',
       ].includes(route)
     )
       return reply({ error: 'Ruta no encontrada.' }, 404);
@@ -190,13 +192,18 @@ export async function accountRoute(request, env, options) {
     }
     if (route === '/api/account/admin/users')
       return await adminRoute(request, env, await authenticate(request, env, options));
+    if (route === '/api/account/admin/settings')
+      return await adminSettingsRoute(request, env, await authenticate(request, env, options));
     if (
       request.method !== 'GET' &&
       !(route === '/api/account/library' && request.method === 'PATCH')
     )
       return reply({ error: 'Método no permitido.' }, 405);
     const user = await authenticate(request, env, options);
-    if (route === '/api/account/session') return reply({ user });
+    if (route === '/api/account/session') {
+      const { frameProxy } = await readSettings(env);
+      return reply({ user, settings: { frameProxy } });
+    }
     if (request.method === 'GET') return reply({ records: await records(env.DB, user) });
     if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))
       return reply({ error: 'Se requiere JSON.' }, 415);
