@@ -1,34 +1,19 @@
 // @ts-check
 import assert from 'node:assert/strict';
-import { readFile, stat, readdir } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { validateFrontend } from './build-contract.mjs';
 
 const root = new URL('../', import.meta.url);
 const output = new URL('dist/', root);
-const html = await readFile(new URL('index.html', output), 'utf8');
+const contract = await validateFrontend(new URL('web/', root), output);
 
-async function resource(path) {
-  const url = new URL(path, 'https://frangaflix.test/');
-  if (url.origin !== 'https://frangaflix.test') return;
-  assert.ok((await stat(new URL('.' + url.pathname, output))).size > 0, path);
-}
-
-for (const match of html.matchAll(/<script[^>]+src="([^"]+)"/g)) await resource(match[1]);
-for (const match of html.matchAll(/<link[^>]+href="([^"]+)"/g)) await resource(match[1]);
 for (const file of await readdir(new URL('web/', root))) {
   if (!file.endsWith('.js')) continue;
-  const result = spawnSync(process.execPath, [
-    '--check',
-    fileURLToPath(new URL('web/' + file, root)),
-  ]);
+  const result = spawnSync(process.execPath, ['--check', fileURLToPath(new URL(file, output))]);
   assert.equal(result.status, 0, result.stderr?.toString());
 }
-
-const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', output), 'utf8'));
-assert.equal(manifest.name, 'Frangaflix');
-for (const icon of manifest.icons) await resource(icon.src);
-await resource('/icon-192.png');
 
 const adapter = await import(new URL('functions/api/[[path]].js', root));
 assert.equal(typeof adapter.onRequest, 'function');
@@ -39,5 +24,5 @@ assert.match(headers, /X-Content-Type-Options: nosniff/);
 assert.match(headers, /Referrer-Policy: strict-origin-when-cross-origin/);
 assert.match(headers, /\/sw\.js\s+Cache-Control: no-cache\s+Service-Worker-Allowed: \//);
 console.log(
-  'Validados: scripts, recursos, manifest, iconos, headers y router único de Cloudflare Pages.',
+  `Validados: ${contract.scripts} scripts en orden, ${contract.staticAssets} recursos preservados, referencias HTML/CSS y router de Cloudflare.`,
 );

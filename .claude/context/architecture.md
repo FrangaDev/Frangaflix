@@ -12,7 +12,7 @@ Describe el código **como está hoy**. La estructura objetivo está en
 | `server/`                       | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`)                                       |
 | `functions/api/`                | Entrada única `[[path]].js` de Pages mediante handle(app) de Hono                                                                |
 | `migrations/`                   | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`)                                                                 |
-| `scripts/`                      | `build.mjs` (copia `web/` a `dist/`), `validate.mjs`, `manage-users.mjs`                                                         |
+| `scripts/`                      | `build.mjs` (Vite), `classic-assets.mjs`, `build-contract.mjs`, `validate.mjs`, `manage-users.mjs`                               |
 | `tests/`                        | Vitest: client (happy-dom), server (Node) y fixtures (D1 en memoria con node:sqlite)                                             |
 | `docs/`                         | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`)                                                          |
 | `.github/workflows/ci.yml`      | Verifica PRs y main con formato, lint, server, client, build y validate                                                          |
@@ -22,7 +22,7 @@ Describe el código **como está hoy**. La estructura objetivo está en
 
 ## Frontend
 
-- Sin framework ni build: `index.html` carga los `<script defer>` en un orden fijo.
+- Sin framework; Vite compila HTML/CSS. `index.html` mantiene los `<script defer>` en orden fijo.
 - Los scripts son clásicos, no módulos. Comparten estado de dos formas:
   - variables y funciones de nivel superior de un script que otros usan directamente
     (por ejemplo `normalize`, `$` y `esc` de `app.js`);
@@ -78,7 +78,7 @@ Requiere Node 22.16 o posterior (`nvm use`; no se presupone la versión del host
 
 ```bash
 npm run check                         # formato → lint → suites activas → build → validate
-npm run build                         # copia web/ a dist/
+npm run build                         # Vite y copia explícita de scripts clásicos a dist/
 npm run validate                      # chequeos de scripts, manifest e íconos
 npx wrangler@4.151.0 pages dev dist   # funciones y estáticos en local
 ```
@@ -91,3 +91,14 @@ carguen el cliente en una VM. Las fixtures están en tests/fixtures/.
 `build:pages` ejecuta `check`, de modo que Pages falla si los tests o la validación fallan.
 La protección de main es configuración externa; ver `docs/specs/despliegue-y-validacion.md`.
 El plan canónico es `docs/reestructuracion.md`.
+
+## Build durante la transición a módulos
+
+vite.config.js usa web como raíz, publicDir desactivado y salida limpia en dist. El plugin
+scripts/classic-assets.mjs marca temporalmente los scripts clásicos con vite-ignore; Vite retira
+la marca sin empaquetarlos. writeBundle copia todo web excepto index.html, que genera Vite.
+Los archivos clásicos, vendor, catálogo, SW, manifest, íconos y headers conservan sus bytes y URLs.
+HTML referencia CSS, manifest e íconos procesados por Vite en assets; las URLs originales siguen
+presentes para compatibilidad. No se toca la lógica del frontend ni el router Hono.
+validateFrontend comprueba orden, modo y contenido de los scripts, igualdad de cada recurso
+estático y referencias HTML/CSS/manifest. La conversión a módulos sigue pendiente en FGX-005.

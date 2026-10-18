@@ -8,8 +8,8 @@
 - `npm run test:client`: `tests/client/**/*.test.js` con happy-dom.
 - `npm run test:server`: `tests/server/**/*.test.js` con Node.
 - `npm run test:watch`: modo interactivo de Vitest.
-- `npm run build`: `scripts/build.mjs` copia `web/` a `dist/`.
-- `npm run validate`: `scripts/validate.mjs` comprueba scripts, recursos, manifest, iconos,
+- `npm run build`: `scripts/build.mjs` invoca Vite 8.3.4 con vite.config.js; genera dist desde web.
+- `npm run validate`: `scripts/validate.mjs` comprueba orden/modo/bytes de scripts, recursos, referencias HTML/CSS, manifest, iconos,
   headers y la entrada única de Cloudflare; rechaza adaptadores antiguos que queden en functions/api.
 - `npm run format:check`: comprueba el formato Prettier (comillas simples, punto y coma, ancho 100).
 - `npm run lint`: ESLint con reglas mínimas de errores; globals de navegador, workers y Node según carpeta.
@@ -42,8 +42,7 @@ que se haya desplegado el último commit. Esos estados se informan por separado.
 
 ## Huecos conocidos
 
-Las aserciones heredadas de node:assert se ejecutan dentro de describe/it de Vitest. Formato y lint forman parte del bloqueo de CI y Pages. El build todavía no usa Vite: FGX-007 exige copiar los scripts clásicos explícitamente y
-validar los archivos de salida antes de pasar a módulos en FGX-005.
+Las aserciones heredadas de node:assert se ejecutan dentro de describe/it de Vitest. Formato y lint forman parte del bloqueo de CI y Pages. Vite compila HTML/CSS y copia explícitamente los scripts clásicos; la conversión a módulos sigue pendiente en FGX-005.
 
 ## Alcance del análisis estático
 
@@ -59,8 +58,8 @@ URLs, tokens ni datos del usuario. El commit de formato está en .git-blame-igno
 
 ## Entornos de prueba
 
-Vitest y happy-dom son dependencias de desarrollo con versiones fijas. Vite es una dependencia
-transitiva del runner; no modifica el build de producción ni convierte los scripts a módulos.
+Vitest y happy-dom son dependencias de desarrollo con versiones fijas. Vite también es una dependencia directa de desarrollo para el build de producción. El runner usa
+vitest.config.js y el build usa vite.config.js; no se convierten los scripts a módulos.
 Los scripts clásicos se siguen cargando mediante VM. play-action y las nuevas pruebas de estado
 usan elementos DOM reales; los simuladores de video, Cast y D1 conservan sus contratos específicos.
 Las pruebas mixtas de sincronización, descargas, OpenSubtitles y resume se ejecutan en server:
@@ -68,3 +67,36 @@ comparan cliente y API usando Request nativo y SQLite. No se debilitan las restr
 para acomodarlas al navegador simulado. Cada archivo se aísla; fetch no simulado lanza error y al
 terminar cada caso se restauran globals, mocks y timers. No se accede a proveedores reales.
 Las fixtures de D1 están en tests/fixtures y usan base en memoria.
+
+## Build de Vite y recursos clásicos
+
+- Raíz web/, salida dist/ limpia, publicDir desactivado y assetsInlineLimit=0.
+- Vite procesa HTML/CSS y genera CSS, manifest e ícono referenciados desde assets con hash.
+- classic-assets copia explícitamente todos los archivos de web salvo index.html al terminar el
+  bundle. Conserva los scripts sin minificar ni convertir a módulos, vendor/hls.min.js y su licencia,
+  catalog.json, sw.js, manifest, íconos y \_headers. Las copias originales de CSS/manifest/íconos
+  conservan sus URLs anteriores aunque el HTML compilado use las variantes de assets.
+- El plugin usa vite-ignore temporal en los scripts, retirado por Vite del HTML final; no se
+  suprimen avisos genéricos ni se confía en que Vite empaquete scripts clásicos por su cuenta.
+- validateFrontend compara cada script de HTML en orden (src, type, defer, async, nomodule e
+  inline), cada archivo estático byte por byte, las referencias de recursos de HTML y CSS,
+  el manifest emitido y sus íconos. validate comprueba además sintaxis de los JS de dist,
+  seguridad de \_headers y entrada única de Pages. Un fallo termina check/build:pages con error.
+- SW mantiene su comportamiento anterior: no cachea páginas autenticadas ni videos. El build no
+  modifica Functions, D1, bindings ni métodos de las APIs. No requiere variables ni migraciones.
+
+## Revertir FGX-007
+
+El commit anterior a Vite es **12a6793** (merge de harness en main), con Hono y todas las mejoras
+anteriores conservadas.
+
+Para revertir código, crear una rama desde main, localizar el commit de FGX-007 con
+`git log --oneline --grep='Incorporar Vite preservando los scripts clásicos'` y ejecutar
+`git revert <hash-del-commit-FGX-007>`. Ejecutar npm ci y npm run check con Node 22 antes de integrar
+la reversión mediante avance normal de main. No usar reset ni force-push.
+
+Para una recuperación inmediata desde Cloudflare Pages, volver a desplegar/restaurar la última
+implementación correcta anterior a FGX-007 (comprobar su hash; la referencia previa es 12a6793).
+La reversión en Git evita que un push posterior vuelva a desplegar Vite involuntariamente.
+La base D1 no cambió; no se revierten migraciones ni datos. Los resultados locales no acreditan
+que la implementación remota ya se haya publicado ni que una restauración se haya ejecutado.
