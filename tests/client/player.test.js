@@ -66,6 +66,7 @@ describe('player', () => {
       recoverMediaError() {}
     }
     const timers = new Map(),
+      timerDelays = new Map(),
       intervals = new Map();
     let timerId = 0;
     const context = {
@@ -94,12 +95,14 @@ describe('player', () => {
           this.text = text;
         }
       },
-      setTimeout(fn) {
+      setTimeout(fn, delay) {
         timers.set(++timerId, fn);
+        timerDelays.set(timerId, delay);
         return timerId;
       },
       clearTimeout(id) {
         timers.delete(id);
+        timerDelays.delete(id);
       },
       setInterval(fn) {
         timers.set(++timerId, fn);
@@ -205,6 +208,10 @@ describe('player', () => {
       { season: 1, episode: 2 },
       100,
       (time, duration) => progress.push([time, duration]),
+    );
+    assert.ok(
+      [...timerDelays.values()].includes(15000),
+      'una fuente sin primeros datos permite probar la siguiente tras 15 s',
     );
     let video = get('player').children[0];
     video.duration = 200;

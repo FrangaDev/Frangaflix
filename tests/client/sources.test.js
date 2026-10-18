@@ -181,9 +181,14 @@ describe('sources', () => {
     );
     assert.equal(repeated, 0, 'exhausted providers are not queried again');
     const controller = new AbortController();
+    let extractorAfterCancel = 0;
     context.FxProviderExtractors.resolve = async () => {
-      controller.abort();
+      extractorAfterCancel++;
       return { success: true, sources: [{ url: 'https://media.test/stale.mp4' }] };
+    };
+    context.fetch = async () => {
+      controller.abort();
+      throw Error('Consulta cancelada');
     };
     await assert.rejects(
       context.NativeSources.resolve(
@@ -194,7 +199,7 @@ describe('sources', () => {
         () => {},
       ),
     );
-    assert.equal(repeated, 0, 'cancellation never starts the API fallback');
+    assert.equal(extractorAfterCancel, 0, 'cancellation never starts the extractor fallback');
 
     // Automático usa un único plazo para todos los proveedores. Uno bloqueado debe liberar el
     // reproductor, sin consumir en cadena el timeout individual de cada proveedor.
@@ -399,5 +404,115 @@ describe('sources', () => {
     console.log(
       'Pasaron casos heredados: inventario válido, proveedor nuevo, metadatos, ocho variantes y ausencia de prefetch.',
     );
+  });
+
+  it('prioriza la API de Pages y usa el extractor cuando no hay fuentes', async () => {
+    const calls = [];
+    let apiSources = [{ url: 'https://cdn.test/ready.mp4', language: 'en' }];
+    const host = {
+      location: { href: 'https://frangaflix.test/' },
+      URL,
+      URLSearchParams,
+      AbortSignal,
+      fetch: async (address) => {
+        calls.push(['api', String(address)]);
+        return Response.json({ success: true, sources: apiSources });
+      },
+    };
+    const sources = createSources(
+      {
+        extractors: {
+          resolve: async () => {
+            calls.push(['extractor']);
+            return {
+              success: true,
+              sources: [
+                {
+                  url: 'https://api.framextv.tech/api/proxy?url=https%3A%2F%2Fmedia.test%2Fvideo.m3u8&ref=https%3A%2F%2Fmedia.test%2F',
+                },
+              ],
+            };
+          },
+        },
+      },
+      host,
+    );
+    const media = { id: '1', type: 'movie' };
+    const episode = { season: 1, episode: 1 };
+    const first = await sources.resolve(
+      media,
+      episode,
+      'miner',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.equal(first.sources[0].url, 'https://cdn.test/ready.mp4');
+    assert.deepEqual(
+      calls.map(([name]) => name),
+      ['api'],
+    );
+
+    calls.length = 0;
+    apiSources = [];
+    const fallback = await sources.resolve(
+      media,
+      episode,
+      'miner',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.deepEqual(
+      calls.map(([name]) => name),
+      ['api', 'extractor'],
+    );
+    const local = new URL(fallback.sources[0].url);
+    assert.equal(local.origin, 'https://frangaflix.test');
+    assert.equal(local.pathname, '/api/frame/media');
+    assert.equal(
+      new URL(local.searchParams.get('path'), 'https://api.framextv.tech').searchParams.get('url'),
+      'https://media.test/video.m3u8',
+    );
+    assert.equal(sources.normalizeUrl('javascript:alert(1)'), '');
+  });
+
+  it('usa el extractor mientras la API tarda y cancela la consulta perdedora', async () => {
+    let apiSignal;
+    const host = {
+      location: { href: 'https://frangaflix.test/' },
+      URL,
+      URLSearchParams,
+      AbortSignal,
+      fetch: async (_address, { signal }) => {
+        apiSignal = signal;
+        return new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+        );
+      },
+    };
+    const sources = createSources(
+      {
+        extractors: {
+          resolve: async () => ({
+            success: true,
+            sources: [
+              {
+                url: 'https://api.framextv.tech/api/proxy?url=https%3A%2F%2Fmedia.test%2Fepisode.m3u8',
+              },
+            ],
+          }),
+        },
+      },
+      host,
+    );
+    const result = await sources.resolve(
+      { id: '46260', type: 'tv' },
+      { season: 1, episode: 1 },
+      'miner',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.equal(result.sources.length, 1);
+    assert.equal(new URL(result.sources[0].url).pathname, '/api/frame/media');
+    assert.equal(apiSignal.aborted, true);
   });
 });

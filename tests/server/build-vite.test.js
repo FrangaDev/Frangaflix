@@ -4,7 +4,7 @@ import { build } from 'vite';
 import { mkdtemp, mkdir, writeFile, rm, readFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validateFrontend } from '../../scripts/build-contract.mjs';
 
 let directory, source, output, publicSource;
@@ -37,10 +37,15 @@ beforeEach(async () => {
     await writeFile(new URL(path, publicSource), content);
   await build({
     configFile: false,
-    root: source.pathname,
-    publicDir: publicSource.pathname,
+    root: fileURLToPath(source),
+    publicDir: fileURLToPath(publicSource),
     logLevel: 'silent',
-    build: { outDir: output.pathname, emptyOutDir: true, assetsInlineLimit: 0, manifest: true },
+    build: {
+      outDir: fileURLToPath(output),
+      emptyOutDir: true,
+      assetsInlineLimit: 0,
+      manifest: true,
+    },
   });
 });
 afterEach(async () => {
