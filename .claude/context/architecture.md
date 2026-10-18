@@ -1,0 +1,91 @@
+# Arquitectura actual
+
+Describe el código **como está hoy**. La estructura objetivo está en
+`.claude/plans/reestructuracion.md`; actualizar este archivo a medida que se cierran las tareas
+`FGX-00n`.
+
+## Carpetas
+
+| Ruta | Contenido |
+|---|---|
+| `web/` | Fuente del frontend: `index.html`, scripts clásicos, `style.css`, `sw.js`, manifest, íconos, `catalog.json`, `vendor/hls.min.js` |
+| `server/` | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`) |
+| `functions/api/` | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js` |
+| `netlify/functions/` | Adaptadores de Netlify sin uso (ver `FGX-001`) |
+| `migrations/` | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`) |
+| `scripts/` | `build-netlify.mjs` (copia `web/` a `dist/`), `validate-netlify.mjs`, `manage-users.mjs` |
+| `tests/` | archivos `*.test.mjs` con `node:assert` y `d1-fixture.mjs` (D1 en memoria con `node:sqlite`) |
+| `docs/` | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`) |
+| `.github/workflows/ci.yml` | Verifica PRs y main con npm ci y check |
+| `.github/workflows/release.yml` | Verifica y publica la release al subir un tag `v*` |
+
+`dist/` se genera con `npm run build` y no se versiona.
+
+## Frontend
+
+- Sin framework ni build: `index.html` carga los `<script defer>` en un orden fijo.
+- Los scripts son clásicos, no módulos. Comparten estado de dos formas:
+  - variables y funciones de nivel superior de un script que otros usan directamente
+    (por ejemplo `normalize`, `$` y `esc` de `app.js`);
+  - objetos globales `window.Fx*` (`FxAccount`, `FxMetadata`, etc.).
+- El orden de carga es una dependencia implícita: mover un `<script>` puede romper otro.
+- `app.js` tiene el estado principal (vista, favoritos, historial, ruta) y el ruteo de `/title/*`
+  y `/watch/*`. `direct.js` es el reproductor propio.
+- Persistencia local en `localStorage`; con sesión iniciada, `account-sync.js` sincroniza lista,
+  vistos y progreso con D1.
+- El código está minificado a mano (líneas de hasta ~3.000 caracteres). Ver `FGX-002`.
+
+## Backend
+
+Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions/api/<api>/[[path]].js`.
+
+| Ruta | Módulo | Qué hace |
+|---|---|---|
+| `/api/frame/{home,search,providers,details,season,stream}` | `frame.js` | Consulta a FrameXTV con parámetros en lista blanca |
+| `/api/frame/media` | `frame.js` | Proxy de video y listas HLS (reescribe URLs), con `Range` |
+| `/api/cast/{prepare,subtitle,...}` | `cast.js` | Pases firmados (HMAC) para Chromecast y proxy de medios y subtítulos |
+| `/api/account/{session,login,logout,password,library}` | `account.js`, `account-auth.js` | Sesiones, contraseñas y biblioteca sincronizada |
+| `/api/account/admin/users` | `account-admin.js` | Alta, baja y cambio de contraseña de usuarios (solo `ADMIN_USERNAME`) |
+| `/api/opensubtitles/*` | `opensubtitles.js` | Búsqueda y descarga de subtítulos |
+| `/api/subtitlecat/*` | `subtitlecat.js` | Búsqueda y descarga de subtítulos |
+
+- `functions/api/_middleware.js` exige sesión en `/api/frame/*`, `/api/subtitlecat/*` y
+  `/api/opensubtitles/*` cuando `ACCOUNTS_ENABLED` es `true`. **Ese middleware solo existe en
+  Cloudflare.**
+- `provider-recovery.js` resuelve fuentes alternativas cuando falla un proveedor.
+- Las respuestas de error no tienen un formato único: `frame.js` usa `{success:false,error}` y el
+  resto `{error}`.
+
+## Autenticación
+
+- Contraseñas con PBKDF2-SHA256, 100.000 iteraciones y salt por cuenta.
+- Token de sesión aleatorio de 32 bytes; en D1 se guarda solo su SHA-256.
+- Cookie `__Host-frangaflix-session`: `HttpOnly`, `Secure`, `SameSite=Lax`, 30 días.
+- Límite de intentos atómico en D1: 10 por usuario y 30 por IP cada 15 minutos.
+- Cambiar la contraseña cierra todas las sesiones de la cuenta.
+
+## D1
+
+| Tabla | Contenido |
+|---|---|
+| `accounts` | Usuario, hash, salt, iteraciones, activo |
+| `account_sessions` | Hash del token, usuario, vencimiento |
+| `login_attempts` | Contadores de intentos por bucket |
+| `library_records` | Favoritos, historial y vistos por usuario, con versión y borrado lógico |
+
+## Cómo correr y verificar
+
+Requiere Node 22.16 o posterior (`nvm use`; no se presupone la versión del host).
+
+```bash
+npm run check                         # suites activas → build → validate
+npm run build                         # copia web/ a dist/
+npm run validate                      # chequeos de scripts, manifest e íconos
+npx wrangler@4.151.0 pages dev dist   # funciones y estáticos en local
+```
+
+`npm test` no corre `audio`, `providers` ni `provider-fallback`: están rotos (ver `FGX-001`).
+
+`build:pages` ejecuta `check`, de modo que Pages falla si los tests o la validación fallan.
+La protección de main es configuración externa; ver `docs/specs/despliegue-y-validacion.md`.
+El plan canónico es `docs/reestructuracion.md`.

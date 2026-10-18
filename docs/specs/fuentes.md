@@ -1,0 +1,22 @@
+# Fuentes y prioridad de idioma
+
+`web/sources.js` normaliza los enlaces y ordena las fuentes: primero inglés, después idioma sin
+identificar y luego otros idiomas, usando calidad como segundo criterio. En general no descarga
+ni comprueba un video antes de probarlo en el reproductor. La disponibilidad depende de terceros.
+
+## Excepción de Bowler
+
+Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar
+identificadas como inglés o español: se descartan otros idiomas y los no identificados. Se leen
+los campos explícitos de idioma y, si faltan, las etiquetas de calidad/nombre del proveedor.
+El filtro no garantiza audio latino cuando el proveedor solo declara español.
+
+Esta excepción no cambia la política de los demás proveedores. No reintroducir la política de
+audio original que fue revertida ni los comprobadores previos antiguos. Las pruebas vigentes están
+en `tests/sources.test.mjs`; los tres tests históricos de audio/proveedores tienen referencias
+obsoletas y su resolución se registra en FGX-001.
+
+## Huecos conocidos
+
+Un proveedor puede devolver un video incorrecto o un idioma mal etiquetado. No se realiza validación
+visual del contenido. Ver también [recuperación](../provider-recovery.md).
