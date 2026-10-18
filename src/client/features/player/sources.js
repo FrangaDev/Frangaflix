@@ -76,7 +76,7 @@ export function createSources(dependencies, host = globalThis) {
     if (typeof value !== 'string' || !value.trim()) return '';
     try {
       const u = new environment.URL(value, environment.location.href);
-      if (u.protocol !== 'https:' || u.username || u.password) return '';
+      if (!allowedURL(u)) return '';
       if (u.origin === 'https://api.framextv.tech' && u.pathname === '/api/proxy') {
         const local = new environment.URL('/api/frame/media', environment.location.href);
         local.searchParams.set('path', u.pathname + u.search);
@@ -87,11 +87,16 @@ export function createSources(dependencies, host = globalThis) {
       return '';
     }
   }
+  // Las rutas propias valen también en el servidor local por HTTP; las externas exigen HTTPS.
+  function allowedURL(u) {
+    const own = u.origin === environment.location.origin;
+    return (own || u.protocol === 'https:') && !u.username && !u.password;
+  }
   function httpsURL(value) {
     if (typeof value !== 'string' || !value) return '';
     try {
       const u = new environment.URL(value, environment.location.href);
-      return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';
+      return allowedURL(u) ? u.href : '';
     } catch {
       return '';
     }

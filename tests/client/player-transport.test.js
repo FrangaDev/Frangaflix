@@ -169,11 +169,11 @@ describe('capas de transporte en el reproductor', () => {
 });
 
 describe('orden y capas de las fuentes', () => {
-  function resolveWith(payload) {
+  function resolveWith(payload, origin = ORIGIN) {
     const sources = createSources(
       { extractors: { resolve: async () => null } },
       {
-        location: new URL(ORIGIN + '/'),
+        location: new URL(origin + '/'),
         URL,
         URLSearchParams,
         AbortController,
@@ -250,6 +250,31 @@ describe('orden y capas de las fuentes', () => {
     assert.deepEqual(
       result.sources[0].transports.map((layer) => layer.kind),
       ['direct', 'frame'],
+    );
+  });
+
+  it('PERF-E03 en el servidor local por HTTP conserva las rutas propias y sus capas', async () => {
+    const local = 'http://localhost:8788';
+    const result = await resolveWith(
+      {
+        success: true,
+        sources: [
+          {
+            url:
+              local +
+              '/api/frame/media?path=' +
+              encodeURIComponent('/api/proxy?url=' + encodeURIComponent('https://cdn.test/a.m3u8')),
+            signedUrl: '/api/frame/direct?t=x&u=y',
+          },
+          { url: 'http://cdn.test/inseguro.m3u8' },
+        ],
+      },
+      local,
+    );
+    assert.equal(result.sources.length, 1, 'una URL externa por HTTP sigue sin aceptarse');
+    assert.deepEqual(
+      result.sources[0].transports.map((layer) => layer.kind),
+      ['direct', 'signed', 'frame'],
     );
   });
 });
