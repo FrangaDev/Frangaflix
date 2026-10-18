@@ -11,6 +11,7 @@ export function createSources(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
 
   const API = '/api/frame';
+  const automaticTimeout = Math.max(1, Number(dependencies.automaticTimeout) || 60000);
   const preferred = [
     'miner',
     'valkyrie',
@@ -222,20 +223,24 @@ export function createSources(dependencies, host = globalThis) {
     const ordered = selected
       ? [selected]
       : dependencies.sourceHealth?.order(automatic) || automatic;
+    const deadline = selected ? null : environment.AbortSignal.timeout(automaticTimeout);
+    const signal = deadline ? environment.AbortSignal.any([parent, deadline]) : parent;
+    const timeoutError = () =>
+      Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
     const providers = ordered.filter((provider) => !excluded.has(provider)),
       attemptedProviders = [];
     let last = '';
     for (const provider of providers) {
-      if (parent.aborted) throw parent.reason;
+      if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
       attemptedProviders.push(provider);
       dependencies.servers?.providerState?.(provider, 'loading');
       onStatus(
         'Consultando ' + (names[provider] || provider) + ' · prioridad inglés y alta calidad…',
       );
       try {
-        const data = await backend(media, episode, provider, parent),
+        const data = await backend(media, episode, provider, signal),
           usable = sources(data, provider);
-        if (parent.aborted) throw parent.reason;
+        if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
         if (usable.length) {
           dependencies.servers?.providerState?.(provider, 'ready');
           return { ...data, sources: usable, provider, attemptedProviders };
@@ -245,7 +250,7 @@ export function createSources(dependencies, host = globalThis) {
             'Bowler no devolvió fuentes identificadas en inglés o español para este título.',
           );
       } catch (error) {
-        if (parent.aborted) throw parent.reason;
+        if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
         last = error.message;
       }
       dependencies.servers?.providerState?.(provider, 'failed');

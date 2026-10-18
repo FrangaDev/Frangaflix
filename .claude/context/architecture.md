@@ -34,7 +34,8 @@ rotos y la invalidación de búsquedas de ruta obsoletas. `core/environment` ada
 del navegador; accede a almacenamiento y fetch de forma tardía, dentro del manejo de errores.
 
 El catálogo separa estado, vistas y acciones. Series confirma temporadas y episodios; player
-mantiene selección y recuperación de fuentes, controles, ajustes y descargas. Subtitles conserva
+mantiene selección y recuperación de fuentes, con un límite total de 60 s en Automático para no
+dejar consultas bloqueadas, controles, ajustes y descargas. Subtitles conserva
 ambos servicios, selección, sincronización y apariencia. Cast mantiene el SDK externo y el
 contrato de pases firmados. El HLS vendorizado se carga antes de componer las features; el callback
 público requerido por Google Cast delega en su instancia privada.
