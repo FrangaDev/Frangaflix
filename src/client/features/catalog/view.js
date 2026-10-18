@@ -1,0 +1,322 @@
+// @ts-check
+import { browserEnvironment } from '../../core/environment.js';
+
+/**
+ * Construye la acción card con estado y contratos explícitos.
+ * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
+ * @param {object} catalogState Estado privado del catálogo.
+ * @param {object} host APIs del navegador.
+ * @returns {Function} Acción de la funcionalidad.
+ */
+export function createCard(dependencies, catalogState, host = globalThis) {
+  const environment = browserEnvironment(host);
+  function card(m, container) {
+    if (!/^\d+$/.test(m.id)) return;
+    const b = environment.document.createElement('button');
+    b.className = 'card';
+    b.title = m.title;
+    const saved = dependencies.store.playbackHistory[dependencies.media.key(m)];
+    b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${saved?.time > 0 ? ' · ' + (m.type === 'tv' ? 'T' + saved.season + ' E' + saved.episode + ' · ' : '') + Math.floor(saved.time / 60) + ' min' : ''}</span>`;
+    const img = b.querySelector('img');
+    if (img) img.addEventListener('error', () => img.remove());
+    b.onclick = () =>
+      m.type === 'anime'
+        ? dependencies.catalog.openAnime(m)
+        : container === dependencies.dom.$('resume')
+          ? dependencies.catalog.resumeWatching(m)
+          : dependencies.catalog.openDetail(m);
+    const wrap = environment.document.createElement('div');
+    wrap.className = 'card-wrap';
+    wrap.append(b);
+    if (container === dependencies.dom.$('resume')) {
+      b.setAttribute(
+        'aria-label',
+        'Continuar ' +
+          m.title +
+          (m.type === 'tv' ? ' · T' + saved.season + ' E' + saved.episode : ''),
+      );
+      const title = b.querySelector('.card-title'),
+        meta = b.querySelector('.card-meta'),
+        detail = environment.document.createElement('button');
+      detail.type = 'button';
+      detail.className = 'card-title resume-detail';
+      detail.textContent = m.title;
+      detail.title = 'Ver ficha de ' + m.title;
+      detail.setAttribute('aria-label', detail.title);
+      detail.onclick = () => dependencies.catalog.openDetail(m);
+      title.remove();
+      meta.remove();
+      wrap.append(detail, meta);
+      const remove = environment.document.createElement('button');
+      remove.className = 'remove-history';
+      remove.textContent = '✕';
+      remove.title = 'Quitar de Seguir viendo';
+      remove.setAttribute('aria-label', 'Quitar ' + m.title + ' de Seguir viendo');
+      remove.onclick = () => {
+        if (dependencies.store.playbackHistory[dependencies.media.key(m)])
+          dependencies.store.playbackHistory[dependencies.media.key(m)].dismissed = true;
+        dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
+        dependencies.catalog.render();
+      };
+      wrap.append(remove);
+      if (saved?.duration > 0) {
+        const bar = environment.document.createElement('progress');
+        bar.max = saved.duration;
+        bar.value = saved.time;
+        bar.className = 'watch-progress';
+        bar.setAttribute('aria-label', 'Progreso de ' + m.title);
+        wrap.append(bar);
+      }
+    }
+    container.append(wrap);
+  }
+  return card;
+}
+
+/**
+ * Construye la acción grid con estado y contratos explícitos.
+ * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
+ * @param {object} catalogState Estado privado del catálogo.
+ * @param {object} host APIs del navegador.
+ * @returns {Function} Acción de la funcionalidad.
+ */
+export function createGrid(dependencies, catalogState, host = globalThis) {
+  const environment = browserEnvironment(host);
+  function grid(items, title) {
+    if (title) {
+      const h = environment.document.createElement('h3');
+      h.textContent = title;
+      dependencies.dom.$('content').append(h);
+    }
+    const el = environment.document.createElement('div');
+    el.className = 'grid';
+    const filtered = dependencies.filters.apply(items);
+    filtered.forEach((m) => dependencies.catalog.card(m, el));
+    if (!filtered.length && items.length) {
+      const p = environment.document.createElement('p');
+      p.className = 'fine';
+      p.textContent = 'No hay coincidencias con estos filtros en esta sección.';
+      el.append(p);
+    }
+    dependencies.dom.$('content').append(el);
+  }
+  return grid;
+}
+
+/**
+ * Construye la acción render con estado y contratos explícitos.
+ * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
+ * @param {object} catalogState Estado privado del catálogo.
+ * @param {object} host APIs del navegador.
+ * @returns {Function} Acción de la funcionalidad.
+ */
+export function createRender(dependencies, catalogState, host = globalThis) {
+  const environment = browserEnvironment(host);
+  function render() {
+    dependencies.filters.years(dependencies.catalog.allCatalogItems());
+    environment.document.querySelectorAll('[data-view]').forEach((b) => {
+      const active = b.dataset.view === catalogState.view;
+      b.classList.toggle('active', active);
+      if (active) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    dependencies.dom.$('hero').hidden = catalogState.view !== 'home' || !!catalogState.searchTerm;
+    dependencies.dom.$('heading').textContent = catalogState.searchTerm
+      ? `Resultados de “${catalogState.searchTerm}”`
+      : {
+          home: 'Explorá el catálogo',
+          movie: 'Películas',
+          tv: 'Series',
+          favorites: 'Mi lista',
+          anime: 'Anime',
+        }[catalogState.view];
+    dependencies.dom.$('content').replaceChildren();
+    dependencies.dom.$('resume').replaceChildren();
+    const recent = Object.values(dependencies.store.playbackHistory)
+      .filter((m) => m.time > 0 && !m.completed && !m.dismissed)
+      .sort((a, b) => b.updated - a.updated)
+      .slice(0, 12);
+    dependencies.dom.$('resume-section').hidden =
+      catalogState.view !== 'home' || !!catalogState.searchTerm || !recent.length;
+    if (!dependencies.dom.$('resume-section').hidden)
+      recent.forEach((m) => dependencies.catalog.card(m, dependencies.dom.$('resume')));
+    dependencies.dom.$('more').hidden = true;
+    dependencies.catalog.syncNewEpisodes();
+    if (catalogState.searchTerm) {
+      dependencies.catalog.grid(catalogState.results);
+      dependencies.dom.$('more').hidden =
+        catalogState.page >= catalogState.totalPages || catalogState.view === 'favorites';
+      if (!catalogState.results.length)
+        dependencies.dom.$('content').innerHTML =
+          '<p class="empty">No encontramos resultados. Probá con otro nombre.</p>';
+      return;
+    }
+    if (catalogState.view === 'favorites') {
+      const saved = Object.values(dependencies.store.favorites);
+      if (saved.length) dependencies.catalog.grid(saved);
+      else
+        dependencies.dom.$('content').innerHTML =
+          '<p class="empty">Tu lista está esperando una buena historia. Abrí una ficha y tocá “Mi lista”.</p>';
+      return;
+    }
+    if (!catalogState.catalog) return;
+    const sections =
+      catalogState.view === 'anime'
+        ? [
+            ['popular_anime', 'Anime popular'],
+            ['airing_anime', 'Anime en emisión'],
+          ]
+        : catalogState.view === 'tv'
+          ? [['popular_tv', 'Series populares']]
+          : catalogState.view === 'movie'
+            ? [
+                ['trending_movies', 'Películas en tendencia'],
+                ['popular_movies', 'Películas populares'],
+              ]
+            : [
+                ['trending_movies', 'Películas en tendencia'],
+                ['popular_tv', 'Series para descubrir'],
+                ['popular_movies', 'Más películas'],
+              ];
+    sections.forEach(([name, label]) => {
+      const list = catalogState.catalog.rails?.[name]?.results || [];
+      if (list.length) dependencies.catalog.grid(list.map(dependencies.media.normalize), label);
+    });
+  }
+  return render;
+}
+
+/**
+ * Construye la acción setHero con estado y contratos explícitos.
+ * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
+ * @param {object} catalogState Estado privado del catálogo.
+ * @param {object} host APIs del navegador.
+ * @returns {Function} Acción de la funcionalidad.
+ */
+export function createSetHero(dependencies, catalogState, host = globalThis) {
+  const environment = browserEnvironment(host);
+  function setHero(m) {
+    m = dependencies.media.normalize(m);
+    dependencies.dom.$('hero').style.backgroundImage = m.backdrop ? `url("${m.backdrop}")` : '';
+    dependencies.dom.$('hero').querySelector('h1').textContent = m.title;
+    dependencies.dom.$('hero-description').textContent =
+      m.overview || 'Descubrí tu próxima historia.';
+    dependencies.dom.$('hero-actions').replaceChildren();
+    const b = environment.document.createElement('button');
+    b.className = 'primary';
+    b.textContent = '▶ Ver ficha';
+    b.onclick = () => dependencies.catalog.openDetail(m);
+    dependencies.dom.$('hero-actions').append(b);
+  }
+  return setHero;
+}
+
+/**
+ * Construye la acción favoriteLabel con estado y contratos explícitos.
+ * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
+ * @param {object} catalogState Estado privado del catálogo.
+ * @param {object} host APIs del navegador.
+ * @returns {Function} Acción de la funcionalidad.
+ */
+export function createFavoriteLabel(dependencies, catalogState) {
+  function favoriteLabel() {
+    dependencies.dom.$('favorite').textContent = dependencies.store.favorites[
+      dependencies.media.key(catalogState.selected)
+    ]
+      ? '✓ En mi lista'
+      : '＋ Mi lista';
+  }
+  return favoriteLabel;
+}
+
+/**
+ * Construye la acción updatePlayAction con estado y contratos explícitos.
+ * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
+ * @param {object} catalogState Estado privado del catálogo.
+ * @param {object} host APIs del navegador.
+ * @returns {Function} Acción de la funcionalidad.
+ */
+export function createUpdatePlayAction(dependencies, catalogState) {
+  function updatePlayAction() {
+    if (!catalogState.selected || !dependencies.playAction) return;
+    const button = dependencies.dom.$('play'),
+      hint = dependencies.dom.$('play-resume-hint');
+    const state = dependencies.details?.playState?.() || 'ready';
+    if (state !== 'ready' || button.disabled) {
+      hint.textContent = '';
+      hint.hidden = true;
+      button.removeAttribute('aria-describedby');
+      return;
+    }
+    const nums = dependencies.catalog.episodeNumbers();
+    if (!nums) return;
+    const action = dependencies.playAction.describe(
+      catalogState.selected,
+      nums,
+      dependencies.store.playbackHistory[dependencies.media.key(catalogState.selected)],
+    );
+    button.textContent = action.label;
+    hint.textContent = action.hint;
+    hint.hidden = !action.hint;
+    if (action.hint) button.setAttribute('aria-describedby', 'play-resume-hint');
+    else button.removeAttribute('aria-describedby');
+  }
+  return updatePlayAction;
+}
+
+/**
+ * Construye la acción renderEpisodes con estado y contratos explícitos.
+ * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
+ * @param {object} catalogState Estado privado del catálogo.
+ * @param {object} host APIs del navegador.
+ * @returns {Function} Acción de la funcionalidad.
+ */
+export function createRenderEpisodes(dependencies, catalogState, host = globalThis) {
+  const environment = browserEnvironment(host);
+  function renderEpisodes() {
+    if (
+      !catalogState.selected ||
+      (catalogState.selected.type === 'tv' && dependencies.details?.playState?.() === 'loading')
+    )
+      return;
+    dependencies.catalog.updatePlayAction();
+    dependencies.sagas?.render();
+    const nums = dependencies.catalog.episodeNumbers();
+    if (!nums) return;
+    const isSeen =
+      !!dependencies.store.watched[dependencies.media.episodeKey(catalogState.selected, nums)];
+    dependencies.dom.$('selected-episode-summary').textContent =
+      'Temporada ' + nums.season + ' · Episodio ' + nums.episode;
+    dependencies.dom.$('mark-watched').textContent = isSeen
+      ? '✓ Visto · desmarcar'
+      : 'Marcar como visto';
+    const panel = dependencies.dom.$('episode-history');
+    panel.replaceChildren();
+    panel.hidden = catalogState.selected.type !== 'tv';
+    if (panel.hidden) return;
+    dependencies.details?.renderEpisodes();
+    const list = Object.entries(dependencies.store.watched)
+      .filter(
+        ([k, v]) =>
+          k.startsWith(dependencies.media.key(catalogState.selected) + ':') &&
+          v.season === nums.season,
+      )
+      .sort((a, b) => a[1].episode - b[1].episode);
+    const label = environment.document.createElement('span');
+    label.textContent = list.length
+      ? 'Vistos · temporada ' + nums.season + ':'
+      : 'Todavía no marcaste episodios de esta temporada.';
+    panel.append(label);
+    for (const [, entry] of list) {
+      const b = environment.document.createElement('button');
+      b.textContent = '✓ E' + entry.episode;
+      b.onclick = () => {
+        dependencies.dom.$('episode').value = entry.episode;
+        dependencies.catalog.renderEpisodes();
+        dependencies.catalog.play();
+      };
+      panel.append(b);
+    }
+  }
+  return renderEpisodes;
+}

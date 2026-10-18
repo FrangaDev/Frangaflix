@@ -1,18 +1,15 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createPlaybackState } from '../../src/client/core/playback-state.js';
+import { createResumeWatching } from '../../src/client/features/catalog/actions.js';
 import { sanitizePlaybackState } from '../../src/server/lib/resume-state.js';
 
 describe('resume', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const code = await readFile(new FileURL('../../web/resume-state.js', import.meta.url), 'utf8'),
-      context = { window: {}, URL, location: { origin: 'https://test' } };
+    const context = { window: {}, URL, location: { origin: 'https://test' } };
     context.window = context;
-    vm.createContext(context);
-    vm.runInContext(code, context);
+    context.FxResume = createPlaybackState(context);
     const raw = {
       provider: 'miner',
       subtitle: {
@@ -64,8 +61,6 @@ describe('resume', () => {
     assert.equal(descriptor.fileId, '12345');
     assert.equal(JSON.stringify(descriptor).includes('http'), false);
     // Continue-watching opens the watch route and restores the exact saved episode.
-    const app = await readFile(new FileURL('../../web/app.js', import.meta.url), 'utf8'),
-      resume = app.slice(app.indexOf('function resumeWatching('), app.indexOf('function card('));
     const calls = [],
       nodes = { 'playback-mode': {} };
     const navigation = {
@@ -78,8 +73,18 @@ describe('resume', () => {
       openDetail: (m, o) => calls.push(o),
       window: { scrollTo() {} },
     };
-    vm.createContext(navigation);
-    vm.runInContext(resume, navigation);
+    navigation.resumeWatching = createResumeWatching(
+      {
+        store: { playbackHistory: navigation.playbackHistory },
+        media: { key: navigation.key },
+        dom: { $: navigation.$ },
+        preferences: navigation.FxPreferences,
+        router: { setRoute: navigation.setRoute, watchURL: navigation.watchURL },
+        catalog: { openDetail: navigation.openDetail },
+      },
+      navigation,
+      navigation,
+    );
     navigation.resumeWatching({ id: '4686', type: 'tv' });
     assert.equal(calls[0], '/watch/4686/2/7');
     assert.equal(calls[1].watch, true);

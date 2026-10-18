@@ -1,19 +1,12 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createPlayAction } from '../../src/client/features/catalog/play-action.js';
+import { createUpdatePlayAction } from '../../src/client/features/catalog/view.js';
 
 describe('play-action', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const ctx = { window: {} };
-    vm.createContext(ctx);
-    vm.runInContext(
-      await readFile(new FileURL('../../web/play-action.js', import.meta.url), 'utf8'),
-      ctx,
-    );
-    const action = ctx.window.FxPlayAction;
+    const action = createPlayAction();
     let result = action.describe(
       { type: 'tv' },
       { season: 2, episode: 3 },
@@ -43,11 +36,10 @@ describe('play-action', () => {
     assert.equal(action.describe({ type: 'movie' }, {}, { time: NaN }).hint, '');
     assert.match(action.describe({ type: 'movie' }, {}).label, /Reproducir/);
     // Loading, errors and unavailable episodes keep their own button label and hide stale resume text.
-    const app = await readFile(new FileURL('../../web/app.js', import.meta.url), 'utf8'),
-      nodes = {
-        play: document.createElement('button'),
-        'play-resume-hint': document.createElement('small'),
-      };
+    const nodes = {
+      play: document.createElement('button'),
+      'play-resume-hint': document.createElement('small'),
+    };
     let state = 'ready';
     const ui = {
       selected: { id: '1', type: 'movie' },
@@ -58,9 +50,16 @@ describe('play-action', () => {
       episodeNumbers: () => ({ season: 1, episode: 1 }),
       playbackHistory: { 'movie:1': { time: 60, duration: 120 } },
     };
-    vm.createContext(ui);
-    vm.runInContext(
-      app.slice(app.indexOf('function updatePlayAction('), app.indexOf('function renderEpisodes(')),
+    ui.updatePlayAction = createUpdatePlayAction(
+      {
+        dom: { $: ui.$ },
+        media: { key: ui.key },
+        store: { playbackHistory: ui.playbackHistory },
+        playAction: action,
+        details: ui.window.FxExperience,
+        catalog: { episodeNumbers: ui.episodeNumbers },
+      },
+      ui,
       ui,
     );
     ui.updatePlayAction();
