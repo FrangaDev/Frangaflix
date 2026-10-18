@@ -26,8 +26,10 @@ export function createCast(dependencies, host = globalThis) {
     accessTicket = '',
     preparedSource = '',
     preparedCaption = '',
-    preparedFallback = '',
+    preparedDirectURL = '',
     preparedURL = '',
+    preparedAuthorizedURL = '',
+    transportRetried = false,
     preparedUntil = 0,
     remotePlayed = false,
     audioBackup = null,
@@ -77,14 +79,12 @@ export function createCast(dependencies, host = globalThis) {
       load(loadPosition, loadPaused);
       return;
     }
-    if (
-      preparedFallback &&
-      preparedURL !== preparedFallback &&
-      preparedSource === payload.source.url
-    ) {
+    const alternative = alternativeTransport();
+    if (alternative && !transportRetried && preparedSource === payload.source.url) {
       environment.clearTimeout(tvStartupTimer);
-      preparedURL = preparedFallback;
-      status('La TV no inició desde el puente. Reintentando el enlace directo…');
+      transportRetried = true;
+      preparedURL = alternative;
+      status('La TV no inició. Probando el transporte alternativo…');
       load(loadPosition, loadPaused);
       return;
     }
@@ -516,6 +516,21 @@ export function createCast(dependencies, host = globalThis) {
         ).href
       : '';
   }
+  function alternativeTransport() {
+    if (!preparedDirectURL) return '';
+    return preparedURL === preparedDirectURL ? preparedAuthorizedURL : preparedDirectURL;
+  }
+  function transportName(address = preparedURL) {
+    if (!address) return 'none';
+    try {
+      const url = new environment.URL(address);
+      return url.origin === environment.location.origin && url.pathname === '/api/cast/media'
+        ? 'authorized'
+        : 'direct';
+    } catch {
+      return 'none';
+    }
+  }
   function signature() {
     return JSON.stringify([
       payload?.source?.url,
@@ -593,9 +608,17 @@ export function createCast(dependencies, host = globalThis) {
         )
           return;
         next = payload;
+        // El proxy público ya es reproducible sin cookie. Evitar un puente extra al iniciar.
+        // Al renovar subtítulos, conservar el transporte que ya funciona para esta fuente.
+        const sameSource = preparedSource === next.source.url;
+        const keepAuthorized = sameSource && transportName() === 'authorized';
         accessTicket = result.ticket;
-        preparedURL = result.url;
-        preparedFallback = result.fallbackUrl || '';
+        preparedAuthorizedURL = result.url;
+        preparedDirectURL = result.fallbackUrl || '';
+        preparedURL = keepAuthorized
+          ? preparedAuthorizedURL
+          : preparedDirectURL || preparedAuthorizedURL;
+        if (!sameSource) transportRetried = false;
         preparedSource = next.source.url;
         preparedCaption = providerSubtitle(selectedSubtitle());
         preparedUntil = result.expires || environment.Date.now() + 5 * 3600000;
@@ -664,16 +687,18 @@ export function createCast(dependencies, host = globalThis) {
         try {
           await sendOnce();
         } catch (error) {
+          const alternative = alternativeTransport();
           if (
-            !preparedFallback ||
-            media.contentId === preparedFallback ||
+            !alternative ||
+            transportRetried ||
             error?.code === 'CAST_LOAD_TIMEOUT' ||
             ticket !== revision
           )
             throw error;
-          media.contentId = preparedFallback;
-          preparedURL = preparedFallback;
-          status('Reintentando el enlace directo del proveedor en la TV…');
+          transportRetried = true;
+          media.contentId = alternative;
+          preparedURL = alternative;
+          status('Reintentando el video por el transporte alternativo de la TV…');
           await sendOnce();
         }
       };
@@ -809,6 +834,7 @@ export function createCast(dependencies, host = globalThis) {
       }, 350);
   }
   function clear() {
+    transportRetried = false;
     captionlessSource = '';
     captionlessSelection = null;
     loadPosition = 0;
@@ -824,6 +850,7 @@ export function createCast(dependencies, host = globalThis) {
     sync();
   }
   async function cast() {
+    transportRetried = false;
     captionlessSource = '';
     captionlessSelection = null;
     if (!payload) {
@@ -916,7 +943,7 @@ export function createCast(dependencies, host = globalThis) {
   function diagnostics() {
     const media = context?.getCurrentSession?.()?.getMediaSession?.();
     return {
-      version: 'cast-2',
+      version: 'cast-3',
       session:
         connectedSession()?.getSessionState?.() || (connectedSession() ? 'CONNECTED' : 'NONE'),
       loading,
@@ -941,12 +968,8 @@ export function createCast(dependencies, host = globalThis) {
       )
         ? String(payload.source.codec || payload.source.codecs)
         : 'unknown',
-      route:
-        preparedFallback && preparedURL === preparedFallback
-          ? 'direct'
-          : preparedURL
-            ? 'authorized'
-            : 'none',
+      route: transportName(),
+      transportRetried,
       subtitles: !!selectedSubtitle(),
       captionsDropped: remoteCaptionsMissing,
       startupTimedOut,

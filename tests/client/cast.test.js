@@ -5,242 +5,351 @@ import { createCast } from '../../src/client/features/cast/index.js';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { browserFixture } from '../helpers/browser.js';
 
-describe('cast', () => {
-  it('conserva los casos de regresión existentes', async () => {
-    function fixture(available = true, directFallback = false) {
-      const { document, get: el } = browserFixture();
-      const loads = [],
-        commands = [],
-        scripts = [],
-        timers = new Map();
-      let options = 0,
-        requests = 0,
-        current = null,
-        timerId = 0,
-        listener,
-        receiver,
-        failLoad = false,
-        hangLoad = false,
-        mediaAvailable = true,
-        rejectText = false;
-      class RemotePlayer {
-        constructor() {
-          Object.assign(this, {
-            isConnected: true,
-            isMediaLoaded: true,
-            currentTime: 123,
-            duration: 500,
-            isPaused: false,
-            volumeLevel: 0.8,
-            isMuted: false,
-          });
-          receiver = this;
-        }
+function fixture(available = true, directFallback = false) {
+  const { document, get: el } = browserFixture();
+  const loads = [],
+    commands = [],
+    scripts = [],
+    timers = new Map();
+  let options = 0,
+    requests = 0,
+    current = null,
+    timerId = 0,
+    listener,
+    receiver,
+    failLoad = false,
+    rejectOnce = false,
+    hangLoad = false,
+    mediaAvailable = true,
+    rejectText = false;
+  class RemotePlayer {
+    constructor() {
+      Object.assign(this, {
+        isConnected: true,
+        isMediaLoaded: true,
+        currentTime: 123,
+        duration: 500,
+        isPaused: false,
+        volumeLevel: 0.8,
+        isMuted: false,
+      });
+      receiver = this;
+    }
+  }
+  class RemotePlayerController {
+    constructor(player) {
+      this.player = player;
+    }
+    addEventListener(type, fn) {
+      listener = fn;
+    }
+    seek() {
+      commands.push(['seek', this.player.currentTime]);
+    }
+    setVolumeLevel() {
+      commands.push(['volume', this.player.volumeLevel]);
+    }
+    muteOrUnmute() {
+      this.player.isMuted = !this.player.isMuted;
+      commands.push(['mute', this.player.isMuted]);
+    }
+    playOrPause() {
+      this.player.isPaused = !this.player.isPaused;
+      commands.push(['paused', this.player.isPaused]);
+    }
+  }
+  const mediaSession = {
+    activeTrackIds: [2],
+    setPlaybackRate(value) {
+      commands.push(['speed', value]);
+    },
+    editTracksInfo(request, ok) {
+      commands.push(['tracks', request.activeTrackIds]);
+      this.activeTrackIds = request.activeTrackIds;
+      ok();
+    },
+  };
+  const session = {
+    loadMedia: async (request) => {
+      loads.push(JSON.parse(JSON.stringify(request)));
+      if (rejectOnce) {
+        rejectOnce = false;
+        throw { code: 'LOAD_MEDIA_FAILED' };
       }
-      class RemotePlayerController {
-        constructor(player) {
-          this.player = player;
-        }
-        addEventListener(type, fn) {
-          listener = fn;
-        }
-        seek() {
-          commands.push(['seek', this.player.currentTime]);
-        }
-        setVolumeLevel() {
-          commands.push(['volume', this.player.volumeLevel]);
-        }
-        muteOrUnmute() {
-          this.player.isMuted = !this.player.isMuted;
-          commands.push(['mute', this.player.isMuted]);
-        }
-        playOrPause() {
-          this.player.isPaused = !this.player.isPaused;
-          commands.push(['paused', this.player.isPaused]);
-        }
-      }
-      const mediaSession = {
-        activeTrackIds: [2],
-        setPlaybackRate(value) {
-          commands.push(['speed', value]);
-        },
-        editTracksInfo(request, ok) {
-          commands.push(['tracks', request.activeTrackIds]);
-          this.activeTrackIds = request.activeTrackIds;
-          ok();
-        },
-      };
-      const session = {
-        loadMedia: async (request) => {
-          loads.push(request);
-          if (rejectText && request.media.tracks?.length) throw { code: 'TRACK_REJECTED' };
-          if (failLoad) throw { code: 'LOAD_MEDIA_FAILED' };
-          if (hangLoad) return new Promise(() => {});
-          mediaSession.media = { contentId: request.media.contentId };
-        },
-        getMediaSession: () => (mediaAvailable ? mediaSession : null),
-        getCastDevice: () => ({ friendlyName: 'Mi Box Xiaomi' }),
-      };
-      const castContext = {
-        setOptions() {
-          options++;
-        },
-        addEventListener() {},
-        getCurrentSession: () => current,
-        requestSession: async () => {
-          requests++;
-          current = session; /* Real CAF resolves void, not a CastSession. */
-        },
-        endCurrentSession() {
-          current = null;
-          commands.push(['disconnect']);
-        },
-      };
-      class MediaInfo {
-        constructor(url, type) {
-          this.contentId = url;
-          this.contentType = type;
-        }
-      }
-      class LoadRequest {
-        constructor(media) {
-          this.media = media;
-        }
-      }
-      const sdk = {
-        cast: {
-          framework: {
-            CastContext: { getInstance: () => castContext },
-            CastContextEventType: { CAST_STATE_CHANGED: 'state' },
-            RemotePlayerEventType: { ANY_CHANGE: 'any' },
-            RemotePlayer,
-            RemotePlayerController,
+      if (rejectText && request.media.tracks?.length) throw { code: 'TRACK_REJECTED' };
+      if (failLoad) throw { code: 'LOAD_MEDIA_FAILED' };
+      if (hangLoad) return new Promise(() => {});
+      mediaSession.media = { contentId: request.media.contentId };
+    },
+    getMediaSession: () => (mediaAvailable ? mediaSession : null),
+    getCastDevice: () => ({ friendlyName: 'Mi Box Xiaomi' }),
+  };
+  const castContext = {
+    setOptions() {
+      options++;
+    },
+    addEventListener() {},
+    getCurrentSession: () => current,
+    requestSession: async () => {
+      requests++;
+      current = session; /* Real CAF resolves void, not a CastSession. */
+    },
+    endCurrentSession() {
+      current = null;
+      commands.push(['disconnect']);
+    },
+  };
+  class MediaInfo {
+    constructor(url, type) {
+      this.contentId = url;
+      this.contentType = type;
+    }
+  }
+  class LoadRequest {
+    constructor(media) {
+      this.media = media;
+    }
+  }
+  const sdk = {
+    cast: {
+      framework: {
+        CastContext: { getInstance: () => castContext },
+        CastContextEventType: { CAST_STATE_CHANGED: 'state' },
+        RemotePlayerEventType: { ANY_CHANGE: 'any' },
+        RemotePlayer,
+        RemotePlayerController,
+      },
+    },
+    chrome: {
+      cast: {
+        AutoJoinPolicy: { ORIGIN_SCOPED: 'origin' },
+        ErrorCode: { CANCEL: 'cancel' },
+        media: {
+          MediaInfo,
+          LoadRequest,
+          GenericMediaMetadata: class {},
+          TextTrackStyle: class {},
+          EditTracksInfoRequest: class {
+            constructor(ids) {
+              this.activeTrackIds = ids;
+            }
           },
-        },
-        chrome: {
-          cast: {
-            AutoJoinPolicy: { ORIGIN_SCOPED: 'origin' },
-            ErrorCode: { CANCEL: 'cancel' },
-            media: {
-              MediaInfo,
-              LoadRequest,
-              GenericMediaMetadata: class {},
-              TextTrackStyle: class {},
-              EditTracksInfoRequest: class {
-                constructor(ids) {
-                  this.activeTrackIds = ids;
-                }
-              },
-              Track: class {
-                constructor(id, type) {
-                  this.trackId = id;
-                  this.type = type;
-                }
-              },
-              TrackType: { TEXT: 'TEXT' },
-              TextTrackType: { SUBTITLES: 'SUBTITLES' },
-            },
+          Track: class {
+            constructor(id, type) {
+              this.trackId = id;
+              this.type = type;
+            }
           },
+          TrackType: { TEXT: 'TEXT' },
+          TextTrackType: { SUBTITLES: 'SUBTITLES' },
         },
-      };
-      const ctx = {
-        AbortSignal,
-        document,
-        location: { origin: 'https://frangaflix.pages.dev' },
-        URL,
-        URLSearchParams,
-        fetch: async (path, options) => {
-          assert.equal(path, '/api/cast/prepare');
-          assert.equal(options.method, 'POST');
-          return Response.json({
-            url: 'https://frangaflix.pages.dev/api/cast/media?ticket=signed',
-            ticket: 'signed',
-            ...(directFallback
-              ? {
-                  fallbackUrl:
-                    'https://spatula.hybrows.workers.dev/?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8',
-                }
-              : {}),
-          });
-        },
-        setTimeout: (fn) => {
-          timers.set(++timerId, fn);
-          return timerId;
-        },
-        clearTimeout: (id) => timers.delete(id),
-        NativeSources: { kind: () => 'hls' },
-      };
-      ctx.window = ctx;
-      if (available) Object.assign(ctx, sdk);
-      document.head.append = (script) => scripts.push(script);
-      ctx.FxCast = createCast(
-        {
-          get sources() {
-            return ctx.NativeSources;
-          },
-          get controls() {
-            return ctx.FxControls;
-          },
-          get servers() {
-            return ctx.FxServerMenu;
-          },
-          get settings() {
-            return ctx.FxSettingsMenu;
-          },
-        },
-        ctx,
-      );
+      },
+    },
+  };
+  const ctx = {
+    AbortSignal,
+    document,
+    location: { origin: 'https://frangaflix.pages.dev' },
+    URL,
+    URLSearchParams,
+    fetch: async (path, options) => {
+      assert.equal(path, '/api/cast/prepare');
+      assert.equal(options.method, 'POST');
+      return Response.json({
+        url: 'https://frangaflix.pages.dev/api/cast/media?ticket=signed',
+        ticket: 'signed',
+        ...(directFallback
+          ? {
+              fallbackUrl:
+                'https://spatula.hybrows.workers.dev/?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8',
+            }
+          : {}),
+      });
+    },
+    setTimeout: (fn) => {
+      timers.set(++timerId, fn);
+      return timerId;
+    },
+    clearTimeout: (id) => timers.delete(id),
+    NativeSources: { kind: () => 'hls' },
+  };
+  ctx.window = ctx;
+  if (available) Object.assign(ctx, sdk);
+  document.head.append = (script) => scripts.push(script);
+  ctx.FxCast = createCast(
+    {
+      get sources() {
+        return ctx.NativeSources;
+      },
+      get controls() {
+        return ctx.FxControls;
+      },
+      get servers() {
+        return ctx.FxServerMenu;
+      },
+      get settings() {
+        return ctx.FxSettingsMenu;
+      },
+    },
+    ctx,
+  );
+  for (const [id, fn] of timers) {
+    timers.delete(id);
+    fn();
+  }
+  return {
+    rejectTextTracks() {
+      rejectText = true;
+    },
+    missingMedia() {
+      mediaAvailable = false;
+      Object.assign(receiver, { isMediaLoaded: false, isPaused: true, playerState: 'IDLE' });
+    },
+    acceptLoad() {
+      failLoad = false;
+    },
+    loadedMedia() {
+      mediaAvailable = true;
+      Object.assign(receiver, { isMediaLoaded: true, isPaused: false, playerState: 'PLAYING' });
+    },
+    hangLoad() {
+      hangLoad = true;
+    },
+    failLoad() {
+      failLoad = true;
+    },
+    failNextLoad() {
+      rejectOnce = true;
+    },
+    ctx,
+    el,
+    loads,
+    commands,
+    scripts,
+    sdk,
+    mediaSession,
+    fire: () => listener?.(),
+    async flush() {
       for (const [id, fn] of timers) {
         timers.delete(id);
         fn();
       }
-      return {
-        rejectTextTracks() {
-          rejectText = true;
-        },
-        missingMedia() {
-          mediaAvailable = false;
-          Object.assign(receiver, { isMediaLoaded: false, isPaused: true, playerState: 'IDLE' });
-        },
-        acceptLoad() {
-          failLoad = false;
-        },
-        loadedMedia() {
-          mediaAvailable = true;
-          Object.assign(receiver, { isMediaLoaded: true, isPaused: false, playerState: 'PLAYING' });
-        },
-        hangLoad() {
-          hangLoad = true;
-        },
-        failLoad() {
-          failLoad = true;
-        },
-        ctx,
-        el,
-        loads,
-        commands,
-        scripts,
-        sdk,
-        mediaSession,
-        fire: () => listener?.(),
-        async flush() {
-          for (const [id, fn] of timers) {
-            timers.delete(id);
-            fn();
-          }
-          await new Promise((r) => setImmediate(r));
-        },
-        get receiver() {
-          return receiver;
-        },
-        get options() {
-          return options;
-        },
-        get requests() {
-          return requests;
-        },
-      };
-    }
+      await new Promise((r) => setImmediate(r));
+    },
+    get receiver() {
+      return receiver;
+    },
+    get options() {
+      return options;
+    },
+    get requests() {
+      return requests;
+    },
+  };
+}
+
+describe('cast', () => {
+  it('CAST-H01 envía primero el proxy público con minuto y subtítulo', async () => {
+    const f = fixture(true, true);
+    const source = {
+      url: 'https://spatula.hybrows.workers.dev/?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8',
+    };
+    f.ctx.FxCast.update({
+      source,
+      video: { currentTime: 87, pause() {} },
+      subtitles: [{ source: 'subtitlecat', path: '/subs/1/Prueba-es.srt', lang: 'es' }],
+      selectedSubtitle: '0',
+    });
+    await f.ctx.FxCast.cast();
+    assert.equal(f.loads[0].media.contentId, source.url);
+    assert.equal(f.loads[0].currentTime, 87);
+    assert.equal(f.loads[0].autoplay, true);
+    assert.equal(f.loads[0].media.tracks.length, 1);
+    assert.equal(f.ctx.FxCast.diagnostics().route, 'direct');
+    assert.equal(f.ctx.FxCast.diagnostics().transportRetried, false);
+  });
+
+  it('CAST-N01 conserva el pase de las fuentes internas protegidas', async () => {
+    const f = fixture();
+    f.ctx.FxCast.update({
+      source: { url: 'https://frangaflix.pages.dev/api/frame/media?path=protected' },
+      video: { currentTime: 41, pause() {} },
+    });
+    await f.ctx.FxCast.cast();
+    assert.equal(f.loads.length, 1);
+    assert.equal(
+      f.loads[0].media.contentId,
+      'https://frangaflix.pages.dev/api/cast/media?ticket=signed',
+    );
+    assert.equal(f.ctx.FxCast.diagnostics().route, 'authorized');
+  });
+
+  it('CAST-S03 agota dos transportes sin volver al primero', async () => {
+    const f = fixture(true, true);
+    f.failLoad();
+    let failures = 0;
+    f.ctx.FxCast.update({
+      source: {
+        url: 'https://spatula.hybrows.workers.dev/?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8',
+      },
+      video: { currentTime: 63, pause() {} },
+      onSourceFailure: () => {
+        failures++;
+        return false;
+      },
+    });
+    await f.ctx.FxCast.cast();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(f.loads.length, 2);
+    assert.match(f.loads[0].media.contentId, /spatula/);
+    assert.match(f.loads[1].media.contentId, /\/api\/cast\/media/);
+    assert.equal(failures, 1);
+    assert.equal(f.ctx.FxCast.diagnostics().transportRetried, true);
+  });
+
+  it('CAST-S04 renueva subtítulos conservando el puente que funcionó', async () => {
+    const f = fixture(true, true);
+    f.failNextLoad();
+    let prepares = 0;
+    f.ctx.fetch = async () =>
+      Response.json({
+        url: 'https://frangaflix.pages.dev/api/cast/media?ticket=signed-' + ++prepares,
+        ticket: 'signed-' + prepares,
+        fallbackUrl:
+          'https://spatula.hybrows.workers.dev/?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8',
+      });
+    const payload = {
+      source: {
+        url: 'https://spatula.hybrows.workers.dev/?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8',
+      },
+      video: { currentTime: 42, pause() {} },
+      subtitles: [{ url: 'https://sub.test/es.srt', lang: 'es' }],
+      selectedSubtitle: '0',
+    };
+    f.ctx.FxCast.update(payload);
+    await f.ctx.FxCast.cast();
+    f.loadedMedia();
+    f.fire();
+    f.receiver.currentTime = 166;
+    f.receiver.isPaused = true;
+    f.receiver.playerState = 'PAUSED';
+    f.ctx.FxCast.update({
+      ...payload,
+      subtitles: [{ url: 'https://sub.test/es-otra.srt', lang: 'es' }],
+    });
+    await f.flush();
+    assert.equal(prepares, 2);
+    assert.equal(f.loads.length, 3);
+    assert.equal(
+      f.loads[2].media.contentId,
+      'https://frangaflix.pages.dev/api/cast/media?ticket=signed-2',
+    );
+    assert.equal(f.loads[2].currentTime, 166);
+    assert.equal(f.loads[2].autoplay, false);
+    assert.equal(f.loads[2].media.tracks.length, 1);
+  });
+
+  it('conserva los casos de regresión existentes', async () => {
     const f = fixture();
     let paused = 0,
       progress = [],
@@ -599,9 +708,9 @@ describe('cast', () => {
     assert.equal(
       transport.loads.length,
       2,
-      'proxy transport gets one direct-link fallback before failing',
+      'public transport gets one authorized fallback before failing',
     );
-    assert.match(transport.loads[1].media.contentId, /spatula/);
+    assert.match(transport.loads[1].media.contentId, /\/api\/cast\/media/);
     assert.equal(transport.loads[1].currentTime, 66);
 
     const pendingTransport = fixture(true, true);
@@ -617,9 +726,9 @@ describe('cast', () => {
     assert.equal(
       pendingTransport.loads.length,
       2,
-      'empty receiver session retries direct transport on startup timeout',
+      'empty receiver session retries authorized transport on startup timeout',
     );
-    assert.match(pendingTransport.loads[1].media.contentId, /spatula/);
+    assert.match(pendingTransport.loads[1].media.contentId, /\/api\/cast\/media/);
     assert.equal(pendingTransport.loads[1].currentTime, 44);
 
     // CAF can expose a live session before RemotePlayer reports its connection.

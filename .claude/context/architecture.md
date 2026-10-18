@@ -60,7 +60,7 @@ no-undef activo y límites entre features. Vitest importa módulos directamente:
 DOM hechas a mano; happy-dom interpreta el HTML real. Se simulan solo APIs externas, multimedia,
 geometría y fallos de almacenamiento necesarios para casos deterministas.
 
-58 pruebas en 34 archivos: los 56 casos anteriores y dos de aislamiento/fallback de preferencias.
+62 pruebas en 34 archivos: los 56 casos anteriores, dos de preferencias y cuatro de transporte Cast.
 Las 895 llamadas heredadas a assert se conservaron. Build verifica entrada modular única,
 manifest de chunks, archivos públicos byte por byte y referencias HTML/CSS. Los recorridos locales
 usan D1 aislada y Chromium a 1280/375 px, con medios de prueba; no acreditan Cast físico ni

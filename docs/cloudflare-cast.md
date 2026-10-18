@@ -4,7 +4,9 @@ El reproductor usa el receptor estándar `CC1AD845`. El SDK confirma la conexió
 
 ## Acceso de la TV
 
-La TV no tiene la cookie del navegador. `POST /api/cast/prepare` requiere la sesión del usuario y genera un pase firmado de hasta seis horas. Para fuentes `/api/frame/media` y del proxy `spatula.hybrows.workers.dev`, entrega una URL `/api/cast/media` que puede abrir el receptor con CORS. Otros destinos externos conservan su entrega directa. Las listas HLS, variantes, claves y segmentos reciben pases propios; se conservan los rangos y los parámetros del proxy del proveedor.
+La TV no tiene la cookie del navegador. `POST /api/cast/prepare` requiere la sesión del usuario y genera un pase firmado de hasta seis horas. Para fuentes `/api/frame/media` y del proxy `spatula.hybrows.workers.dev`, entrega una URL `/api/cast/media` que puede abrir el receptor con CORS. Si además devuelve
+un enlace público validado del proxy externo, el emisor intenta primero ese enlace; el puente
+firmado queda como alternativa. Las fuentes internas nunca se convierten a entrega sin pase. Otros destinos externos conservan su entrega directa. Las listas HLS, variantes, claves y segmentos reciben pases propios; se conservan los rangos y los parámetros del proxy del proveedor.
 
 Los pases quedan limitados a su recurso y a una sesión activa. Se verifican con HMAC y el verificador privado de la cuenta; no contienen la cookie, contraseña ni su hash. Cerrar sesión, deshabilitar la cuenta o cambiar la contraseña revoca el acceso. No se necesitan migraciones ni secretos nuevos; se reutiliza el binding D1 `DB` ya configurado. El receptor usa CORS sin cookies. Cada solicitud autorizada verifica la sesión en D1.
 
@@ -33,7 +35,11 @@ Las fuentes HTTPS externas se envían directamente. Deben permitir acceso desde 
 - Headhunter conserva la información de códec que entrega el proveedor para que la recuperación pueda priorizar opciones compatibles.
 - Las pruebas locales cubren el transporte y la conversión con respuestas simuladas. No hay un Chromecast/Mi Box conectado a este entorno: estos cambios no equivalen a una comprobación de reproducción física. El códec, los límites del proveedor y la disponibilidad del enlace pueden seguir impidiendo algunos títulos.
 
-Si el puente es rechazado o la sesión de video no llega a iniciarse, se conserva un único reintento con el enlace directo del proxy, antes de agotar la fuente. Así se mantiene una alternativa para receptores que sí podían usar esa ruta.
+Si el transporte público del proxy es rechazado o la sesión de video no inicia, se conserva un
+único reintento por el puente firmado antes de agotar la fuente. No se alterna indefinidamente
+entre ambos. Un cambio de subtítulos o renovación de pase mantiene el transporte que funcionó,
+la posición y la pausa. El diagnóstico cast-3 identifica la ruta efectiva y si se intentó la alternativa,
+sin enlaces ni tickets.
 
 ## Sesión abierta sin video
 
@@ -48,3 +54,19 @@ El diagnóstico reportado mostró sesión Cast conectada, envío aceptado y rece
 La lista de Miner consultada para Backrooms (TMDB 1083381) respondió HTTP 200; su inicialización MP4 respondió HTTP 206 y contenía H.264/AAC. No se descargó la película ni se verificó reproducción en un televisor físico.
 
 Las listas externas largas ahora reutilizan pases firmados por directorio en vez de calcular una firma por segmento. Cada pase fija el origen, directorio, proxy, referente y sesión; los recursos relativos no pueden salir del directorio ni cambiar de origen. Se admiten hasta 32 grupos por lista. La prueba local de la lista observada redujo 1.106 firmas a una; esta optimización no constituye evidencia de que Cloudflare estuviera rechazando esa lista.
+
+## Verificación de FGX-008
+
+Se comparó el envío público de la referencia indicada por el usuario: conserva el enlace del proxy
+workers.dev al cargar Cast. Frangaflix evita ahora agregar inicialmente su segundo puente para
+esas fuentes ya públicas. No cambia formatos, códecs, autorización interna, CORS ni D1.
+
+El extractor de Miner devolvió fuentes de Backrooms 1083381 y la lista consultada respondió 200,
+con Access-Control-Allow-Origin: \* para el origen del receptor,
+con EXT-X-MAP y sin lista maestra. La API alternativa encontró un límite temporal del proveedor;
+esto no permite atribuir todos los fallos a Cast ni asegura disponibilidad permanente.
+
+62 pruebas completas en verde. Cuatro casos nuevos detectaron sus regresiones por mutación y
+se restauraron. Chromium a 1280/375 px verificó carga directa al SDK simulado, pausa, avance y
+desconexión en el minuto remoto desde el HUD real. La reproducción física en Mi Box y el
+despliegue remoto requieren verificación independiente.
