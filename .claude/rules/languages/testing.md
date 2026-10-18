@@ -9,8 +9,7 @@ paths:
 
 - **Hoy:** cada `tests/*.test.mjs` es un script con `node:assert` que se corre con
   `node tests/x.test.mjs`. Los tests del frontend cargan los scripts de `web/` con `node:vm` y un
-  DOM falso hecho a mano. `tests/d1-fixture.mjs` simula D1 con `node:sqlite`. Todo test nuevo se
-  agrega a `npm test` en `package.json`.
+  DOM falso hecho a mano. `tests/d1-fixture.mjs` simula D1 con `node:sqlite`. `npm test` usa `node --test tests/*.test.mjs` y descubre todos esos archivos automáticamente.
 - **Después de `FGX-003`:** Vitest con dos proyectos.
 
 | Proyecto | Carpeta | Entorno | Qué cubre |

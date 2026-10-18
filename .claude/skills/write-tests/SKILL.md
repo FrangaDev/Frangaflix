@@ -13,8 +13,7 @@ ya existe uno.
 1. **Leer la spec** y tomar los casos en `todo`. Saltear los `open`: necesitan respuesta del
    usuario; listarlos en el reporte.
 2. **Agrupar por nivel y archivo.**
-   - Hoy: `tests/<área>.test.mjs`, junto a los tests existentes de esa área, y agregarlo a
-     `npm test` si es un archivo nuevo.
+   - Hoy: `tests/<área>.test.mjs`, junto a los tests existentes de esa área, con nombre `*.test.mjs` para que `npm test` lo descubra automáticamente.
    - Después de `FGX-003`: `tests/server/<área>.test.js` o `tests/client/<área>.test.js`.
    - `navegador`: no se automatiza; queda como verificación manual en el reporte.
 3. **Escribir los tests:**

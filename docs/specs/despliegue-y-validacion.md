@@ -4,10 +4,11 @@
 
 - `.nvmrc`: línea Node 22; mínimo declarado en package.json: 22.16.
 - `npm ci`: instala según el lockfile versionado.
-- `npm test`: ejecuta las suites activas y el contrato de autenticación/rutas. Tres tests
-  históricos fuera de este comando se resuelven en FGX-001, sin perder casos todavía válidos.
-- `npm run build`: genera `dist/` con los scripts actuales.
-- `npm run validate`: comprueba scripts, recursos, manifest y adaptadores.
+- `npm test`: descubre y ejecuta todos los archivos `tests/*.test.mjs` con el runner nativo
+  de Node. Los casos vigentes de los tres tests históricos se migraron en FGX-001.
+- `npm run build`: `scripts/build.mjs` copia `web/` a `dist/`.
+- `npm run validate`: `scripts/validate.mjs` comprueba scripts, recursos, manifest, iconos,
+  headers y los cinco adaptadores y middleware de Cloudflare.
 - `npm run check`: tests → build → validate; se detiene ante el primer fallo.
 - `npm run build:pages`: llama a `check`. Sigue siendo el comando configurado en Pages.
 
@@ -36,6 +37,6 @@ que se haya desplegado el último commit. Esos estados se informan por separado.
 
 ## Huecos conocidos
 
-Todavía se usa el runner de scripts con node:assert; Vitest es FGX-003. Formato y lint se agregan en
+Todavía se usan archivos con node:assert, ejecutados con node --test; Vitest es FGX-003. Formato y lint se agregan en
 FGX-002. El build todavía no usa Vite: FGX-007 exige copiar los scripts clásicos explícitamente y
 validar los archivos de salida antes de pasar a módulos en FGX-005.

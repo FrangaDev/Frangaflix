@@ -11,9 +11,8 @@ Describe el código **como está hoy**. La estructura objetivo está en
 | `web/` | Fuente del frontend: `index.html`, scripts clásicos, `style.css`, `sw.js`, manifest, íconos, `catalog.json`, `vendor/hls.min.js` |
 | `server/` | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`) |
 | `functions/api/` | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js` |
-| `netlify/functions/` | Adaptadores de Netlify sin uso (ver `FGX-001`) |
 | `migrations/` | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`) |
-| `scripts/` | `build-netlify.mjs` (copia `web/` a `dist/`), `validate-netlify.mjs`, `manage-users.mjs` |
+| `scripts/` | `build.mjs` (copia `web/` a `dist/`), `validate.mjs`, `manage-users.mjs` |
 | `tests/` | archivos `*.test.mjs` con `node:assert` y `d1-fixture.mjs` (D1 en memoria con `node:sqlite`) |
 | `docs/` | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`) |
 | `.github/workflows/ci.yml` | Verifica PRs y main con npm ci y check |
@@ -84,7 +83,8 @@ npm run validate                      # chequeos de scripts, manifest e íconos
 npx wrangler@4.151.0 pages dev dist   # funciones y estáticos en local
 ```
 
-`npm test` no corre `audio`, `providers` ni `provider-fallback`: están rotos (ver `FGX-001`).
+`npm test` usa `node --test tests/*.test.mjs`: descubre todos los tests actuales. Los tres
+tests históricos de audio-policy fueron retirados en FGX-001 y sus casos vigentes migrados.
 
 `build:pages` ejecuta `check`, de modo que Pages falla si los tests o la validación fallan.
 La protección de main es configuración externa; ver `docs/specs/despliegue-y-validacion.md`.

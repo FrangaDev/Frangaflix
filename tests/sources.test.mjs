@@ -69,3 +69,26 @@ context.fetch=async()=>Response.json({success:true,sources:[{url:'https://media.
 await assert.rejects(context.NativeSources.resolve({id:'603',type:'movie'},{season:1,episode:1},'bowler',new AbortController().signal,()=>{}),/inglés o español/);
 const other=await context.NativeSources.resolve({id:'603',type:'movie'},{season:1,episode:1},'miner',new AbortController().signal,()=>{});assert.equal(other.sources.length,1,'other providers retain their existing language behavior');
 console.log('Passed Bowler language restriction: quality labels, explicit language codes, English priority, unknown/other-language exclusion and clear empty result.');
+
+const inventory = context.NativeSources.setProviders([
+ {id:'miner',category:'movie_tv',status:'available'},
+ {id:'new_provider',category:'movie_tv',status:'available'},
+ {id:'disabled',category:'movie_tv',status:'maintenance'},
+ {id:'anime',category:'anime',status:'available'},
+ {id:'bad/id',category:'movie_tv',status:'available'},
+]);
+assert.deepEqual(Array.from(inventory),['miner','new_provider'],'CLEAN-H02: solo proveedores disponibles válidos');
+const metadataCalls=[];
+context.fetch=async address=>{
+ const url=new URL(address,'https://frangaflix.test');metadataCalls.push(url);
+ assert.equal(url.pathname,'/api/frame/api/stream','CLEAN-S01: ningún prefetch de listas o segmentos');
+ assert.equal(url.searchParams.get('title'),'Toy Story 5');
+ assert.equal(url.searchParams.get('year'),'2026');
+ return Response.json({success:true,sources:Array.from({length:8},(_,index)=>({url:'https://media.test/variant-'+index+'.m3u8',type:'hls',headers:{},language:index===7?'en':'hi',quality:index===7?'720p':'1080p'}))});
+};
+const variants=await context.NativeSources.resolve({id:'1084244',type:'movie',title:'Toy Story 5',year:'2026'},{season:1,episode:1},'new_provider',new AbortController().signal,()=>{});
+assert.equal(variants.sources.length,8,'CLEAN-H03: no truncar variantes ni descartar por headers vacíos');
+assert.equal(variants.sources[0].url,'https://media.test/variant-7.m3u8','inglés posterior a la sexta fuente sigue primero');
+assert.equal(metadataCalls.length,1);
+assert.equal(metadataCalls[0].searchParams.get('provider'),'new_provider');
+console.log('Pasaron casos heredados: inventario válido, proveedor nuevo, metadatos, ocho variantes y ausencia de prefetch.');

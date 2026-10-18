@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {onRequest} from '../functions/api/opensubtitles/[[path]].js';
-import handler from '../netlify/functions/opensubtitles.mjs';
+const handler=request=>onRequest({request});
 const original=globalThis.fetch,calls=[];let mode='ok';
 const remote='https://subs5.strem.io/en/download/subencoding-stremio-utf8/src-api/file/23792';
 const srt='1\n00:00:01,000 --> 00:00:03,000\nHola, película.\n';

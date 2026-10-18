@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-netlify.mjs",
+    "build": "node scripts/build.mjs",
     "build:pages": "npm run check",
-    "validate": "node scripts/validate-netlify.mjs",
-    "test": "node tests/player.test.mjs && node tests/features.test.mjs && node tests/resume.test.mjs && node tests/play-action.test.mjs && node tests/new-episodes.test.mjs && node tests/sagas.test.mjs && node tests/tv-mode.test.mjs && node tests/subtitle-match.test.mjs && node tests/controls.test.mjs && node tests/cast.test.mjs && node tests/cast-api.test.mjs && node tests/cast-proxy.test.mjs && node tests/sources.test.mjs && node tests/series.test.mjs && node tests/series-ui.test.mjs && node tests/routes.test.mjs && node tests/navigation.test.mjs && node tests/netlify.test.mjs && node tests/opensubtitles.test.mjs && node tests/aspect-ratio.test.mjs && node tests/downloads.test.mjs && node tests/headhunter.test.mjs && node tests/provider-recovery.test.mjs && node tests/frame.test.mjs && node tests/cloudflare.test.mjs && node tests/search.test.mjs && node tests/accounts.test.mjs && node tests/account-sync.test.mjs && node tests/account-admin.test.mjs && node tests/api-auth-contract.test.mjs",
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test tests/*.test.mjs",
     "users:add": "node scripts/manage-users.mjs add",
     "users:password": "node scripts/manage-users.mjs password",
     "users:disable": "node scripts/manage-users.mjs disable",

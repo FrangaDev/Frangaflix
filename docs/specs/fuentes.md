@@ -13,8 +13,8 @@ El filtro no garantiza audio latino cuando el proveedor solo declara español.
 
 Esta excepción no cambia la política de los demás proveedores. No reintroducir la política de
 audio original que fue revertida ni los comprobadores previos antiguos. Las pruebas vigentes están
-en `tests/sources.test.mjs`; los tres tests históricos de audio/proveedores tienen referencias
-obsoletas y su resolución se registra en FGX-001.
+en `tests/sources.test.mjs`; los casos vigentes de los tres tests históricos de audio/proveedores se migraron en FGX-001.
+Los casos de políticas retiradas no se reactivaron.
 
 ## Huecos conocidos
 

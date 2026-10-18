@@ -32,5 +32,5 @@ de credenciales, límites, firma, revocación, HLS, subtítulos y rangos.
 ## Huecos conocidos
 
 No hay todavía un router Hono; esa migración es FGX-004. Las pruebas en Node no demuestran límites
-de CPU, configuración de producción ni compatibilidad de un televisor físico. Netlify conserva sus
-adaptadores y no comparte el middleware de Cloudflare; se retira en FGX-001.
+de CPU, configuración de producción ni compatibilidad de un televisor físico. Los adaptadores anteriores fueron retirados en FGX-001; la prueba de Subtitle Cat usa el
+adaptador de Cloudflare y no una ruta sin middleware de otra plataforma.

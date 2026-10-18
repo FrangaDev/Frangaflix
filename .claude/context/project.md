@@ -12,8 +12,7 @@ público.
 - **Producción:** Cloudflare Pages, `https://frangaflix.pages.dev`, desplegado desde `main`.
   Las ramas generan previews.
 - **Base de datos:** Cloudflare D1, base `frangaflix-users`, binding `DB` (`wrangler.jsonc`).
-- **Netlify:** quedan adaptadores en `netlify/` y `netlify.toml`, pero no hay un despliegue en uso.
-  Su retirada autorizada sigue pendiente en `docs/tasks/FGX-001.md`.
+- **Plataforma:** los adaptadores anteriores fueron retirados en FGX-001; solo se despliega en Pages.
 - Todo debe seguir dentro del plan gratuito de Cloudflare.
 
 ## Servicios externos
@@ -48,4 +47,4 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
 
 - Versión 1.5.0 (`CHANGELOG.md`, `docs/releases/`).
 - En marcha: la reestructuración del proyecto (`.claude/plans/reestructuracion.md`), con plan canónico en `docs/reestructuracion.md`. FGX-006 establece la base de validación;
-  FGX-001 a FGX-005 y FGX-007 siguen pendientes.
+  FGX-001 está completada; FGX-002 a FGX-005 y FGX-007 siguen pendientes.
