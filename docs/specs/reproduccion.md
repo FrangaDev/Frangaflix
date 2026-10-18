@@ -4,7 +4,9 @@
 
 Al elegir una película o un episodio, el reproductor propio inicia la consulta de fuentes por
 `/api/frame/api/stream`. Si no responde con fuentes en 800 ms, inicia también el extractor alternativo
-del proveedor y usa la primera respuesta con fuentes utilizables; cancela la otra consulta. En
+del proveedor y usa la primera respuesta con fuentes utilizables para iniciar la reproducción. Si la
+otra consulta también responde, sus fuentes se normalizan y agregan como alternativas durante la
+misma sesión; no se guardan enlaces ni se espera su resultado para empezar. En
 Automático prueba los proveedores ordenados por su historial local; Bowler queda fuera de ese modo
 y solo se consulta por selección manual. Las fuentes obtenidas se ordenan y se prueban desde el
 reproductor, sin preflight que descarte enlaces.
@@ -29,6 +31,10 @@ excepción de Bowler están en [fuentes.md](fuentes.md).
 Si una fuente no entrega primeros datos de video en 15 segundos, se prueba la siguiente. Los
 errores explícitos de la fuente permiten cambiar antes; el plazo no se usa para descartar fuentes
 durante la búsqueda.
+
+El selector **FrameXTV · original** es una preferencia local de cada navegador y dispositivo. Todas
+las cuentas habilitadas pueden usarlo cuando su red permite el acceso directo al embed; retomar una
+película o abrir un episodio conserva la elección. No se sincroniza con D1 ni afecta otras sesiones.
 
 ## Huecos conocidos
 

@@ -1167,6 +1167,9 @@ describe('player', () => {
       provider: 'miner',
       sources: [{ url: 'https://video.test/captions-race', type: 'hls' }],
       subtitles: [],
+      additional: Promise.resolve([
+        { url: 'https://video.test/captions-alternative', type: 'hls', quality: '720p' },
+      ]),
     });
     let finishOpen, finishCat;
     context.OpenSubtitleSearch = { search: () => new Promise((r) => (finishOpen = r)) };
@@ -1181,6 +1184,12 @@ describe('player', () => {
       { season: 1, episode: 1 },
       0,
       () => {},
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(
+      get('source-select').options.length,
+      2,
+      'una respuesta posterior agrega alternativas sin reiniciar el video',
     );
     video = get('player').children[0];
     get('subtitle-search-source').value = 'all';
