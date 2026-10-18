@@ -11,6 +11,16 @@ import { database } from '../fixtures/d1-fixture.mjs';
 import { accountRoute } from '../../src/server/routes/account.js';
 
 // Panel de cuenta (FGX-014) contra rutas y D1 reales; el navegador es happy-dom.
+const WAIT_LIMIT_MS = 5000;
+
+/** Espera a que la interfaz llegue al estado esperado; en CI las respuestas tardan más. */
+async function waitFor(check, description) {
+  const started = Date.now();
+  while (!check()) {
+    if (Date.now() - started > WAIT_LIMIT_MS) assert.fail('No se cumplió: ' + description);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
 async function setup() {
   const fixture = await database();
   fixture.env.ADMIN_USERNAME = 'frangallardo,franlopez';
@@ -80,7 +90,8 @@ async function browser(env, username, { diagnostics = {}, storage = new Map() } 
   const q = (selector) => document.querySelector(selector);
   const open = async () => {
     q('#account-button').click();
-    for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+    if (account.user?.isAdmin)
+      await waitFor(() => q('[data-frame-status]').textContent, 'ajustes cargados');
   };
   return { account, applied, q, open, document };
 }
@@ -132,7 +143,7 @@ describe('panel de cuenta', () => {
     const toggle = admin.q('[data-frame-switch]');
     toggle.checked = false;
     toggle.dispatchEvent(new admin.document.defaultView.Event('change'));
-    for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+    await waitFor(() => !toggle.disabled && admin.applied.length, 'ajuste guardado');
     assert.deepEqual(admin.applied.at(-1), { frameProxy: false });
     assert.match(admin.q('[data-frame-status]').textContent, /Desactivado.*franlopez/);
     const friend = await browser(env, 'juan');
