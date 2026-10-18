@@ -22,6 +22,11 @@ export default [
     rules: { 'no-undef': 'off' },
   },
   {
+    files: ['src/client/**/*.js'],
+    languageOptions: { globals: globals.browser },
+    rules: { 'no-undef': 'error' },
+  },
+  {
     files: ['tests/client/**/*.js'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
