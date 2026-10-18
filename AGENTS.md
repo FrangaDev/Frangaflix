@@ -10,3 +10,5 @@
 - Por pedido posterior del usuario (13/10/2026), la red del usuario bloquea FrameXTV: el reproductor propio es principal, sin comprobadores previos que descarten fuentes. Usar /api/frame/* en Netlify para consultas al proveedor; el embed es opcional y requiere acceso directo.
 - Mantener modo oscuro, legibilidad en celular, cantidades de temporadas/episodios de fuentes verificadas y prioridad de audio inglés (pedido del 13/10/2026); por pedido posterior del usuario, probar todas las fuentes sin bloquear por idioma ni por comprobaciones previas.
 - No guardar credenciales, cookies, archivos personales, videos ni URL temporales de fuentes en Git.
+- Por pedido del usuario (17/10/2026), commits y PRs sin firma de IA: sin `Co-Authored-By`, sin "Generated with Claude Code" ni menciones a herramientas de IA.
+- Reglas, prácticas, skills y el flujo de Spec-Driven Development están en `.claude/` (índice en `CLAUDE.md`). Cada cambio se registra en `docs/tasks/FGX-nnn.md` y el comportamiento vigente en `docs/specs/`.
