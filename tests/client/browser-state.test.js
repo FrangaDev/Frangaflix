@@ -1,20 +1,10 @@
 // @ts-check
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
-import { URL as FileURL } from 'node:url';
-
-async function script(name, context) {
-  vm.runInNewContext(
-    await readFile(new FileURL('../../web/' + name, import.meta.url), 'utf8'),
-    context,
-  );
-}
+import { createPasswords } from '../../src/client/features/account/passwords.js';
+import { createSubtitleMemory } from '../../src/client/features/subtitles/memory.js';
 
 async function passwordForm() {
-  const context = { window: {} };
-  await script('password-fields.js', context);
-  const api = context.window.FxPasswords;
+  const api = createPasswords();
   document.body.innerHTML =
     '<form>' +
     api.field('password', 'Contraseña') +
@@ -34,8 +24,7 @@ describe('Estado del navegador con DOM y almacenamiento reales', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
     const context = { window: {}, localStorage, Date };
-    await script('subtitle-memory.js', context);
-    const memory = context.window.FxSubtitleMemory;
+    const memory = createSubtitleMemory(context);
     const media = { type: 'tv', id: '4686' };
     memory.remember(
       media,
@@ -48,7 +37,7 @@ describe('Estado del navegador con DOM y almacenamiento reales', () => {
       { label: 'Español', lang: 'es', path: '/subs/es.srt' },
     );
     const reloaded = { window: {}, localStorage, Date };
-    await script('subtitle-memory.js', reloaded);
+    reloaded.window.FxSubtitleMemory = createSubtitleMemory(reloaded);
     expect(reloaded.window.FxSubtitleMemory.get(media, { season: 1, episode: 1 }).lang).toBe(
       'es-419',
     );

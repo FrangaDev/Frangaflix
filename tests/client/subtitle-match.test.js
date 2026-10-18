@@ -1,20 +1,13 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
+import { createSubtitleMatch } from '../../src/client/features/subtitles/match.js';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
 
 describe('subtitle-match', () => {
   it('conserva los casos de regresión existentes', async () => {
     const ctx = { URL, AbortController };
     ctx.window = ctx;
-    vm.createContext(ctx);
-    vm.runInContext(
-      await readFile(new FileURL('../../web/subtitle-match.js', import.meta.url), 'utf8'),
-      ctx,
-    );
-    const match = ctx.FxSubtitleMatch;
+    const match = createSubtitleMatch(ctx);
     const context = {
       preference: 'es-419',
       media: { type: 'movie', title: 'Movie Title' },

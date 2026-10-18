@@ -1,9 +1,7 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createOpenSubtitles } from '../../src/client/features/subtitles/index.js';
 import { onRequest } from '../../functions/api/[[path]].js';
 
 describe('opensubtitles', () => {
@@ -64,11 +62,7 @@ describe('opensubtitles', () => {
         },
       };
       ctx.window = ctx;
-      vm.createContext(ctx);
-      vm.runInContext(
-        await readFile(new FileURL('../../web/subtitles.js', import.meta.url), 'utf8'),
-        ctx,
-      );
+      ctx.OpenSubtitleSearch = createOpenSubtitles(ctx);
       const found = await ctx.OpenSubtitleSearch.search(
         { type: 'tv', imdb: 'tt0944947', title: 'Prueba' },
         { season: 1, episode: 2 },
@@ -139,11 +133,7 @@ describe('opensubtitles', () => {
         meta: { name: 'Obsession', releaseInfo: '2026', moviedb_id: 9999999 },
       });
     };
-    vm.createContext(identities);
-    vm.runInContext(
-      await readFile(new FileURL('../../web/subtitles.js', import.meta.url), 'utf8'),
-      identities,
-    );
+    identities.OpenSubtitleSearch = createOpenSubtitles(identities);
     const media = { id: '1339713', type: 'movie', title: 'Obsession', year: '2026' },
       signal = new AbortController().signal;
     const correct = await identities.OpenSubtitleSearch.identify(media, signal);
@@ -207,11 +197,7 @@ describe('opensubtitles', () => {
         },
       };
       browser.window = browser;
-      vm.createContext(browser);
-      vm.runInContext(
-        await readFile(new FileURL('../../web/subtitles.js', import.meta.url), 'utf8'),
-        browser,
-      );
+      browser.OpenSubtitleSearch = createOpenSubtitles(browser);
       const found = await browser.OpenSubtitleSearch.search(
         {
           id: '671',
