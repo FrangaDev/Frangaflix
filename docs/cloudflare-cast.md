@@ -4,7 +4,7 @@ El reproductor usa el receptor estándar `CC1AD845`. El SDK confirma la conexió
 
 ## Acceso de la TV
 
-La TV no tiene la cookie del navegador. `POST /api/cast/prepare` requiere la sesión del usuario y genera un pase firmado de hasta seis horas. Para fuentes `/api/frame/media` y del proxy `spatula.hybrows.workers.dev`, entrega una URL `/api/cast/media` que puede abrir el receptor con CORS. Si además devuelve
+La TV no tiene la cookie del navegador. `POST /api/cast/prepare` requiere la sesión del usuario y genera un pase firmado de hasta seis horas. Para fuentes `/api/frame/media` y de los proxies `api.framextv.tech/api/proxy` y `spatula.hybrows.workers.dev/`, entrega una URL `/api/cast/media` que puede abrir el receptor con CORS. Si además devuelve
 un enlace público validado del proxy externo, el emisor intenta primero ese enlace; el puente
 firmado queda como alternativa. Las fuentes internas nunca se convierten a entrega sin pase. Otros destinos externos conservan su entrega directa. Las listas HLS, variantes, claves y segmentos reciben pases propios; se conservan los rangos y los parámetros del proxy del proveedor.
 

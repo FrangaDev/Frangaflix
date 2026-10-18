@@ -78,29 +78,32 @@ describe('Descarga HLS sin conversión', () => {
     expect(result.blob.type).toBe('video/mp2t');
     expect([...new Uint8Array(await result.blob.arrayBuffer())]).toEqual([...ts, ...ts]);
   });
-  it('DL-H03 elige calidad y mantiene el referente del proxy', async () => {
-    const f = fixture({});
-    const wrapper = new URL(
-      'https://spatula.hybrows.workers.dev/?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8&ref=referente',
-    );
-    f.host.fetch = async (url) => {
-      f.calls.push({ url });
-      const remote = new URL(new URL(url).searchParams.get('url'));
-      return new Response(
-        remote.pathname === '/master.m3u8'
-          ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=200,RESOLUTION=1920x1080\n1080/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=100,RESOLUTION=1280x720\n720/index.m3u8\n'
-          : list('#EXTINF:1,\npart.ts'),
+  it.each(['https://spatula.hybrows.workers.dev/', 'https://api.framextv.tech/api/proxy'])(
+    'DL-H03/PROXY-H03 elige calidad y conserva el transporte %s',
+    async (proxy) => {
+      const f = fixture({});
+      const wrapper = new URL(proxy + '?url=https%3A%2F%2Fcdn.test%2Fmaster.m3u8&ref=referente');
+      f.host.fetch = async (url) => {
+        f.calls.push({ url });
+        const remote = new URL(new URL(url).searchParams.get('url'));
+        return new Response(
+          remote.pathname === '/master.m3u8'
+            ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=200,RESOLUTION=1920x1080\n1080/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=100,RESOLUTION=1280x720\n720/index.m3u8\n'
+            : list('#EXTINF:1,\npart.ts'),
+        );
+      };
+      const plan = await f.downloader.prepare({ ...source, url: wrapper.href });
+      expect(new URL(new URL(f.calls[1].url).searchParams.get('url')).pathname).toBe(
+        '/720/index.m3u8',
       );
-    };
-    const plan = await f.downloader.prepare({ ...source, url: wrapper.href });
-    expect(new URL(new URL(f.calls[1].url).searchParams.get('url')).pathname).toBe(
-      '/720/index.m3u8',
-    );
-    expect(new URL(plan.segments[0].url).searchParams.get('ref')).toBe('referente');
-    expect(new URL(new URL(plan.segments[0].url).searchParams.get('url')).pathname).toBe(
-      '/720/part.ts',
-    );
-  });
+      expect(new URL(plan.segments[0].url).searchParams.get('ref')).toBe('referente');
+      const segmentURL = new URL(plan.segments[0].url);
+      expect(segmentURL.origin + segmentURL.pathname).toBe(wrapper.origin + wrapper.pathname);
+      expect(new URL(new URL(plan.segments[0].url).searchParams.get('url')).pathname).toBe(
+        '/720/part.ts',
+      );
+    },
+  );
   it.each([
     ['vivo', '#EXTM3U\n#EXTINF:1,\none.ts', 'vivo'],
     ['cifrado', list('#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:1,\none.ts'), 'cifradas'],

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createExtractors } from '../../src/client/features/player/extractors.js';
 
 describe('headhunter', () => {
-  it('conserva los casos de regresión existentes', async () => {
+  it('PROXY-H01 consulta y entrega video y subtítulos por el proxy de API', async () => {
     let calls = [],
       mode = 'ok';
     const context = {
@@ -19,7 +19,8 @@ describe('headhunter', () => {
         calls.push({ url, options });
         if (url.hostname === 'enc-dec.app')
           return Response.json({ status: 200, result: 'encrypted/id' });
-        assert.equal(url.origin, 'https://spatula.hybrows.workers.dev');
+        assert.equal(url.origin, 'https://api.framextv.tech');
+        assert.equal(url.pathname, '/api/proxy');
         assert.equal(url.searchParams.get('xpe'), 'hls');
         assert.equal(url.searchParams.get('origin'), 'https://vidlink.pro');
         return Response.json(
@@ -48,6 +49,12 @@ describe('headhunter', () => {
     let result = await resolve();
     assert.equal(result.sources.length, 1);
     assert.equal(result.subtitles.length, 1);
+    for (const item of [...result.sources, ...result.subtitles]) {
+      const url = new URL(item.url);
+      assert.equal(url.origin + url.pathname, 'https://api.framextv.tech/api/proxy');
+      assert.equal(url.searchParams.get('origin'), 'https://vidlink.pro');
+      assert.equal(url.searchParams.get('ref'), 'https://vidlink.pro/');
+    }
     assert.equal(
       calls[1].url.searchParams.get('url'),
       'https://vidlink.pro/api/b/tv/encrypted%2Fid/1/1?multiLang=0',

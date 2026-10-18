@@ -60,8 +60,8 @@ no-undef activo y límites entre features. Vitest importa módulos directamente:
 DOM hechas a mano; happy-dom interpreta el HTML real. Se simulan solo APIs externas, multimedia,
 geometría y fallos de almacenamiento necesarios para casos deterministas.
 
-98 pruebas en 35 archivos: los 56 casos anteriores, dos de preferencias, cuatro de Cast y
-36 de descargas HLS.
+100 pruebas en 35 archivos: los 56 casos anteriores, dos de preferencias, cuatro de Cast,
+36 de descargas HLS y dos variantes de transporte de API/proxy.
 Las 895 llamadas heredadas a assert se conservaron. Build verifica entrada modular única,
 manifest de chunks, archivos públicos byte por byte y referencias HTML/CSS. Los recorridos locales
 usan D1 aislada y Chromium a 1280/375 px, con medios de prueba; no acreditan Cast físico ni
@@ -71,3 +71,7 @@ Descargas: player/hls-download prepara HLS VOD sin cifrar, con audio integrado, 
 fragmentado o TS en el dispositivo. downloads ofrece guardar, progreso y cancelar, con salida
 progresiva a archivo o Blob hasta 256 MiB. Los cues activos se exportan a VTT separado. No hay
 backend de conversión ni almacenamiento; ver docs/specs/descargas.md.
+
+Los extractores envían sus recursos proxificados a api.framextv.tech/api/proxy. Cast valida su
+origen/ruta y mantiene el puente firmado; el worker anterior se admite por compatibilidad. La
+reproducción local no pasa cada segmento por Pages.
