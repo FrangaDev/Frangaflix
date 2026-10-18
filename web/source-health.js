@@ -37,7 +37,9 @@ window.FxSourceHealth = (() => {
   function writeKey(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch {}
+    } catch {
+      // La persistencia de estadísticas es opcional cuando el almacenamiento falla.
+    }
   }
   function read() {
     return readKey(providerStorage);
@@ -71,7 +73,9 @@ window.FxSourceHealth = (() => {
     let host = 'desconocido';
     try {
       host = new URL(source.url).hostname.toLowerCase();
-    } catch {}
+    } catch {
+      // Agrupar la fuente como desconocida cuando su URL no se puede interpretar.
+    }
     const label = String(source.server || source.name || source.transport || 'fuente')
       .toLowerCase()
       .replace(/[^a-z0-9áéíóúüñ._ -]/g, '')

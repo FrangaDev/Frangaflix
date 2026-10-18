@@ -32,7 +32,7 @@ Describe el código **como está hoy**. La estructura objetivo está en
   y `/watch/*`. `direct.js` es el reproductor propio.
 - Persistencia local en `localStorage`; con sesión iniciada, `account-sync.js` sincroniza lista,
   vistos y progreso con D1.
-- El código está minificado a mano (líneas de hasta ~3.000 caracteres). Ver `FGX-002`.
+- Código formateado con Prettier; ESLint aplica controles mínimos de errores por entorno (FGX-002).
 
 ## Backend
 
@@ -77,7 +77,7 @@ Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions
 Requiere Node 22.16 o posterior (`nvm use`; no se presupone la versión del host).
 
 ```bash
-npm run check                         # suites activas → build → validate
+npm run check                         # formato → lint → suites activas → build → validate
 npm run build                         # copia web/ a dist/
 npm run validate                      # chequeos de scripts, manifest e íconos
 npx wrangler@4.151.0 pages dev dist   # funciones y estáticos en local

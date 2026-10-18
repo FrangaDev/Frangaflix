@@ -42,7 +42,9 @@ window.CaptionSettings = (() => {
   function save(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch {}
+    } catch {
+      // Mantener la apariencia en memoria si el almacenamiento está bloqueado.
+    }
   }
   let appearance = sanitize(read(STYLE_KEY));
   const style = document.createElement('style');

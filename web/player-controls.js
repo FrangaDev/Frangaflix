@@ -194,7 +194,9 @@ window.FxControls = (() => {
     if (!window.FxCast?.isRemote?.(v) && Number.isFinite(volume) && volume >= 0 && volume <= 1) {
       try {
         playback().volume = volume;
-      } catch {}
+      } catch {
+        // Conservar el volumen actual si el dispositivo no permite modificarlo.
+      }
     }
     for (const button of root.querySelectorAll('.fx-toggle')) listen(button, 'click', toggle);
     listen(q('.fx-back'), 'click', () => seek(-10));

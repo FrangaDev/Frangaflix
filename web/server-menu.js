@@ -92,7 +92,9 @@ window.FxServerMenu = (() => {
     if (popup.hidePopover)
       try {
         popup.hidePopover();
-      } catch {}
+      } catch {
+        // El popover puede estar cerrado; ocultar igualmente el contenedor.
+      }
     popup.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     window.FxControls?.current?.show();

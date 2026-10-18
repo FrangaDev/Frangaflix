@@ -9,8 +9,8 @@ const [app, html, headers, config] = await Promise.all([
   readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'),
 ]);
 
-assert.match(app, /\/title\/['"]?\+media\.type\+['"]?\//);
-assert.match(app, /\/watch\/['"]?\+media\.id/);
+assert.match(app, /\/title\/['"]?\s*\+\s*media\.type\s*\+\s*['"]?\//);
+assert.match(app, /\/watch\/['"]?\s*\+\s*media\.id/);
 assert.match(app, /popstate/);
 assert.match(html, /href="\/style\.css"/);
 assert.match(html, /src="\/app\.js"/);

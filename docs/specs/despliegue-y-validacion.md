@@ -9,7 +9,9 @@
 - `npm run build`: `scripts/build.mjs` copia `web/` a `dist/`.
 - `npm run validate`: `scripts/validate.mjs` comprueba scripts, recursos, manifest, iconos,
   headers y los cinco adaptadores y middleware de Cloudflare.
-- `npm run check`: tests → build → validate; se detiene ante el primer fallo.
+- `npm run format:check`: comprueba el formato Prettier (comillas simples, punto y coma, ancho 100).
+- `npm run lint`: ESLint con reglas mínimas de errores; globals de navegador, workers y Node según carpeta.
+- `npm run check`: formato → lint → tests → build → validate; se detiene ante el primer fallo.
 - `npm run build:pages`: llama a `check`. Sigue siendo el comando configurado en Pages.
 
 La validación dentro de `build:pages` es el bloqueo efectivo del nuevo despliegue: una prueba,
@@ -37,6 +39,17 @@ que se haya desplegado el último commit. Esos estados se informan por separado.
 
 ## Huecos conocidos
 
-Todavía se usan archivos con node:assert, ejecutados con node --test; Vitest es FGX-003. Formato y lint se agregan en
-FGX-002. El build todavía no usa Vite: FGX-007 exige copiar los scripts clásicos explícitamente y
+Todavía se usan archivos con node:assert, ejecutados con node --test; Vitest es FGX-003. Formato y lint ya forman parte del bloqueo de CI y Pages. El build todavía no usa Vite: FGX-007 exige copiar los scripts clásicos explícitamente y
 validar los archivos de salida antes de pasar a módulos en FGX-005.
+
+## Alcance del análisis estático
+
+Se excluyen vendor, dist, node_modules y .wrangler. Prettier también excluye web/catalog.json.
+ESLint comprueba bloques vacíos, variables sin uso, código inalcanzable, claves duplicadas,
+finally inseguros y condiciones constantes. Los bucles constantes con salida explícita conservan
+el criterio predeterminado de ESLint. Los argumentos finales sin uso se detectan; los parámetros
+catch pueden omitirse del análisis cuando solo interesa el flujo de recuperación.
+`no-undef` está activa en servidor, funciones, scripts y pruebas; queda desactivada en los scripts
+clásicos de web hasta FGX-005. `watchEpisode` está declarada como exportación global para su
+consumidor new-episodes.js. Los fallos opcionales ignorados documentan su motivo sin registrar
+URLs, tokens ni datos del usuario. El commit de formato está en .git-blame-ignore-revs.

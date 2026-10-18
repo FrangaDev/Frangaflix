@@ -68,7 +68,9 @@ window.FxSearchSuggestions = (() => {
           ),
         ),
       );
-    } catch {}
+    } catch {
+      // Las búsquedas recientes son opcionales si no hay almacenamiento disponible.
+    }
   }
   function close() {
     epoch++;
@@ -78,7 +80,9 @@ window.FxSearchSuggestions = (() => {
     if (popup.hidePopover)
       try {
         popup.hidePopover();
-      } catch {}
+      } catch {
+        // El popover puede estar cerrado; ocultar igualmente el contenedor.
+      }
     popup.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
@@ -301,7 +305,9 @@ window.FxSearchSuggestions = (() => {
   clear.onclick = () => {
     try {
       localStorage.removeItem(storageKey());
-    } catch {}
+    } catch {
+      // Actualizar la lista visible aunque el navegador impida borrar la copia local.
+    }
     render([], 'recent', 'No hay búsquedas recientes.');
     input.focus();
   };

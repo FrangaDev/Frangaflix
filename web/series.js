@@ -47,7 +47,9 @@ window.FxSeries = (() => {
           ),
         ),
       );
-    } catch {}
+    } catch {
+      // La caché es opcional: conservar los datos de la consulta en memoria.
+    }
   }
   function normalizeEpisodes(items) {
     const seen = new Set();
@@ -210,12 +212,16 @@ window.FxSeries = (() => {
     if (/^tt\d+$/.test(imdb)) {
       try {
         meta = await FxMetadata.byIMDb(imdb, 'tv', parent);
-      } catch {}
+      } catch {
+        // Continuar con la búsqueda de episodios mediante las otras fuentes.
+      }
       if (meta?.moviedb_id && String(meta.moviedb_id) !== String(media.id))
         throw Error('El identificador de esta ficha no coincide con la serie.');
       try {
         show = await maze('/lookup/shows?' + new URLSearchParams({ imdb }), parent);
-      } catch {}
+      } catch {
+        // Continuar con los datos de Cinemeta si TVmaze no responde.
+      }
     } else {
       const results = await Promise.allSettled([
         OpenSubtitleSearch.identify(media, AbortSignal.any([parent, AbortSignal.timeout(12000)])),
@@ -240,16 +246,14 @@ window.FxSeries = (() => {
         inspected = new Map();
       for (let i = 0; i < ids.length && !meta; i += 4) {
         const found = await Promise.allSettled(
-          ids
-            .slice(i, i + 4)
-            .map(async (id) => ({
+          ids.slice(i, i + 4).map(async (id) => ({
+            id,
+            meta: await FxMetadata.byIMDb(
               id,
-              meta: await FxMetadata.byIMDb(
-                id,
-                'tv',
-                AbortSignal.any([parent, AbortSignal.timeout(10000)]),
-              ),
-            })),
+              'tv',
+              AbortSignal.any([parent, AbortSignal.timeout(10000)]),
+            ),
+          })),
         );
         if (parent.aborted) throw parent.reason;
         for (const result of found)
@@ -296,7 +300,9 @@ window.FxSeries = (() => {
     if (!show && imdb) {
       try {
         show = await maze('/lookup/shows?' + new URLSearchParams({ imdb }), parent);
-      } catch {}
+      } catch {
+        // Usar los episodios reunidos si falla la consulta alternativa a TVmaze.
+      }
     }
     if (show) {
       if (imdb && show.externals?.imdb && show.externals.imdb !== imdb)

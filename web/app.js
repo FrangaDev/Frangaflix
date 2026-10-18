@@ -118,7 +118,7 @@ function toast(message) {
 }
 function image(value) {
   try {
-    const u = new URL(value);
+    new URL(value);
     return window.FxMetadata?.safeImage(value) || '';
   } catch {
     return '';
@@ -170,6 +170,7 @@ function resumeWatching(media) {
   openDetail(media, { watch: true, route: false, ...nums });
   window.scrollTo(0, 0);
 }
+/* exported watchEpisode */
 function watchEpisode(media, episode) {
   if (window.FxAccount && !['account', 'local'].includes(FxAccount.mode)) return;
   window.FxSearchSuggestions?.close();
@@ -419,7 +420,9 @@ async function init() {
     setHero(catalog.hero);
     render();
     notice('Actualizando catálogo…');
-  } catch {}
+  } catch {
+    // Continuar con el catálogo remoto si el respaldo local no está disponible.
+  }
   try {
     catalog = await api('/api/home');
     setHero(catalog.hero);
@@ -614,7 +617,9 @@ async function applyRoute(initial = false) {
         (data.results || [])
           .map(normalize)
           .find((item) => item.type === route.type && item.id === route.id) || null;
-    } catch {}
+    } catch {
+      // Dejar que el flujo siguiente informe que no se encontró la ficha.
+    }
   if (generation !== routeGeneration) return;
   if (!media) {
     routeClasses('home');

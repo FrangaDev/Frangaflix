@@ -44,3 +44,16 @@ No usar el binding de producción para pruebas de escritura.
 
 La disponibilidad de videos y subtítulos depende de terceros. Las pruebas locales no confirman
 reproducción física en un Chromecast/Mi Box ni disponibilidad permanente de un proveedor.
+
+## Formato y análisis del código
+
+`npm run format` aplica Prettier y `npm run format:check` comprueba el formato.
+`npm run lint` detecta errores con ESLint. `npm run check` ejecuta ambos controles antes de las
+pruebas, el build y la validación de Cloudflare; Pages utiliza ese mismo bloqueo.
+Las herramientas son dependencias de desarrollo con versiones fijas y no se envían al navegador.
+
+Para consultar la autoría sin el commit de formato masivo, ejecutar una vez:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```

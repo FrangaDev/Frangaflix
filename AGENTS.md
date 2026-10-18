@@ -14,5 +14,5 @@
 - Reglas, prácticas, skills y el flujo de Spec-Driven Development están en `.claude/` (índice en `CLAUDE.md`). Cada cambio se registra en `docs/tasks/FGX-nnn.md` y el comportamiento vigente en `docs/specs/`.
 
 - El plan canónico es `docs/reestructuracion.md`. Construir cambios en ramas FGX; la publicación en `main` sigue autorizada tras validar, sin crear commits directamente sobre esa rama. Usar PR cuando el acceso a GitHub lo permita; si no, registrar la limitación y publicar únicamente un avance fast-forward verificado.
-- `npm run build:pages` ejecuta `npm run check` (tests → build → validate). Mantener este bloqueo durante la reestructuración.
+- `npm run build:pages` ejecuta `npm run check` (formato → lint → tests → build → validate). Mantener este bloqueo durante la reestructuración.
 - Bowler es una excepción al orden general por idioma: en selección manual solo admite fuentes identificadas como inglés o español; los demás proveedores no descartan fuentes por idioma.

@@ -29,7 +29,9 @@ window.FxSubtitleMemory = (() => {
       .slice(0, 100);
     try {
       localStorage.setItem(storage, JSON.stringify(Object.fromEntries(entries)));
-    } catch {}
+    } catch {
+      // Conservar la selección durante la sesión si no se puede escribir la memoria local.
+    }
   }
   return { get, remember };
 })();

@@ -46,7 +46,9 @@ function parseSearch(html) {
       seen.add(path);
       const title = plain(match[2]);
       if (title) found.push({ path, title });
-    } catch {}
+    } catch {
+      // Omitir enlaces que no pasan la validación de rutas de subtítulos.
+    }
   }
   return found.slice(0, 30);
 }
@@ -58,7 +60,9 @@ function parseDownloads(html) {
     if (!id || !href || !['es-419', 'es', 'en'].includes(id.toLowerCase())) continue;
     try {
       found.push({ lang: id, path: subtitlePath(entities(href), 'srt') });
-    } catch {}
+    } catch {
+      // Omitir descargas con rutas inválidas y continuar con las demás.
+    }
   }
   return found.sort(
     (a, b) => ['es-419', 'es', 'en'].indexOf(a.lang) - ['es-419', 'es', 'en'].indexOf(b.lang),
@@ -178,7 +182,9 @@ async function subtitleCatRoute(request, { signal = AbortSignal.timeout(40000) }
             path: download.path,
             version: decodeURIComponent(download.path.split('/').pop()),
           });
-        } catch {}
+        } catch {
+          // Probar la siguiente descarga; el error final se devuelve si ninguna funciona.
+        }
       }
       return reply({ error: 'No pudimos cargar el archivo de esta versión.' }, 502);
     }

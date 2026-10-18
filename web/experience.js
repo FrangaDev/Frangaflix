@@ -354,7 +354,9 @@ window.FxExperience = (() => {
       if (related.length < 3) {
         try {
           related = [...local, ...(await FxMetadata.related(media, signal))];
-        } catch {}
+        } catch {
+          // Conservar las recomendaciones locales si falla el servicio externo.
+        }
       }
     }
     if (signal.aborted || current !== media) return;

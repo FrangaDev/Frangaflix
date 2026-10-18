@@ -12,9 +12,10 @@
     "users:disable": "node scripts/manage-users.mjs disable",
     "users:list": "node scripts/manage-users.mjs list",
     "db:migrate": "npx --yes wrangler@4.151.0 d1 migrations apply frangaflix-users --remote",
-    "check": "npm test && npm run build && npm run validate",
+    "check": "npm run format:check && npm run lint && npm test && npm run build && npm run validate",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lint": "eslint ."
   },
   "engines": {
     "node": ">=22.16.0"

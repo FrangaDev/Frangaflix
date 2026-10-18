@@ -183,14 +183,18 @@ window.FxBackups = (() => {
         let existing = {};
         try {
           existing = JSON.parse(previous[key]) || {};
-        } catch {}
+        } catch {
+          // Combinar con un objeto vacío si el contenido previo no es JSON válido.
+        }
         storageSet(key, JSON.stringify({ ...existing, ...incoming }));
       }
     } catch (e) {
       for (const [key, value] of Object.entries(previous)) {
         try {
           storageSet(key, value);
-        } catch {}
+        } catch {
+          // Intentar restaurar las demás claves; el error de importación se informa después.
+        }
       }
       throw Error('No se pudo importar. Revisá la sesión y el espacio del navegador.');
     }

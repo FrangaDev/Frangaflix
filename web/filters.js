@@ -64,7 +64,9 @@ window.FxFilters = (() => {
         const m = items[index++];
         try {
           await FxMetadata.load(m, controller.signal);
-        } catch {}
+        } catch {
+          // Continuar con las otras fichas si faltan metadatos de este título.
+        }
         done++;
         el('filter-status').textContent = 'Completando fichas: ' + done + ' / ' + items.length;
         redraw();
@@ -75,7 +77,9 @@ window.FxFilters = (() => {
       el('filter-status').textContent = 'Consultando idiomas originales disponibles…';
       try {
         await FxMetadata.languages(getItems(), controller.signal);
-      } catch {}
+      } catch {
+        // Conservar los idiomas ya conocidos si falla la consulta adicional.
+      }
     }
     controller = null;
     el('enrich-catalog').disabled = false;

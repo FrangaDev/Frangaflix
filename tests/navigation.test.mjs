@@ -1,8 +1,9 @@
+// @ts-check
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8');
-const declaration = app.match(/^let favorites=.*;$/m)[0];
+const declaration = app.match(/^let favorites\s*=[\s\S]*?;/m)[0];
 const route = app.slice(app.indexOf('function setRoute('), app.indexOf('function routeState('));
 const calls = [];
 class History {

@@ -237,7 +237,9 @@ window.FxProviderExtractors = (() => {
             raw.slice(12),
           );
         return JSON.parse(new TextDecoder().decode(plain));
-      } catch {}
+      } catch {
+        // Continuar con el descifrador alternativo cuando falla el local.
+      }
     const response = await fetch(ENC + '/dec-cinejoy', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -307,7 +309,9 @@ window.FxProviderExtractors = (() => {
       try {
         const result = await cineServer(server, media, episode, signal);
         if (result.sources.length) return { success: true, provider: 'super_barbarian', ...result };
-      } catch {}
+      } catch {
+        // Probar el siguiente servidor; el error final se informa al agotar las opciones.
+      }
     throw Error('CineJoy no devolvió fuentes activas');
   }
   async function collect(provider, media, episode, parent) {

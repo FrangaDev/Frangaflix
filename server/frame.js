@@ -190,7 +190,9 @@ export async function frameRoute(request) {
         try {
           const u = new URL(embedded);
           if (u.protocol === 'https:' && !u.username && !u.password) base = u;
-        } catch {}
+        } catch {
+          // Conservar la URL base validada si el origen embebido no es una URL.
+        }
       }
       const link = (value) => address(new URL(value, base).href, incoming.origin);
       const rewritten = text

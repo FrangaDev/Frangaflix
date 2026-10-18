@@ -26,7 +26,9 @@ window.OpenSubtitleSearch = (() => {
       try {
         const data = await r.json();
         if (/^[A-Z0-9_]{1,40}$/.test(data.code || '')) code = data.code;
-      } catch {}
+      } catch {
+        // Conservar el código HTTP cuando el servidor no devuelve un error JSON.
+      }
       throw Object.assign(Error('No se pudo consultar OpenSubtitles. Código: ' + code + '.'), {
         code,
       });

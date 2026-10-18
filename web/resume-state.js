@@ -53,7 +53,9 @@ window.FxResume = (() => {
       const local = new URL(sub.url, location.origin),
         url = new URL(local.searchParams.get('url') || local.href);
       fileId = url.pathname.match(/\/file\/(\d+)\/?$/)?.[1] || '';
-    } catch {}
+    } catch {
+      // Guardar el resto de las preferencias aunque no haya identificador de archivo.
+    }
     return sanitize({
       subtitle: {
         enabled: true,

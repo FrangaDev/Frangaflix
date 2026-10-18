@@ -26,7 +26,9 @@ window.FxPreferences = (() => {
     values[name] = value;
     try {
       localStorage.setItem('frangaflix-preferences', JSON.stringify(values));
-    } catch {}
+    } catch {
+      // Mantener las preferencias en memoria si el almacenamiento está bloqueado.
+    }
   }
   return { get: (name) => values[name], set };
 })();

@@ -10,7 +10,9 @@ window.FxTV = (() => {
   try {
     const saved = localStorage.getItem(storageKey);
     if (['on', 'off'].includes(saved)) preference = saved;
-  } catch {}
+  } catch {
+    // Usar el modo automático si no se puede leer la preferencia local.
+  }
   let enabled = false,
     scheduled = false;
   const button = document.createElement('button');
@@ -281,7 +283,9 @@ window.FxTV = (() => {
       try {
         if (preference === 'auto') localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey, preference);
-      } catch {}
+      } catch {
+        // Aplicar el modo elegido aunque no se pueda guardar para otra sesión.
+      }
     document.body.classList.toggle('tv-mode', enabled);
     button.textContent = 'Modo TV: ' + (enabled ? 'activado' : 'desactivado');
     button.setAttribute('aria-pressed', String(enabled));

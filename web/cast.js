@@ -145,7 +145,9 @@ window.FxCast = (() => {
     let hint = [source?.url, source?.server, source?.provider].filter(Boolean).join(' ');
     try {
       hint = decodeURIComponent(hint);
-    } catch {}
+    } catch {
+      // Usar el indicio original cuando no admite decodificación URI.
+    }
     return /fmp4|\.m4s(?:[?&# ]|$)|init\.mp4|zenith|movy|wecollege|moon\.zenoak\.top|ultramoss\.top|miner/i.test(
       hint,
     )
@@ -478,7 +480,9 @@ window.FxCast = (() => {
               }),
             location.origin,
           ).href;
-      } catch {}
+      } catch {
+        // Continuar con la ruta alternativa de subtítulos si no se pudo construir esta URL.
+      }
     }
     return providerSubtitle(sub)
       ? new URL(
