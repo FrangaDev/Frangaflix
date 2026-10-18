@@ -1,9 +1,8 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createAccount, createPasswords } from '../../src/client/features/account/index.js';
+import { browserFixture } from '../helpers/browser.js';
 import { database } from '../fixtures/d1-fixture.mjs';
 import { accountRoute } from '../../src/server/routes/account.js';
 
@@ -12,60 +11,6 @@ describe('account-sync', () => {
     const { env, sqlite, user } = await database();
     await user('alice', 'alice');
     await user('bob', 'bob');
-    const source = await readFile(
-      new FileURL('../../web/account-sync.js', import.meta.url),
-      'utf8',
-    );
-    class Element {
-      constructor() {
-        this.nodes = new Map();
-        this.attributes = {};
-        this.style = {};
-        this.offsetWidth = 320;
-        this.offsetHeight = 300;
-        this.hidden = false;
-        this.open = false;
-        this.listeners = {};
-        this.elements = { username: { value: '' }, password: { value: '' } };
-      }
-      querySelectorAll() {
-        return [];
-      }
-      querySelector(selector) {
-        if (!this.nodes.has(selector)) this.nodes.set(selector, new Element());
-        return this.nodes.get(selector);
-      }
-      setAttribute(name, value) {
-        this.attributes[name] = value;
-      }
-      getBoundingClientRect() {
-        return { right: 900, bottom: 70 };
-      }
-      focus() {
-        this.focused = true;
-      }
-      contains(target) {
-        return target === this;
-      }
-      show() {
-        this.open = true;
-      }
-      append() {}
-      addEventListener(name, fn) {
-        this.listeners[name] = fn;
-      }
-      set innerHTML(value) {}
-      get innerHTML() {
-        return '';
-      }
-      showModal() {
-        this.open = true;
-      }
-      close() {
-        this.open = false;
-      }
-      reset() {}
-    }
     async function browser(username, storage = new Map(), enabled = true, validSession = true) {
       const login = await accountRoute(
         new Request('https://test/api/account/login', {
@@ -83,6 +28,23 @@ describe('account-sync', () => {
       let id = 0;
       const created = [],
         documentListeners = {};
+      const { document } = browserFixture();
+      const create = document.createElement.bind(document);
+      document.createElement = (tag) => {
+        const node = create(tag);
+        created.push(node);
+        Object.defineProperties(node, {
+          offsetWidth: { value: 320 },
+          offsetHeight: { value: 300 },
+        });
+        node.getBoundingClientRect = () => ({ right: 900, bottom: 70 });
+        return node;
+      };
+      const listen = document.addEventListener.bind(document);
+      document.addEventListener = (name, fn, options) => {
+        documentListeners[name] = fn;
+        listen(name, fn, options);
+      };
       const context = {
         window: null,
         innerWidth: 1000,
@@ -90,17 +52,7 @@ describe('account-sync', () => {
         ResizeObserver: class {
           observe() {}
         },
-        document: {
-          hidden: false,
-          body: new Element(),
-          createElement: () => {
-            const node = new Element();
-            created.push(node);
-            return node;
-          },
-          querySelector: () => new Element(),
-          addEventListener: (name, fn) => (documentListeners[name] = fn),
-        },
+        document,
         crypto,
         Event,
         TextEncoder,
@@ -140,12 +92,7 @@ describe('account-sync', () => {
         },
       };
       context.window = context;
-      vm.createContext(context);
-      vm.runInContext(
-        await readFile(new FileURL('../../web/password-fields.js', import.meta.url), 'utf8'),
-        context,
-      );
-      vm.runInContext(source, context);
+      context.FxAccount = createAccount({ passwords: createPasswords() }, context);
       await context.FxAccount.ready;
       return {
         account: context.FxAccount,
@@ -168,7 +115,7 @@ describe('account-sync', () => {
     const [accountButton, accountMenu] = a.created;
     accountButton.onclick();
     assert.equal(accountMenu.open, true);
-    assert.equal(accountButton.attributes['aria-expanded'], 'true');
+    assert.equal(accountButton.getAttribute('aria-expanded'), 'true');
     assert.equal(accountMenu.style.left, '580px');
     assert.equal(accountMenu.style.top, '78px');
     accountButton.onclick();
@@ -176,18 +123,22 @@ describe('account-sync', () => {
     accountButton.onclick();
     a.documentListeners.pointerdown({ target: accountMenu });
     assert.equal(accountMenu.open, true, 'inside interactions keep the menu open');
-    a.documentListeners.pointerdown({ target: new Element() });
+    a.documentListeners.pointerdown({ target: a.context.document.createElement('div') });
     assert.equal(accountMenu.open, false, 'outside tap dismisses the menu');
     accountButton.onclick();
     a.documentListeners.keydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} });
     assert.equal(accountMenu.open, false);
-    assert.equal(accountButton.focused, true, 'Escape returns focus to the account trigger');
+    assert.equal(
+      a.context.document.activeElement,
+      accountButton,
+      'Escape returns focus to the account trigger',
+    );
     a.context.innerWidth = 360;
     a.context.innerHeight = 440;
     accountButton.onclick();
     assert.equal(accountMenu.style.left, '28px');
     assert.equal(accountMenu.style.top, '78px', 'mobile menu remains within the viewport');
-    a.documentListeners.focusin({ target: new Element() });
+    a.documentListeners.focusin({ target: a.context.document.createElement('div') });
     assert.equal(accountMenu.open, false, 'tabbing away closes the menu');
     const favorites = 'fran-cinema-favorites',
       history = 'fran-cinema-history',

@@ -1,0 +1,540 @@
+/* Frangaflix */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: #0b0d14f2;
+  backdrop-filter: blur(14px);
+  gap: 18px;
+}
+header form {
+  margin-left: auto;
+}
+header #query {
+  width: clamp(170px, 19vw, 310px);
+}
+.private {
+  display: none;
+}
+.brand > span:not(.brand-icon) {
+  color: var(--accent);
+  margin-left: 0;
+}
+#hero-actions .primary {
+  padding: 14px 25px;
+}
+.card-wrap {
+  position: relative;
+  min-width: 0;
+}
+.card-wrap .card {
+  width: 100%;
+}
+.rail .card-wrap {
+  flex: 0 0 160px;
+}
+.rail .card {
+  width: 100%;
+}
+.remove-history {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 6px 9px;
+  background: #0b0d14e8;
+  border-radius: 50%;
+  border-color: #5a6070;
+  font-size: 13px;
+  z-index: 1;
+}
+.watch-progress {
+  width: 100%;
+  height: 4px;
+  display: block;
+  border: 0;
+  margin-top: 10px;
+  accent-color: var(--accent);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.watch-progress::-webkit-progress-bar {
+  background: #303646;
+}
+.watch-progress::-webkit-progress-value {
+  background: var(--accent);
+}
+#episode-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 12px 0;
+}
+#episode-history button {
+  font-size: 12px;
+  padding: 6px 10px;
+  color: var(--accent);
+}
+#episode-controls input[type='checkbox'] {
+  width: 18px;
+  accent-color: var(--accent);
+}
+#player-shell {
+  border-radius: 12px;
+  background: #05070b;
+  overflow: hidden;
+}
+#player-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  padding: 10px;
+  background: #10151f;
+}
+#player-toolbar button {
+  font-size: 12px;
+  padding: 10px 12px;
+  min-height: 42px;
+}
+#player-fullscreen {
+  margin-left: auto;
+}
+#player-settings-panel {
+  padding: 12px;
+  overflow: auto;
+  max-height: 60vh;
+  border-top: 1px solid var(--line);
+}
+#player-settings-panel #subtitle-tools {
+  margin-top: 12px;
+}
+#player-shell:fullscreen {
+  width: 100%;
+  height: 100dvh;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+}
+#player-shell:fullscreen #player {
+  aspect-ratio: auto;
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
+}
+#player-shell:fullscreen #player-settings-panel {
+  flex: 0 0 auto;
+  max-height: 45dvh;
+}
+#player-shell:fullscreen #player-toolbar {
+  flex-shrink: 0;
+}
+#player-shell:fullscreen video {
+  object-fit: contain;
+}
+.controls-locked #player video {
+  pointer-events: none;
+}
+.controls-locked #player-toolbar button:not(#player-lock):not(#player-fullscreen) {
+  display: none;
+}
+.controls-locked #player-settings-panel {
+  display: none !important;
+}
+#diagnostics {
+  background: #321c20;
+  border: 1px solid #794147;
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 15px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ffcec4;
+}
+#diagnostics button {
+  margin-right: 8px;
+}
+#next-episode-prompt {
+  padding: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  background: #19211a;
+  font-size: 13px;
+}
+#next-episode-message {
+  flex: 1;
+}
+.subtitle-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.subtitle-preferences label {
+  margin: 0 !important;
+}
+.subtitle-preferences input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+#player-settings-panel select {
+  max-width: 100%;
+  width: 100%;
+}
+.subtitle-search {
+  min-width: 0;
+}
+.subtitle-search select {
+  min-width: 0;
+  max-width: 100%;
+}
+#subtitlecat-versions {
+  flex: 1;
+}
+#player {
+  position: relative;
+}
+button {
+  min-height: 42px;
+}
+.notice {
+  overflow-wrap: anywhere;
+}
+#player-settings[aria-expanded='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@media (max-width: 1100px) {
+  header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header nav {
+    order: 3;
+    width: 100%;
+  }
+  header form {
+    flex: 1;
+    max-width: 470px;
+  }
+  header #query {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  header {
+    padding: 12px 4%;
+  }
+  header form {
+    order: 4;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  header nav {
+    order: 2;
+    width: auto;
+    margin-left: auto;
+    gap: 0;
+  }
+  nav button {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .brand {
+    font-size: 14px;
+  }
+  .brand-icon {
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+  }
+  .hero {
+    min-height: 300px;
+  }
+  .hero-content {
+    padding: 35px 5%;
+  }
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rail .card-wrap {
+    flex-basis: 130px;
+  }
+  #player-toolbar {
+    gap: 5px;
+    padding: 7px;
+  }
+  #player-toolbar button {
+    font-size: 11px;
+    padding: 9px;
+  }
+  #player-fullscreen {
+    margin-left: 0;
+  }
+  #player-shell:fullscreen #player-settings-panel {
+    max-height: 48dvh;
+  }
+  .caption-settings {
+    margin-bottom: 12px;
+  }
+  dialog {
+    max-height: 95dvh;
+  }
+  #detail-info h2 {
+    font-size: 22px;
+  }
+  .subtitle-search input {
+    max-width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  header nav {
+    order: 3;
+    width: 100%;
+  }
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+#player-shell #player-status {
+  margin: 5px 12px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+#player-shell #diagnostics {
+  margin: 10px;
+  flex-shrink: 0;
+}
+#player-shell:fullscreen #diagnostics {
+  max-height: 30dvh;
+  overflow: auto;
+}
+.catalog-filters {
+  border: 1px solid var(--line);
+  background: #10141e;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 10px 0 18px;
+}
+.catalog-filters summary,
+.advanced-timing summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.filter-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.catalog-filters button {
+  margin: 4px 8px 0 0;
+}
+#episode-browser {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin: 18px 0;
+}
+#episode-browser label {
+  font-size: 13px;
+  color: var(--muted);
+}
+#episode-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 15px;
+  max-height: 420px;
+  overflow: auto;
+}
+.episode-card {
+  display: flex;
+  gap: 12px;
+  text-align: left;
+  padding: 10px;
+  min-width: 0;
+  align-items: flex-start;
+}
+.episode-card img {
+  width: 120px;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.episode-card div {
+  min-width: 0;
+}
+.episode-card strong {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.episode-card span {
+  display: block;
+  font-size: 11px;
+  color: var(--accent);
+  margin-top: 5px;
+}
+.episode-card p {
+  font-size: 11px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.5;
+}
+.episode-card.current {
+  border-color: var(--accent);
+}
+.episode-card:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.extended-info {
+  padding: 0 0 12px;
+}
+.trailer-link {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 14px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.advanced-timing {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.advanced-timing label {
+  font-size: 12px;
+}
+.advanced-timing input {
+  width: 100px;
+  padding: 8px;
+}
+.timing-points {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 15px 0;
+}
+.timing-points label {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px !important;
+  margin: 0 !important;
+}
+#related-section {
+  margin-top: 24px;
+}
+#data-dialog {
+  max-width: 700px;
+}
+#data-dialog .file-button {
+  display: block;
+  margin-top: 18px;
+}
+#data-dialog h3 {
+  margin-top: 25px;
+}
+#source-health-list {
+  max-height: 240px;
+  overflow: auto;
+}
+#data-status {
+  font-size: 13px;
+  color: var(--accent);
+  line-height: 1.6;
+}
+#detail.cinema {
+  max-width: none;
+  width: 98vw;
+  max-height: 98dvh;
+  padding: 12px;
+}
+#detail.cinema #detail-info,
+#detail.cinema #extended-info,
+#detail.cinema #episode-browser,
+#detail.cinema > .playback-mode,
+#detail.cinema > .actions,
+#detail.cinema > #episode-controls,
+#detail.cinema > #episode-history,
+#detail.cinema > #related-section,
+#detail.cinema > .fine {
+  display: none !important;
+}
+#detail.cinema #player {
+  max-height: 80dvh;
+  aspect-ratio: 16/9;
+}
+#detail.cinema .modal-head {
+  padding: 0 10px 8px;
+}
+#detail.cinema #player-options {
+  margin: 8px;
+}
+#player-shell:fullscreen #player {
+  max-height: none;
+}
+.controls-locked #cinema-mode {
+  display: none;
+}
+#subtitle-rate {
+  width: 100px;
+}
+@media (max-width: 900px) {
+  .filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .episode-card img {
+    width: 90px;
+  }
+}
+@media (max-width: 600px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #episode-list {
+    grid-template-columns: 1fr;
+    max-height: 360px;
+  }
+  .episode-card img {
+    width: 110px;
+  }
+  .timing-points {
+    grid-template-columns: 1fr;
+  }
+  .catalog-filters {
+    padding: 12px;
+  }
+  #detail.cinema {
+    width: 100vw;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  #detail.cinema #player {
+    max-height: none;
+  }
+  #data-dialog .file-button input {
+    max-width: 100%;
+  }
+}

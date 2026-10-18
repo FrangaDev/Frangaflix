@@ -34,25 +34,49 @@ async function files(directory, prefix = '') {
 }
 
 /**
- * Impide publicar una salida que pierda scripts clásicos o recursos estáticos.
- * @param {URL} source Directorio web con barra final.
+ * Impide publicar una salida que pierda la entrada modular, sus chunks o recursos estáticos.
+ * @param {URL} source Directorio src/client con barra final.
  * @param {URL} output Directorio dist con barra final.
+ * @param {URL} publicSource Recursos estáticos con barra final.
  * @returns {Promise<{scripts: number, staticAssets: number}>}
  */
-export async function validateFrontend(source, output) {
+export async function validateFrontend(
+  source,
+  output,
+  publicSource = new URL('../../public/', source),
+) {
   const original = await readFile(new URL('index.html', source), 'utf8');
   const compiled = await readFile(new URL('index.html', output), 'utf8');
-  assert.deepEqual(
-    scripts(compiled),
-    scripts(original),
-    'Cambió el orden o modo de carga de los scripts.',
+  for (const html of [original, compiled]) {
+    const entries = scripts(html);
+    assert.equal(entries.length, 1, 'Debe haber una única entrada modular.');
+    assert.equal(entries[0].type, 'module', 'Cambió el modo de carga modular.');
+    assert.ok(
+      entries[0].src && !entries[0].body && !entries[0].nomodule,
+      'Entrada modular inválida.',
+    );
+  }
+  const manifest = JSON.parse(await readFile(new URL('.vite/manifest.json', output), 'utf8'));
+  const entries = Object.values(manifest).filter((chunk) => chunk.isEntry);
+  assert.equal(entries.length, 1, 'El manifest debe conservar una única entrada.');
+  assert.equal(
+    scripts(compiled)[0].src,
+    '/' + entries[0].file,
+    'La entrada HTML no coincide con el manifest.',
   );
-
-  const sourceFiles = (await files(source)).filter((path) => path !== 'index.html');
+  for (const chunk of Object.values(manifest)) {
+    for (const path of [chunk.file, ...(chunk.css || []), ...(chunk.assets || [])]) {
+      const info = await stat(new URL(path, output));
+      assert.ok(info.isFile() && info.size > 0, 'Chunk perdido o vacío: ' + path);
+    }
+    for (const key of [...(chunk.imports || []), ...(chunk.dynamicImports || [])])
+      assert.ok(manifest[key], 'Import perdido del manifest: ' + key);
+  }
+  const sourceFiles = await files(publicSource);
   for (const path of sourceFiles) {
     assert.deepEqual(
       await readFile(new URL(path, output)),
-      await readFile(new URL(path, source)),
+      await readFile(new URL(path, publicSource)),
       'Recurso estático perdido o modificado: ' + path,
     );
   }

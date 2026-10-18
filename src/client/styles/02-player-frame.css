@@ -1,0 +1,483 @@
+/* Referencia visual: captura del reproductor FrameXTV. */
+:root {
+  --bg: #09090b;
+  --panel: #111113;
+  --muted: #a1a1aa;
+  --accent: #e11d48;
+  --line: #29292e;
+  --font-ui: 'Inter', Arial, Helvetica, sans-serif;
+  --font-label: 'JetBrains Mono', monospace;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  font-family: var(--font-ui);
+  color: #fafafa;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+.brand {
+  font-family: var(--font-ui);
+}
+button,
+input,
+select {
+  font-family: var(--font-ui);
+}
+button {
+  background: #19191c;
+  border-color: #303034;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+button:hover {
+  background: #232326;
+  border-color: #55555c;
+}
+.primary {
+  background: #e11d48;
+  color: #fff;
+  font-weight: 700;
+  border-radius: 7px;
+}
+.primary:hover {
+  background: #be123c;
+  border-color: transparent;
+}
+input,
+select {
+  background: #151518;
+  border-color: #323238;
+  border-radius: 7px;
+  color: #f4f4f5;
+}
+input:focus,
+select:focus {
+  border-color: #777780;
+}
+:focus-visible {
+  outline-color: #fb7185;
+}
+header {
+  background: #09090bef;
+  border-color: #242428;
+  padding: 18px 4%;
+  gap: 25px;
+  backdrop-filter: blur(16px);
+}
+.brand {
+  letter-spacing: -1px;
+  font-size: 23px;
+  font-weight: 900;
+}
+.brand > span:not(.brand-icon) {
+  color: #e11d48;
+  font-weight: 900;
+  margin-left: 0;
+}
+.brand-icon {
+  background: #e11d48;
+  color: #fff;
+  border-radius: 7px;
+  width: 29px;
+  height: 29px;
+  font-size: 13px;
+}
+.brand-icon + span {
+  margin: 0;
+}
+nav {
+  gap: 4px;
+}
+nav button {
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+nav button:hover {
+  background: #1b1b1e;
+  color: #fff;
+}
+nav button.active {
+  color: #fff;
+  background: #27272b;
+}
+header #query {
+  background: #19191b;
+  border-color: #303035;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.hero {
+  min-height: 560px;
+  background-color: #101012;
+  background-position: center 25%;
+}
+.hero:before {
+  background:
+    linear-gradient(90deg, #09090bf2 0%, #09090bc7 30%, #09090b24 70%),
+    linear-gradient(0deg, #09090b 1%, #09090b00 65%);
+}
+.hero-content {
+  padding: 80px 4% 75px;
+  width: min(800px, 100%);
+}
+h1 {
+  font-weight: 900;
+  font-size: clamp(40px, 5.6vw, 76px);
+  line-height: 1.02;
+  letter-spacing: -2.8px;
+  margin: 16px 0 22px;
+}
+.eyebrow {
+  font-family: var(--font-label);
+  font-size: 10px;
+  letter-spacing: 1.8px;
+  color: #a1a1aa;
+  font-weight: 500;
+}
+#hero-description {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #d4d4d8;
+  max-width: 540px;
+}
+#hero-actions .primary {
+  padding: 14px 24px;
+  font-size: 14px;
+}
+.catalog {
+  padding: 18px 4% 55px;
+}
+h2 {
+  font-size: 27px;
+  letter-spacing: -0.8px;
+  font-weight: 800;
+}
+h3 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.45px;
+}
+.grid {
+  gap: 25px 17px;
+}
+.poster {
+  border: 1px solid #27272b;
+  border-radius: 8px;
+  background: linear-gradient(140deg, #252528, #111113);
+}
+.card-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 10px;
+}
+.card-meta {
+  font-size: 11px;
+  color: #96969f;
+}
+.rating {
+  background: #08080bdb;
+  color: #fbbf24;
+  border: 1px solid #ffffff16;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.remove-history {
+  background: #09090bef;
+  border-color: #42424a;
+}
+.watch-progress {
+  accent-color: #e11d48;
+}
+.watch-progress::-webkit-progress-value {
+  background: #e11d48;
+}
+footer {
+  border-color: #242428;
+  background: #09090b;
+  font-size: 11px;
+}
+footer .brand {
+  font-size: 16px;
+  color: #a1a1aa;
+}
+dialog {
+  background: #0e0e10;
+  border-color: #333339;
+  border-radius: 15px;
+  box-shadow: 0 25px 100px #000a;
+}
+dialog::backdrop {
+  background: #000d;
+  backdrop-filter: blur(12px);
+}
+.modal-head {
+  border-bottom: 1px solid #27272c;
+  padding-bottom: 12px;
+}
+#detail-info img {
+  border-radius: 8px;
+}
+#detail-info h2 {
+  font-size: 29px;
+  letter-spacing: -1px;
+  font-weight: 800;
+}
+#detail-info p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #a1a1aa;
+}
+.notice {
+  color: #a1a1aa;
+  font-size: 12px;
+}
+.notice.error,
+#player-status.error,
+#subtitle-status.error {
+  color: #fca5a5;
+}
+.playback-mode label,
+#direct-controls label {
+  font-family: var(--font-label);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+}
+#player,
+#player-shell {
+  border-radius: 9px;
+  background: #000;
+}
+#player-toolbar {
+  background: #111113;
+  border-top: 1px solid #27272c;
+}
+#player-toolbar button {
+  background: #19191c;
+  border-color: #34343a;
+  border-radius: 6px;
+}
+#player-settings-panel {
+  background: #101012;
+  border-color: #28282d;
+}
+#player-settings-panel #subtitle-tools {
+  background: #141416;
+}
+.caption-settings {
+  background: #0e0e10;
+  border-color: #303036;
+  border-radius: 10px;
+}
+.caption-settings summary {
+  font-size: 13px;
+  font-weight: 600;
+}
+.caption-preview {
+  background: linear-gradient(120deg, #36363d, #0b0b0e 60%, #27272c);
+  border-radius: 8px;
+}
+.caption-timing output {
+  color: #d4d4d8;
+}
+#subtitle-status {
+  color: #a7f3d0;
+}
+#opensubtitles-search {
+  color: #fff;
+}
+.subtitle-search button {
+  font-size: 12px;
+}
+.caption-hint,
+.fine {
+  color: #96969f;
+}
+.catalog-filters {
+  background: #111113;
+  border-color: #2b2b30;
+  border-radius: 9px;
+}
+.catalog-filters summary {
+  font-size: 13px;
+}
+.filter-grid label {
+  font-family: var(--font-label);
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+#episode-browser {
+  background: #111113;
+  border-color: #2e2e34;
+  border-radius: 10px;
+}
+.episode-card {
+  border-radius: 8px;
+  background: #18181b;
+  border-color: #2d2d33;
+}
+.episode-card.current {
+  border-color: #e11d48;
+  background: #23151b;
+}
+.episode-card img {
+  border-radius: 6px;
+}
+.episode-card span {
+  color: #a1a1aa;
+}
+.trailer-link {
+  color: #fafafa;
+  background: #19191c;
+  border-color: #333339;
+  border-radius: 7px;
+}
+#episode-history button {
+  color: #6ee7b7;
+  background: #0d231b;
+  border-color: #24463a;
+}
+#diagnostics {
+  background: #261216;
+  border-color: #63343e;
+  color: #fecdd3;
+  border-radius: 9px;
+}
+#next-episode-prompt {
+  background: #19191c;
+  border-top: 1px solid #303036;
+}
+#data-status {
+  color: #d4d4d8;
+}
+#toast {
+  background: #fafafa;
+  color: #111113;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px #0008;
+}
+#player-options a {
+  color: #d4d4d8;
+}
+#caption-size,
+#caption-opacity,
+#auto-subtitles,
+#auto-next {
+  accent-color: #e11d48;
+}
+#player-settings[aria-expanded='true'] {
+  color: #fff;
+  border-color: #e11d48;
+}
+#stream-info {
+  font-family: var(--font-label);
+  font-size: 10px;
+}
+@media (max-width: 1100px) {
+  header {
+    padding: 15px 4%;
+    gap: 12px;
+  }
+  header nav {
+    order: 3;
+  }
+  .hero {
+    min-height: 480px;
+  }
+  .hero-content {
+    padding: 60px 4%;
+  }
+}
+@media (max-width: 600px) {
+  header {
+    padding: 12px 4%;
+    gap: 8px;
+  }
+  .brand {
+    font-size: 19px;
+    letter-spacing: -0.8px;
+  }
+  .brand-icon {
+    width: 25px;
+    height: 25px;
+    font-size: 11px;
+    margin-right: 5px;
+  }
+  header nav {
+    order: 2;
+  }
+  nav button {
+    font-size: 10px;
+    padding: 8px 7px;
+  }
+  header form {
+    order: 4;
+  }
+  .hero {
+    min-height: 370px;
+    background-position: center 20%;
+  }
+  .hero-content {
+    padding: 42px 5%;
+  }
+  h1 {
+    font-size: 40px;
+    letter-spacing: -1.6px;
+  }
+  #hero-description {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  h2 {
+    font-size: 23px;
+  }
+  h3 {
+    font-size: 18px;
+  }
+  .grid {
+    gap: 20px 11px;
+  }
+  .card-title {
+    font-size: 11px;
+  }
+  .card-meta {
+    font-size: 10px;
+  }
+  dialog {
+    padding: 16px;
+    border-radius: 12px;
+  }
+  #detail-info h2 {
+    font-size: 23px;
+  }
+  .eyebrow {
+    font-size: 9px;
+  }
+  .caption-settings-grid {
+    font-family: var(--font-ui);
+  }
+  #player-toolbar button {
+    font-size: 10px;
+  }
+  .hero:before {
+    background:
+      linear-gradient(90deg, #09090be8, #09090b55), linear-gradient(0deg, #09090b, transparent 80%);
+  }
+}
+@media (max-width: 360px) {
+  header nav {
+    order: 3;
+    width: 100%;
+  }
+}

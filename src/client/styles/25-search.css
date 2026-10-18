@@ -1,0 +1,105 @@
+/* Sugerencias y búsquedas recientes sin interrumpir la reproducción. */
+#search-suggestions {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 9px;
+  width: 400px;
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #101013fc;
+  color: #eeeef3;
+  border: 1px solid #34343c;
+  border-radius: 10px;
+  box-shadow: 0 16px 50px #000a;
+  z-index: 110;
+  font-family: var(--font-ui);
+}
+#search-suggestions[hidden] {
+  display: none !important;
+}
+.search-suggestions-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 7px 9px;
+}
+.search-suggestions-heading strong {
+  font-size: 11px;
+  color: #a7a7b3;
+  font-weight: 500;
+}
+.search-suggestions-heading button {
+  padding: 3px 6px;
+  font: 500 10px var(--font-ui);
+  min-height: 28px;
+  background: none;
+  border: 0;
+  color: #ccc;
+}
+.search-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 7px;
+  text-align: left;
+  min-height: 58px;
+}
+.search-suggestion:hover,
+.search-suggestion[aria-selected='true'] {
+  background: #ffffff10;
+}
+.search-suggestion img {
+  width: 32px;
+  height: 47px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+.search-suggestion-icon {
+  width: 32px;
+  text-align: center;
+  color: #a7a7b3;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.search-suggestion > span:last-child {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.search-suggestion strong {
+  font: 500 12px/1.4 var(--font-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-suggestion small {
+  font: 10px var(--font-ui);
+  color: #9595a3;
+}
+.search-suggestions-status {
+  margin: 7px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #a4a4b1;
+}
+body.tv-mode #search-suggestions {
+  width: 540px;
+}
+body.tv-mode .search-suggestion {
+  min-height: 68px;
+}
+body.tv-mode .search-suggestion strong {
+  font-size: 17px;
+}
+body.tv-mode .search-suggestion small {
+  font-size: 14px;
+}

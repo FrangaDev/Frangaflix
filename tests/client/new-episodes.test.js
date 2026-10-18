@@ -1,20 +1,16 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createNewEpisodes } from '../../src/client/features/series/index.js';
+import { createWatchEpisode } from '../../src/client/features/catalog/actions.js';
+import { createMetadata } from '../../src/client/features/catalog/metadata.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('new-episodes', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const source = await readFile(
-        new FileURL('../../web/new-episodes.js', import.meta.url),
-        'utf8',
-      ),
-      context = { window: {}, document: { getElementById: () => null } };
-    vm.createContext(context);
-    vm.runInContext(source, context);
-    const { unseen } = context.window.FxNewEpisodes;
+    const { document, create } = browserFixture();
+    document.getElementById('new-episodes-section').remove();
+    const { unseen } = createNewEpisodes({}, { document });
     const now = Date.parse('2026-10-16T12:00:00Z'),
       media = { id: '123', type: 'tv' },
       day = 86400000;
@@ -68,21 +64,27 @@ describe('new-episodes', () => {
       1,
       'other series and partial progress cannot hide an episode',
     );
-    const app = await readFile(new FileURL('../../web/app.js', import.meta.url), 'utf8');
     let route, opened;
-    const player = { value: 'embed' },
-      ctx = {
-        window: { FxAccount: { mode: 'account' }, scrollTo() {} },
-        $: () => player,
-        FxPreferences: { set() {} },
-        setRoute: (path) => (route = path),
-        watchURL: (m, e) => '/watch/' + m.id + '/' + e.season + '/' + e.episode,
-        openDetail: (m, options) => (opened = { m, options }),
-      };
+    const player = create('input');
+    player.value = 'embed';
+    const ctx = {
+      window: { FxAccount: { mode: 'account' }, scrollTo() {} },
+      $: () => player,
+      FxPreferences: { set() {} },
+      setRoute: (path) => (route = path),
+      watchURL: (m, e) => '/watch/' + m.id + '/' + e.season + '/' + e.episode,
+      openDetail: (m, options) => (opened = { m, options }),
+    };
     ctx.FxAccount = ctx.window.FxAccount;
-    vm.createContext(ctx);
-    vm.runInContext(
-      app.slice(app.indexOf('function watchEpisode('), app.indexOf('function syncNewEpisodes(')),
+    ctx.watchEpisode = createWatchEpisode(
+      {
+        account: ctx.FxAccount,
+        dom: { $: ctx.$ },
+        preferences: ctx.FxPreferences,
+        router: { setRoute: ctx.setRoute, watchURL: ctx.watchURL },
+        catalog: { openDetail: ctx.openDetail },
+      },
+      ctx,
       ctx,
     );
     ctx.watchEpisode(media, { season: 2, episode: 1 });
@@ -108,11 +110,7 @@ describe('new-episodes', () => {
       },
     };
     metadata.window = metadata;
-    vm.createContext(metadata);
-    vm.runInContext(
-      await readFile(new FileURL('../../web/metadata.js', import.meta.url), 'utf8'),
-      metadata,
-    );
+    metadata.FxMetadata = createMetadata({ series: metadata.FxSeries }, metadata);
     const m = { id: '123', type: 'tv' };
     assert.equal((await metadata.FxMetadata.load(m)).episodes.length, 1);
     assert.equal((await metadata.FxMetadata.load(m)).episodes.length, 1);

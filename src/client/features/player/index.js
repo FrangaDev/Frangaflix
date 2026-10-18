@@ -2018,3 +2018,12 @@ export function createPlayer(dependencies, host = globalThis) {
     }),
   };
 }
+
+export { createControls } from './controls.js';
+export { createSettings } from './settings.js';
+export { createServers } from './servers.js';
+export { createAspectRatio } from './aspect-ratio.js';
+export { createDownloads } from './downloads.js';
+export { createSources } from './sources.js';
+export { createExtractors } from './extractors.js';
+export { createSourceHealth } from './health.js';

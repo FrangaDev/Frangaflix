@@ -6,21 +6,23 @@ import { readFile, access } from 'node:fs/promises';
 
 describe('routes', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const [app, html, headers, config] = await Promise.all([
-      readFile(new FileURL('../../web/app.js', import.meta.url), 'utf8'),
-      readFile(new FileURL('../../web/index.html', import.meta.url), 'utf8'),
-      readFile(new FileURL('../../web/_headers', import.meta.url), 'utf8'),
+    const [router, catalog, main, html, headers, config] = await Promise.all([
+      readFile(new FileURL('../../src/client/core/router.js', import.meta.url), 'utf8'),
+      readFile(new FileURL('../../src/client/features/catalog/index.js', import.meta.url), 'utf8'),
+      readFile(new FileURL('../../src/client/main.js', import.meta.url), 'utf8'),
+      readFile(new FileURL('../../src/client/index.html', import.meta.url), 'utf8'),
+      readFile(new FileURL('../../public/_headers', import.meta.url), 'utf8'),
       readFile(new FileURL('../../wrangler.jsonc', import.meta.url), 'utf8'),
     ]);
 
-    assert.match(app, /\/title\/['"]?\s*\+\s*media\.type\s*\+\s*['"]?\//);
-    assert.match(app, /\/watch\/['"]?\s*\+\s*media\.id/);
-    assert.match(app, /popstate/);
-    assert.match(html, /href="\/style\.css"/);
-    assert.match(html, /src="\/app\.js"/);
+    assert.match(router, /\/title\/['"]?\s*\+\s*media\.type\s*\+\s*['"]?\//);
+    assert.match(router, /\/watch\/['"]?\s*\+\s*media\.id/);
+    assert.match(catalog, /popstate/);
+    assert.match(main, /import '.\/styles\/index\.css'/);
+    assert.match(html, /type="module" src=".\/main\.js"/);
     assert.match(config, /"pages_build_output_dir":\s*"\.\/dist"/);
     // Pages aplica el fallback SPA si no hay un 404.html de nivel superior.
-    await assert.rejects(access(new FileURL('../../web/404.html', import.meta.url)), {
+    await assert.rejects(access(new FileURL('../../public/404.html', import.meta.url)), {
       code: 'ENOENT',
     });
     assert.match(headers, /X-Content-Type-Options: nosniff/);

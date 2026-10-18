@@ -1,5 +1,5 @@
-web/vendor/
+public/vendor/
 dist/
-web/catalog.json
+public/catalog.json
 node_modules/
 .wrangler/

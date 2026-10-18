@@ -1,0 +1,82 @@
+/* Las fichas y /watch son páginas reales: un solo scroll, sin una capa sobre el inicio. */
+body.route-detail,
+body.route-watch {
+  --route-header-height: 58px;
+}
+body.route-detail > main,
+body.route-detail > footer,
+body.route-watch > main,
+body.route-watch > footer {
+  display: none;
+}
+body.route-detail dialog#detail[open],
+body.route-watch dialog#detail[open] {
+  position: relative;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: calc(100dvh - var(--route-header-height));
+  max-height: none;
+  margin: 0;
+  padding: 0 max(20px, calc((100vw - 1120px) / 2)) 80px;
+  overflow: visible;
+  background: #030303;
+}
+body.route-detail .modal-head,
+body.route-watch .modal-head {
+  top: var(--route-header-height);
+  z-index: 3;
+}
+body.route-watch dialog#detail[open] {
+  padding-top: 16px;
+}
+body.route-watch .modal-head {
+  display: none;
+}
+body.route-watch #player-shell {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: #4a4a50;
+  box-shadow: 0 18px 54px #0009;
+}
+body.route-watch #player {
+  max-height: none;
+}
+#player-shell:fullscreen,
+#player-shell:-webkit-full-screen {
+  width: 100%;
+  height: 100dvh;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+#player-shell:fullscreen #player,
+#player-shell:-webkit-full-screen #player {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+@media (max-width: 800px) {
+  body.route-detail,
+  body.route-watch {
+    --route-header-height: 104px;
+  }
+  body.route-detail dialog#detail[open],
+  body.route-watch dialog#detail[open] {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+@media (max-width: 560px) {
+  body.route-detail,
+  body.route-watch {
+    --route-header-height: 144px;
+  }
+  body.route-detail dialog#detail[open],
+  body.route-watch dialog#detail[open] {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}

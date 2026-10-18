@@ -1,29 +1,64 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import {
+  createSearch,
+  createApplyRoute,
+  createRefreshLibrary,
+} from '../../src/client/features/catalog/actions.js';
+import { createSearchMatch } from '../../src/client/features/catalog/search-match.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('search', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const app = await readFile(new FileURL('../../web/app.js', import.meta.url), 'utf8');
-    const code = app.slice(
-      app.indexOf('async function search('),
-      app.indexOf("$('search-form').onsubmit"),
-    );
+    const searchPorts = (context) => ({
+      get api() {
+        return context.api;
+      },
+      get searchMatch() {
+        return context.FxSearchMatch;
+      },
+      dom: { $: context.$, notice: context.notice },
+      store: {
+        get favorites() {
+          return context.favorites;
+        },
+      },
+      media: { normalize: context.normalize, key: context.key },
+      router: {
+        get routeState() {
+          return context.routeState;
+        },
+        get setRoute() {
+          return context.setRoute;
+        },
+      },
+      catalog: {
+        get applyRoute() {
+          return context.applyRoute;
+        },
+        get render() {
+          return context.render;
+        },
+        get searchCandidates() {
+          return context.searchCandidates;
+        },
+      },
+    });
     for (const origin of ['detail', 'watch']) {
       let route = origin,
         navigations = 0,
         closed = 0,
         scrolled = 0,
         complete;
+      const { get } = browserFixture();
       const nodes = {
-        query: { value: 'Matrix' },
-        more: { disabled: false },
-        content: { replaceChildren() {} },
-        heading: {},
+        query: get('query'),
+        more: get('more'),
+        content: get('content'),
+        heading: get('heading'),
       };
+      nodes.query.value = 'Matrix';
       const context = {
         request: 0,
         searchTerm: '',
@@ -51,8 +86,7 @@ describe('search', () => {
         key: (m) => m.id,
         api: () => new Promise((r) => (complete = r)),
       };
-      vm.createContext(context);
-      vm.runInContext(code, context);
+      context.search = createSearch(searchPorts(context), context, context);
       const pending = context.search();
       assert.equal(navigations, 1);
       assert.equal(closed, 1, 'leave detail/watch before awaiting results');
@@ -95,11 +129,27 @@ describe('search', () => {
       routeClasses() {},
       notice() {},
       setRoute() {},
-      document: { title: '' },
+      document: browserFixture().document,
     };
-    vm.createContext(routeContext);
-    vm.runInContext(
-      app.slice(app.indexOf('async function applyRoute('), app.indexOf('function stop()')),
+    routeContext.applyRoute = createApplyRoute(
+      {
+        get api() {
+          return routeContext.api;
+        },
+        router: {
+          advance: () => ++routeContext.routeGeneration,
+          get generation() {
+            return routeContext.routeGeneration;
+          },
+          routeState: routeContext.routeState,
+          routeClasses: routeContext.routeClasses,
+          setRoute: routeContext.setRoute,
+        },
+        media: { normalize: routeContext.normalize },
+        dom: { notice: routeContext.notice },
+        catalog: { knownMedia: routeContext.knownMedia, openDetail: routeContext.openDetail },
+      },
+      routeContext,
       routeContext,
     );
     const lookup = routeContext.applyRoute();
@@ -110,11 +160,8 @@ describe('search', () => {
 
     // Signing in while a watch URL is open must start playback once; ordinary sync must not restart it.
     let starts = 0;
-    const controls = new Map();
-    const control = (id) => {
-      if (!controls.has(id)) controls.set(id, { hidden: true, disabled: true });
-      return controls.get(id);
-    };
+    const { get: control } = browserFixture();
+    control('player-shell').hidden = true;
     const playbackContext = {
       window: { FxAccount: { mode: 'account' } },
       libraryMode: 'locked',
@@ -133,12 +180,20 @@ describe('search', () => {
         control('player-shell').hidden = false;
       },
     };
-    vm.createContext(playbackContext);
-    vm.runInContext(
-      app.slice(
-        app.indexOf('function refreshLibrary('),
-        app.indexOf("window.addEventListener('frangaflix:library-updated'"),
-      ),
+    playbackContext.refreshLibrary = createRefreshLibrary(
+      {
+        account: playbackContext.window.FxAccount,
+        store: { read: playbackContext.read },
+        dom: { $: control },
+        router: { routeState: playbackContext.routeState },
+        catalog: {
+          render: playbackContext.render,
+          favoriteLabel: playbackContext.favoriteLabel,
+          renderEpisodes: playbackContext.renderEpisodes,
+          stop: playbackContext.stop,
+          play: playbackContext.play,
+        },
+      },
       playbackContext,
     );
     playbackContext.refreshLibrary();
@@ -154,13 +209,7 @@ describe('search', () => {
     assert.equal(starts, 2, 'sign-in restores a previously locked watch URL');
 
     // Local spelling tolerance is bounded; do not rewrite queries or mix media types.
-    const matcher = { window: {} };
-    vm.createContext(matcher);
-    vm.runInContext(
-      await readFile(new FileURL('../../web/search-match.js', import.meta.url), 'utf8'),
-      matcher,
-    );
-    const match = matcher.window.FxSearchMatch;
+    const match = createSearchMatch();
     const titles = [
       { id: '1', type: 'movie', title: 'The Matrix' },
       { id: '2', type: 'movie', title: 'Obsession' },
@@ -187,10 +236,11 @@ describe('search', () => {
       results: [],
       view: 'home',
       favorites: {},
-      $: (id) =>
-        ({ query: { value: 'Matrxi' }, more: {}, content: { replaceChildren() {} }, heading: {} })[
-          id
-        ],
+      $: (() => {
+        const { get } = browserFixture();
+        get('query').value = 'Matrxi';
+        return get;
+      })(),
       routeState: () => ({ kind: 'home' }),
       window: { FxSearchMatch: match },
       FxSearchMatch: match,
@@ -201,8 +251,7 @@ describe('search', () => {
       key: (m) => m.type + ':' + m.id,
       api: async () => ({ results: [], totalPages: 1 }),
     };
-    vm.createContext(tolerant);
-    vm.runInContext(code, tolerant);
+    tolerant.search = createSearch(searchPorts(tolerant), tolerant, tolerant);
     await tolerant.search();
     assert.equal(tolerant.results[0].title, 'The Matrix');
     assert.equal(

@@ -1,0 +1,74 @@
+/* Menú de cuenta junto al botón, sin cubrir el catálogo. */
+#account-dialog {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  border-radius: 14px;
+  background: #101013;
+  box-shadow: 0 16px 48px #0009;
+  z-index: 1500;
+  line-height: 1.45;
+  overscroll-behavior: contain;
+}
+#account-dialog h2 {
+  font-size: 17px;
+}
+#account-dialog .modal-head {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ffffff15;
+}
+#account-dialog .modal-head button {
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 20px;
+  min-height: 30px;
+  background: transparent;
+  border: 0;
+}
+#account-dialog p {
+  margin: 8px 0;
+}
+#account-dialog p:empty {
+  display: none;
+}
+#account-dialog .fine {
+  font-size: 11px;
+  color: var(--muted);
+}
+#account-dialog > button {
+  display: block;
+  width: 100%;
+  margin: 5px 0;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 12px;
+  background: #ffffff06;
+  border-color: #ffffff15;
+}
+#account-dialog > button[hidden],
+#account-dialog form[hidden] {
+  display: none;
+}
+#account-dialog [data-account-username] {
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+}
+#account-dialog [data-account-logout] {
+  color: #ff9aae;
+}
+#account-dialog form {
+  margin-top: 12px;
+  gap: 10px;
+}
+#account-dialog form input {
+  padding: 10px;
+}
+#account-button[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: #ffffff12;
+}

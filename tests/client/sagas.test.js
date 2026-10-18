@@ -1,17 +1,14 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createSagas } from '../../src/client/features/catalog/sagas.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('sagas', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const source = await readFile(new FileURL('../../web/sagas.js', import.meta.url), 'utf8'),
-      ctx = { window: {}, document: { getElementById: () => null } };
-    vm.createContext(ctx);
-    vm.runInContext(source, ctx);
-    const { find, groups } = ctx.window.FxSagas;
+    const empty = browserFixture();
+    empty.document.body.replaceChildren();
+    const { find, groups } = createSagas({}, empty.window);
     const hp = find({ id: '671', type: 'movie' });
     assert.equal(hp.group.name, 'Harry Potter');
     assert.equal(hp.group.items.length, 8);
@@ -42,46 +39,13 @@ describe('sagas', () => {
       );
     }
     // Render real saga code with lightweight DOM nodes and the shared card interface.
-    class Node {
-      constructor() {
-        this.children = [];
-        this.hidden = false;
-        this.textContent = '';
-        this.className = '';
-        this.attrs = {};
-        this.classList = { add: (c) => (this.className += ' ' + c) };
-      }
-      append(...nodes) {
-        this.children.push(...nodes);
-      }
-      replaceChildren() {
-        this.children = [];
-      }
-      get lastElementChild() {
-        return this.children.at(-1);
-      }
-      querySelector(selector) {
-        return this.children.find((n) => n.className === selector.slice(1));
-      }
-      setAttribute(k, v) {
-        this.attrs[k] = v;
-      }
-    }
-    const nodes = new Map(),
-      el = (id) => {
-        if (!nodes.has(id)) nodes.set(id, new Node());
-        return nodes.get(id);
-      };
+    const { document, get: el, create } = browserFixture();
     let calls = 0,
       inflight = 0,
       max = 0;
     const ui = {
       window: {},
-      document: {
-        getElementById: el,
-        querySelector: () => new Node(),
-        createElement: () => new Node(),
-      },
+      document,
       watched: { 'movie:672': {} },
       playbackHistory: {},
       AbortController,
@@ -89,9 +53,9 @@ describe('sagas', () => {
       URLSearchParams,
       FxMetadata: { safeImage: (value) => value || '' },
       card: (media, target) => {
-        const wrap = new Node(),
-          button = new Node(),
-          meta = new Node();
+        const wrap = create('div'),
+          button = create('div'),
+          meta = create('div');
         button.className = 'card';
         button.media = media;
         meta.className = 'card-meta';
@@ -114,8 +78,14 @@ describe('sagas', () => {
       addEventListener() {},
     };
     ui.window = ui;
-    vm.createContext(ui);
-    vm.runInContext(source, ui);
+    ui.FxSagas = createSagas(
+      {
+        metadata: ui.FxMetadata,
+        store: { watched: ui.watched, playbackHistory: ui.playbackHistory },
+        catalog: { card: ui.card },
+      },
+      ui,
+    );
     await ui.FxSagas.load({ id: '671', type: 'movie' });
     assert.equal(el('saga-section').hidden, false);
     assert.equal(el('saga-titles').children.length, 8);

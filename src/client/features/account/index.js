@@ -456,3 +456,6 @@ export function createAccount(dependencies, host = globalThis) {
     },
   };
 }
+
+export { createAccountAdmin } from './admin.js';
+export { createPasswords } from './passwords.js';

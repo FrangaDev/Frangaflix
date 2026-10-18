@@ -1,38 +1,14 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createCast } from '../../src/client/features/cast/index.js';
+import { createSources } from '../../src/client/features/player/sources.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('cast', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const source = await readFile(new FileURL('../../web/cast.js', import.meta.url), 'utf8');
     function fixture(available = true, directFallback = false) {
-      class Element {
-        constructor() {
-          this.textContent = '';
-          this.value = '';
-          this.children = [];
-          this.disabled = false;
-          this.classList = { toggle() {} };
-        }
-        append(child) {
-          this.children.push(child);
-        }
-        replaceChildren() {
-          this.children = [];
-        }
-        get options() {
-          return this.children;
-        }
-        addEventListener() {}
-      }
-      const nodes = new Map(),
-        el = (id) => {
-          if (!nodes.has(id)) nodes.set(id, new Element());
-          return nodes.get(id);
-        };
+      const { document, get: el } = browserFixture();
       const loads = [],
         commands = [],
         scripts = [],
@@ -169,11 +145,7 @@ describe('cast', () => {
       };
       const ctx = {
         AbortSignal,
-        document: {
-          getElementById: el,
-          createElement: () => new Element(),
-          head: { append: (s) => scripts.push(s) },
-        },
+        document,
         location: { origin: 'https://frangaflix.pages.dev' },
         URL,
         URLSearchParams,
@@ -200,8 +172,24 @@ describe('cast', () => {
       };
       ctx.window = ctx;
       if (available) Object.assign(ctx, sdk);
-      vm.createContext(ctx);
-      vm.runInContext(source, ctx);
+      document.head.append = (script) => scripts.push(script);
+      ctx.FxCast = createCast(
+        {
+          get sources() {
+            return ctx.NativeSources;
+          },
+          get controls() {
+            return ctx.FxControls;
+          },
+          get servers() {
+            return ctx.FxServerMenu;
+          },
+          get settings() {
+            return ctx.FxSettingsMenu;
+          },
+        },
+        ctx,
+      );
       for (const [id, fn] of timers) {
         timers.delete(id);
         fn();
@@ -400,10 +388,7 @@ describe('cast', () => {
     );
     // Use real source classification: providers normalize types to 'mp4'/'hls', not MIME strings.
     const formats = fixture();
-    vm.runInContext(
-      await readFile(new FileURL('../../web/sources.js', import.meta.url), 'utf8'),
-      formats.ctx,
-    );
+    formats.ctx.NativeSources = createSources({}, formats.ctx);
     formats.ctx.FxCast.update({
       source: { url: 'https://example.test/file', type: 'mp4' },
       media: { title: 'MP4' },
@@ -547,7 +532,7 @@ describe('cast', () => {
     );
     fmp4.receiver.playerState = 'PLAYING';
     fmp4.fire();
-    const panel = fmp4.el('player').children.find((n) => n.id === 'cast-panel');
+    const panel = fmp4.el('player').querySelector('#cast-panel');
     assert.equal(panel.children[1].textContent, 'Transmitiendo a Mi Box Xiaomi');
     fmp4.receiver.playerState = 'PAUSED';
     fmp4.receiver.isPaused = true;

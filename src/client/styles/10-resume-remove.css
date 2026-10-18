@@ -1,0 +1,23 @@
+/* Acción discreta para quitar un título de Seguir viendo. */
+.remove-history {
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid #ffffff40;
+  border-radius: 50%;
+  background: #09090de8;
+  color: #fff;
+  font: 600 11px/1 var(--font-ui);
+  box-shadow: 0 3px 12px #0009;
+  backdrop-filter: blur(8px);
+}
+.remove-history:hover {
+  border-color: #fff;
+  background: #202025;
+  transform: scale(1.04);
+}

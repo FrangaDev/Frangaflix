@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="theme-color" content="#030303" />
+    <meta name="description" content="Tu espacio personal para explorar películas y series." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%23030303%27/%3E%3Cpath d=%27M24 16L49 32 24 48Z%27 fill=%27%23ffffff%27/%3E%3C/svg%3E"
+    />
+    <title>Frangaflix · Tu próxima historia</title>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand"><span class="brand-icon">fX</span> FRANGA<span>FLIX</span></a>
+      <nav aria-label="Secciones">
+        <button data-view="home" class="active" aria-current="page">
+          <svg
+            class="nav-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" /></svg
+          ><span>Inicio</span></button
+        ><button data-view="movie">
+          <svg
+            class="nav-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4" /></svg
+          ><span>Películas</span></button
+        ><button data-view="tv">
+          <svg
+            class="nav-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="7" width="18" height="14" rx="2" />
+            <path d="m8 3 4 4 4-4" /></svg
+          ><span>Series</span></button
+        ><button data-view="anime">
+          <span class="nav-icon nav-kanji" aria-hidden="true">漫</span><span>Anime</span></button
+        ><button data-view="favorites">
+          <svg
+            class="nav-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M6 3h12v18l-6-4-6 4Z" /></svg
+          ><span>Mi lista</span>
+        </button>
+      </nav>
+      <form id="search-form" role="search">
+        <label class="sr-only" for="query">Buscar películas o series</label
+        ><input id="query" placeholder="Buscar" type="search" autocomplete="off" /><button
+          class="primary"
+        >
+          Buscar
+        </button>
+      </form>
+      <span class="private">● Tu sala de cine</span>
+    </header>
+    <main>
+      <section id="hero" class="hero">
+        <div class="hero-content">
+          <p class="eyebrow">TU PRÓXIMA HISTORIA EMPIEZA ACÁ</p>
+          <h1>Una pantalla.<br />Muchas historias.</h1>
+          <p id="hero-description">Películas, series y tus favoritos en un solo lugar.</p>
+          <div id="hero-actions"></div>
+        </div>
+      </section>
+      <section class="catalog">
+        <div class="toolbar">
+          <div>
+            <p class="eyebrow">ELEGÍ QUÉ VER</p>
+            <h2 id="heading">Explorá el catálogo</h2>
+          </div>
+        </div>
+        <details class="catalog-filters">
+          <summary>Filtros y ordenamiento</summary>
+          <div class="filter-grid">
+            <label
+              >Género<select id="filter-genre">
+                <option value="">Todos los géneros</option>
+                <option value="Action">Acción</option>
+                <option value="Adventure">Aventura</option>
+                <option value="Animation">Animación</option>
+                <option value="Comedy">Comedia</option>
+                <option value="Crime">Crimen</option>
+                <option value="Documentary">Documental</option>
+                <option value="Drama">Drama</option>
+                <option value="Fantasy">Fantasía</option>
+                <option value="Horror">Terror</option>
+                <option value="Romance">Romance</option>
+                <option value="Sci-Fi">Ciencia ficción</option>
+                <option value="Thriller">Suspenso</option>
+              </select></label
+            ><label
+              >Año<select id="filter-year">
+                <option value="">Todos los años</option>
+              </select></label
+            ><label
+              >Puntuación mínima<select id="filter-rating">
+                <option value="">Cualquiera</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9</option>
+              </select></label
+            ><label
+              >Idioma original, si consta<select id="filter-language">
+                <option value="">Todos los idiomas</option>
+                <option value="es">Español</option>
+                <option value="en">Inglés</option>
+                <option value="pt">Portugués</option>
+                <option value="fr">Francés</option>
+                <option value="ko">Coreano</option>
+                <option value="ja">Japonés</option>
+              </select></label
+            ><label
+              >Orden<select id="filter-sort">
+                <option value="default">Recomendado</option>
+                <option value="rating">Mejor puntuación</option>
+                <option value="new">Más recientes</option>
+                <option value="old">Más antiguas</option>
+                <option value="title">Título A–Z</option>
+              </select></label
+            >
+          </div>
+          <button id="filter-reset">Limpiar filtros</button
+          ><button id="enrich-catalog">Completar metadatos</button>
+          <p id="filter-status" class="fine">
+            Los filtros aplican a los títulos cargados. Género e idioma necesitan metadatos
+            disponibles; no confirman el audio del video.
+          </p>
+        </details>
+        <p id="notice" class="notice" role="status" aria-live="polite">Cargando catálogo…</p>
+        <section id="resume-section" hidden>
+          <h3>Seguir viendo</h3>
+          <div id="resume" class="rail"></div>
+        </section>
+        <section id="new-episodes-section" hidden aria-labelledby="new-episodes-heading">
+          <div class="new-episodes-head">
+            <h3 id="new-episodes-heading">Nuevos capítulos de tu lista</h3>
+            <button id="new-episodes-refresh" type="button">Actualizar</button>
+          </div>
+          <p id="new-episodes-status" class="fine" role="status" aria-live="polite"></p>
+          <div id="new-episodes-list" class="new-episodes-list"></div>
+          <button id="new-episodes-more" type="button" hidden>Mostrar más capítulos</button>
+          <p class="fine">
+            La fecha de estreno no garantiza que una fuente ya tenga el video disponible.
+          </p>
+        </section>
+        <div id="content"></div>
+        <div class="more"><button id="more" hidden>Cargar más resultados</button></div>
+      </section>
+    </main>
+    <footer>
+      <span class="brand">FRANGAFLIX</span><span>Tu próxima historia · Fuentes externas</span
+      ><button id="data-tools">Mis datos</button
+      ><button id="install-app" hidden>Instalar app</button><button id="help">Cómo funciona</button>
+    </footer>
+    <dialog id="detail">
+      <div class="modal-head">
+        <span id="detail-tag" class="eyebrow">PELÍCULA</span
+        ><button id="close" aria-label="Cerrar">✕</button>
+      </div>
+      <section id="detail-summary" aria-label="Ficha y acciones">
+        <div id="detail-info"></div>
+        <p id="detail-overview" class="detail-overview"></p>
+        <div id="detail-quick-actions">
+          <p id="selected-episode-summary" class="detail-episode-summary" hidden></p>
+          <div class="actions">
+            <div class="detail-play-action">
+              <button id="play" class="primary">▶ Reproducir</button>
+              <p id="play-resume-hint" hidden></p>
+            </div>
+            <button id="favorite">＋ Mi lista</button
+            ><button id="mark-watched">Marcar como visto</button>
+          </div>
+          <details class="detail-playback-options">
+            <summary>Opciones de reproducción</summary>
+            <div id="episode-controls" hidden>
+              <div id="manual-episode-inputs">
+                <label
+                  >Temporada <input id="season" type="number" min="1" max="1000" value="1" /></label
+                ><label
+                  >Episodio <input id="episode" type="number" min="1" max="10000" value="1"
+                /></label>
+              </div>
+              <button id="apply">Ver episodio</button><button id="next">Siguiente →</button
+              ><label
+                ><input id="auto-next" type="checkbox" checked /> Siguiente automáticamente</label
+              >
+            </div>
+            <div class="playback-mode">
+              <label for="playback-mode">Reproductor</label
+              ><select id="playback-mode">
+                <option value="direct">Frangaflix · propio</option>
+                <option value="embed">FrameXTV · original</option></select
+              ><label for="provider-select">Proveedor</label
+              ><select id="provider-select">
+                <option value="">Automático</option>
+              </select>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section id="saga-section" class="detail-discovery" hidden aria-labelledby="saga-heading">
+        <h3 id="saga-heading"></h3>
+        <p id="saga-position" class="fine"></p>
+        <div id="saga-titles" class="rail" aria-label="Títulos de la saga"></div>
+        <h4 id="saga-universe-heading" hidden></h4>
+        <div id="saga-related" class="rail" hidden></div>
+        <p id="saga-status" class="fine" role="status"></p>
+      </section>
+      <div id="extended-info" class="extended-info"></div>
+      <section id="episode-browser" hidden>
+        <h3>Temporadas y episodios</h3>
+        <p id="series-summary" class="series-summary" role="status"></p>
+        <div id="season-tabs" class="season-tabs" aria-label="Temporadas"></div>
+        <div id="series-recovery" hidden>
+          <button id="series-retry">Reintentar carga</button
+          ><select id="series-match" aria-label="Confirmar la serie" hidden></select
+          ><button id="series-match-confirm" hidden>Esta es la serie</button>
+        </div>
+        <label id="season-picker-label"
+          >Temporada
+          <select id="season-picker"></select
+        ></label>
+        <p id="episode-browser-status" class="fine"></p>
+        <div id="episode-list"></div>
+        <button id="episode-more" hidden>Mostrar más episodios</button
+        ><a
+          id="series-attribution"
+          class="fine"
+          target="_blank"
+          rel="noopener noreferrer"
+          hidden
+        ></a>
+      </section>
+      <div id="episode-history" hidden></div>
+      <div id="player-shell" hidden>
+        <p id="player-status" class="notice" role="status"></p>
+        <div id="player" hidden></div>
+        <div id="player-toolbar" hidden>
+          <button id="seek-back" aria-label="Retroceder 10 segundos">↶ 10 s</button
+          ><button id="seek-forward" aria-label="Avanzar 10 segundos">10 s ↷</button
+          ><button id="cinema-mode">▣ Modo cine</button
+          ><button id="player-settings" aria-expanded="false">⚙ Ajustes</button
+          ><button id="player-cast" aria-label="Transmitir a Chromecast" disabled>
+            ▣ Transmitir</button
+          ><button id="player-next" hidden>Siguiente episodio →</button
+          ><button id="player-fullscreen">⛶ Pantalla completa</button>
+        </div>
+        <div id="player-settings-panel" hidden>
+          <div class="player-panel-head">
+            <strong>Ajustes de reproducción</strong
+            ><button id="player-panel-close" aria-label="Cerrar ajustes">✕</button>
+          </div>
+          <div class="playback-extras">
+            <label
+              >Proveedor
+              <select id="control-provider-select">
+                <option value="">Automático</option>
+              </select></label
+            ><label
+              >Velocidad
+              <select id="playback-speed">
+                <option value="0.75">0,75×</option>
+                <option value="1" selected>Normal · 1×</option>
+                <option value="1.25">1,25×</option>
+                <option value="1.5">1,5×</option>
+                <option value="2">2×</option>
+              </select></label
+            >
+          </div>
+          <div id="direct-controls" hidden>
+            <label
+              >Fuente
+              <select id="source-select"></select></label
+            ><label
+              >Conexión
+              <select id="playback-profile">
+                <option value="stable">Estable · menos cortes</option>
+                <option value="balanced" selected>Equilibrado</option>
+                <option value="quality">Máxima calidad</option>
+              </select></label
+            ><label
+              >Calidad
+              <select id="quality-select">
+                <option value="-1">Automática</option>
+              </select></label
+            ><label
+              >Audio
+              <select id="audio-select">
+                <option>Predeterminado</option>
+              </select></label
+            ><label
+              >Subtítulos
+              <select id="subtitle-select">
+                <option value="">Desactivados</option>
+              </select></label
+            >
+          </div>
+          <div id="subtitle-tools" hidden>
+            <div class="caption-timing">
+              <label
+                >Desfase
+                <input
+                  id="subtitle-offset"
+                  type="number"
+                  min="-600"
+                  max="600"
+                  step="0.5"
+                  value="0"
+                />
+                segundos</label
+              ><button id="caption-earlier">Adelantar −0,5 s</button
+              ><button id="caption-later">Retrasar +0,5 s</button
+              ><button id="caption-offset-reset">Sin desfase</button
+              ><output id="caption-offset-value" for="subtitle-offset" aria-live="polite"
+                >Sin desfase</output
+              >
+            </div>
+            <label id="subtitle-language-filter" class="subtitle-language-filter"
+              ><input id="subtitle-show-other-languages" type="checkbox" /> Mostrar otros
+              idiomas</label
+            >
+            <p id="subtitle-active" class="subtitle-active" role="status" aria-live="polite">
+              Subtítulos desactivados
+            </p>
+            <div class="subtitle-search subtitle-unified-search">
+              <label
+                >Buscar versiones en<select id="subtitle-search-source">
+                  <option value="all">Todas las fuentes</option>
+                  <option value="subtitlecat">Subtitle Cat</option>
+                  <option value="opensubtitles">OpenSubtitles</option>
+                </select></label
+              ><button id="subtitle-search">Buscar subtítulos</button>
+              <p class="fine">Elegí una versión en el selector de Subtítulos para aplicarla.</p>
+              <select
+                id="subtitle-match"
+                aria-label="Confirmar título de los subtítulos"
+                hidden
+              ></select
+              ><button id="subtitle-match-confirm" hidden>Confirmar título</button>
+            </div>
+            <details id="subtitle-advanced" class="subtitle-advanced">
+              <summary>Idioma automático, enlaces y archivos</summary>
+              <div class="subtitle-preferences">
+                <label
+                  >Idioma preferido<select id="subtitle-preference">
+                    <option value="es-419">Español latino</option>
+                    <option value="es">Español</option>
+                    <option value="en">Inglés</option>
+                    <option value="off">Desactivados</option>
+                  </select></label
+                ><label
+                  ><input id="auto-subtitles" type="checkbox" checked /> Elegir al iniciar el
+                  video</label
+                >
+              </div>
+              <div class="subtitle-search">
+                <label
+                  >IMDb para OpenSubtitles<input
+                    id="subtitle-imdb"
+                    placeholder="Enlace o tt…" /></label
+                ><label
+                  >Enlace de Subtitle Cat<input
+                    id="subtitlecat-url"
+                    placeholder="Pegá el enlace de la versión" /></label
+                ><button id="subtitlecat-link">Aplicar desde enlace</button>
+              </div>
+            </details>
+            <details class="caption-settings">
+              <summary>Apariencia y sincronización de subtítulos</summary>
+              <div class="caption-settings-grid">
+                <label
+                  >Tamaño base
+                  <input
+                    id="caption-size"
+                    type="range"
+                    min="14"
+                    max="64"
+                    step="1"
+                    value="26"
+                  /><output id="caption-size-value" for="caption-size">26 px</output></label
+                ><label
+                  >Color de letra <input id="caption-color" type="color" value="#ffffff" /></label
+                ><label
+                  ><input id="caption-background" type="checkbox" checked /> Mostrar fondo</label
+                ><label
+                  >Opacidad del fondo
+                  <input
+                    id="caption-opacity"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    value="65"
+                  /><output id="caption-opacity-value" for="caption-opacity">65%</output></label
+                ><label
+                  ><input id="caption-shadow" type="checkbox" checked /> Sombra para leer
+                  mejor</label
+                ><button id="caption-reset">Restablecer apariencia</button>
+              </div>
+              <div class="caption-preview" aria-label="Vista previa de subtítulos">
+                <span id="caption-preview-text">Así se van a ver tus subtítulos.</span>
+              </div>
+              <details class="advanced-timing">
+                <summary>Corregir desfase progresivo</summary>
+                <p class="fine">
+                  Si al principio coincide pero después se atrasa o adelanta, ajustá la velocidad.
+                  100% conserva los tiempos originales.
+                </p>
+                <label
+                  >Velocidad de tiempos
+                  <input
+                    id="subtitle-rate"
+                    type="number"
+                    min="85"
+                    max="115"
+                    step="0.01"
+                    value="100"
+                  />
+                  %</label
+                ><button id="subtitle-rate-reset">Restablecer velocidad</button>
+                <div class="timing-points">
+                  <label
+                    >Primer diálogo: tiempo del subtítulo
+                    <input id="sync-sub-1" type="number" min="0" step="0.01" placeholder="60" />
+                    s</label
+                  ><label
+                    >Tiempo correcto en el video
+                    <input id="sync-video-1" type="number" min="0" step="0.01" placeholder="62" />
+                    s</label
+                  ><label
+                    >Otro diálogo más adelante: subtítulo
+                    <input id="sync-sub-2" type="number" min="0" step="0.01" placeholder="3600" />
+                    s</label
+                  ><label
+                    >Tiempo correcto en el video
+                    <input id="sync-video-2" type="number" min="0" step="0.01" placeholder="3650" />
+                    s</label
+                  >
+                </div>
+                <button id="sync-fit">Calcular con los dos diálogos</button>
+                <p id="sync-fit-status" class="fine" role="status"></p>
+              </details>
+              <p class="caption-hint">
+                Si el texto aparece tarde, adelantalo. Si aparece antes del diálogo, retrasalo. Los
+                cambios se aplican mientras mirás el video. El tamaño se adapta al espacio del
+                reproductor.
+              </p>
+            </details>
+            <label class="file-button"
+              >Cargar SRT / VTT
+              <input
+                id="subtitle-file"
+                type="file"
+                accept=".srt,.vtt,text/vtt,application/x-subrip"
+            /></label>
+            <p id="subtitle-status" role="status" aria-live="polite"></p>
+            <p id="stream-info"></p>
+          </div>
+        </div>
+        <section id="next-episode-prompt" hidden aria-labelledby="next-episode-title">
+          <img id="next-episode-image" alt="" hidden />
+          <div class="next-episode-info">
+            <span class="next-episode-label">A CONTINUACIÓN</span
+            ><strong id="next-episode-title">Siguiente episodio</strong
+            ><span id="next-episode-detail"></span>
+            <p id="next-episode-message" role="status" aria-live="polite"></p>
+          </div>
+          <progress
+            id="next-episode-countdown"
+            max="10"
+            value="10"
+            aria-label="Tiempo hasta el siguiente episodio"
+            hidden
+          ></progress>
+          <div class="next-episode-actions">
+            <button id="next-episode-now" class="primary">▶ Ver siguiente</button
+            ><button id="next-episode-cancel">Cancelar</button>
+          </div>
+        </section>
+        <div id="diagnostics" hidden>
+          <p id="diagnostic-message" role="status"></p>
+          <button id="diagnostic-retry">Reintentar</button
+          ><button id="diagnostic-alternative">Cambiar fuente</button>
+        </div>
+      </div>
+      <div id="player-options" hidden>
+        <button id="retry">↻ Recargar reproductor</button
+        ><a id="external" target="_blank" rel="noopener noreferrer">Abrir en FrameXTV ↗</a>
+      </div>
+      <section id="cast-section" class="detail-discovery" hidden aria-labelledby="cast-heading">
+        <div class="discovery-head">
+          <h3 id="cast-heading">Reparto y personajes</h3>
+          <span id="cast-count" class="fine"></span>
+        </div>
+        <div id="cast-members" class="cast-rail" role="list" aria-label="Reparto"></div>
+      </section>
+      <section
+        id="related-section"
+        class="detail-discovery"
+        hidden
+        aria-labelledby="related-heading"
+      >
+        <div class="discovery-head">
+          <h3 id="related-heading">Si te gustó este título</h3>
+          <span id="related-count" class="fine"></span>
+        </div>
+        <div id="related-titles" class="rail"></div>
+      </section>
+      <p class="fine">
+        La disponibilidad, el audio y los subtítulos dependen del proveedor. La ficha de un título
+        no confirma que tenga video disponible.
+      </p>
+    </dialog>
+    <dialog id="data-dialog">
+      <div class="modal-head">
+        <h2>Tus datos de Frangaflix</h2>
+        <button id="data-close" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="fine">
+        Exportá Mi lista, progreso, episodios vistos, preferencias, ajustes de subtítulos y
+        resultados de proveedores. El respaldo no incluye videos, fuentes temporales ni archivos de
+        subtítulos.
+      </p>
+      <button id="export-data" class="primary">Descargar respaldo JSON</button
+      ><label class="file-button"
+        >Importar y combinar respaldo
+        <input id="import-data" type="file" accept=".json,application/json"
+      /></label>
+      <p id="data-status" role="status"></p>
+      <h3>Proveedores en este navegador</h3>
+      <div id="source-health-list"></div>
+      <p class="fine">
+        El modo automático prioriza los que funcionaron y deja para el final los que fallaron en los
+        últimos diez minutos.
+      </p>
+    </dialog>
+    <dialog id="help-dialog">
+      <h2>Frangaflix · Ayuda</h2>
+      <p>
+        Atajos con el video abierto: Espacio pausa, ← / → avanza diez segundos, F pantalla completa,
+        C modo cine, M silencio, [ adelanta subtítulos y ] los retrasa. No se activan cuando
+        escribís o usás un menú. Los controles se ocultan solos mientras reproducís y reaparecen al
+        mover el mouse o tocar el video. En celular, deslizá verticalmente a la izquierda para
+        ajustar el brillo del video y a la derecha para el volumen; algunos teléfonos requieren sus
+        botones físicos para el volumen.
+      </p>
+      <p>
+        Instalación: si aparece Instalar app, usá ese botón. En iPhone: Compartir → Agregar a
+        inicio. La reproducción en la web requiere conexión. Podés descargar archivos MP4
+        compatibles desde los ajustes del reproductor para abrirlos después en un reproductor de tu
+        dispositivo.
+      </p>
+      <p>
+        Buscá un título, abrí su ficha y tocá Reproducir. En series, elegí temporada y episodio.
+      </p>
+      <p>
+        Mi lista, episodios vistos, progreso y preferencias se guardan en este navegador. Podés
+        quitar títulos de Seguir viendo. Todavía no hay cuentas ni sincronización entre
+        dispositivos.
+      </p>
+      <p>
+        Frangaflix está en su alojamiento de prueba actual. El modo propio consulta la API de
+        FrameXTV y reproduce las fuentes devueltas. El modo original inserta su reproductor externo.
+        Ambos dependen de servicios externos.
+      </p>
+      <button id="help-close" class="primary">Entendido</button>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

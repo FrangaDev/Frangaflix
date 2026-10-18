@@ -1,84 +1,15 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createPlayer } from '../../src/client/features/player/index.js';
+import { createTiming, createSubtitleMatch } from '../../src/client/features/subtitles/index.js';
+import { createPlaybackState } from '../../src/client/core/playback-state.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('player', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const directory = new FileURL('../../web/', import.meta.url);
-    class Element {
-      constructor(tag = 'div') {
-        this.tagName = tag;
-        this.value = '';
-        this.children = [];
-        this.hidden = false;
-        this.checked = false;
-        this.listeners = {};
-        this.attrs = {};
-        this.classList = { toggle() {}, remove() {}, add() {} };
-        this.buffered = { length: 0 };
-        this.style = {};
-      }
-      addEventListener(name, fn) {
-        (this.listeners[name] ??= []).push(fn);
-      }
-      emit(name, data = {}) {
-        for (const fn of this.listeners[name] || []) fn(data);
-      }
-      setAttribute(name, value) {
-        this.attrs[name] = value;
-      }
-      removeAttribute(name) {
-        delete this.attrs[name];
-      }
-      replaceChildren(...children) {
-        this.children = children;
-        if (children[0]?.value !== undefined) this.value = children[0].value;
-      }
-      append(child) {
-        this.children.push(child);
-        if (this.children.length === 1 && child.value !== undefined) this.value = child.value;
-      }
-      get options() {
-        return this.children;
-      }
-      pause() {
-        this.paused = true;
-      }
-      play() {
-        this.paused = false;
-        return Promise.resolve();
-      }
-      load() {}
-      remove() {}
-      click() {
-        this.onclick?.();
-      }
-      addTextTrack() {
-        const track = {
-          cues: [],
-          mode: 'disabled',
-          addCue(c) {
-            this.cues.push(c);
-          },
-          removeCue(c) {
-            this.cues = this.cues.filter((x) => x !== c);
-          },
-        };
-        this.track = track;
-        return track;
-      }
-      canPlayType() {
-        return 'probably';
-      }
-    }
-    const elements = new Map();
-    const get = (id) => {
-      if (!elements.has(id)) elements.set(id, new Element());
-      return elements.get(id);
-    };
+    const { document, get, create } = browserFixture();
+    Object.defineProperty(document, 'hidden', { configurable: true, writable: true, value: false });
     get('provider-select').value = '';
     get('subtitle-offset').value = 0;
     const preferences = {
@@ -144,11 +75,7 @@ describe('player', () => {
         }
       },
       window: {},
-      document: {
-        getElementById: get,
-        createElement: (t) => new Element(t),
-        addEventListener() {},
-      },
+      document,
       localStorage: {
         getItem() {
           return null;
@@ -215,10 +142,64 @@ describe('player', () => {
         };
       },
     };
-    vm.createContext(context);
-    vm.runInContext(await readFile(new URL('timing.js', directory), 'utf8'), context);
-    vm.runInContext(await readFile(new URL('subtitle-match.js', directory), 'utf8'), context);
-    vm.runInContext(await readFile(new URL('direct.js', directory), 'utf8'), context);
+    context.FxTiming = createTiming();
+    context.FxSubtitleMatch = createSubtitleMatch(context);
+    context.DirectPlayer = createPlayer(
+      {
+        get aspectRatio() {
+          return context.FxAspectRatio;
+        },
+        get captions() {
+          return context.CaptionSettings;
+        },
+        get cast() {
+          return context.FxCast;
+        },
+        get controls() {
+          return context.FxControls;
+        },
+        get getNext() {
+          return context.FxGetNext;
+        },
+        get metadata() {
+          return context.FxMetadata;
+        },
+        get openSubtitles() {
+          return context.OpenSubtitleSearch;
+        },
+        get preferences() {
+          return context.FxPreferences;
+        },
+        get resume() {
+          return context.FxResume;
+        },
+        get servers() {
+          return context.FxServerMenu;
+        },
+        get settings() {
+          return context.FxSettingsMenu;
+        },
+        get sourceHealth() {
+          return context.FxSourceHealth;
+        },
+        get sources() {
+          return context.NativeSources;
+        },
+        get subtitleCat() {
+          return context.SubtitleCatSearch;
+        },
+        get subtitleMatch() {
+          return context.FxSubtitleMatch;
+        },
+        get subtitleMemory() {
+          return context.FxSubtitleMemory;
+        },
+        get timing() {
+          return context.FxTiming;
+        },
+      },
+      context,
+    );
     await context.DirectPlayer.play(
       { id: '1', type: 'tv', title: 'Prueba' },
       { season: 1, episode: 2 },
@@ -797,13 +778,17 @@ describe('player', () => {
     assert.equal(get('subtitle-show-other-languages').checked, false);
     assert.equal(get('subtitle-select').options.length, 3, 'Off plus Spanish and Latino only');
     assert.ok(
-      !get('subtitle-select').options.some((option) => /Inglés|Francés/.test(option.textContent)),
+      !Array.from(get('subtitle-select').options).some((option) =>
+        /Inglés|Francés/.test(option.textContent),
+      ),
     );
     get('subtitle-show-other-languages').checked = true;
     get('subtitle-show-other-languages').onchange();
     assert.equal(get('subtitle-select').options.length, 5);
     assert.equal(preferences.showOtherSubtitleLanguages, true);
-    assert.ok(get('subtitle-preference').options.some((option) => option.value === 'en'));
+    assert.ok(
+      Array.from(get('subtitle-preference').options).some((option) => option.value === 'en'),
+    );
     get('subtitle-select').value = '2';
     await get('subtitle-select').onchange();
     assert.match(get('subtitle-active').textContent, /Inglés/);
@@ -820,7 +805,9 @@ describe('player', () => {
     assert.equal(get('subtitle-select').options.length, 3);
     assert.equal(preferences.subtitle, 'es-419');
     assert.equal(preferences.showOtherSubtitleLanguages, false);
-    assert.ok(!get('subtitle-preference').options.some((option) => option.value === 'en'));
+    assert.ok(
+      !Array.from(get('subtitle-preference').options).some((option) => option.value === 'en'),
+    );
     context.DirectPlayer.stop();
     console.log(
       'Passed Spanish subtitle filter: default list, opt-in others, persistence, original track IDs, foreign-track Off and Spanish preference reset.',
@@ -885,10 +872,11 @@ describe('player', () => {
     );
 
     // Quick provider selection preserves the live remote minute and synchronizes both existing selectors.
-    const providerOption = new Element('option');
+    const providerOption = create('option');
     providerOption.value = 'headhunter';
     providerOption.textContent = 'Headhunter XXXI';
     get('provider-select').append(providerOption);
+    get('control-provider-select').append(providerOption.cloneNode(true));
     context.FxCast.target = () => ({ currentTime: 231 });
     await context.DirectPlayer.play(
       { id: '902', type: 'movie', title: 'Provider switch' },
@@ -908,7 +896,7 @@ describe('player', () => {
     );
 
     // Restore a title's provider, explicit subtitles Off and appearance independently of global preferences.
-    vm.runInContext(await readFile(new URL('resume-state.js', directory), 'utf8'), context);
+    context.FxResume = createPlaybackState(context);
     let appearanceRestored;
     context.CaptionSettings.restore = (value) => (appearanceRestored = value);
     context.CaptionSettings.getAppearance = () => appearanceRestored || {};
@@ -945,8 +933,8 @@ describe('player', () => {
     assert.equal(video.currentTime, 222);
     assert.equal(providersUsed[0], 'headhunter');
     assert.equal(get('subtitle-select').value, '');
-    assert.equal(get('subtitle-offset').value, 3);
-    assert.equal(get('subtitle-rate').value, 104);
+    assert.equal(get('subtitle-offset').value, '3');
+    assert.equal(get('subtitle-rate').value, '104');
     assert.equal(appearanceRestored.size, 34);
     assert.equal(savedState.subtitle.enabled, false);
     // Exact Cat restoration still applies when automatic subtitles are disabled.
@@ -1219,7 +1207,9 @@ describe('player', () => {
     };
     get('subtitle-search-source').value = 'subtitlecat';
     await get('subtitle-search').onclick();
-    const missing = get('subtitle-select').options.find((o) => /Otra versión/.test(o.textContent));
+    const missing = Array.from(get('subtitle-select').options).find((o) =>
+      /Otra versión/.test(o.textContent),
+    );
     get('subtitle-select').value = missing.value;
     await get('subtitle-select').onchange();
     assert.match(get('subtitle-status').textContent, /todavía no tiene una descarga en español/);

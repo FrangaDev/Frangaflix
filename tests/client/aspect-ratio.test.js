@@ -1,9 +1,8 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createAspectRatio } from '../../src/client/features/player/aspect-ratio.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('aspect-ratio', () => {
   it('conserva los casos de regresión existentes', async () => {
@@ -31,19 +30,18 @@ describe('aspect-ratio', () => {
       },
     };
     context.window.ResizeObserver = context.ResizeObserver;
-    vm.runInNewContext(
-      await readFile(new FileURL('../../web/aspect-ratio.js', import.meta.url), 'utf8'),
-      context,
-    );
-    const aspect = context.window.FxAspectRatio;
-    const style = {
-      removeProperty(key) {
-        delete this[key === 'object-fit' ? 'objectFit' : key];
-      },
-    };
-    const video = { style, parentElement: { clientWidth: 1600, clientHeight: 900 } };
+    const aspect = createAspectRatio({ preferences: context.window.FxPreferences }, context);
+    const { create } = browserFixture();
+    const parent = create('div'),
+      video = create('video'),
+      style = video.style;
+    parent.append(video);
+    Object.defineProperties(parent, {
+      clientWidth: { value: 1600, writable: true },
+      clientHeight: { value: 900, writable: true },
+    });
     aspect.attach(video);
-    assert.equal(style.width, undefined);
+    assert.equal(style.width, '');
     aspect.set('4:3');
     assert.equal(style.width, '1200px');
     assert.equal(style.height, '900px');
@@ -51,7 +49,7 @@ describe('aspect-ratio', () => {
     video.parentElement.clientWidth = 300;
     video.parentElement.clientHeight = 200;
     callback();
-    assert.equal(style.width, '266.66666666666663px');
+    assert.equal(style.width, '266.666667px');
     assert.equal(Math.round(parseFloat(style.height)), 200);
     aspect.set('21:9');
     assert.equal(style.width, '300px');
@@ -65,8 +63,8 @@ describe('aspect-ratio', () => {
     assert.equal(style.width, '200px', 'saved selection applies to a new source');
     aspect.set('bad');
     assert.equal(preference, 'auto');
-    assert.equal(style.objectFit, undefined);
-    assert.equal(style.transform, undefined);
+    assert.equal(style.objectFit, '');
+    assert.equal(style.transform, '');
     console.log(
       'Aspect ratio: original reset, forced formats, resize containment, source replacement and invalid preference passed',
     );

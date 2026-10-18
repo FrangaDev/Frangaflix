@@ -445,7 +445,7 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
 export function createApplyRoute(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   async function applyRoute(initial = false) {
-    const generation = ++dependencies.router.generation,
+    const generation = dependencies.router.advance(),
       route = dependencies.router.routeState();
     if (route.kind === 'home') {
       dependencies.router.routeClasses('home');

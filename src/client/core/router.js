@@ -56,6 +56,7 @@ export function createRouter(dependencies = {}, host = globalThis) {
     dependencies.onChange?.();
   }
   return {
+    advance: () => ++generation,
     detailURL,
     watchURL,
     setRoute,

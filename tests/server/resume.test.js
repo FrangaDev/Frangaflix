@@ -3,6 +3,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { createPlaybackState } from '../../src/client/core/playback-state.js';
 import { createResumeWatching } from '../../src/client/features/catalog/actions.js';
+import { browserFixture } from '../helpers/browser.js';
 import { sanitizePlaybackState } from '../../src/server/lib/resume-state.js';
 
 describe('resume', () => {
@@ -62,7 +63,7 @@ describe('resume', () => {
     assert.equal(JSON.stringify(descriptor).includes('http'), false);
     // Continue-watching opens the watch route and restores the exact saved episode.
     const calls = [],
-      nodes = { 'playback-mode': {} };
+      nodes = { 'playback-mode': browserFixture().get('playback-mode') };
     const navigation = {
       playbackHistory: { 'tv:4686': { season: 2, episode: 7, time: 330 } },
       key: (m) => m.type + ':' + m.id,

@@ -1,15 +1,12 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createRouter } from '../../src/client/core/router.js';
+import { createOpenAnime } from '../../src/client/features/catalog/actions.js';
+import { createStore } from '../../src/client/core/store.js';
 
 describe('navigation', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const app = await readFile(new FileURL('../../web/app.js', import.meta.url), 'utf8');
-    const declaration = app.match(/^let favorites\s*=[\s\S]*?;/m)[0];
-    const route = app.slice(app.indexOf('function setRoute('), app.indexOf('function routeState('));
     const calls = [];
     class History {
       pushState(state, title, path) {
@@ -23,13 +20,12 @@ describe('navigation', () => {
     }
     const context = { History, history: new History(), read: () => ({}), TypeError };
     context.window = context;
-    vm.createContext(context);
-    // Emulate an injected script that uses the global history name as its receiver.
-    vm.runInContext(
-      'const push=history.pushState,replace=history.replaceState;history.pushState=function(...args){return push.apply(history,args)};history.replaceState=function(...args){return replace.apply(history,args)}',
-      context,
-    );
-    vm.runInContext(declaration + '\n' + route, context);
+    const push = context.history.pushState,
+      replace = context.history.replaceState;
+    context.history.pushState = (...args) => push.apply(context.history, args);
+    context.history.replaceState = (...args) => replace.apply(context.history, args);
+    context.setRoute = createRouter({}, context).setRoute;
+    const store = createStore({ dom: { toast() {} } }, { localStorage: { getItem: () => null } });
     context.setRoute('/watch/2');
     context.setRoute('/title/movie/2', true);
     assert.deepEqual(calls, [
@@ -37,11 +33,11 @@ describe('navigation', () => {
       ['replace', '/title/movie/2'],
     ]);
     assert.equal(
-      vm.runInContext('history===window.history', context),
+      context.history === context.window.history,
       true,
       'playback library must not shadow native History',
     );
-    assert.deepEqual(Object.keys(vm.runInContext('playbackHistory', context)), []);
+    assert.deepEqual(Object.keys(store.playbackHistory), []);
     // A third-party wrapper can also have the wrong receiver independently of our variables.
     context.history.pushState = () => {
       throw new TypeError('Illegal invocation');
@@ -74,8 +70,16 @@ describe('navigation', () => {
         { id: '999', type: 'movie', title: 'Naruto', year: '2014' },
       ],
     });
-    vm.runInContext(
-      app.slice(app.indexOf('async function openAnime('), app.indexOf('function grid(')),
+    context.request = 0;
+    context.openAnime = createOpenAnime(
+      {
+        get api() {
+          return context.api;
+        },
+        media: { normalize: context.normalize },
+        dom: { notice: context.notice },
+        catalog: { openDetail: context.openDetail },
+      },
       context,
     );
     await context.openAnime({ id: '20', type: 'anime', title: 'Naruto', year: '2002' });

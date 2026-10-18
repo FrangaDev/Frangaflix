@@ -1,0 +1,58 @@
+/* El progreso visto también se reconoce sin leer: portada oscura + marca. */
+.episode-card.seen .episode-thumb:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #00150a8c;
+  z-index: 1;
+}
+.episode-card.seen .episode-thumb img {
+  filter: brightness(0.58) saturate(0.7);
+}
+.episode-seen-badge {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  display: grid !important;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #d1fae5;
+  border-radius: 50%;
+  background: #059669;
+  color: #fff !important;
+  box-shadow: 0 5px 18px #000b;
+  font:
+    900 29px/1 Arial,
+    sans-serif !important;
+}
+.fx-chrome .fx-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.fx-chrome .fx-cast {
+  position: relative;
+}
+.fx-chrome .fx-cast:after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid #ffffff28;
+  border-radius: 6px;
+  opacity: 0;
+}
+.fx-chrome .fx-cast:hover:after {
+  opacity: 1;
+}
+@media (max-width: 560px) {
+  .episode-seen-badge {
+    width: 36px;
+    height: 36px;
+    font-size: 24px;
+  }
+}

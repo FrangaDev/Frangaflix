@@ -225,3 +225,11 @@ export function createCatalog(dependencies, host = globalThis) {
   };
   return controller;
 }
+
+export { createMetadata } from './metadata.js';
+export { createFilters } from './filters.js';
+export { createPlayAction } from './play-action.js';
+export { createSearchMatch } from './search-match.js';
+export { createSuggestions } from './suggestions.js';
+export { createDetails } from './details.js';
+export { createSagas } from './sagas.js';

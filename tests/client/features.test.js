@@ -1,22 +1,19 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createTiming, createSubtitleMemory } from '../../src/client/features/subtitles/index.js';
+import { createSourceHealth } from '../../src/client/features/player/health.js';
+import { createMetadata, createFilters } from '../../src/client/features/catalog/index.js';
+import { createBackups } from '../../src/client/features/library/index.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('features', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const values = new Map(),
-      nodes = new Map();
-    const el = (id) => {
-      if (!nodes.has(id))
-        nodes.set(id, { value: '', replaceChildren() {}, append() {}, classList: {}, files: [] });
-      return nodes.get(id);
-    };
+    const values = new Map();
+    const { document, get: el } = browserFixture();
     const context = {
       window: {},
-      document: { getElementById: el, createElement: () => ({}) },
+      document,
       localStorage: {
         getItem: (k) => values.get(k) || null,
         setItem: (k, v) => values.set(k, v),
@@ -33,14 +30,7 @@ describe('features', () => {
       setTimeout,
     };
     context.window = context;
-    vm.createContext(context);
-    async function run(file) {
-      vm.runInContext(
-        await readFile(new FileURL('../../web/' + file, import.meta.url), 'utf8'),
-        context,
-      );
-    }
-    await run('timing.js');
+    context.FxTiming = createTiming();
     let fit = context.FxTiming.fit(60, 62, 3600, 3650);
     assert.ok(Math.abs(3600 * fit.rate + fit.offset - 3650) < 0.000001);
     assert.throws(() => context.FxTiming.fit(50, 50, 50, 90));
@@ -49,7 +39,7 @@ describe('features', () => {
     assert.equal(context.FxTiming.map(cue, 2, 1.04).start, 106);
     assert.equal(context.FxTiming.map(cue, 0, 1).start, 100);
     assert.equal(context.FxTiming.map(cue, -200, 1), null);
-    await run('source-health.js');
+    context.FxSourceHealth = createSourceHealth(context);
     context.FxSourceHealth.record('bowler', true);
     assert.equal(context.FxSourceHealth.order()[0], 'bowler');
     context.FxSourceHealth.record('bowler', false);
@@ -76,7 +66,7 @@ describe('features', () => {
       false,
       'never stores temporary media tokens',
     );
-    await run('subtitle-memory.js');
+    context.FxSubtitleMemory = createSubtitleMemory(context);
     let m = { type: 'tv', id: '1' },
       ep = { season: 1, episode: 1 };
     context.FxSubtitleMemory.remember(m, ep, {
@@ -87,7 +77,7 @@ describe('features', () => {
     assert.equal(context.FxSubtitleMemory.get(m, ep).label, 'Edición A');
     assert.equal(context.FxSubtitleMemory.get(m, { season: 1, episode: 2 }), undefined);
     assert.equal(JSON.stringify(context.FxSubtitleMemory.get(m, ep)).includes('url'), false);
-    await run('metadata.js');
+    context.FxMetadata = createMetadata({}, context);
     let list = context.FxMetadata.episodes({
       runtime: '50 min',
       videos: [
@@ -150,7 +140,14 @@ describe('features', () => {
     );
     assert.equal(context.FxMetadata.castMembers(['Actor sin foto'])[0].name, 'Actor sin foto');
     context.CaptionSettings = { sanitize: (v) => ({ ...v }) };
-    await run('library-tools.js');
+    context.FxBackups = createBackups(
+      {
+        captions: context.CaptionSettings,
+        metadata: context.FxMetadata,
+        sourceHealth: context.FxSourceHealth,
+      },
+      context,
+    );
     const backup = {
       app: 'frangaflix',
       version: 1,
@@ -190,7 +187,10 @@ describe('features', () => {
     );
     context.FxBackups.importData(backup);
     assert.equal(Object.keys(JSON.parse(values.get('fran-cinema-history'))).length, 2);
-    await run('filters.js');
+    context.FxFilters = createFilters({ metadata: context.FxMetadata }, context);
+    const year = document.createElement('option');
+    year.value = '2020';
+    el('filter-year').append(year);
     el('filter-year').value = '2020';
     el('filter-rating').value = '7';
     let items = [

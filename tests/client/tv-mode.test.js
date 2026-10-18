@@ -1,19 +1,17 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createTVMode } from '../../src/client/features/tv-mode/index.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('tv-mode', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const source = await readFile(new FileURL('../../web/tv-mode.js', import.meta.url), 'utf8');
     function environment(userAgent, stored) {
-      const values = new Map(stored ? [['frangaflix-tv-mode', stored]] : []),
-        classes = new Set(),
-        events = {};
-      let button;
+      const { window, document } = browserFixture();
+      const values = new Map(stored ? [['frangaflix-tv-mode', stored]] : []);
       const context = {
+        window,
+        document,
         navigator: { userAgent },
         localStorage: {
           getItem: (k) => values.get(k),
@@ -25,32 +23,15 @@ describe('tv-mode', () => {
           observe() {}
         },
         requestAnimationFrame() {},
-        document: {
-          createElement: () =>
-            (button = {
-              setAttribute(k, v) {
-                this[k] = v;
-              },
-            }),
-          getElementById: () => ({ append() {} }),
-          querySelector: () => null,
-          body: {
-            append() {},
-            classList: {
-              toggle(k, v) {
-                v ? classes.add(k) : classes.delete(k);
-              },
-            },
-          },
-          documentElement: { style: { setProperty() {} } },
-          addEventListener: (key, fn) => (events[key] = fn),
-        },
-        addEventListener() {},
       };
-      context.window = context;
-      vm.createContext(context);
-      vm.runInContext(source, context);
-      return { tv: context.FxTV, values, classes, button };
+      const tv = createTVMode({}, context);
+      const button = document.getElementById('tv-mode-toggle');
+      return {
+        tv,
+        values,
+        classes: { has: (name) => document.body.classList.contains(name) },
+        button,
+      };
     }
     for (const agent of [
       'Mozilla Android TV',

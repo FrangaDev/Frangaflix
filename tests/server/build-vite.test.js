@@ -1,78 +1,81 @@
 // @ts-check
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { build } from 'vite';
-import { mkdtemp, mkdir, writeFile, cp, rm, readFile, unlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { classicAssets } from '../../scripts/classic-assets.mjs';
 import { validateFrontend } from '../../scripts/build-contract.mjs';
 
-let directory, source, output;
+let directory, source, output, publicSource;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'frangaflix-vite-'));
-  source = pathToFileURL(join(directory, 'web') + '/');
+  source = pathToFileURL(join(directory, 'client') + '/');
+  publicSource = pathToFileURL(join(directory, 'public') + '/');
   output = pathToFileURL(join(directory, 'dist') + '/');
   await mkdir(source);
-  const entries = {
+  await mkdir(publicSource);
+  const modules = {
     'index.html':
-      '<!doctype html><html><head><link rel="stylesheet" href="/style.css"><link rel="manifest" href="/manifest.webmanifest"><script>window.castHook = true;</script><script src="/first.js" defer></script><script src="/second.js" defer></script></head><body></body></html>',
-    'first.js': 'const sharedValue = 1;',
-    'second.js': 'window.result = sharedValue;',
+      '<!doctype html><html><head><link rel="manifest" href="/manifest.webmanifest"><script type="module" src="./main.js"></script></head><body></body></html>',
+    'first.js': 'export const sharedValue = 1;',
+    'main.js':
+      'import { sharedValue } from "./first.js"; import "./style.css"; window.result = sharedValue;',
     'style.css': 'body { color: red; }',
+  };
+  const assets = {
     'manifest.webmanifest': JSON.stringify({ name: 'Frangaflix', icons: [{ src: '/icon.png' }] }),
     'icon.png': new Uint8Array([137, 80, 78, 71]),
     'sw.js': 'self.addEventListener("fetch", () => {});',
+    'runtime.js': 'window.runtimeReady = true;',
     'catalog.json': '{}',
     _headers: '/*\n  X-Content-Type-Options: nosniff\n',
   };
-  for (const [path, content] of Object.entries(entries))
+  for (const [path, content] of Object.entries(modules))
     await writeFile(new URL(path, source), content);
-  await cp(source, output, { recursive: true });
+  for (const [path, content] of Object.entries(assets))
+    await writeFile(new URL(path, publicSource), content);
+  await build({
+    configFile: false,
+    root: source.pathname,
+    publicDir: publicSource.pathname,
+    logLevel: 'silent',
+    build: { outDir: output.pathname, emptyOutDir: true, assetsInlineLimit: 0, manifest: true },
+  });
 });
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
-const validate = () => validateFrontend(source, output);
+const validate = () => validateFrontend(source, output, publicSource);
 
-describe('Salida de Vite sin migrar los scripts clásicos', () => {
-  it('VITE-H01 compila CSS y conserva scripts dependientes, recursos y URLs', async () => {
-    await build({
-      configFile: false,
-      root: source.pathname,
-      publicDir: false,
-      plugins: [classicAssets()],
-      logLevel: 'silent',
-      build: { outDir: output.pathname, emptyOutDir: true, assetsInlineLimit: 0 },
-    });
+describe('Salida modular de Vite y recursos públicos', () => {
+  it('VITE-H01 compila CSS y módulos dependientes conservando recursos y URLs', async () => {
     const result = await validate();
-    expect(result.scripts).toBe(3);
+    expect(result.scripts).toBe(1);
     const html = await readFile(new URL('index.html', output), 'utf8');
     expect(html).toMatch(/href="\/assets\/[^\"]+\.css"/);
-    expect(html).not.toContain('type="module"');
+    expect(html).toContain('type="module"');
     expect(await readFile(new URL('sw.js', output), 'utf8')).toBe(
       'self.addEventListener("fetch", () => {});',
     );
   });
-  it('VITE-N01 rechaza un script omitido', async () => {
-    await unlink(new URL('second.js', output));
+  it('VITE-N01 rechaza un chunk omitido', async () => {
+    const manifest = JSON.parse(await readFile(new URL('.vite/manifest.json', output), 'utf8'));
+    await unlink(new URL(manifest['index.html'].file, output));
     await expect(validate()).rejects.toMatchObject({ code: 'ENOENT' });
   });
-  it.each(['order', 'module'])('VITE-N02 rechaza cambios de carga: %s', async (change) => {
+  it.each(['duplicate', 'classic'])('VITE-N02 rechaza cambios de carga: %s', async (change) => {
     const html = await readFile(new URL('index.html', output), 'utf8');
     await writeFile(
       new URL('index.html', output),
-      change === 'order'
-        ? html
-            .replace('first.js', 'placeholder.js')
-            .replace('second.js', 'first.js')
-            .replace('placeholder.js', 'second.js')
-        : html.replace('src="/first.js"', 'type="module" src="/first.js"'),
+      change === 'duplicate'
+        ? html.replace('</head>', '<script type="module" src="/other.js"></script></head>')
+        : html.replace('type="module"', 'defer'),
     );
-    await expect(validate()).rejects.toThrow(/orden o modo/);
+    await expect(validate()).rejects.toThrow(/entrada modular|modo de carga/);
   });
-  it('VITE-N03 rechaza scripts modificados', async () => {
-    await writeFile(new URL('second.js', output), 'window.result = 0;');
+  it('VITE-N03 rechaza scripts públicos modificados', async () => {
+    await writeFile(new URL('runtime.js', output), 'window.runtimeReady = false;');
     await expect(validate()).rejects.toThrow(/perdido o modificado/);
   });
   it('VITE-N04 rechaza recursos nuevos faltantes del HTML', async () => {

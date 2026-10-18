@@ -1,0 +1,87 @@
+/* Navegación compacta con iconos uniformes. */
+header nav {
+  gap: 5px;
+  align-items: center;
+}
+header nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  font: 500 12px/1.2 var(--font-ui);
+  white-space: nowrap;
+}
+header nav button.active,
+header nav button.active:hover {
+  background: #f4f4f5;
+  color: #080808;
+}
+.nav-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.nav-kanji {
+  font: 500 15px/14px sans-serif;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  header nav {
+    gap: 3px;
+  }
+  header nav button {
+    gap: 5px;
+    padding: 7px 9px;
+    font-size: 11px;
+    min-height: 32px;
+  }
+}
+body.tv-mode header nav button {
+  font-size: 18px;
+  padding: 12px 18px;
+  min-height: 48px;
+}
+body.tv-mode .nav-icon {
+  width: 20px;
+  height: 20px;
+}
+body.tv-mode .nav-kanji {
+  font-size: 21px;
+  line-height: 20px;
+}
+@media (max-width: 600px) {
+  header nav {
+    scrollbar-width: none;
+  }
+  header nav::-webkit-scrollbar {
+    display: none;
+  }
+  header nav button {
+    gap: 4px;
+    padding: 7px 6px;
+  }
+}
+@media (max-width: 360px) {
+  header nav {
+    gap: 2px;
+  }
+  header nav button {
+    gap: 3px;
+    padding: 7px 5px;
+    font-size: 10px;
+  }
+  header nav .nav-icon {
+    width: 12px;
+    height: 12px;
+  }
+  header nav .nav-kanji {
+    font-size: 13px;
+    line-height: 12px;
+  }
+}

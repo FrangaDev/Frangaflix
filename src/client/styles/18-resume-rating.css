@@ -1,0 +1,5 @@
+/* Puntaje y quitar de Seguir viendo en esquinas separadas. */
+#resume .rating {
+  left: 7px;
+  right: auto;
+}

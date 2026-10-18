@@ -1,0 +1,195 @@
+/* Menú compacto, con altura determinada por el contenido visible. */
+#player-shell.custom-player #player-settings-panel {
+  position: absolute;
+  inset: auto 12px 78px auto;
+  box-sizing: border-box;
+  width: min(310px, calc(100% - 24px));
+  height: auto;
+  min-height: 0;
+  max-height: calc(100% - 90px);
+  padding: 8px 10px;
+  border: 1px solid #303036;
+  border-radius: 10px;
+  background: #0c0c0ff5;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-x: hidden;
+}
+#player-settings-panel > .playback-extras,
+#player-settings-panel > #direct-controls,
+#player-settings-panel > #subtitle-tools {
+  display: none !important;
+}
+#player-shell.custom-player #player-settings-panel .player-panel-head {
+  position: static;
+  margin: 0;
+  padding: 2px 2px 7px;
+  background: transparent;
+}
+#player-shell.custom-player #player-settings-panel .player-panel-head strong {
+  font-size: 10px;
+  letter-spacing: 0.2px;
+}
+#player-shell.custom-player #player-settings-panel .player-panel-head button {
+  min-height: 32px;
+  width: 32px;
+  padding: 0;
+}
+.settings-hub {
+  gap: 0;
+  padding: 3px 0;
+}
+.settings-category {
+  grid-template-columns: 18px minmax(70px, 1fr) minmax(0, 1.1fr) 8px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 5px;
+  font-size: 11px;
+}
+.settings-category-value {
+  font-size: 10px;
+  color: #a5a5b0;
+}
+.settings-category-icon {
+  font-size: 14px;
+}
+.settings-pane {
+  padding: 0 2px 2px;
+}
+.settings-pane-head {
+  position: static;
+  padding: 3px 0 5px;
+  margin: 0 0 8px;
+  background: transparent;
+}
+.settings-back {
+  min-height: 34px;
+  padding: 5px 2px;
+  font-size: 11px;
+}
+#player-settings-panel .settings-pane > label {
+  font-size: 11px;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+#player-settings-panel .settings-pane select {
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+  background: #19191e;
+}
+#player-settings-panel .settings-pane select:focus-visible {
+  outline: 2px solid #ff174e;
+  outline-offset: 2px;
+}
+.quality-choices {
+  display: grid;
+  gap: 3px;
+}
+#player-settings-panel .quality-choice {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #d4d4dc;
+  font-size: 12px;
+  cursor: pointer;
+}
+#player-settings-panel .quality-choice:has(input:checked) {
+  background: #23131b;
+  border-color: #6b283f;
+  color: #fff;
+}
+#player-settings-panel .quality-choice:hover {
+  background: #1b1b20;
+}
+.quality-choice input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  accent-color: #ff174e;
+}
+.quality-hint {
+  margin: 8px 2px 12px;
+  color: #92929e;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.settings-autoplay {
+  display: flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 4px;
+  border-top: 1px solid #242428;
+  font-size: 11px;
+  color: #d4d4dc;
+}
+.settings-autoplay-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 20px;
+  min-width: 32px;
+  min-height: 0;
+  flex: 0 0 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #44444c;
+  cursor: pointer;
+  position: relative;
+}
+.settings-autoplay-toggle:checked {
+  background: #ff174e;
+}
+.settings-autoplay-toggle:before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.settings-autoplay-toggle:checked:before {
+  left: 15px;
+}
+@media (max-width: 700px) {
+  #player-shell.custom-player:not(:fullscreen):not(:-webkit-full-screen) #player-settings-panel {
+    position: relative;
+    inset: auto;
+    width: calc(100% - 16px);
+    max-height: min(420px, 60dvh);
+    margin: 8px;
+    padding: 8px 10px;
+    box-shadow: none;
+  }
+  .settings-category {
+    min-height: 44px;
+  }
+}
+#player-shell.custom-player:fullscreen #player-settings-panel,
+#player-shell.custom-player:-webkit-full-screen #player-settings-panel {
+  position: absolute;
+  inset: auto 12px 78px auto;
+  width: min(310px, calc(100% - 24px));
+  height: auto;
+  max-height: calc(100dvh - 90px);
+  margin: 0;
+}

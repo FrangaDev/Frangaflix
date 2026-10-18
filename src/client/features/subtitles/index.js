@@ -199,3 +199,9 @@ export function createOpenSubtitles(host = globalThis) {
   }
   return { search, choose, normalize, identify };
 }
+
+export { createSubtitleCat } from './subtitlecat.js';
+export { createCaptions } from './appearance.js';
+export { createSubtitleMatch } from './match.js';
+export { createSubtitleMemory } from './memory.js';
+export { createTiming } from './timing.js';

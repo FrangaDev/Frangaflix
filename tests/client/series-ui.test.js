@@ -1,49 +1,12 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createDetails } from '../../src/client/features/catalog/details.js';
+import { browserFixture } from '../helpers/browser.js';
 
 describe('series-ui', () => {
   it('conserva los casos de regresión existentes', async () => {
-    class Node {
-      constructor(tag = 'div') {
-        this.tagName = tag;
-        this.children = [];
-        this.value = '';
-        this.hidden = false;
-        this.disabled = false;
-        this.textContent = '';
-        this.attributes = {};
-        this.classList = {
-          remove() {},
-          toggle() {
-            return true;
-          },
-        };
-      }
-      append(...nodes) {
-        this.children.push(...nodes);
-      }
-      replaceChildren() {
-        this.children = [];
-      }
-      setAttribute(k, v) {
-        this.attributes[k] = v;
-      }
-      removeAttribute(k) {
-        delete this.attributes[k];
-      }
-      scrollIntoView() {}
-      addEventListener() {}
-      dispatchEvent() {}
-    }
-    const nodes = new Map(),
-      el = (id) => {
-        if (!nodes.has(id)) nodes.set(id, new Node());
-        return nodes.get(id);
-      };
+    const { document, get: el, create } = browserFixture();
     let failure = false;
     const counts = [10, 10, 10, 10, 10, 10, 7, 6],
       episodes = counts.flatMap((count, index) =>
@@ -70,7 +33,7 @@ describe('series-ui', () => {
     };
     const context = {
       window: {},
-      document: { getElementById: el, createElement: (t) => new Node(t), addEventListener() {} },
+      document,
       navigator: {},
       AbortController,
       Event,
@@ -99,11 +62,48 @@ describe('series-ui', () => {
     context.renderEpisodes = () => context.FxExperience.renderEpisodes();
     el('season').value = 8;
     el('episode').value = 99;
-    vm.createContext(context);
-    vm.runInContext(
-      await readFile(new FileURL('../../web/experience.js', import.meta.url), 'utf8'),
+    context.FxExperience = createDetails(
+      {
+        get metadata() {
+          return context.FxMetadata;
+        },
+        store: {
+          get watched() {
+            return context.watched;
+          },
+          get playbackHistory() {
+            return context.playbackHistory;
+          },
+        },
+        media: {
+          get episodeKey() {
+            return context.episodeKey;
+          },
+          get key() {
+            return context.key;
+          },
+        },
+        catalog: {
+          get render() {
+            return context.render;
+          },
+          get allCatalogItems() {
+            return context.allCatalogItems;
+          },
+          get renderEpisodes() {
+            return context.renderEpisodes;
+          },
+          get play() {
+            return context.play;
+          },
+          get card() {
+            return context.card;
+          },
+        },
+      },
       context,
     );
+    context.FxGetNext = context.FxExperience.getNext;
     await context.FxExperience.loadDetail({ id: '1399', type: 'tv', title: 'Game of Thrones' });
     assert.equal(
       el('series-summary').textContent,
@@ -112,7 +112,7 @@ describe('series-ui', () => {
     assert.equal(el('season-picker').children.length, 8);
     assert.equal(el('season-picker').children[7].textContent, 'Temporada 8 · 6 episodios');
     assert.equal(el('manual-episode-inputs').hidden, true);
-    assert.equal(el('episode').value, 1, 'invalid saved episode normalized');
+    assert.equal(el('episode').value, '1', 'invalid saved episode normalized');
     assert.equal(el('episode-list').children.length, 6);
     assert.equal(
       el('episode-list').children[0].children[0].children[0].children[1].src,
@@ -170,7 +170,7 @@ describe('series-ui', () => {
     // Cast portraits and characters plus provider suggestions work even if episode metadata fails.
     context.key = (m) => m.type + ':' + m.id;
     context.card = (media, root) => {
-      const button = new Node('button');
+      const button = create('button');
       button.media = media;
       root.append(button);
     };
@@ -241,8 +241,8 @@ describe('series-ui', () => {
     el('season').value = 2003;
     el('episode').value = 1;
     await context.FxExperience.loadDetail({ id: '46260', type: 'tv', title: 'Naruto' });
-    assert.equal(el('season').value, 2);
-    assert.equal(el('episode').value, 1);
+    assert.equal(el('season').value, '2');
+    assert.equal(el('episode').value, '1');
     assert.equal(el('play').disabled, false);
     assert.equal(context.FxExperience.playState(), 'ready');
     console.log(
@@ -258,7 +258,7 @@ describe('series-ui', () => {
       { id: '46260', type: 'tv', title: 'Naruto' },
       () => {
         readyCalled = true;
-        assert.equal(el('season').value, 2);
+        assert.equal(el('season').value, '2');
         assert.equal(context.FxExperience.playState(), 'ready');
       },
     );

@@ -7,11 +7,14 @@ import { validateFrontend } from './build-contract.mjs';
 
 const root = new URL('../', import.meta.url);
 const output = new URL('dist/', root);
-const contract = await validateFrontend(new URL('web/', root), output);
+const contract = await validateFrontend(new URL('src/client/', root), output);
 
-for (const file of await readdir(new URL('web/', root))) {
+for (const file of await readdir(new URL('assets/', output))) {
   if (!file.endsWith('.js')) continue;
-  const result = spawnSync(process.execPath, ['--check', fileURLToPath(new URL(file, output))]);
+  const result = spawnSync(process.execPath, [
+    '--check',
+    fileURLToPath(new URL('assets/' + file, output)),
+  ]);
   assert.equal(result.status, 0, result.stderr?.toString());
 }
 
@@ -24,5 +27,5 @@ assert.match(headers, /X-Content-Type-Options: nosniff/);
 assert.match(headers, /Referrer-Policy: strict-origin-when-cross-origin/);
 assert.match(headers, /\/sw\.js\s+Cache-Control: no-cache\s+Service-Worker-Allowed: \//);
 console.log(
-  `Validados: ${contract.scripts} scripts en orden, ${contract.staticAssets} recursos preservados, referencias HTML/CSS y router de Cloudflare.`,
+  `Validados: ${contract.scripts} entrada modular, ${contract.staticAssets} recursos preservados, referencias HTML/CSS y router de Cloudflare.`,
 );

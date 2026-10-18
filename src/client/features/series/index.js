@@ -395,3 +395,5 @@ export function createSeries(dependencies, host = globalThis) {
   }
   return { resolve, normalizeEpisodes, seasons, normalize, legacyMap };
 }
+
+export { createNewEpisodes } from './new-episodes.js';
