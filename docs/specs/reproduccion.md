@@ -2,10 +2,17 @@
 
 ## Flujo
 
-Al elegir una película o un episodio, el reproductor propio consulta fuentes mediante
-`/api/frame/api/stream`. En Automático prueba los proveedores ordenados por su historial local;
-Bowler queda fuera de ese modo y solo se consulta por selección manual. Las fuentes obtenidas se
-ordenan y se prueban desde el reproductor, sin preflight que descarte enlaces.
+Al elegir una película o un episodio, el reproductor propio inicia la consulta de fuentes por
+`/api/frame/api/stream`. Si no responde con fuentes en 800 ms, inicia también el extractor alternativo
+del proveedor y usa la primera respuesta con fuentes utilizables; cancela la otra consulta. En
+Automático prueba los proveedores ordenados por su historial local; Bowler queda fuera de ese modo
+y solo se consulta por selección manual. Las fuentes obtenidas se ordenan y se prueban desde el
+reproductor, sin preflight que descarte enlaces.
+
+Los enlaces de `api.framextv.tech/api/proxy` se convierten en `/api/frame/media`. Esa ruta reescribe
+también las referencias de listas HLS maestras y variantes, segmentos y claves, para que el
+navegador no tenga que acceder al dominio bloqueado. La ruta conserva autenticación y validación
+de `Range`; ver [api-y-autenticacion.md](api-y-autenticacion.md).
 
 La búsqueda automática tiene un presupuesto total de 60 segundos. El vencimiento cancela la
 consulta que esté en curso y termina con un mensaje que permite elegir otro servidor o reintentar.
@@ -19,7 +26,12 @@ conservando el minuto. Al agotarlas, Automático busca otro proveedor sin repeti
 Una selección manual no cambia de proveedor por sí sola. Las reglas de orden de idioma y la
 excepción de Bowler están en [fuentes.md](fuentes.md).
 
+Si una fuente no entrega primeros datos de video en 15 segundos, se prueba la siguiente. Los
+errores explícitos de la fuente permiten cambiar antes; el plazo no se usa para descartar fuentes
+durante la búsqueda.
+
 ## Huecos conocidos
 
 La disponibilidad de proveedores externos no está garantizada. El límite evita una carga
-indefinida, pero no convierte una fuente caída en una fuente reproducible.
+indefinida, pero no convierte una fuente caída en una fuente reproducible. Cada segmento HLS que
+pasa por Pages consume una solicitud de Function y la verificación de sesión correspondiente.

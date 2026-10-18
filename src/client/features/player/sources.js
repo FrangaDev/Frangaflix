@@ -3,7 +3,7 @@ import { browserEnvironment } from '../../core/environment.js';
 
 /**
  * Crea una instancia aislada de Sources.
- * @param {{extractors: any, servers: any, sourceHealth: any}} dependencies Contratos suministrados desde main.
+ * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -68,7 +68,13 @@ export function createSources(dependencies, host = globalThis) {
     if (typeof value !== 'string' || !value.trim()) return '';
     try {
       const u = new environment.URL(value, environment.location.href);
-      return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';
+      if (u.protocol !== 'https:' || u.username || u.password) return '';
+      if (u.origin === 'https://api.framextv.tech' && u.pathname === '/api/proxy') {
+        const local = new environment.URL('/api/frame/media', environment.location.href);
+        local.searchParams.set('path', u.pathname + u.search);
+        return local.href;
+      }
+      return u.href;
     } catch {
       return '';
     }
@@ -148,13 +154,6 @@ export function createSources(dependencies, host = globalThis) {
       );
   }
   async function backend(media, episode, provider, parent) {
-    try {
-      const direct = await dependencies.extractors?.resolve(provider, media, episode, parent);
-      if (parent.aborted) throw parent.reason;
-      if (direct?.success && sources(direct, provider).length) return direct;
-    } catch (error) {
-      if (parent.aborted) throw parent.reason;
-    }
     const query = new environment.URLSearchParams({
       id: media.id,
       type: media.type,
@@ -164,23 +163,74 @@ export function createSources(dependencies, host = globalThis) {
       title: media.title || '',
       year: media.year || '',
     });
-    // Retry a transient API failure once, within one shared time budget.
-    const signal = environment.AbortSignal.any([
+    const apiAbort = new environment.AbortController();
+    const directAbort = new environment.AbortController();
+    const apiSignal = environment.AbortSignal.any([
       parent,
+      apiAbort.signal,
       environment.AbortSignal.timeout(
         ['headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
       ),
     ]);
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await environment.fetch(API + '/api/stream?' + query, { signal });
-      if (attempt === 0 && [502, 503, 504].includes(response.status)) {
-        await response.body?.cancel();
-        continue;
+    const directSignal = environment.AbortSignal.any([parent, directAbort.signal]);
+    let hedgeTimer;
+    const queryApi = async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await environment.fetch(API + '/api/stream?' + query, {
+          signal: apiSignal,
+        });
+        if (attempt === 0 && [502, 503, 504].includes(response.status)) {
+          await response.body?.cancel();
+          continue;
+        }
+        if (!response.ok) throw Error('Consulta HTTP ' + response.status);
+        const data = await response.json();
+        if (apiSignal.aborted) throw apiSignal.reason;
+        if (!data.success) throw Error(data.error || 'Sin fuentes');
+        if (sources(data, provider).length) return data;
+        throw Error('Sin fuentes');
       }
-      if (!response.ok) throw Error('Consulta HTTP ' + response.status);
-      const data = await response.json();
-      if (!data.success) throw Error(data.error || 'Sin fuentes');
-      return data;
+      throw Error('Sin fuentes');
+    };
+    const queryDirect = async () => {
+      if (directSignal.aborted) throw directSignal.reason;
+      const data = await dependencies.extractors?.resolve(provider, media, episode, directSignal);
+      if (directSignal.aborted) throw directSignal.reason;
+      if (data?.success && sources(data, provider).length) return data;
+      throw Error('Sin fuentes');
+    };
+    try {
+      const api = queryApi();
+      const early = await Promise.race([
+        api.then(
+          (data) => ({ data }),
+          (error) => ({ error }),
+        ),
+        new Promise((resolve) => {
+          hedgeTimer = environment.setTimeout(() => resolve({ pending: true }), 800);
+        }),
+      ]);
+      if (parent.aborted) throw parent.reason;
+      if (early.data) return early.data;
+      if (early.error) {
+        try {
+          return await queryDirect();
+        } catch {
+          throw early.error;
+        }
+      }
+      try {
+        return await Promise.any([api, queryDirect()]);
+      } catch (error) {
+        throw error.errors?.[0] || error;
+      }
+    } catch (error) {
+      if (parent.aborted) throw parent.reason;
+      throw error;
+    } finally {
+      environment.clearTimeout(hedgeTimer);
+      apiAbort.abort();
+      directAbort.abort();
     }
   }
 
@@ -251,7 +301,10 @@ export function createSources(dependencies, host = globalThis) {
           );
       } catch (error) {
         if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
-        last = error.message;
+        last =
+          provider === 'bowler' && error.message === 'Sin fuentes'
+            ? 'Bowler no devolvió fuentes identificadas en inglés o español para este título.'
+            : error.message;
       }
       dependencies.servers?.providerState?.(provider, 'failed');
       dependencies.sourceHealth?.record(provider, false);
@@ -269,6 +322,7 @@ export function createSources(dependencies, host = globalThis) {
     providerList,
     providerInfo,
     providerName,
+    normalizeUrl: url,
     languageRank,
     quality,
   };

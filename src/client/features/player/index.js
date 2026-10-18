@@ -112,6 +112,7 @@ export function createPlayer(dependencies, host = globalThis) {
     el('subtitle-status').classList.toggle('error', error);
   }
   function safeURL(value) {
+    if (dependencies.sources.normalizeUrl) return dependencies.sources.normalizeUrl(value);
     try {
       const u = new environment.URL(value);
       return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';
@@ -717,7 +718,7 @@ export function createPlayer(dependencies, host = globalThis) {
     };
     loadTimer = environment.setTimeout(() => {
       if (current() && v.readyState < 2) fail('La fuente no pudo cargar el video a tiempo.');
-    }, 35000);
+    }, 15000);
     // Observe playback itself, including freezes without a waiting/error event.
     watchdogTimer = environment.setInterval(() => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;

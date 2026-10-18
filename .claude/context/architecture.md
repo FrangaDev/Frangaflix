@@ -35,7 +35,10 @@ del navegador; accede a almacenamiento y fetch de forma tardía, dentro del mane
 
 El catálogo separa estado, vistas y acciones. Series confirma temporadas y episodios; player
 mantiene selección y recuperación de fuentes, con un límite total de 60 s en Automático para no
-dejar consultas bloqueadas, controles, ajustes y descargas. Subtitles conserva
+dejar consultas bloqueadas. La API de Pages inicia primero y el extractor alternativo entra a los
+800 ms si hace falta; el primer resultado utilizable cancela el otro. Los enlaces del proxy de
+FrameXTV y las referencias HLS pasan por `/api/frame/media`. Player también conserva controles,
+ajustes y descargas. Subtitles conserva
 ambos servicios, selección, sincronización y apariencia. Cast mantiene el SDK externo y el
 contrato de pases firmados. El HLS vendorizado se carga antes de componer las features; el callback
 público requerido por Google Cast delega en su instancia privada.
@@ -73,6 +76,7 @@ fragmentado o TS en el dispositivo. downloads ofrece guardar, progreso y cancela
 progresiva a archivo o Blob hasta 256 MiB. Los cues activos se exportan a VTT separado. No hay
 backend de conversión ni almacenamiento; ver docs/specs/descargas.md.
 
-Los extractores envían sus recursos proxificados a api.framextv.tech/api/proxy. Cast valida su
-origen/ruta y mantiene el puente firmado; el worker anterior se admite por compatibilidad. La
-reproducción local no pasa cada segmento por Pages.
+Los extractores forman enlaces a api.framextv.tech/api/proxy. El navegador los convierte a
+`/api/frame/media`, incluidas las referencias HLS, para evitar el bloqueo de ese dominio. Cada
+segmento transportado así cuenta como Function de Pages y verifica la sesión; Cast conserva su
+puente firmado y la compatibilidad con el worker anterior.

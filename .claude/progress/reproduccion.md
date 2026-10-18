@@ -1,6 +1,6 @@
 # Progreso: reproducción
 
-La reparación del transporte de video quedó registrada como FGX-010 y está integrada. La corrección
-de carga automática —límite global de 60 s, cancelación de la consulta pendiente y mensaje de
-vencimiento— también está integrada; su registro se normalizó en FGX-011 tras el choque de
-identificadores. No hay ramas de reproducción pendientes de integrar.
+FGX-012 permite iniciar reproducción con la primera fuente utilizable de la API o el extractor
+alternativo y conserva las referencias HLS dentro de Pages. La suite de 102 pruebas, lint, build
+y validate están en verde con Node 22.16.0. La disponibilidad real de los medios sigue dependiendo
+de los proveedores; falta comprobar el despliegue y la reproducción desde la red del usuario.

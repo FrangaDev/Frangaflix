@@ -187,14 +187,24 @@ export async function frameRoute(request) {
       const embedded = target.searchParams.get('url');
       let base = target;
       if (embedded) {
-        try {
-          const u = new URL(embedded);
-          if (u.protocol === 'https:' && !u.username && !u.password) base = u;
-        } catch {
-          // Conservar la URL base validada si el origen embebido no es una URL.
-        }
+        const u = new URL(embedded);
+        if (u.protocol !== 'https:' || u.username || u.password)
+          throw Error('Origen multimedia no válido');
+        base = u;
       }
-      const link = (value) => address(new URL(value, base).href, incoming.origin);
+      const link = (value) => {
+        const child = new URL(value, base);
+        if (child.protocol !== 'https:' || child.username || child.password)
+          throw Error('Referencia multimedia no válida');
+        if (child.origin === incoming.origin && child.pathname === '/api/frame/media')
+          return child.href;
+        if (child.origin === UPSTREAM && child.pathname === '/api/proxy')
+          return address(child.href, incoming.origin);
+        if (!embedded) return child.href;
+        const proxy = new URL(target);
+        proxy.searchParams.set('url', child.href);
+        return address(proxy.href, incoming.origin);
+      };
       const rewritten = text
         .split(/\r?\n/)
         .map((line) =>

@@ -16,18 +16,30 @@ describe('frame', () => {
           success: true,
           sources: [
             {
-              url: 'https://api.framextv.tech/api/proxy?url=https%3A%2F%2Fvideo.test%2Fmaster.m3u8',
+              url: 'https://api.framextv.tech/api/proxy?url=https%3A%2F%2Fvideo.test%2Fmaster.m3u8&ref=https%3A%2F%2Fvideo.test%2F',
               language: 'en',
             },
             { url: 'https://cdn.test/video.mp4' },
           ],
         });
       if (u.pathname === '/api/proxy') {
+        if (u.searchParams.get('url')?.includes('nested.m3u8'))
+          return new Response('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\nvariant.m3u8', {
+            headers: { 'Content-Type': 'application/vnd.apple.mpegurl' },
+          });
+        if (u.searchParams.get('url')?.includes('variant.m3u8'))
+          return new Response('#EXTM3U\n#EXTINF:6,\npart.ts', {
+            headers: { 'Content-Type': 'application/vnd.apple.mpegurl' },
+          });
         if (u.searchParams.get('url')?.includes('master.m3u8'))
           return new Response(
             '#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="key.bin"\n#EXTINF:10,\nsegment.ts',
             { headers: { 'Content-Type': 'application/vnd.apple.mpegurl' } },
           );
+        if (u.searchParams.get('url')?.includes('bad.m3u8'))
+          return new Response('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="javascript:bad"', {
+            headers: { 'Content-Type': 'application/vnd.apple.mpegurl' },
+          });
         return new Response(new Uint8Array([1, 2, 3]), {
           status: 206,
           headers: { 'Content-Type': 'video/mp2t', 'Content-Range': 'bytes 0-2/3' },
@@ -52,19 +64,47 @@ describe('frame', () => {
       assert.equal(calls[0].u.searchParams.get('provider'), 'headhunter');
       const master = await frameRoute(new Request(data.sources[0].url));
       const text = await master.text();
-      assert.match(text, /https:\/\/video.test\/segment.ts/);
-      assert.match(text, /URI="https:\/\/video.test\/key.bin"/);
+      const segmentUrl = text.trim().split('\n').at(-1);
+      const keyUrl = text.match(/URI="([^"]+)"/)[1];
+      for (const [resource, expected] of [
+        [segmentUrl, 'https://video.test/segment.ts'],
+        [keyUrl, 'https://video.test/key.bin'],
+      ]) {
+        const local = new URL(resource);
+        assert.equal(local.origin, 'https://frangaflix.test');
+        assert.equal(local.pathname, '/api/frame/media');
+        const proxy = new URL(local.searchParams.get('path'), 'https://api.framextv.tech');
+        assert.equal(proxy.searchParams.get('url'), expected);
+        assert.equal(proxy.searchParams.get('ref'), 'https://video.test/');
+      }
       const segment = await frameRoute(
-        new Request(
-          'https://frangaflix.test/api/frame/media?path=' +
-            encodeURIComponent('/api/proxy?url=https://video.test/segment.ts'),
-          { headers: { Range: 'bytes=0-2' } },
-        ),
+        new Request(segmentUrl, { headers: { Range: 'bytes=0-2' } }),
       );
       assert.equal(segment.status, 206);
       assert.equal(segment.headers.get('Content-Range'), 'bytes 0-2/3');
       assert.equal(calls.at(-1).options.headers.Range, 'bytes=0-2');
       assert.equal((await segment.arrayBuffer()).byteLength, 3);
+      assert.equal(calls.at(-1).u.searchParams.get('url'), 'https://video.test/segment.ts');
+      const nested = await frameRoute(
+        new Request(
+          'https://frangaflix.test/api/frame/media?path=' +
+            encodeURIComponent('/api/proxy?url=https://video.test/nested.m3u8'),
+        ),
+      );
+      const variantUrl = (await nested.text()).trim().split('\n').at(-1);
+      assert.equal(new URL(variantUrl).pathname, '/api/frame/media');
+      const variant = await frameRoute(new Request(variantUrl));
+      const partUrl = (await variant.text()).trim().split('\n').at(-1);
+      assert.equal(new URL(partUrl).pathname, '/api/frame/media');
+      await frameRoute(new Request(partUrl));
+      assert.equal(calls.at(-1).u.searchParams.get('url'), 'https://video.test/part.ts');
+      const bad = await frameRoute(
+        new Request(
+          'https://frangaflix.test/api/frame/media?path=' +
+            encodeURIComponent('/api/proxy?url=https://video.test/bad.m3u8'),
+        ),
+      );
+      assert.equal(bad.status, 502);
       const detail = await frameRoute(
         new Request('https://frangaflix.test/api/frame/details?id=603&type=movie'),
       );
