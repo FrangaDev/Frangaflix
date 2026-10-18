@@ -1,4 +1,4 @@
-import { authenticate, sessionToken, hash, hex } from './account-auth.js';
+import { authenticate, sessionToken, hash, hex } from '../lib/auth.js';
 import { frameRoute } from './frame.js';
 import { subtitleCatRoute } from './subtitlecat.js';
 import { openSubtitlesRoute } from './opensubtitles.js';

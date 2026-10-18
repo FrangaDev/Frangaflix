@@ -1,5 +1,5 @@
 // @ts-check
 import { handle } from 'hono/cloudflare-pages';
-import app from '../../server/app.js';
+import app from '../../src/server/index.js';
 
 export const onRequest = handle(app);

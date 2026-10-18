@@ -1,7 +1,7 @@
 // @ts-check
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { recoverProvider } from '../../server/provider-recovery.js';
+import { recoverProvider } from '../../src/server/lib/provider-recovery.js';
 
 describe('provider-recovery', () => {
   it('conserva los casos de regresión existentes', async () => {
@@ -82,7 +82,7 @@ describe('provider-recovery', () => {
       globalThis.fetch = original;
     }
     // Exercise the public adapter: recover failed extraction and rewrite media locally.
-    const { frameRoute } = await import('../../server/frame.js');
+    const { frameRoute } = await import('../../src/server/routes/frame.js');
     globalThis.fetch = async (url) => {
       url = String(url);
       if (url.includes('/api/stream?'))

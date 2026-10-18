@@ -4,7 +4,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { sanitizePlaybackState } from '../../server/resume-state.js';
+import { sanitizePlaybackState } from '../../src/server/lib/resume-state.js';
 
 describe('resume', () => {
   it('conserva los casos de regresión existentes', async () => {

@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, it, expect, vi } from 'vitest';
-import app from '../../server/app.js';
+import app from '../../src/server/index.js';
 import { onRequest } from '../../functions/api/[[path]].js';
 import { database } from '../fixtures/d1-fixture.mjs';
 

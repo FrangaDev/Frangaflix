@@ -1,4 +1,4 @@
-import { passwordHash, randomHex, PASSWORD_ITERATIONS, sessionCookie } from './account-auth.js';
+import { passwordHash, randomHex, PASSWORD_ITERATIONS, sessionCookie } from './auth.js';
 const reply = (data, status = 200, headers = {}) =>
   Response.json(data, {
     status,

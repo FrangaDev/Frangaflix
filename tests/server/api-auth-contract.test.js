@@ -1,5 +1,5 @@
 // @ts-check
-import app from '../../server/app.js';
+import app from '../../src/server/index.js';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { database } from '../fixtures/d1-fixture.mjs';

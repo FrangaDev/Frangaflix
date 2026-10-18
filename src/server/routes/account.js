@@ -1,6 +1,6 @@
-import { sanitizePlaybackState } from './resume-state.js';
-import { authenticate, login, logout, changePassword } from './account-auth.js';
-import { adminRoute } from './account-admin.js';
+import { sanitizePlaybackState } from '../lib/resume-state.js';
+import { authenticate, login, logout, changePassword } from '../lib/auth.js';
+import { adminRoute } from '../lib/account-admin.js';
 const collections = new Set(['favorites', 'history', 'watched']);
 const plain = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value, limit = 300) => (typeof value === 'string' ? value.slice(0, limit) : '');

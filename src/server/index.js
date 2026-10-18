@@ -1,11 +1,11 @@
 // @ts-check
 import { Hono } from 'hono';
-import { authenticate } from './account-auth.js';
-import { accountRoute } from './account.js';
-import { castRoute } from './cast.js';
-import { frameRoute } from './frame.js';
-import { openSubtitlesRoute } from './opensubtitles.js';
-import { subtitleCatRoute } from './subtitlecat.js';
+import { authenticate } from './lib/auth.js';
+import { accountRoute } from './routes/account.js';
+import { castRoute } from './routes/cast.js';
+import { frameRoute } from './routes/frame.js';
+import { openSubtitlesRoute } from './routes/opensubtitles.js';
+import { subtitleCatRoute } from './routes/subtitlecat.js';
 
 /**
  * Conserva el alcance del middleware anterior; Cast valida sus propios pases.

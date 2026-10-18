@@ -4,7 +4,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
-import { frameRoute } from '../../server/frame.js';
+import { frameRoute } from '../../src/server/routes/frame.js';
 
 describe('downloads', () => {
   it('conserva los casos de regresión existentes', async () => {

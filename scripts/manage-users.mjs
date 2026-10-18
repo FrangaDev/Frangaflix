@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { passwordHash, randomHex, PASSWORD_ITERATIONS } from '../server/account-auth.js';
+import { passwordHash, randomHex, PASSWORD_ITERATIONS } from '../src/server/lib/auth.js';
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {

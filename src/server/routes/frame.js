@@ -1,4 +1,4 @@
-import { recoverProvider } from './provider-recovery.js';
+import { recoverProvider } from '../lib/provider-recovery.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const routes = new Set(['home', 'search', 'providers', 'stream', 'details', 'season']);
 const json = (data, status = 200) =>

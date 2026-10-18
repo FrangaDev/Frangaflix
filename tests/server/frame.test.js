@@ -1,7 +1,7 @@
 // @ts-check
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import { frameRoute } from '../../server/frame.js';
+import { frameRoute } from '../../src/server/routes/frame.js';
 
 describe('frame', () => {
   it('conserva los casos de regresión existentes', async () => {

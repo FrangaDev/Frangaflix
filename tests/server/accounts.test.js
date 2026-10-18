@@ -2,8 +2,8 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { database } from '../fixtures/d1-fixture.mjs';
-import { accountRoute, sanitizeOperation } from '../../server/account.js';
-import { protectProviders } from '../../server/app.js';
+import { accountRoute, sanitizeOperation } from '../../src/server/routes/account.js';
+import { protectProviders } from '../../src/server/index.js';
 const middleware = async ({ request, env, next }) => {
   let response;
   const blocked = await protectProviders({ req: { raw: request }, env }, async () => {
@@ -11,7 +11,7 @@ const middleware = async ({ request, env, next }) => {
   });
   return blocked || response;
 };
-import { SESSION_COOKIE, hash } from '../../server/account-auth.js';
+import { SESSION_COOKIE, hash } from '../../src/server/lib/auth.js';
 
 describe('accounts', () => {
   it('conserva los casos de regresión existentes', async () => {

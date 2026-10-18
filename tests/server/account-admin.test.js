@@ -2,7 +2,7 @@
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { database } from '../fixtures/d1-fixture.mjs';
-import { accountRoute } from '../../server/account.js';
+import { accountRoute } from '../../src/server/routes/account.js';
 
 describe('account-admin', () => {
   it('conserva los casos de regresión existentes', async () => {

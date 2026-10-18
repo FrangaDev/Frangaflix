@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { readFile } from 'node:fs/promises';
-import { passwordHash, randomHex, PASSWORD_ITERATIONS } from '../../server/account-auth.js';
+import { passwordHash, randomHex, PASSWORD_ITERATIONS } from '../../src/server/lib/auth.js';
 export async function database() {
   const sqlite = new DatabaseSync(':memory:');
   for (const name of ['0001_user_library.sql', '0002_accounts.sql'])
