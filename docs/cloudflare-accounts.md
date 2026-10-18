@@ -7,9 +7,9 @@ base `frangaflix-users`, binding `DB`. No necesita Cloudflare Access ni un domin
 
 ## Activación inicial
 
-La configuración actual habilita las cuentas y asigna la administración a `frangallardo` y
+La configuración actual habilita las cuentas y asigna la administración a `fran`, `frangallardo` y
 `franlopez` mediante `vars.ADMIN_USERNAME`, que acepta varios nombres separados por coma. El propietario ya confirmó la aplicación de las
-migraciones y el alta inicial. El panel nuevo no necesita otra migración.
+migraciones y el alta inicial. El interruptor de FrameXTV del panel necesita la migración `0003`.
 
 Para una instalación nueva, mantener `ACCOUNTS_ENABLED: "false"` hasta crear las
 tablas y la primera cuenta. Estos pasos iniciales también pueden hacerse desde
@@ -56,8 +56,8 @@ acción en tu fila y volver a iniciar sesión con la nueva.
 Solo el servidor asigna la administración comparando el usuario autenticado con
 `ADMIN_USERNAME` de la configuración. No existe un selector de roles ni una clave
 administradora en el navegador, y las cuentas nuevas no pueden otorgarse ese permiso.
-Un cambio en `ADMIN_USERNAME` exige un nuevo despliegue. Las cuentas nombradas deben existir antes
-de publicar: si no, nadie tiene acceso al panel hasta crearlas con `scripts/manage-users.mjs`.
+Un cambio en `ADMIN_USERNAME` exige un nuevo despliegue. Un nombre de la lista que todavía no
+existe no tiene efecto hasta crear esa cuenta con `scripts/manage-users.mjs` o desde el panel.
 
 ## Panel de cuenta
 

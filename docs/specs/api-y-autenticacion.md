@@ -33,7 +33,7 @@ de credenciales, límites, firma, revocación, HLS, subtítulos y rangos.
 
 ## Administradores y ajustes globales
 
-`ADMIN_USERNAME` admite uno o varios nombres separados por coma; hoy `frangallardo,franlopez`.
+`ADMIN_USERNAME` admite uno o varios nombres separados por coma; hoy `fran,frangallardo,franlopez`.
 Solo el servidor decide quién administra. `PUT /api/account/admin/settings` acepta exactamente
 `{"frameProxy": boolean}`: 400 con otro cuerpo, 403 sin permiso u origen ajeno, 405 con otro
 método. El valor se guarda en `app_settings` (migración `0003`) junto con quién lo cambió y cuándo.
