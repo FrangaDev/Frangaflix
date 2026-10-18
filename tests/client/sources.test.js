@@ -195,8 +195,50 @@ describe('sources', () => {
       ),
     );
     assert.equal(repeated, 0, 'cancellation never starts the API fallback');
+
+    // Automático usa un único plazo para todos los proveedores. Uno bloqueado debe liberar el
+    // reproductor, sin consumir en cadena el timeout individual de cada proveedor.
+    let abortedRequests = 0;
+    context.FxProviderExtractors.resolve = async () => null;
+    context.fetch = async (_address, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => {
+            abortedRequests++;
+            reject(signal.reason);
+          },
+          { once: true },
+        );
+      });
+    const expiringSources = createSources(
+      {
+        automaticTimeout: 1,
+        get extractors() {
+          return context.FxProviderExtractors;
+        },
+        get servers() {
+          return context.FxServerMenu;
+        },
+        get sourceHealth() {
+          return context.FxSourceHealth;
+        },
+      },
+      context,
+    );
+    await assert.rejects(
+      expiringSources.resolve(
+        { id: '1', type: 'movie' },
+        { season: 1, episode: 1 },
+        '',
+        new AbortController().signal,
+        () => {},
+      ),
+      /tardaron demasiado/,
+    );
+    assert.equal(abortedRequests, 1, 'the deadline aborts the in-flight request');
     console.log(
-      'Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers and cancellation.',
+      'Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers, cancellation and automatic deadline.',
     );
 
     const providerEvents = [];

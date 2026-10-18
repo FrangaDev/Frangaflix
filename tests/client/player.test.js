@@ -485,8 +485,22 @@ describe('player', () => {
     finish({ provider: 'bowler', sources: [{ url: 'https://video.test/late' }] });
     await pending;
     assert.equal(get('player-toolbar').hidden, true);
+    context.NativeSources.resolve = async () => {
+      throw Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
+    };
+    await context.DirectPlayer.play(
+      { id: '3', type: 'movie' },
+      { season: 1, episode: 1 },
+      0,
+      () => {},
+    );
+    assert.equal(
+      get('player-status').textContent,
+      'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.',
+    );
+    assert.ok(get('player-status').classList.contains('error'));
     console.log(
-      'Passed: source and provider failover, resume, quality/audio preferences, captions, next episode, stale-result cancellation.',
+      'Passed: source and provider failover, resume, quality/audio preferences, captions, next episode, stale-result cancellation and timeout message.',
     );
     // Every subtitle source uses one selector; searching never changes active captions.
     preferences.autoSubtitles = false;

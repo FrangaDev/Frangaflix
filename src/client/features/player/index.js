@@ -1197,10 +1197,13 @@ export function createPlayer(dependencies, host = globalThis) {
       el('direct-controls').hidden = false;
       el('subtitle-tools').hidden = false;
       mount(0, start, token, onProgress);
-    } catch {
+    } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
       status(
-        'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
+        error?.message ===
+          'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.'
+          ? error.message
+          : 'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
         true,
       );
     }
