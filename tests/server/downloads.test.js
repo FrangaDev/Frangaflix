@@ -13,7 +13,7 @@ describe('downloads', () => {
       URLSearchParams,
     };
     const choices = createDownloads(context).choices;
-    const list = choices({
+    const available = choices({
       media: { title: 'Ben 10', type: 'tv' },
       episode: { season: 1, episode: 2 },
       sources: [
@@ -23,6 +23,9 @@ describe('downloads', () => {
         { type: 'mp4', url: 'https://cdn.example/video.mp4' },
       ],
     });
+    assert.equal(available.length, 2);
+    assert.equal(available.filter((item) => item.kind === 'hls').length, 1);
+    const list = available.filter((item) => item.kind === 'mp4');
     assert.equal(list.length, 1);
     assert.equal(list[0].filename, 'Ben 10 - T1 E2 - 720p.mp4');
     assert.match(list[0].url, /^\/api\/frame\/media\?/);
@@ -52,7 +55,7 @@ describe('downloads', () => {
       globalThis.fetch = oldFetch;
     }
     console.log(
-      'Downloads: MP4-only choices, episode filenames, URL safety, streamed attachment and HLS rejection passed',
+      'Downloads: MP4/HLS choices, episode filenames, URL safety, streamed attachment and HLS rejection passed',
     );
   });
 });

@@ -2011,11 +2011,23 @@ export function createPlayer(dependencies, host = globalThis) {
     parseSubtitles,
     recover,
     preferredSubtitle,
-    getDownloadState: () => ({
-      media: activeMedia,
-      episode: activeEpisode,
-      sources: sources.map((source) => ({ ...source })),
-    }),
+    getDownloadState: () => {
+      const track = captionTrack;
+      return {
+        media: activeMedia,
+        episode: activeEpisode,
+        sources: sources.map((source) => ({ ...source })),
+        subtitleCues:
+          track?.mode === 'showing' && track.cues?.length
+            ? () =>
+                Array.from(track.cues || [], (cue) => ({
+                  start: cue.startTime,
+                  end: cue.endTime,
+                  text: cue.text,
+                }))
+            : null,
+      };
+    },
   };
 }
 

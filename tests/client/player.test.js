@@ -367,6 +367,11 @@ describe('player', () => {
     get('subtitle-rate').value = 104;
     get('subtitle-rate').oninput();
     assert.equal(video.track.cues[0].startTime, 3.04, 'rate applies to original subtitle times');
+    assert.equal(
+      context.DirectPlayer.getDownloadState().subtitleCues()[0].start,
+      3.04,
+      'download uses the active subtitle timing',
+    );
     get('subtitle-offset').value = 0;
     get('subtitle-rate').value = 100;
     get('subtitle-rate').oninput();

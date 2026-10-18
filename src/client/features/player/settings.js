@@ -93,10 +93,11 @@ export function createSettings(dependencies, host = globalThis) {
       id: 'download',
       icon: '↓',
       title: 'Descargar',
-      summary: () =>
-        dependencies.downloads?.choices(dependencies.player?.getDownloadState?.()).length
-          ? 'MP4'
-          : 'No disponible',
+      summary: () => {
+        const count =
+          dependencies.downloads?.choices(dependencies.player?.getDownloadState?.()).length || 0;
+        return count ? count + (count === 1 ? ' opción' : ' opciones') : 'No disponible';
+      },
       nodes: [downloads],
     },
   ];

@@ -30,3 +30,5 @@ Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vi
 
 Ciclo completo de reproducción, catálogo y búsqueda, series y temporadas, biblioteca sincronizada,
 modo TV.
+
+- [Descargas sin conexión](descargas.md): MP4/HLS, guardado local, límites y subtítulos separados.
