@@ -1,9 +1,7 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createExtractors } from '../../src/client/features/player/extractors.js';
 
 describe('headhunter', () => {
   it('conserva los casos de regresión existentes', async () => {
@@ -39,12 +37,9 @@ describe('headhunter', () => {
         );
       },
     };
-    vm.runInNewContext(
-      await readFile(new FileURL('../../web/provider-extractors.js', import.meta.url), 'utf8'),
-      context,
-    );
+    const extractors = createExtractors(context);
     const resolve = (type = 'tv') =>
-      context.window.FxProviderExtractors.resolve(
+      extractors.resolve(
         'headhunter',
         { id: 4686, type },
         { season: 1, episode: 1 },

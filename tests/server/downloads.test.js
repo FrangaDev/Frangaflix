@@ -1,9 +1,7 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
+import { createDownloads } from '../../src/client/features/player/downloads.js';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
 import { frameRoute } from '../../src/server/routes/frame.js';
 
 describe('downloads', () => {
@@ -14,11 +12,7 @@ describe('downloads', () => {
       URL,
       URLSearchParams,
     };
-    vm.runInNewContext(
-      await readFile(new FileURL('../../web/downloads.js', import.meta.url), 'utf8'),
-      context,
-    );
-    const choices = context.window.FxDownloads.choices;
+    const choices = createDownloads(context).choices;
     const list = choices({
       media: { title: 'Ben 10', type: 'tv' },
       episode: { season: 1, episode: 2 },

@@ -1,9 +1,7 @@
 // @ts-check
-import { URL as FileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { readFile } from 'node:fs/promises';
+import { createSources } from '../../src/client/features/player/sources.js';
 
 describe('sources', () => {
   it('conserva los casos de regresión existentes', async () => {
@@ -40,9 +38,18 @@ describe('sources', () => {
       FxSourceHealth: { order: (list) => list, record() {} },
     };
     context.window = context;
-    vm.createContext(context);
-    vm.runInContext(
-      await readFile(new FileURL('../../web/sources.js', import.meta.url), 'utf8'),
+    context.NativeSources = createSources(
+      {
+        get sourceHealth() {
+          return context.FxSourceHealth;
+        },
+        get extractors() {
+          return context.FxProviderExtractors;
+        },
+        get servers() {
+          return context.FxServerMenu;
+        },
+      },
       context,
     );
     const result = await context.NativeSources.resolve(
