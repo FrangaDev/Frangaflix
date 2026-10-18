@@ -11,7 +11,7 @@ export function createExtractors(host = globalThis) {
 
   const API = 'https://api.wecollege.net',
     DECRYPT = 'https://enc-dec.app/api/dec-videasy',
-    PROXY = 'https://spatula.hybrows.workers.dev/';
+    PROXY = 'https://api.framextv.tech/api/proxy';
   const PLAYER = 'https://player.videasy.to',
     MOVY = 'https://www.movy.bz',
     CINE = 'https://cinejoy.pk',

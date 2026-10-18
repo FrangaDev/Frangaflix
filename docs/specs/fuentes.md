@@ -4,6 +4,17 @@
 identificar y luego otros idiomas, usando calidad como segundo criterio. En general no descarga
 ni comprueba un video antes de probarlo en el reproductor. La disponibilidad depende de terceros.
 
+## Transporte multimedia
+
+Los extractores usan el proxy público `https://api.framextv.tech/api/proxy` para los recursos que
+requieren referente/origen. Mantienen esos parámetros al construir los enlaces; las pistas que
+el proveedor entrega directamente conservan su contrato. El video local va al proxy externo,
+sin un paso adicional por Pages por segmento. No hay sondeos previos que descarten fuentes.
+
+Cast autoriza también ese proxy y mantiene un puente firmado como alternativa; las descargas
+resuelven variantes y segmentos a través del mismo transporte. Un enlace extraído no garantiza
+que el servidor entregue el video: puede responder 403, 404 o límites temporales.
+
 ## Excepción de Bowler
 
 Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar

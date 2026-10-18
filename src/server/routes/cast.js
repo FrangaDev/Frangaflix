@@ -93,10 +93,17 @@ function mediaPath(value, origin) {
     throw Error('Fuente no válida');
   return u.pathname + u.search;
 }
-const WORKER = 'https://spatula.hybrows.workers.dev';
+const MEDIA_PROXY = 'https://api.framextv.tech/api/proxy';
+const PROXIES = new Map([
+  ['https://api.framextv.tech', '/api/proxy'],
+  ['https://spatula.hybrows.workers.dev', '/'],
+]);
+function isExternalProxy(url) {
+  return PROXIES.has(url.origin);
+}
 function externalProxy(value) {
   const u = new URL(value);
-  if (u.origin !== WORKER || u.pathname !== '/' || u.username || u.password)
+  if (PROXIES.get(u.origin) !== u.pathname || u.username || u.password)
     throw Error('Proxy no válido');
   const target = new URL(u.searchParams.get('url'));
   if (target.protocol !== 'https:' || target.username || target.password)
@@ -191,7 +198,7 @@ export async function castRoute(request, env = {}) {
         session: await hash(sessionToken(request)),
         expires: Date.now() + 6 * 3600000,
         path: sourceURL.origin === url.origin ? mediaPath(source, url.origin) : null,
-        external: sourceURL.origin === WORKER ? externalProxy(source).href : null,
+        external: isExternalProxy(sourceURL) ? externalProxy(source).href : null,
         caption: subtitle ? providerCaption(subtitle) : null,
       };
       if (source.length + (data.caption?.length || 0) > 11000)
@@ -263,10 +270,9 @@ export async function castRoute(request, env = {}) {
             }),
           );
         else {
-          const proxy =
-            address.origin === WORKER
-              ? externalProxy(address.href).href
-              : WORKER + '/?' + new URLSearchParams({ url: address.href });
+          const proxy = isExternalProxy(address)
+            ? externalProxy(address.href).href
+            : MEDIA_PROXY + '?' + new URLSearchParams({ url: address.href });
           response = await externalMedia(proxy, request);
         }
         if (!response.ok) throw Error('El proveedor no entregó subtítulos');
@@ -332,13 +338,13 @@ export async function castRoute(request, env = {}) {
         const child = new URL(address, external ? external.searchParams.get('url') : url.origin);
         if (external) {
           const proxy = new URL(external);
-          if (child.origin === WORKER) externalProxy(child.href);
+          if (isExternalProxy(child)) externalProxy(child.href);
           else {
             if (child.protocol !== 'https:' || child.username || child.password)
               throw Error('Segmento no válido');
             proxy.searchParams.set('url', child.href);
           }
-          const transport = child.origin === WORKER ? externalProxy(child.href) : proxy,
+          const transport = isExternalProxy(child) ? externalProxy(child.href) : proxy,
             resource = new URL(transport.searchParams.get('url')),
             scope = new URL('.', resource);
           transport.searchParams.set('url', scope.href);
