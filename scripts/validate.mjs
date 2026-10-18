@@ -18,7 +18,10 @@ for (const match of html.matchAll(/<script[^>]+src="([^"]+)"/g)) await resource(
 for (const match of html.matchAll(/<link[^>]+href="([^"]+)"/g)) await resource(match[1]);
 for (const file of await readdir(new URL('web/', root))) {
   if (!file.endsWith('.js')) continue;
-  const result = spawnSync(process.execPath, ['--check', fileURLToPath(new URL('web/' + file, root))]);
+  const result = spawnSync(process.execPath, [
+    '--check',
+    fileURLToPath(new URL('web/' + file, root)),
+  ]);
   assert.equal(result.status, 0, result.stderr?.toString());
 }
 
@@ -38,4 +41,6 @@ const headers = await readFile(new URL('_headers', output), 'utf8');
 assert.match(headers, /X-Content-Type-Options: nosniff/);
 assert.match(headers, /Referrer-Policy: strict-origin-when-cross-origin/);
 assert.match(headers, /\/sw\.js\s+Cache-Control: no-cache\s+Service-Worker-Allowed: \//);
-console.log('Validados: scripts, recursos, manifest, iconos, headers y adaptadores de Cloudflare Pages.');
+console.log(
+  'Validados: scripts, recursos, manifest, iconos, headers y adaptadores de Cloudflare Pages.',
+);

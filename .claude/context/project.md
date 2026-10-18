@@ -17,14 +17,14 @@ público.
 
 ## Servicios externos
 
-| Servicio | Para qué | Cómo se accede |
-|---|---|---|
-| FrameXTV | Catálogo, búsqueda, proveedores y fuentes de video | `/api/frame/*` (proxy propio, la red del usuario bloquea el dominio) |
-| OpenSubtitles (Stremio v3) | Búsqueda de subtítulos | `/api/opensubtitles/*` |
-| Subtitle Cat | Subtítulos descargables | `/api/subtitlecat/*` |
-| Cinemeta / Stremio | Identificación y fichas | Directo desde el navegador |
-| TVmaze | Temporadas, episodios y miniaturas | Directo desde el navegador |
-| hls.js | Reproducción HLS | Vendorizado en `web/vendor/` |
+| Servicio                   | Para qué                                           | Cómo se accede                                                       |
+| -------------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
+| FrameXTV                   | Catálogo, búsqueda, proveedores y fuentes de video | `/api/frame/*` (proxy propio, la red del usuario bloquea el dominio) |
+| OpenSubtitles (Stremio v3) | Búsqueda de subtítulos                             | `/api/opensubtitles/*`                                               |
+| Subtitle Cat               | Subtítulos descargables                            | `/api/subtitlecat/*`                                                 |
+| Cinemeta / Stremio         | Identificación y fichas                            | Directo desde el navegador                                           |
+| TVmaze                     | Temporadas, episodios y miniaturas                 | Directo desde el navegador                                           |
+| hls.js                     | Reproducción HLS                                   | Vendorizado en `web/vendor/`                                         |
 
 La disponibilidad de video depende de terceros: que un título esté en el catálogo no garantiza que
 tenga fuentes.

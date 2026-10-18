@@ -24,7 +24,6 @@ Las fuentes HTTPS externas se envían directamente. Deben permitir acceso desde 
 
 `npm test` incluye receptor simulado, controles, progreso, subtítulos, audio, sesión SQL real, pases, rangos y listas HLS anidadas. Para confirmar compatibilidad física: transmitir una fuente, pausar/avanzar desde el teléfono, cambiar subtítulos y desconectar conservando el minuto. Las pruebas simuladas no confirman códecs ni acceso de red de un televisor concreto.
 
-
 ## Correcciones de compatibilidad
 
 - Las fuentes del proxy externo se consultan únicamente mediante ese origen fijo, sin cookies del navegador y sin seguir redirecciones. Los pases firmados siguen vinculados a la sesión del usuario y se revocan al cerrar sesión.
@@ -41,7 +40,6 @@ Si el puente es rechazado o la sesión de video no llega a iniciarse, se conserv
 El estado de conexión se comprueba con la sesión de CAF: `RemotePlayer.isConnected` puede actualizarse después de que se abra la sesión. La reproducción solo se considera asociada al envío actual si el receptor ofrece su identificador de contenido. Una pausa inesperada no cancela el límite de espera de un envío que solicitó reproducción automática.
 
 El panel de Cast incluye **Copiar diagnóstico**. Copia únicamente estados de conexión/carga, proveedor, formato/códec y ruta de transporte; excluye enlaces, pases firmados y datos de cuenta. Si el portapapeles no está disponible, muestra el mismo texto en el estado del reproductor. Esta información permite investigar el Mi Box sin pedir cookies ni enlaces temporales.
-
 
 ## Caso Backrooms / Miner sin sesión de video
 

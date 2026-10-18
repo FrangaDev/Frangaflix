@@ -1,57 +1,258 @@
 'use strict';
-window.NativeSources=(()=>{
- const API='/api/frame';
- const preferred=['miner','valkyrie','headhunter','barbarian','electro_wizard','super_pekka','pekka','golem','lavahound','super_dragon','archer','goblin','wizard','witch','dragon','mini_pekka','giant','wall_breaker','yeti','super_barbarian','hog_rider','ice_golem','bowler'];
- const names={barbarian:'Barbarian I',archer:'Archer II',goblin:'Goblin III',pekka:'P.E.K.K.A IV',wizard:'Wizard V',valkyrie:'Valkyrie VI',golem:'Golem VII',witch:'Witch VIII',dragon:'Dragon IX',mini_pekka:'Pekka X',giant:'Giant XI',lavahound:'Lava Hound XII',super_dragon:'Super Dragon XIII',wall_breaker:'Wall Breaker XIV',yeti:'Yeti XV',super_barbarian:'Super Barbarian XVI',super_pekka:'Super PEKKA XVII',miner:'Miner XIX',hog_rider:'Hog Rider XX',headhunter:'Headhunter XXXI',electro_wizard:'Electro Wizard XXXII',ice_golem:'Ice Golem',bowler:'Bowler XVIII'};
- let available=[...preferred],catalog=[];
- function url(value){if(typeof value!=='string'||!value.trim())return '';try{const u=new URL(value,location.href);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
- function kind(source){if(['mp4','file'].includes(String(source.type).toLowerCase()))return 'mp4';if(String(source.type).toLowerCase()==='hls')return 'hls';return /\.mp4(?:[?#]|$)/i.test(source.url)?'mp4':'hls'}
- function languageRank(source){const label=[source.language,source.lang,source.audioLanguage,source.audio_language,source.audioLang,source.name,source.server].filter(Boolean).join(' ').toLowerCase();if(/\b(en|eng|english|ingl[eé]s)\b/.test(label))return 0;if(!label||/unknown|undefined|auto|default/.test(label))return 1;return 2}
- function quality(source){const label=[source.quality,source.resolution,source.name,source.server].filter(Boolean).join(' '),match=label.match(/(?:2160|1440|1080|720|480|360)/);return match?Number(match[0]):0}
- function bowlerLanguage(source){
-  const explicit=[source.language,source.lang,source.audioLanguage,source.audio_language,source.audioLang].filter(value=>typeof value==='string'&&value.trim()).join(' ');
-  const label=(explicit||[source.quality,source.name,source.server].filter(value=>typeof value==='string').join(' ')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  if(/\b(en|eng|english|ingles)\b/.test(label))return 'en';
-  if(/\b(es|spa|spanish|espanol|castellano|latino|latam)\b/.test(label))return 'es';
-  return '';
- }
- function sources(data,provider){const seen=new Set();return (Array.isArray(data?.sources)?data.sources:[]).filter(source=>source&&typeof source==='object').filter(source=>provider!=='bowler'||bowlerLanguage(source)).map(source=>provider==='bowler'?{...source,language:bowlerLanguage(source)}:source).map((source,index)=>({...source,url:url(source.url),type:kind(source),sourceIndex:index})).filter(source=>source.url&&!seen.has(source.url)&&seen.add(source.url)).sort((a,b)=>languageRank(a)-languageRank(b)||quality(b)-quality(a)||a.sourceIndex-b.sourceIndex)}
- async function backend(media,episode,provider,parent){
-  try{
-   const direct=await window.FxProviderExtractors?.resolve(provider,media,episode,parent);
-   if(parent.aborted)throw parent.reason;
-   if(direct?.success&&sources(direct,provider).length)return direct;
-  }catch(error){if(parent.aborted)throw parent.reason}
-  const query=new URLSearchParams({id:media.id,type:media.type,season:episode.season,episode:episode.episode,provider,title:media.title||'',year:media.year||''});
-  // Retry a transient API failure once, within one shared time budget.
-  const signal=AbortSignal.any([parent,AbortSignal.timeout(['headhunter','hog_rider','lavahound'].includes(provider)?45000:25000)]);
-  for(let attempt=0;attempt<2;attempt++){
-   const response=await fetch(API+'/api/stream?'+query,{signal});
-   if(attempt===0&&[502,503,504].includes(response.status)){await response.body?.cancel();continue}
-   if(!response.ok)throw Error('Consulta HTTP '+response.status);
-   const data=await response.json();
-   if(!data.success)throw Error(data.error||'Sin fuentes');return data;
+window.NativeSources = (() => {
+  const API = '/api/frame';
+  const preferred = [
+    'miner',
+    'valkyrie',
+    'headhunter',
+    'barbarian',
+    'electro_wizard',
+    'super_pekka',
+    'pekka',
+    'golem',
+    'lavahound',
+    'super_dragon',
+    'archer',
+    'goblin',
+    'wizard',
+    'witch',
+    'dragon',
+    'mini_pekka',
+    'giant',
+    'wall_breaker',
+    'yeti',
+    'super_barbarian',
+    'hog_rider',
+    'ice_golem',
+    'bowler',
+  ];
+  const names = {
+    barbarian: 'Barbarian I',
+    archer: 'Archer II',
+    goblin: 'Goblin III',
+    pekka: 'P.E.K.K.A IV',
+    wizard: 'Wizard V',
+    valkyrie: 'Valkyrie VI',
+    golem: 'Golem VII',
+    witch: 'Witch VIII',
+    dragon: 'Dragon IX',
+    mini_pekka: 'Pekka X',
+    giant: 'Giant XI',
+    lavahound: 'Lava Hound XII',
+    super_dragon: 'Super Dragon XIII',
+    wall_breaker: 'Wall Breaker XIV',
+    yeti: 'Yeti XV',
+    super_barbarian: 'Super Barbarian XVI',
+    super_pekka: 'Super PEKKA XVII',
+    miner: 'Miner XIX',
+    hog_rider: 'Hog Rider XX',
+    headhunter: 'Headhunter XXXI',
+    electro_wizard: 'Electro Wizard XXXII',
+    ice_golem: 'Ice Golem',
+    bowler: 'Bowler XVIII',
+  };
+  let available = [...preferred],
+    catalog = [];
+  function url(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    try {
+      const u = new URL(value, location.href);
+      return u.protocol === 'https:' && !u.username && !u.password ? u.href : '';
+    } catch {
+      return '';
+    }
   }
- }
+  function kind(source) {
+    if (['mp4', 'file'].includes(String(source.type).toLowerCase())) return 'mp4';
+    if (String(source.type).toLowerCase() === 'hls') return 'hls';
+    return /\.mp4(?:[?#]|$)/i.test(source.url) ? 'mp4' : 'hls';
+  }
+  function languageRank(source) {
+    const label = [
+      source.language,
+      source.lang,
+      source.audioLanguage,
+      source.audio_language,
+      source.audioLang,
+      source.name,
+      source.server,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (/\b(en|eng|english|ingl[eé]s)\b/.test(label)) return 0;
+    if (!label || /unknown|undefined|auto|default/.test(label)) return 1;
+    return 2;
+  }
+  function quality(source) {
+    const label = [source.quality, source.resolution, source.name, source.server]
+        .filter(Boolean)
+        .join(' '),
+      match = label.match(/(?:2160|1440|1080|720|480|360)/);
+    return match ? Number(match[0]) : 0;
+  }
+  function bowlerLanguage(source) {
+    const explicit = [
+      source.language,
+      source.lang,
+      source.audioLanguage,
+      source.audio_language,
+      source.audioLang,
+    ]
+      .filter((value) => typeof value === 'string' && value.trim())
+      .join(' ');
+    const label = (
+      explicit ||
+      [source.quality, source.name, source.server]
+        .filter((value) => typeof value === 'string')
+        .join(' ')
+    )
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+    if (/\b(en|eng|english|ingles)\b/.test(label)) return 'en';
+    if (/\b(es|spa|spanish|espanol|castellano|latino|latam)\b/.test(label)) return 'es';
+    return '';
+  }
+  function sources(data, provider) {
+    const seen = new Set();
+    return (Array.isArray(data?.sources) ? data.sources : [])
+      .filter((source) => source && typeof source === 'object')
+      .filter((source) => provider !== 'bowler' || bowlerLanguage(source))
+      .map((source) =>
+        provider === 'bowler' ? { ...source, language: bowlerLanguage(source) } : source,
+      )
+      .map((source, index) => ({
+        ...source,
+        url: url(source.url),
+        type: kind(source),
+        sourceIndex: index,
+      }))
+      .filter((source) => source.url && !seen.has(source.url) && seen.add(source.url))
+      .sort(
+        (a, b) =>
+          languageRank(a) - languageRank(b) ||
+          quality(b) - quality(a) ||
+          a.sourceIndex - b.sourceIndex,
+      );
+  }
+  async function backend(media, episode, provider, parent) {
+    try {
+      const direct = await window.FxProviderExtractors?.resolve(provider, media, episode, parent);
+      if (parent.aborted) throw parent.reason;
+      if (direct?.success && sources(direct, provider).length) return direct;
+    } catch (error) {
+      if (parent.aborted) throw parent.reason;
+    }
+    const query = new URLSearchParams({
+      id: media.id,
+      type: media.type,
+      season: episode.season,
+      episode: episode.episode,
+      provider,
+      title: media.title || '',
+      year: media.year || '',
+    });
+    // Retry a transient API failure once, within one shared time budget.
+    const signal = AbortSignal.any([
+      parent,
+      AbortSignal.timeout(
+        ['headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
+      ),
+    ]);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(API + '/api/stream?' + query, { signal });
+      if (attempt === 0 && [502, 503, 504].includes(response.status)) {
+        await response.body?.cancel();
+        continue;
+      }
+      if (!response.ok) throw Error('Consulta HTTP ' + response.status);
+      const data = await response.json();
+      if (!data.success) throw Error(data.error || 'Sin fuentes');
+      return data;
+    }
+  }
 
- function setProviders(list=[]){catalog=list.filter(item=>item?.category==='movie_tv'&&/^[a-z0-9_]{1,50}$/.test(item.id)).map(({id,name,status,tagline})=>({id,name:name||names[id]||id,status:status||'unknown',tagline:tagline||''}));const valid=list.filter(item=>item?.category==='movie_tv'&&item.status==='available'&&/^[a-z0-9_]+$/.test(item.id)).map(item=>item.id);if(valid.length){available=[...new Set([...preferred.filter(id=>valid.includes(id)),...valid])];for(const item of list)if(valid.includes(item.id)&&item.name)names[item.id]=item.name}return [...available]}
- function providerList(){return [...available]}
- function providerInfo(){return catalog.length?catalog.map(p=>({...p})) :available.map(id=>({id,name:names[id]||id,status:'unknown'}))}
- function providerName(id){return names[id]||id||'Automático'}
- async function resolve(media,episode,selected,parent,onStatus,excluded=new Set()){
-  const automatic=available.filter(provider=>provider!=='bowler');
-  const ordered=selected?[selected]:(window.FxSourceHealth?.order(automatic)||automatic);
-  const providers=ordered.filter(provider=>!excluded.has(provider)),attemptedProviders=[];let last='';
-  for(const provider of providers){
-   if(parent.aborted)throw parent.reason;
-   attemptedProviders.push(provider);window.FxServerMenu?.providerState?.(provider,'loading');
-   onStatus('Consultando '+(names[provider]||provider)+' · prioridad inglés y alta calidad…');
-   try{const data=await backend(media,episode,provider,parent),usable=sources(data,provider);if(parent.aborted)throw parent.reason;if(usable.length){window.FxServerMenu?.providerState?.(provider,'ready');return {...data,sources:usable,provider,attemptedProviders}}if(provider==='bowler')throw Error('Bowler no devolvió fuentes identificadas en inglés o español para este título.');}
-   catch(error){if(parent.aborted)throw parent.reason;last=error.message}
-   window.FxServerMenu?.providerState?.(provider,'failed');window.FxSourceHealth?.record(provider,false);
-   onStatus('Ese servidor no devolvió fuentes. '+(selected?'Probá Automático.':'Probando la siguiente alternativa…'));
+  function setProviders(list = []) {
+    catalog = list
+      .filter((item) => item?.category === 'movie_tv' && /^[a-z0-9_]{1,50}$/.test(item.id))
+      .map(({ id, name, status, tagline }) => ({
+        id,
+        name: name || names[id] || id,
+        status: status || 'unknown',
+        tagline: tagline || '',
+      }));
+    const valid = list
+      .filter(
+        (item) =>
+          item?.category === 'movie_tv' &&
+          item.status === 'available' &&
+          /^[a-z0-9_]+$/.test(item.id),
+      )
+      .map((item) => item.id);
+    if (valid.length) {
+      available = [...new Set([...preferred.filter((id) => valid.includes(id)), ...valid])];
+      for (const item of list) if (valid.includes(item.id) && item.name) names[item.id] = item.name;
+    }
+    return [...available];
   }
-  throw Error(last||'No encontramos fuentes en los servidores disponibles');
- }
- return {resolve,kind,setProviders,providerList,providerInfo,providerName,languageRank,quality};
+  function providerList() {
+    return [...available];
+  }
+  function providerInfo() {
+    return catalog.length
+      ? catalog.map((p) => ({ ...p }))
+      : available.map((id) => ({ id, name: names[id] || id, status: 'unknown' }));
+  }
+  function providerName(id) {
+    return names[id] || id || 'Automático';
+  }
+  async function resolve(media, episode, selected, parent, onStatus, excluded = new Set()) {
+    const automatic = available.filter((provider) => provider !== 'bowler');
+    const ordered = selected ? [selected] : window.FxSourceHealth?.order(automatic) || automatic;
+    const providers = ordered.filter((provider) => !excluded.has(provider)),
+      attemptedProviders = [];
+    let last = '';
+    for (const provider of providers) {
+      if (parent.aborted) throw parent.reason;
+      attemptedProviders.push(provider);
+      window.FxServerMenu?.providerState?.(provider, 'loading');
+      onStatus(
+        'Consultando ' + (names[provider] || provider) + ' · prioridad inglés y alta calidad…',
+      );
+      try {
+        const data = await backend(media, episode, provider, parent),
+          usable = sources(data, provider);
+        if (parent.aborted) throw parent.reason;
+        if (usable.length) {
+          window.FxServerMenu?.providerState?.(provider, 'ready');
+          return { ...data, sources: usable, provider, attemptedProviders };
+        }
+        if (provider === 'bowler')
+          throw Error(
+            'Bowler no devolvió fuentes identificadas en inglés o español para este título.',
+          );
+      } catch (error) {
+        if (parent.aborted) throw parent.reason;
+        last = error.message;
+      }
+      window.FxServerMenu?.providerState?.(provider, 'failed');
+      window.FxSourceHealth?.record(provider, false);
+      onStatus(
+        'Ese servidor no devolvió fuentes. ' +
+          (selected ? 'Probá Automático.' : 'Probando la siguiente alternativa…'),
+      );
+    }
+    throw Error(last || 'No encontramos fuentes en los servidores disponibles');
+  }
+  return {
+    resolve,
+    kind,
+    setProviders,
+    providerList,
+    providerInfo,
+    providerName,
+    languageRank,
+    quality,
+  };
 })();

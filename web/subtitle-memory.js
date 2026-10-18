@@ -1,15 +1,35 @@
 'use strict';
 window.FxSubtitleMemory = (() => {
   const storage = 'frangaflix-subtitle-versions';
-  const key = (m,e) => m.type+':'+m.id+(m.type==='tv'?':'+e.season+':'+e.episode:'');
-  function read(){try{return JSON.parse(localStorage.getItem(storage))||{}}catch{return {}}}
-  function get(m,e){return m?read()[key(m,e)]:null}
-  function remember(m,e,version){
-    if(!m)return;
-    const data=read();
-    data[key(m,e)]={source:version.source||'provider',label:String(version.label||'').slice(0,220),path:version.path||'',lang:version.lang||'',imdb:version.imdb||'',updated:Date.now()};
-    const entries=Object.entries(data).sort((a,b)=>b[1].updated-a[1].updated).slice(0,100);
-    try{localStorage.setItem(storage,JSON.stringify(Object.fromEntries(entries)))}catch{}
+  const key = (m, e) =>
+    m.type + ':' + m.id + (m.type === 'tv' ? ':' + e.season + ':' + e.episode : '');
+  function read() {
+    try {
+      return JSON.parse(localStorage.getItem(storage)) || {};
+    } catch {
+      return {};
+    }
   }
-  return {get,remember};
+  function get(m, e) {
+    return m ? read()[key(m, e)] : null;
+  }
+  function remember(m, e, version) {
+    if (!m) return;
+    const data = read();
+    data[key(m, e)] = {
+      source: version.source || 'provider',
+      label: String(version.label || '').slice(0, 220),
+      path: version.path || '',
+      lang: version.lang || '',
+      imdb: version.imdb || '',
+      updated: Date.now(),
+    };
+    const entries = Object.entries(data)
+      .sort((a, b) => b[1].updated - a[1].updated)
+      .slice(0, 100);
+    try {
+      localStorage.setItem(storage, JSON.stringify(Object.fromEntries(entries)));
+    } catch {}
+  }
+  return { get, remember };
 })();

@@ -29,8 +29,8 @@ nombres); no repetirlo ni contradecirlo.
    "funciona" o "maneja el error".
 6. **Cruzar con los tests existentes.** Marcar `covered` los casos ya cubiertos, con el nombre del
    test; listar tests que no corresponden a ningún caso.
-7. **Reportar**: cantidad por tipo, huecos y los casos cuyo comportamiento esperado *no está claro
-   en el código*: son preguntas, nunca suposiciones.
+7. **Reportar**: cantidad por tipo, huecos y los casos cuyo comportamiento esperado _no está claro
+   en el código_: son preguntas, nunca suposiciones.
 
 ## Calidad mínima
 

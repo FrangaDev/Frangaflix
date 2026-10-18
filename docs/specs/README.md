@@ -8,23 +8,23 @@ Ver `.claude/practices/spec-driven-development.md`.
 
 ## Specs
 
-| Spec | Cubre |
-|---|---|
-| [api-y-autenticacion.md](api-y-autenticacion.md) | Contrato de rutas, métodos, cookie y pases Cast |
-| [fuentes.md](fuentes.md) | Orden general y excepción de idiomas de Bowler |
+| Spec                                                     | Cubre                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| [api-y-autenticacion.md](api-y-autenticacion.md)         | Contrato de rutas, métodos, cookie y pases Cast             |
+| [fuentes.md](fuentes.md)                                 | Orden general y excepción de idiomas de Bowler              |
 | [despliegue-y-validacion.md](despliegue-y-validacion.md) | Check local, bloqueo de Pages y configuración externa de CI |
 
 ## Documentación existente que funciona como spec
 
 Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vigente:
 
-| Documento | Cubre |
-|---|---|
+| Documento                                           | Cubre                                              |
+| --------------------------------------------------- | -------------------------------------------------- |
 | [cloudflare-accounts.md](../cloudflare-accounts.md) | Cuentas, sesiones, administración de usuarios y D1 |
-| [cloudflare-cast.md](../cloudflare-cast.md) | Cast: pases firmados, proxy de medios y subtítulos |
-| [provider-recovery.md](../provider-recovery.md) | Recuperación de fuentes cuando falla un proveedor |
-| [subtitle-selection.md](../subtitle-selection.md) | Búsqueda y elección de subtítulos |
-| [sagas.md](../sagas.md) | Agrupación de películas en sagas |
+| [cloudflare-cast.md](../cloudflare-cast.md)         | Cast: pases firmados, proxy de medios y subtítulos |
+| [provider-recovery.md](../provider-recovery.md)     | Recuperación de fuentes cuando falla un proveedor  |
+| [subtitle-selection.md](../subtitle-selection.md)   | Búsqueda y elección de subtítulos                  |
+| [sagas.md](../sagas.md)                             | Agrupación de películas en sagas                   |
 
 ## Sin documentar
 

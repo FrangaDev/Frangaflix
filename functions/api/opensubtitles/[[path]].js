@@ -1,2 +1,4 @@
-import {openSubtitlesRoute} from '../../../server/opensubtitles.js';
-export function onRequest({request}) { return openSubtitlesRoute(request); }
+import { openSubtitlesRoute } from '../../../server/opensubtitles.js';
+export function onRequest({ request }) {
+  return openSubtitlesRoute(request);
+}

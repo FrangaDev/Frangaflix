@@ -1,57 +1,140 @@
-import {passwordHash, randomHex, PASSWORD_ITERATIONS, sessionCookie} from './account-auth.js';
-const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff',...headers}});
-function credentials(body){
- const username=typeof body.username==='string'?body.username.trim().toLowerCase():'';
- if(!/^[a-z0-9][a-z0-9._-]{1,31}$/.test(username))throw Error('El usuario debe tener de 2 a 32 letras, números, puntos o guiones.');
- validatePassword(body.password);return {username,password:body.password};
+import { passwordHash, randomHex, PASSWORD_ITERATIONS, sessionCookie } from './account-auth.js';
+const reply = (data, status = 200, headers = {}) =>
+  Response.json(data, {
+    status,
+    headers: {
+      'Cache-Control': 'private, no-store',
+      Vary: 'Cookie',
+      'X-Content-Type-Options': 'nosniff',
+      ...headers,
+    },
+  });
+function credentials(body) {
+  const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+  if (!/^[a-z0-9][a-z0-9._-]{1,31}$/.test(username))
+    throw Error('El usuario debe tener de 2 a 32 letras, números, puntos o guiones.');
+  validatePassword(body.password);
+  return { username, password: body.password };
 }
-function validatePassword(password){if(typeof password!=='string'||password.length<6||password.length>256)throw Error('La contraseña debe tener entre 6 y 256 caracteres.');}
-async function bodyJSON(request){
- if(!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type')||''))throw Error('Se requiere JSON.');
- const reader=request.body?.getReader();if(!reader)throw Error('Faltan los datos.');
- const chunks=[];let length=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>4096)throw Error('Demasiados datos.');chunks.push(value)}}finally{await reader.cancel().catch(()=>{})}
- const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
- const body=JSON.parse(new TextDecoder().decode(bytes));
- if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Datos no válidos.');return body;
+function validatePassword(password) {
+  if (typeof password !== 'string' || password.length < 6 || password.length > 256)
+    throw Error('La contraseña debe tener entre 6 y 256 caracteres.');
 }
-export async function adminRoute(request,env,user){
- if(user?.isAdmin!==true)return reply({error:'Solo el administrador puede gestionar usuarios.'},403);
- if(request.method==='GET'){
-  const {results}=await env.DB.prepare('SELECT id, username, active, created_at AS createdAt FROM accounts ORDER BY username').all();
-  return reply({users:results.map(account=>({...account,active:account.active===1,isSelf:account.id===user.id}))});
- }
- if(!['POST','PATCH'].includes(request.method))return reply({error:'Método no permitido.'},405);
- // Browser writes must carry their real Origin; this also rejects cross-site form submissions.
- if(request.headers.get('Origin')!==new URL(request.url).origin)return reply({error:'Origen no permitido.'},403);
- let body;
- try{body=await bodyJSON(request)}catch(error){return reply({error:error instanceof SyntaxError?'JSON no válido.':error.message},400)}
- if(request.method==='POST'){
-  if(Object.keys(body).some(key=>!['username','password'].includes(key)))return reply({error:'Campos no permitidos.'},400);
-  let input;try{input=credentials(body)}catch(error){return reply({error:error.message},400)}
-  const salt=randomHex(16),digest=await passwordHash(input.password,salt),id=crypto.randomUUID();
-  const result=await env.DB.prepare(`INSERT INTO accounts (id, username, password_hash, password_salt, password_iterations, active, created_at)
-   VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(username) DO NOTHING`).bind(id,input.username,digest,salt,PASSWORD_ITERATIONS,Date.now()).run();
-  if(!result.meta.changes)return reply({error:'Ese nombre de usuario ya existe.'},409);
-  return reply({user:{id,username:input.username,active:true}},201);
- }
- if(Object.keys(body).some(key=>!['id','action','password'].includes(key))||typeof body.id!=='string'||body.id.length>100||!['password','enable','disable'].includes(body.action))return reply({error:'Operación no válida.'},400);
- const target=await env.DB.prepare('SELECT id, username FROM accounts WHERE id = ?').bind(body.id).first();
- if(!target)return reply({error:'El usuario ya no existe.'},404);
- if(target.id===user.id&&body.action==='disable')return reply({error:'No podés deshabilitar tu propia cuenta de administrador.'},400);
- if(body.action==='password'){
-  try{validatePassword(body.password)}catch(error){return reply({error:error.message},400)}
-  const salt=randomHex(16),digest=await passwordHash(body.password,salt);
+async function bodyJSON(request) {
+  if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))
+    throw Error('Se requiere JSON.');
+  const reader = request.body?.getReader();
+  if (!reader) throw Error('Faltan los datos.');
+  const chunks = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > 4096) throw Error('Demasiados datos.');
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  const body = JSON.parse(new TextDecoder().decode(bytes));
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error('Datos no válidos.');
+  return body;
+}
+export async function adminRoute(request, env, user) {
+  if (user?.isAdmin !== true)
+    return reply({ error: 'Solo el administrador puede gestionar usuarios.' }, 403);
+  if (request.method === 'GET') {
+    const { results } = await env.DB.prepare(
+      'SELECT id, username, active, created_at AS createdAt FROM accounts ORDER BY username',
+    ).all();
+    return reply({
+      users: results.map((account) => ({
+        ...account,
+        active: account.active === 1,
+        isSelf: account.id === user.id,
+      })),
+    });
+  }
+  if (!['POST', 'PATCH'].includes(request.method))
+    return reply({ error: 'Método no permitido.' }, 405);
+  // Browser writes must carry their real Origin; this also rejects cross-site form submissions.
+  if (request.headers.get('Origin') !== new URL(request.url).origin)
+    return reply({ error: 'Origen no permitido.' }, 403);
+  let body;
+  try {
+    body = await bodyJSON(request);
+  } catch (error) {
+    return reply({ error: error instanceof SyntaxError ? 'JSON no válido.' : error.message }, 400);
+  }
+  if (request.method === 'POST') {
+    if (Object.keys(body).some((key) => !['username', 'password'].includes(key)))
+      return reply({ error: 'Campos no permitidos.' }, 400);
+    let input;
+    try {
+      input = credentials(body);
+    } catch (error) {
+      return reply({ error: error.message }, 400);
+    }
+    const salt = randomHex(16),
+      digest = await passwordHash(input.password, salt),
+      id = crypto.randomUUID();
+    const result = await env.DB.prepare(
+      `INSERT INTO accounts (id, username, password_hash, password_salt, password_iterations, active, created_at)
+   VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(username) DO NOTHING`,
+    )
+      .bind(id, input.username, digest, salt, PASSWORD_ITERATIONS, Date.now())
+      .run();
+    if (!result.meta.changes) return reply({ error: 'Ese nombre de usuario ya existe.' }, 409);
+    return reply({ user: { id, username: input.username, active: true } }, 201);
+  }
+  if (
+    Object.keys(body).some((key) => !['id', 'action', 'password'].includes(key)) ||
+    typeof body.id !== 'string' ||
+    body.id.length > 100 ||
+    !['password', 'enable', 'disable'].includes(body.action)
+  )
+    return reply({ error: 'Operación no válida.' }, 400);
+  const target = await env.DB.prepare('SELECT id, username FROM accounts WHERE id = ?')
+    .bind(body.id)
+    .first();
+  if (!target) return reply({ error: 'El usuario ya no existe.' }, 404);
+  if (target.id === user.id && body.action === 'disable')
+    return reply({ error: 'No podés deshabilitar tu propia cuenta de administrador.' }, 400);
+  if (body.action === 'password') {
+    try {
+      validatePassword(body.password);
+    } catch (error) {
+      return reply({ error: error.message }, 400);
+    }
+    const salt = randomHex(16),
+      digest = await passwordHash(body.password, salt);
+    await env.DB.batch([
+      env.DB.prepare(
+        'UPDATE accounts SET password_hash = ?, password_salt = ?, password_iterations = ? WHERE id = ?',
+      ).bind(digest, salt, PASSWORD_ITERATIONS, target.id),
+      env.DB.prepare('DELETE FROM account_sessions WHERE user_id = ?').bind(target.id),
+    ]);
+    const signedOut = target.id === user.id;
+    return reply(
+      { ok: true, signedOut },
+      200,
+      signedOut ? { 'Set-Cookie': sessionCookie('', 0) } : {},
+    );
+  }
   await env.DB.batch([
-   env.DB.prepare('UPDATE accounts SET password_hash = ?, password_salt = ?, password_iterations = ? WHERE id = ?').bind(digest,salt,PASSWORD_ITERATIONS,target.id),
-   env.DB.prepare('DELETE FROM account_sessions WHERE user_id = ?').bind(target.id)
+    env.DB.prepare('UPDATE accounts SET active = ? WHERE id = ?').bind(
+      body.action === 'enable' ? 1 : 0,
+      target.id,
+    ),
+    env.DB.prepare('DELETE FROM account_sessions WHERE user_id = ?').bind(target.id),
   ]);
-  const signedOut=target.id===user.id;
-  return reply({ok:true,signedOut},200,signedOut?{'Set-Cookie':sessionCookie('',0)}:{});
- }
- await env.DB.batch([
-  env.DB.prepare('UPDATE accounts SET active = ? WHERE id = ?').bind(body.action==='enable'?1:0,target.id),
-  env.DB.prepare('DELETE FROM account_sessions WHERE user_id = ?').bind(target.id)
- ]);
- return reply({ok:true});
+  return reply({ ok: true });
 }

@@ -11,17 +11,17 @@ Dos tipos de Markdown, versionados junto al código, y Git como historial.
 - **`docs/specs/`**: cómo funciona el sistema **hoy**. Solo el comportamiento vigente, nunca la
   secuencia de cambios que lo produjo.
 
-Una tarea responde *¿por qué cambió esto?* y no se reescribe una vez hecha; una spec responde
-*¿cómo funciona esto ahora?* y se reescribe cada vez que el comportamiento cambia.
+Una tarea responde _¿por qué cambió esto?_ y no se reescribe una vez hecha; una spec responde
+_¿cómo funciona esto ahora?_ y se reescribe cada vez que el comportamiento cambia.
 
 ## Dónde viven
 
 En este repositorio, versionados (a diferencia del TPP, donde `docs/` quedaba local).
 
-| Carpeta | Prefijo | Qué describe |
-|---|---|---|
-| `docs/tasks/` | `FGX` | Cambios de frontend, backend, CI o infraestructura |
-| `docs/specs/` | | Flujos de usuario, reglas de negocio, rutas de API, validaciones, persistencia |
+| Carpeta       | Prefijo | Qué describe                                                                   |
+| ------------- | ------- | ------------------------------------------------------------------------------ |
+| `docs/tasks/` | `FGX`   | Cambios de frontend, backend, CI o infraestructura                             |
+| `docs/specs/` |         | Flujos de usuario, reglas de negocio, rutas de API, validaciones, persistencia |
 
 Una regla se escribe una sola vez: la spec del backend tiene la regla y la del flujo de UI la
 enlaza en vez de repetirla.

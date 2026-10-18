@@ -2,16 +2,16 @@
 
 Se conservan los handlers y el frontend. Solo cambian los adaptadores retirados, scripts y pruebas.
 
-| ID | Caso | Esperado | Estado / destino |
-|---|---|---|---|
-| CLEAN-H01 | Búsqueda y descarga latina de Subtitle Cat | 200, path válido y lang es-419 | migrar netlify.test a subtitlecat-api.test |
-| CLEAN-N01 | Subtitle Cat: dominio, origen y método inválidos | mismos 502/403/405 actuales | migrar sin perder casos |
-| CLEAN-H02 | Catálogo de proveedores | excluye id inválido, categoría ajena y deshabilitados de la selección disponible | ampliar sources.test |
-| CLEAN-H03 | Fuente con headers vacíos y más de seis variantes | todas se conservan, con prioridad de inglés | ampliar sources.test |
-| CLEAN-S01 | Fallback, cancelación y ningún fetch de video previo | se consulta la API, no la lista HLS ni sus segmentos | ampliar sources.test; cancelación ya cubierta |
-| CLEAN-H04 | Deep links title/watch en Pages | HTML SPA y recursos correctos | routes.test + Wrangler local |
-| CLEAN-H05 | Build/validate | recursos, manifest, iconos, adaptadores y headers presentes | validar sobre dist |
-| CLEAN-N02 | JS ausente en dist | validate falla, no declara éxito | mutación temporal de un recurso compilado |
+| ID        | Caso                                                 | Esperado                                                                         | Estado / destino                              |
+| --------- | ---------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------- |
+| CLEAN-H01 | Búsqueda y descarga latina de Subtitle Cat           | 200, path válido y lang es-419                                                   | migrar netlify.test a subtitlecat-api.test    |
+| CLEAN-N01 | Subtitle Cat: dominio, origen y método inválidos     | mismos 502/403/405 actuales                                                      | migrar sin perder casos                       |
+| CLEAN-H02 | Catálogo de proveedores                              | excluye id inválido, categoría ajena y deshabilitados de la selección disponible | ampliar sources.test                          |
+| CLEAN-H03 | Fuente con headers vacíos y más de seis variantes    | todas se conservan, con prioridad de inglés                                      | ampliar sources.test                          |
+| CLEAN-S01 | Fallback, cancelación y ningún fetch de video previo | se consulta la API, no la lista HLS ni sus segmentos                             | ampliar sources.test; cancelación ya cubierta |
+| CLEAN-H04 | Deep links title/watch en Pages                      | HTML SPA y recursos correctos                                                    | routes.test + Wrangler local                  |
+| CLEAN-H05 | Build/validate                                       | recursos, manifest, iconos, adaptadores y headers presentes                      | validar sobre dist                            |
+| CLEAN-N02 | JS ausente en dist                                   | validate falla, no declara éxito                                                 | mutación temporal de un recurso compilado     |
 
 ## Tests históricos
 

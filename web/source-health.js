@@ -1,28 +1,145 @@
 'use strict';
 window.FxSourceHealth = (() => {
-  const providerStorage='frangaflix-source-health-v4',qoeStorage='frangaflix-source-qoe-v1',defaults=['miner','valkyrie','headhunter','barbarian','super_barbarian','electro_wizard','super_pekka','pekka','golem','lavahound','super_dragon','archer','goblin','wizard','witch','dragon','mini_pekka','giant','wall_breaker','yeti','hog_rider','ice_golem','bowler'];
-  function readKey(key){try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}}
-  function writeKey(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
-  function read(){return readKey(providerStorage)}
-  function record(provider,ok){
-    if(!/^[a-z0-9_]{1,50}$/.test(provider||''))return;
-    const data=read(),old=data[provider]||{};
-    data[provider]={success:(old.success||0)+(ok?1:0),failure:(old.failure||0)+(ok?0:1),lastSuccess:ok?Date.now():old.lastSuccess||0,lastFailure:ok?old.lastFailure||0:Date.now()};
-    writeKey(providerStorage,data);
+  const providerStorage = 'frangaflix-source-health-v4',
+    qoeStorage = 'frangaflix-source-qoe-v1',
+    defaults = [
+      'miner',
+      'valkyrie',
+      'headhunter',
+      'barbarian',
+      'super_barbarian',
+      'electro_wizard',
+      'super_pekka',
+      'pekka',
+      'golem',
+      'lavahound',
+      'super_dragon',
+      'archer',
+      'goblin',
+      'wizard',
+      'witch',
+      'dragon',
+      'mini_pekka',
+      'giant',
+      'wall_breaker',
+      'yeti',
+      'hog_rider',
+      'ice_golem',
+      'bowler',
+    ];
+  function readKey(key) {
+    try {
+      return JSON.parse(localStorage.getItem(key)) || {};
+    } catch {
+      return {};
+    }
   }
-  function order(providers=defaults){
-    const data=read(),now=Date.now();
-    const score=p=>{const h=data[p]||{},cooldown=h.lastFailure>0&&h.lastFailure>=h.lastSuccess&&now-h.lastFailure<600000;return (cooldown?-100:0)+Math.min(h.success||0,20)*2-Math.min(h.failure||0,20)};
-    return [...providers].sort((a,b)=>score(b)-score(a));
+  function writeKey(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
   }
-  function sourceKey(provider,source={}){let host='desconocido';try{host=new URL(source.url).hostname.toLowerCase()}catch{}const label=String(source.server||source.name||source.transport||'fuente').toLowerCase().replace(/[^a-z0-9áéíóúüñ._ -]/g,'').slice(0,60);return [String(provider||'auto').replace(/[^a-z0-9_]/gi,''),host,label].join('|').slice(0,180)}
-  function readSources(){return readKey(qoeStorage)}
-  function recordSource(provider,source,sample={}){
-    const key=sourceKey(provider,source),data=readSources(),old=data[key]||{},success=sample.ok===true,failure=sample.ok===false,blend=(previous,value)=>Number.isFinite(Number(value))?(Number.isFinite(Number(previous))?Math.round(Number(previous)*.7+Number(value)*.3):Math.round(Number(value))):previous;
-    data[key]={provider:String(provider||'').slice(0,50),host:key.split('|')[1],label:key.split('|')[2],runs:Math.min(100,(old.runs||0)+1),success:Math.min(100,(old.success||0)+(success?1:0)),failure:Math.min(100,(old.failure||0)+(failure?1:0)),startupMs:blend(old.startupMs,sample.startupMs),rebufferCount:blend(old.rebufferCount,sample.rebufferCount),rebufferMs:blend(old.rebufferMs,sample.rebufferMs),playMs:blend(old.playMs,sample.playMs),lastSuccess:success?Date.now():old.lastSuccess||0,lastFailure:failure?Date.now():old.lastFailure||0};
-    const entries=Object.entries(data).sort((a,b)=>Math.max(b[1].lastSuccess||0,b[1].lastFailure||0)-Math.max(a[1].lastSuccess||0,a[1].lastFailure||0)).slice(0,80);writeKey(qoeStorage,Object.fromEntries(entries));
+  function read() {
+    return readKey(providerStorage);
   }
-  function sourceScore(provider,source){const item=readSources()[sourceKey(provider,source)];if(!item)return 0;const attempts=Math.max(1,(item.success||0)+(item.failure||0)),successRate=(item.success||0)/attempts,startupPenalty=Math.min(18,(item.startupMs||0)/1000),rebufferRatio=(item.rebufferMs||0)/Math.max(1000,item.playMs||1),recentFailure=item.lastFailure>=(item.lastSuccess||0)&&Date.now()-item.lastFailure<600000;return successRate*40-startupPenalty-Math.min(35,rebufferRatio*100)-Math.min(15,item.rebufferCount||0)-(recentFailure?35:0)}
-  function orderSources(provider,sources=[]){return sources.map((source,index)=>({source,index,score:sourceScore(provider,source)})).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.source)}
-  return {record,order,read,recordSource,orderSources,readSources,sourceKey,sourceScore};
+  function record(provider, ok) {
+    if (!/^[a-z0-9_]{1,50}$/.test(provider || '')) return;
+    const data = read(),
+      old = data[provider] || {};
+    data[provider] = {
+      success: (old.success || 0) + (ok ? 1 : 0),
+      failure: (old.failure || 0) + (ok ? 0 : 1),
+      lastSuccess: ok ? Date.now() : old.lastSuccess || 0,
+      lastFailure: ok ? old.lastFailure || 0 : Date.now(),
+    };
+    writeKey(providerStorage, data);
+  }
+  function order(providers = defaults) {
+    const data = read(),
+      now = Date.now();
+    const score = (p) => {
+      const h = data[p] || {},
+        cooldown =
+          h.lastFailure > 0 && h.lastFailure >= h.lastSuccess && now - h.lastFailure < 600000;
+      return (
+        (cooldown ? -100 : 0) + Math.min(h.success || 0, 20) * 2 - Math.min(h.failure || 0, 20)
+      );
+    };
+    return [...providers].sort((a, b) => score(b) - score(a));
+  }
+  function sourceKey(provider, source = {}) {
+    let host = 'desconocido';
+    try {
+      host = new URL(source.url).hostname.toLowerCase();
+    } catch {}
+    const label = String(source.server || source.name || source.transport || 'fuente')
+      .toLowerCase()
+      .replace(/[^a-z0-9áéíóúüñ._ -]/g, '')
+      .slice(0, 60);
+    return [String(provider || 'auto').replace(/[^a-z0-9_]/gi, ''), host, label]
+      .join('|')
+      .slice(0, 180);
+  }
+  function readSources() {
+    return readKey(qoeStorage);
+  }
+  function recordSource(provider, source, sample = {}) {
+    const key = sourceKey(provider, source),
+      data = readSources(),
+      old = data[key] || {},
+      success = sample.ok === true,
+      failure = sample.ok === false,
+      blend = (previous, value) =>
+        Number.isFinite(Number(value))
+          ? Number.isFinite(Number(previous))
+            ? Math.round(Number(previous) * 0.7 + Number(value) * 0.3)
+            : Math.round(Number(value))
+          : previous;
+    data[key] = {
+      provider: String(provider || '').slice(0, 50),
+      host: key.split('|')[1],
+      label: key.split('|')[2],
+      runs: Math.min(100, (old.runs || 0) + 1),
+      success: Math.min(100, (old.success || 0) + (success ? 1 : 0)),
+      failure: Math.min(100, (old.failure || 0) + (failure ? 1 : 0)),
+      startupMs: blend(old.startupMs, sample.startupMs),
+      rebufferCount: blend(old.rebufferCount, sample.rebufferCount),
+      rebufferMs: blend(old.rebufferMs, sample.rebufferMs),
+      playMs: blend(old.playMs, sample.playMs),
+      lastSuccess: success ? Date.now() : old.lastSuccess || 0,
+      lastFailure: failure ? Date.now() : old.lastFailure || 0,
+    };
+    const entries = Object.entries(data)
+      .sort(
+        (a, b) =>
+          Math.max(b[1].lastSuccess || 0, b[1].lastFailure || 0) -
+          Math.max(a[1].lastSuccess || 0, a[1].lastFailure || 0),
+      )
+      .slice(0, 80);
+    writeKey(qoeStorage, Object.fromEntries(entries));
+  }
+  function sourceScore(provider, source) {
+    const item = readSources()[sourceKey(provider, source)];
+    if (!item) return 0;
+    const attempts = Math.max(1, (item.success || 0) + (item.failure || 0)),
+      successRate = (item.success || 0) / attempts,
+      startupPenalty = Math.min(18, (item.startupMs || 0) / 1000),
+      rebufferRatio = (item.rebufferMs || 0) / Math.max(1000, item.playMs || 1),
+      recentFailure =
+        item.lastFailure >= (item.lastSuccess || 0) && Date.now() - item.lastFailure < 600000;
+    return (
+      successRate * 40 -
+      startupPenalty -
+      Math.min(35, rebufferRatio * 100) -
+      Math.min(15, item.rebufferCount || 0) -
+      (recentFailure ? 35 : 0)
+    );
+  }
+  function orderSources(provider, sources = []) {
+    return sources
+      .map((source, index) => ({ source, index, score: sourceScore(provider, source) }))
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .map((item) => item.source);
+  }
+  return { record, order, read, recordSource, orderSources, readSources, sourceKey, sourceScore };
 })();

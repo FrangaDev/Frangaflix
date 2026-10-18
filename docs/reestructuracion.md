@@ -30,15 +30,15 @@ mantener.
 
 **Se corrige:**
 
-| | Problema | Consecuencia | Acción |
-|:-:|---|---|---|
-| 🔓 | Adaptadores de Netlify sin uso | Doble mantenimiento; desplegado ahí, `/api/frame/*` queda **abierto sin login** | Eliminar Netlify |
-| 🧩 | 5 funciones + 1 middleware | Ruteo y auth repartidos | Una función de entrada con router |
-| 🗜️ | Código minificado a mano (líneas de ~3.000 caracteres) | Diffs imposibles de revisar | Escribir legible; el build minifica |
-| 🌐 | Scripts clásicos unidos por globales `window.Fx*` | Dependencias implícitas por orden de carga | ES modules |
-| 🧪 | 3 tests históricos obsoletos fuera de la suite activa | Resolver su cobertura vigente | Vitest + `.nvmrc` |
-| 🚦 | CI de base en FGX-006 | Falta extenderla con Vitest/formato/lint | FGX-002 y FGX-003 |
-| 🤫 | 26 `catch{}` vacíos | Errores silenciosos | Registrar con contexto |
+|     | Problema                                               | Consecuencia                                                                    | Acción                              |
+| :-: | ------------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------- |
+| 🔓  | Adaptadores de Netlify sin uso                         | Doble mantenimiento; desplegado ahí, `/api/frame/*` queda **abierto sin login** | Eliminar Netlify                    |
+| 🧩  | 5 funciones + 1 middleware                             | Ruteo y auth repartidos                                                         | Una función de entrada con router   |
+| 🗜️  | Código minificado a mano (líneas de ~3.000 caracteres) | Diffs imposibles de revisar                                                     | Escribir legible; el build minifica |
+| 🌐  | Scripts clásicos unidos por globales `window.Fx*`      | Dependencias implícitas por orden de carga                                      | ES modules                          |
+| 🧪  | 3 tests históricos obsoletos fuera de la suite activa  | Resolver su cobertura vigente                                                   | Vitest + `.nvmrc`                   |
+| 🚦  | CI de base en FGX-006                                  | Falta extenderla con Vitest/formato/lint                                        | FGX-002 y FGX-003                   |
+| 🤫  | 26 `catch{}` vacíos                                    | Errores silenciosos                                                             | Registrar con contexto              |
 
 > [!WARNING]
 > **Límite del plan gratuito:** 100.000 requests de Functions por día. Cada segmento
@@ -231,17 +231,17 @@ frangaflix/
 
 ## 🧰 Stack
 
-| Pieza | Elección | Motivo |
-|---|---|---|
-| ⚡ Build | **Vite** | Código legible con `import`; minifica y empaqueta al compilar |
-| 📝 Lenguaje | **JS + `// @ts-check` + JSDoc** | Chequeo de tipos sin migrar a TypeScript, archivo por archivo |
-| 🎨 UI | **Vanilla** | Reproductor, hls.js y Cast son APIs imperativas; un framework no resuelve el desorden actual |
-| 🔀 Backend | **Hono** | Router mínimo para Workers; reemplaza 5 funciones y el middleware |
-| 🧪 Tests | **Vitest** | `happy-dom` en cliente, `node` en servidor |
-| ✨ Formato | **Prettier** | Formato automático y consistente |
-| 🟢 Node | **`.nvmrc` → 22** | Mismo entorno local, en CI y en Cloudflare |
-| 🚦 CI | **GitHub Actions** | Tests y build en cada push y PR |
-| ☁️ Deploy | **Cloudflare Pages** | Sin cambios: `main` → producción, ramas → previews |
+| Pieza       | Elección                        | Motivo                                                                                       |
+| ----------- | ------------------------------- | -------------------------------------------------------------------------------------------- |
+| ⚡ Build    | **Vite**                        | Código legible con `import`; minifica y empaqueta al compilar                                |
+| 📝 Lenguaje | **JS + `// @ts-check` + JSDoc** | Chequeo de tipos sin migrar a TypeScript, archivo por archivo                                |
+| 🎨 UI       | **Vanilla**                     | Reproductor, hls.js y Cast son APIs imperativas; un framework no resuelve el desorden actual |
+| 🔀 Backend  | **Hono**                        | Router mínimo para Workers; reemplaza 5 funciones y el middleware                            |
+| 🧪 Tests    | **Vitest**                      | `happy-dom` en cliente, `node` en servidor                                                   |
+| ✨ Formato  | **Prettier**                    | Formato automático y consistente                                                             |
+| 🟢 Node     | **`.nvmrc` → 22**               | Mismo entorno local, en CI y en Cloudflare                                                   |
+| 🚦 CI       | **GitHub Actions**              | Tests y build en cada push y PR                                                              |
+| ☁️ Deploy   | **Cloudflare Pages**            | Sin cambios: `main` → producción, ramas → previews                                           |
 
 **Descartado:** Next.js (problemático en Cloudflare) · React (demasiado para este caso) · ORMs (D1 con SQL directo alcanza).
 
@@ -384,15 +384,15 @@ jobs:
 Cada tarea se valida y publica por separado. No se cambian rutas públicas, cookies, formatos
 D1, claves de localStorage, progreso ni ajustes durante un traslado de archivos.
 
-| Orden | Tarea | Alcance | Depende de |
-|---|---|---|---|
-| 0 | FGX-006 | Unificar planes, contrato API, CI de base y build protegido | — |
-| 1 | FGX-001 | Retirar Netlify sin perder cobertura; resolver tests históricos; Node | 006 |
-| 2 | FGX-002 | Formato y lint en commits separados | 001 |
-| 3 | FGX-003 | Vitest cliente/servidor y extensión de la CI existente | 002 |
-| 4 | FGX-004 | Hono: conservar rutas, autorización y streaming | 003 |
-| 5 | FGX-007 | Vite: copia explícita de scripts clásicos y recursos | 004 |
-| 6 | FGX-005 | Módulos/features incrementales, contratos y persistencia | 007 |
+| Orden | Tarea   | Alcance                                                               | Depende de |
+| ----- | ------- | --------------------------------------------------------------------- | ---------- |
+| 0     | FGX-006 | Unificar planes, contrato API, CI de base y build protegido           | —          |
+| 1     | FGX-001 | Retirar Netlify sin perder cobertura; resolver tests históricos; Node | 006        |
+| 2     | FGX-002 | Formato y lint en commits separados                                   | 001        |
+| 3     | FGX-003 | Vitest cliente/servidor y extensión de la CI existente                | 002        |
+| 4     | FGX-004 | Hono: conservar rutas, autorización y streaming                       | 003        |
+| 5     | FGX-007 | Vite: copia explícita de scripts clásicos y recursos                  | 004        |
+| 6     | FGX-005 | Módulos/features incrementales, contratos y persistencia              | 007        |
 
 ### Transición de scripts clásicos a Vite
 

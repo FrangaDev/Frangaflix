@@ -4,19 +4,19 @@ Harness del proyecto para trabajar con agentes y con Spec-Driven Development. Ad
 del TPP (AdsoLab) al stack de Frangaflix: frontend web sin framework, funciones en Cloudflare Pages,
 D1 y, como objetivo, Vite + Hono + Vitest.
 
-| Carpeta | Contenido | Se carga |
-|---|---|---|
-| `context/` | Contexto estable: qué es el proyecto (`project.md`) y la arquitectura actual (`architecture.md`). | Siempre, desde `CLAUDE.md` |
-| `rules/rules.md` | Reglas duras. Romper una es un hallazgo bloqueante. | Siempre |
-| `rules/workflow.md` | Cómo mantener `context/`, `plans/` y `progress/`. | Siempre |
-| `rules/git.md` | Commits, ramas y PRs. | Cuando se trabaja con git |
-| `rules/languages/` | Reglas por área (`javascript`, `frontend`, `api`, `security`, `testing`), algunas acotadas con `paths:`. | Por ruta o a pedido |
-| `practices/` | Convenciones más blandas (`practices.md`) y el flujo SDD (`spec-driven-development.md`). | A pedido |
-| `plans/` | Qué falta hacer, por iniciativa. | A pedido |
-| `progress/` | Qué está hecho y qué sigue en curso, por iniciativa. | A pedido |
-| `commands/` | `/new-feature`, `/review-pr`, `/audit`, `/apply-fix`, `/init-context`. | Al invocarlos |
-| `agents/` | `reviewer` (solo lectura) y `qa-tester` (solo escribe tests). | Al delegar |
-| `skills/` | `frontend-web`, `backend-cloudflare`, `test-spec`, `write-tests`, `git-commit`. | Por descripción |
+| Carpeta             | Contenido                                                                                                | Se carga                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `context/`          | Contexto estable: qué es el proyecto (`project.md`) y la arquitectura actual (`architecture.md`).        | Siempre, desde `CLAUDE.md` |
+| `rules/rules.md`    | Reglas duras. Romper una es un hallazgo bloqueante.                                                      | Siempre                    |
+| `rules/workflow.md` | Cómo mantener `context/`, `plans/` y `progress/`.                                                        | Siempre                    |
+| `rules/git.md`      | Commits, ramas y PRs.                                                                                    | Cuando se trabaja con git  |
+| `rules/languages/`  | Reglas por área (`javascript`, `frontend`, `api`, `security`, `testing`), algunas acotadas con `paths:`. | Por ruta o a pedido        |
+| `practices/`        | Convenciones más blandas (`practices.md`) y el flujo SDD (`spec-driven-development.md`).                 | A pedido                   |
+| `plans/`            | Qué falta hacer, por iniciativa.                                                                         | A pedido                   |
+| `progress/`         | Qué está hecho y qué sigue en curso, por iniciativa.                                                     | A pedido                   |
+| `commands/`         | `/new-feature`, `/review-pr`, `/audit`, `/apply-fix`, `/init-context`.                                   | Al invocarlos              |
+| `agents/`           | `reviewer` (solo lectura) y `qa-tester` (solo escribe tests).                                            | Al delegar                 |
+| `skills/`           | `frontend-web`, `backend-cloudflare`, `test-spec`, `write-tests`, `git-commit`.                          | Por descripción            |
 
 ## Convenciones
 

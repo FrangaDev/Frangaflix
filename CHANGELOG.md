@@ -89,7 +89,6 @@ Esta versión reúne los cambios desde v1.3.0: adaptación a Cloudflare Pages, c
 - La disponibilidad de videos y subtítulos depende de servicios externos. Los controles de compatibilidad de subtítulos reducen errores evidentes, pero no garantizan sincronización perfecta entre todas las ediciones.
 - Cast todavía puede quedar sin iniciar con algunas películas o fuentes en ciertos receptores, incluido el caso reportado con Xiaomi Mi Box. Esta release incluye las mejoras implementadas, pero no da ese problema por resuelto.
 
-
 ## 1.3.0 · 2026-10-14
 
 - Inicio, ficha y reproducción pasan a pantallas independientes sin reescribir el reproductor en React.

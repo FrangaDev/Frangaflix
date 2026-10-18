@@ -10,13 +10,13 @@ Incluir siempre las clases **inválidas**: de ahí salen los 400.
 
 Ejemplo: `season` en `/api/frame/season`:
 
-| Clase | ¿Válida? | Caso |
-|---|---|---|
-| entero entre 1 y 1000 | sí | H |
-| 0 | no | N |
-| mayor a 1000 | no | N |
-| no numérico (`"uno"`, `"1a"`) | no | N |
-| ausente | no | N |
+| Clase                         | ¿Válida? | Caso |
+| ----------------------------- | -------- | ---- |
+| entero entre 1 y 1000         | sí       | H    |
+| 0                             | no       | N    |
+| mayor a 1000                  | no       | N    |
+| no numérico (`"uno"`, `"1a"`) | no       | N    |
+| ausente                       | no       | N    |
 
 ## 2. Valores límite
 
@@ -34,11 +34,11 @@ Cuando se combinan condiciones, listar las combinaciones relevantes; cada column
 Ejemplo: `/api/account/admin/users`:
 
 | hay sesión | cuenta activa | es `ADMIN_USERNAME` | esperado |
-|---|---|---|---|
-| no | – | – | 401 |
-| sí | no | – | 401 |
-| sí | sí | no | 403 |
-| sí | sí | sí | 200 |
+| ---------- | ------------- | ------------------- | -------- |
+| no         | –             | –                   | 401      |
+| sí         | no            | –                   | 401      |
+| sí         | sí            | no                  | 403      |
+| sí         | sí            | sí                  | 200      |
 
 Colapsar columnas solo cuando el código corta antes (decir por qué).
 

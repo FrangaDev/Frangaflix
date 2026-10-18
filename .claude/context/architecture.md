@@ -6,17 +6,17 @@ Describe el código **como está hoy**. La estructura objetivo está en
 
 ## Carpetas
 
-| Ruta | Contenido |
-|---|---|
-| `web/` | Fuente del frontend: `index.html`, scripts clásicos, `style.css`, `sw.js`, manifest, íconos, `catalog.json`, `vendor/hls.min.js` |
-| `server/` | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`) |
-| `functions/api/` | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js` |
-| `migrations/` | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`) |
-| `scripts/` | `build.mjs` (copia `web/` a `dist/`), `validate.mjs`, `manage-users.mjs` |
-| `tests/` | archivos `*.test.mjs` con `node:assert` y `d1-fixture.mjs` (D1 en memoria con `node:sqlite`) |
-| `docs/` | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`) |
-| `.github/workflows/ci.yml` | Verifica PRs y main con npm ci y check |
-| `.github/workflows/release.yml` | Verifica y publica la release al subir un tag `v*` |
+| Ruta                            | Contenido                                                                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `web/`                          | Fuente del frontend: `index.html`, scripts clásicos, `style.css`, `sw.js`, manifest, íconos, `catalog.json`, `vendor/hls.min.js` |
+| `server/`                       | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`)                                       |
+| `functions/api/`                | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js`                                                      |
+| `migrations/`                   | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`)                                                                 |
+| `scripts/`                      | `build.mjs` (copia `web/` a `dist/`), `validate.mjs`, `manage-users.mjs`                                                         |
+| `tests/`                        | archivos `*.test.mjs` con `node:assert` y `d1-fixture.mjs` (D1 en memoria con `node:sqlite`)                                     |
+| `docs/`                         | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`)                                                          |
+| `.github/workflows/ci.yml`      | Verifica PRs y main con npm ci y check                                                                                           |
+| `.github/workflows/release.yml` | Verifica y publica la release al subir un tag `v*`                                                                               |
 
 `dist/` se genera con `npm run build` y no se versiona.
 
@@ -38,15 +38,15 @@ Describe el código **como está hoy**. La estructura objetivo está en
 
 Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions/api/<api>/[[path]].js`.
 
-| Ruta | Módulo | Qué hace |
-|---|---|---|
-| `/api/frame/{home,search,providers,details,season,stream}` | `frame.js` | Consulta a FrameXTV con parámetros en lista blanca |
-| `/api/frame/media` | `frame.js` | Proxy de video y listas HLS (reescribe URLs), con `Range` |
-| `/api/cast/{prepare,subtitle,...}` | `cast.js` | Pases firmados (HMAC) para Chromecast y proxy de medios y subtítulos |
-| `/api/account/{session,login,logout,password,library}` | `account.js`, `account-auth.js` | Sesiones, contraseñas y biblioteca sincronizada |
-| `/api/account/admin/users` | `account-admin.js` | Alta, baja y cambio de contraseña de usuarios (solo `ADMIN_USERNAME`) |
-| `/api/opensubtitles/*` | `opensubtitles.js` | Búsqueda y descarga de subtítulos |
-| `/api/subtitlecat/*` | `subtitlecat.js` | Búsqueda y descarga de subtítulos |
+| Ruta                                                       | Módulo                          | Qué hace                                                              |
+| ---------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| `/api/frame/{home,search,providers,details,season,stream}` | `frame.js`                      | Consulta a FrameXTV con parámetros en lista blanca                    |
+| `/api/frame/media`                                         | `frame.js`                      | Proxy de video y listas HLS (reescribe URLs), con `Range`             |
+| `/api/cast/{prepare,subtitle,...}`                         | `cast.js`                       | Pases firmados (HMAC) para Chromecast y proxy de medios y subtítulos  |
+| `/api/account/{session,login,logout,password,library}`     | `account.js`, `account-auth.js` | Sesiones, contraseñas y biblioteca sincronizada                       |
+| `/api/account/admin/users`                                 | `account-admin.js`              | Alta, baja y cambio de contraseña de usuarios (solo `ADMIN_USERNAME`) |
+| `/api/opensubtitles/*`                                     | `opensubtitles.js`              | Búsqueda y descarga de subtítulos                                     |
+| `/api/subtitlecat/*`                                       | `subtitlecat.js`                | Búsqueda y descarga de subtítulos                                     |
 
 - `functions/api/_middleware.js` exige sesión en `/api/frame/*`, `/api/subtitlecat/*` y
   `/api/opensubtitles/*` cuando `ACCOUNTS_ENABLED` es `true`. **Ese middleware solo existe en
@@ -65,12 +65,12 @@ Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions
 
 ## D1
 
-| Tabla | Contenido |
-|---|---|
-| `accounts` | Usuario, hash, salt, iteraciones, activo |
-| `account_sessions` | Hash del token, usuario, vencimiento |
-| `login_attempts` | Contadores de intentos por bucket |
-| `library_records` | Favoritos, historial y vistos por usuario, con versión y borrado lógico |
+| Tabla              | Contenido                                                               |
+| ------------------ | ----------------------------------------------------------------------- |
+| `accounts`         | Usuario, hash, salt, iteraciones, activo                                |
+| `account_sessions` | Hash del token, usuario, vencimiento                                    |
+| `login_attempts`   | Contadores de intentos por bucket                                       |
+| `library_records`  | Favoritos, historial y vistos por usuario, con versión y borrado lógico |
 
 ## Cómo correr y verificar
 

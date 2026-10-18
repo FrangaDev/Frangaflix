@@ -9,6 +9,7 @@ Arquitectura: `.claude/context/architecture.md`. Reglas: `.claude/rules/language
 `frontend.md`. No repetirlas; seguirlas.
 
 ## Forma actual (`web/`)
+
 - Scripts clásicos cargados en orden desde `index.html`. Comparten variables de nivel superior y
   objetos `window.Fx*`.
 - Un script nuevo se agrega a `index.html` en el lugar correcto del orden y, si tiene lógica, a los
@@ -21,6 +22,7 @@ Arquitectura: `.claude/context/architecture.md`. Reglas: `.claude/rules/language
   sesión, archivos personales ni videos.
 
 ## Forma objetivo (`src/client/`, después de `FGX-005`)
+
 - `main.js` es el único punto de entrada.
 - `core/`: `api.js` (fetch a `/api`, errores, timeouts), `router.js`, `store.js`, `dom.js`.
 - `features/<feature>/`: un `index.js` que exporta la API pública de la feature y los módulos
@@ -28,17 +30,20 @@ Arquitectura: `.claude/context/architecture.md`. Reglas: `.claude/rules/language
 - `styles/<feature>.css` importado desde la feature.
 
 ## Red
+
 - Toda llamada a `/api` pasa por el cliente de `core/api.js` (o el helper equivalente actual): un
   solo lugar para timeouts, cancelación y formato de errores.
 - Cancelar los requests viejos cuando el usuario cambia de título, fuente o búsqueda (carreras).
 
 ## Reproductor
+
 - No descartar fuentes antes de probarlas (`AGENTS.md`). El idioma solo ordena, excepto Bowler: solo inglés/español identificados, por pedido del
   usuario. No quitar ese filtro. Ver `docs/specs/fuentes.md`.
 - Cambiar de fuente conserva el minuto; fallar una fuente pasa a la siguiente en Automático.
 - Bowler nunca participa en Automático (solo selección manual).
 
 ## Flujo de trabajo
+
 1. Encontrar la feature más parecida y copiar su forma.
 2. Implementar con estados de carga, vacío y error.
 3. Test de la lógica nueva (`testing.md`).

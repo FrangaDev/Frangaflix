@@ -21,7 +21,7 @@ ya existe uno.
    - el ID del caso en el nombre del test (`AUTH-N03 devuelve 429 en el intento 11`);
    - verificar el resultado exacto que dice la spec (código HTTP, texto, filas en D1).
 4. **Correr** la suite completa con Node 22. Todo en verde antes de seguir. Si un test falla
-   porque el *código* está mal, parar: es un hallazgo; reportarlo con el caso que falla, no
+   porque el _código_ está mal, parar: es un hallazgo; reportarlo con el caso que falla, no
    torcer el test para que pase.
 5. **Demostrar que cada test nuevo puede fallar** (mutación manual): romper la línea exacta que
    implementa el comportamiento (sacar una validación, invertir una condición, cambiar un límite),
