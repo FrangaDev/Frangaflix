@@ -9,10 +9,12 @@ Revisar `$ARGUMENTS` (por defecto el diff de trabajo, o la rama contra `main`).
 
 Delegar en el agente `reviewer` (`@agents/reviewer.md`); revisar en línea solo si el diff es mínimo.
 Cargar la checklist de lo que toca el diff, las dos si toca ambos lados:
+
 - `@skills/frontend-web/code-review.md`
 - `@skills/backend-cloudflare/code-review.md`
 
 ## Qué revisar
+
 - **Correctitud**: lógica, casos borde, cancelaciones, carreras entre requests, caminos de error.
 - **Seguridad**: según `@rules/rules.md` y `rules/languages/security.md`.
 - **Tests**: los que corresponden existen, en el nivel correcto, y pueden fallar.
@@ -25,5 +27,6 @@ Para una pasada más profunda usar `/audit branch main`. Si el cambio hay que ej
 leerlo, usar `qa-tester`.
 
 ## Reporte
+
 Agrupado en **bloqueante / corregir / detalle**; cada uno con `archivo:línea`, el problema y un
 arreglo concreto. Lo más importante primero, sin elogios.

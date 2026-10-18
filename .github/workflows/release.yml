@@ -28,16 +28,15 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
       - name: Verificar versión y notas
         run: |
           node --input-type=module -e 'import fs from "node:fs"; const version=JSON.parse(fs.readFileSync("package.json")).version; if("v"+version!==process.env.RELEASE_TAG)throw Error("La versión no coincide con la etiqueta"); fs.accessSync("docs/releases/"+process.env.RELEASE_TAG+".md")'
-      - name: Pruebas
-        run: npm test
-      - name: Compilar y validar
-        run: |
-          npm run build:pages
-          npm run validate
+      - name: Verificar, compilar y validar
+        run: npm run check
       - name: Publicar en GitHub
         env:
           GH_TOKEN: ${{ github.token }}

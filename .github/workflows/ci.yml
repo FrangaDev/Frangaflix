@@ -1,0 +1,39 @@
+name: Verificar cambios
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verificar:
+    name: verificar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Verificar formato
+        run: npm run format:check
+      - name: Analizar errores
+        run: npm run lint
+      - name: Probar servidor
+        run: npm run test:server
+      - name: Probar cliente
+        run: npm run test:client
+      - name: Compilar
+        run: npm run build
+      - name: Validar Cloudflare
+        run: npm run validate

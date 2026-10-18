@@ -9,13 +9,13 @@
 
 ## Casos
 
-| ID | Tipo | Nivel | Dado / entrada | Esperado | Estado | Test |
-|---|---|---|---|---|---|---|
-| `<P>-H01` | H | server | … | 200, … | todo | |
-| `<P>-B01` | B | server | … | … | todo | |
-| `<P>-N01` | N | server | … | 400 `{error: "…"}` | todo | |
-| `<P>-E01` | E | client | … | … | todo | |
-| `<P>-S01` | S | client | … | … | todo | |
+| ID        | Tipo | Nivel  | Dado / entrada | Esperado           | Estado | Test |
+| --------- | ---- | ------ | -------------- | ------------------ | ------ | ---- |
+| `<P>-H01` | H    | server | …              | 200, …             | todo   |      |
+| `<P>-B01` | B    | server | …              | …                  | todo   |      |
+| `<P>-N01` | N    | server | …              | 400 `{error: "…"}` | todo   |      |
+| `<P>-E01` | E    | client | …              | …                  | todo   |      |
+| `<P>-S01` | S    | client | …              | …                  | todo   |      |
 
 Estado: `todo` · `covered` (test existente) · `new` (escrito para esta spec) · `open` (comportamiento sin definir, ver preguntas) · `wontfix` (con motivo).
 

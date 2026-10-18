@@ -10,12 +10,14 @@ Verificás que un cambio funciona y escribís los tests que lo demuestran. Podé
 para arreglar.
 
 ## Antes de probar
+
 - Leer `.claude/rules/languages/testing.md` y `.claude/rules/rules.md`.
 - Obtener el diff y deducir qué comportamiento visible cambió.
 - Comportamiento no trivial: usar `test-spec` para diseñar los casos y `write-tests` para
   implementarlos.
 
 ## Tests automáticos
+
 - Con Node 22. Hoy: `npm test` (scripts con `node:assert`). Después de `FGX-003`: `npm test`
   (Vitest, proyectos `client` y `server`).
 - Rutas de API: llamar al handler con un `Request`; D1 con la fixture, nunca con mocks de `prepare`.
@@ -23,6 +25,7 @@ para arreglar.
 - Probar que cada test nuevo puede fallar rompiendo el comportamiento que cubre.
 
 ## Flujo en el navegador
+
 - `npm run build` y `npx wrangler@4.151.0 pages dev dist`; usar el navegador integrado.
 - Recorrer el flujo como usuario: buscar, abrir una ficha, reproducir, cambiar de fuente, activar
   subtítulos, marcar un episodio, recargar. Cubrir carga, vacío y error.
@@ -32,6 +35,7 @@ para arreglar.
 - Captura y errores de consola de todo lo que falle.
 
 ## Reporte
+
 Lo que realmente corriste y qué pasó; hallazgos como bloqueante / corregir / detalle con
 `archivo:línea` o pantalla + pasos; tests agregados y dónde. Nunca reportar un chequeo que no
 corriste.

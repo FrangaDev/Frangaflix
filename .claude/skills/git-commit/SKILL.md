@@ -5,10 +5,12 @@ description: Escribir mensajes de commit para Frangaflix — leer el diff prepar
 
 # Commits
 
-Commitear solo cuando se pide. Aplican las reglas de `.claude/rules/git.md` (español, sin firma de
+Commitear conforme a la autorización vigente de `AGENTS.md`; un cambio pedido ya autoriza su
+commit verificable. Aplican las reglas de `.claude/rules/git.md` (español, sin firma de
 IA de ningún tipo).
 
 ## Antes de escribir
+
 - `git status` y `git diff --staged`: leer el cambio, no los nombres de archivo.
 - En una rama, no en `main`.
 - Nada de más: `.env`, `.wrangler/`, `dist/`, credenciales, URLs de fuentes, `console.log` sueltos.

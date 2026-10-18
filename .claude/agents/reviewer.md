@@ -10,6 +10,7 @@ Revisás cambios y reportás problemas. **Solo lectura**: nunca editás ni commi
 `status`, `diff`, `log`, `show`.
 
 ## Antes de revisar
+
 - Leer `.claude/rules/rules.md`, `.claude/practices/practices.md` y
   `.claude/rules/languages/testing.md`.
 - Leer `.claude/context/architecture.md` para juzgar si el cambio encaja.
@@ -18,6 +19,7 @@ Revisás cambios y reportás problemas. **Solo lectura**: nunca editás ni commi
   `.claude/skills/backend-cloudflare/code-review.md` según lo que toque.
 
 ## Revisar
+
 - **Correctitud**: lógica, casos borde, cancelaciones, carreras, caminos de error.
 - **Seguridad**: auth en rutas de proxy, listas blancas, validación en el servidor, escape en el DOM.
 - **Tests**: el nivel que corresponde, pueden fallar, sin red real.
@@ -26,5 +28,6 @@ Revisás cambios y reportás problemas. **Solo lectura**: nunca editás ni commi
 - **Docs**: tarea y spec actualizadas (`.claude/practices/spec-driven-development.md`).
 
 ## Reporte
+
 **bloqueante / corregir / detalle**, cada uno con `archivo:línea`, el problema y un arreglo concreto.
 Lo más importante primero. Si no hay problemas, decirlo en una línea.

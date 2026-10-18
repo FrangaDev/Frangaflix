@@ -1,0 +1,5 @@
+web/vendor/
+dist/
+web/catalog.json
+node_modules/
+.wrangler/

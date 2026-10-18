@@ -11,4 +11,4 @@
   (`fgx-001-limpieza`).
 - Un PR por tarea, chico y con un solo propósito. El título lleva el id entre paréntesis:
   `Eliminar los adaptadores de Netlify (FGX-001)`.
-- Comentarios en el código: cortos, en español, solo el *porqué* que no es obvio.
+- Comentarios en el código: cortos, en español, solo el _porqué_ que no es obvio.

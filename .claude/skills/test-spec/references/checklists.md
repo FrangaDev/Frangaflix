@@ -46,7 +46,7 @@ Recorrer las que apliquen; cada ítem es un caso candidato. Saltear uno solo con
 - [ ] fuente que falla → pasa a la siguiente conservando el minuto
 - [ ] todas fallan → error visible con acción para reintentar
 - [ ] Bowler no entra en Automático; sí en selección manual
-- [ ] fuente sin idioma declarado no se descarta
+- [ ] fuente sin idioma declarado no se descarta en otros proveedores; Bowler solo acepta inglés/español identificados
 - [ ] cambiar de título o episodio durante la carga → la respuesta vieja se ignora
 - [ ] reanudar desde Seguir viendo: minuto, episodio, proveedor y subtítulos
 

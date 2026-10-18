@@ -12,20 +12,19 @@ público.
 - **Producción:** Cloudflare Pages, `https://frangaflix.pages.dev`, desplegado desde `main`.
   Las ramas generan previews.
 - **Base de datos:** Cloudflare D1, base `frangaflix-users`, binding `DB` (`wrangler.jsonc`).
-- **Netlify:** quedan adaptadores en `netlify/` y `netlify.toml`, pero no hay un despliegue en uso.
-  Su eliminación está definida en `docs/tasks/FGX-001.md`.
+- **Plataforma:** los adaptadores anteriores fueron retirados en FGX-001; solo se despliega en Pages.
 - Todo debe seguir dentro del plan gratuito de Cloudflare.
 
 ## Servicios externos
 
-| Servicio | Para qué | Cómo se accede |
-|---|---|---|
-| FrameXTV | Catálogo, búsqueda, proveedores y fuentes de video | `/api/frame/*` (proxy propio, la red del usuario bloquea el dominio) |
-| OpenSubtitles (Stremio v3) | Búsqueda de subtítulos | `/api/opensubtitles/*` |
-| Subtitle Cat | Subtítulos descargables | `/api/subtitlecat/*` |
-| Cinemeta / Stremio | Identificación y fichas | Directo desde el navegador |
-| TVmaze | Temporadas, episodios y miniaturas | Directo desde el navegador |
-| hls.js | Reproducción HLS | Vendorizado en `web/vendor/` |
+| Servicio                   | Para qué                                           | Cómo se accede                                                       |
+| -------------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
+| FrameXTV                   | Catálogo, búsqueda, proveedores y fuentes de video | `/api/frame/*` (proxy propio, la red del usuario bloquea el dominio) |
+| OpenSubtitles (Stremio v3) | Búsqueda de subtítulos                             | `/api/opensubtitles/*`                                               |
+| Subtitle Cat               | Subtítulos descargables                            | `/api/subtitlecat/*`                                                 |
+| Cinemeta / Stremio         | Identificación y fichas                            | Directo desde el navegador                                           |
+| TVmaze                     | Temporadas, episodios y miniaturas                 | Directo desde el navegador                                           |
+| hls.js                     | Reproducción HLS                                   | Vendorizado en `web/vendor/`                                         |
 
 La disponibilidad de video depende de terceros: que un título esté en el catálogo no garantiza que
 tenga fuentes.
@@ -47,5 +46,5 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
 ## Estado actual
 
 - Versión 1.5.0 (`CHANGELOG.md`, `docs/releases/`).
-- En marcha: la reestructuración del proyecto (`.claude/plans/reestructuracion.md`), dividida en
-  las tareas `FGX-001` a `FGX-005`.
+- En marcha: la reestructuración del proyecto (`.claude/plans/reestructuracion.md`), con plan canónico en `docs/reestructuracion.md`. FGX-006 establece la base de validación;
+  FGX-001 a FGX-003 están completadas; FGX-004, FGX-007 y FGX-005 siguen pendientes.

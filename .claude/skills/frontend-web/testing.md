@@ -1,6 +1,7 @@
 # Verificar el frontend
 
 ## Tests automáticos
+
 - **Hoy:** los tests cargan los scripts de `web/` con `node:vm` y un DOM falso definido en cada
   archivo (ver `tests/player.test.mjs`). Correr con Node 22: `npm test`.
 - **Después de `FGX-003`:** proyecto `client` de Vitest con `happy-dom`
@@ -9,6 +10,7 @@
 - `fetch` simulado con respuestas guardadas en `tests/fixtures/`; nunca red real.
 
 ## Navegador
+
 - `npm run build` y `npx wrangler@4.151.0 pages dev dist`; abrir con el navegador integrado.
 - Las cuentas necesitan D1 local: sin migraciones aplicadas, probar con `ACCOUNTS_ENABLED` en
   `false` o seguir `docs/cloudflare-accounts.md`.

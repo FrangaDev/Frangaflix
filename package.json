@@ -3,18 +3,33 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-netlify.mjs",
-    "build:pages": "npm run build",
-    "validate": "node scripts/validate-netlify.mjs",
-    "test": "node tests/player.test.mjs && node tests/features.test.mjs && node tests/resume.test.mjs && node tests/play-action.test.mjs && node tests/new-episodes.test.mjs && node tests/sagas.test.mjs && node tests/tv-mode.test.mjs && node tests/subtitle-match.test.mjs && node tests/controls.test.mjs && node tests/cast.test.mjs && node tests/cast-api.test.mjs && node tests/cast-proxy.test.mjs && node tests/sources.test.mjs && node tests/series.test.mjs && node tests/series-ui.test.mjs && node tests/routes.test.mjs && node tests/navigation.test.mjs && node tests/netlify.test.mjs && node tests/opensubtitles.test.mjs && node tests/aspect-ratio.test.mjs && node tests/downloads.test.mjs && node tests/headhunter.test.mjs && node tests/provider-recovery.test.mjs && node tests/frame.test.mjs && node tests/cloudflare.test.mjs && node tests/search.test.mjs && node tests/accounts.test.mjs && node tests/account-sync.test.mjs && node tests/account-admin.test.mjs",
+    "build": "node scripts/build.mjs",
+    "build:pages": "npm run check",
+    "validate": "node scripts/validate.mjs",
+    "test": "vitest run",
     "users:add": "node scripts/manage-users.mjs add",
     "users:password": "node scripts/manage-users.mjs password",
     "users:disable": "node scripts/manage-users.mjs disable",
     "users:list": "node scripts/manage-users.mjs list",
-    "db:migrate": "npx --yes wrangler@4.151.0 d1 migrations apply frangaflix-users --remote"
+    "db:migrate": "npx --yes wrangler@4.151.0 d1 migrations apply frangaflix-users --remote",
+    "check": "npm run format:check && npm run lint && npm test && npm run build && npm run validate",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "test:client": "vitest run --project client",
+    "test:server": "vitest run --project server",
+    "test:watch": "vitest"
   },
   "engines": {
     "node": ">=22.16.0"
   },
-  "version": "1.5.0"
+  "version": "1.5.0",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.13.0",
+    "globals": "16.5.0",
+    "happy-dom": "21.0.3",
+    "prettier": "3.6.2",
+    "vitest": "5.0.5"
+  }
 }

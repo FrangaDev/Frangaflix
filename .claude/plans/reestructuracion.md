@@ -1,68 +1,14 @@
 # Plan: reestructuración
 
-Versión completa con diagramas: `README.md` de la rama `plan/reestructuracion`.
+La propuesta canónica, contratos y criterios de rollback están en
+[docs/reestructuracion.md](../../docs/reestructuracion.md). No mantener una segunda secuencia de
+etapas en este archivo.
 
-## Objetivo
+Orden vigente: FGX-006 (base/CI) → FGX-001 (limpieza) → FGX-002 (formato/lint) → FGX-003
+(Vitest) → FGX-004 (Hono) → FGX-007 (Vite con scripts clásicos copiados) → FGX-005 (módulos).
 
-Un proyecto ordenado, legible y testeado automáticamente, que siga gratis y desplegado en
-Cloudflare Pages.
+FGX-006 mantiene el build actual y las suites activas. Las tareas pendientes no se implementan
+por el solo hecho de incorporar este harness. El estado actual está en `progress/reestructuracion.md`.
 
-## Stack objetivo
-
-| Pieza | Elección |
-|---|---|
-| Build | Vite |
-| Lenguaje | JavaScript con `// @ts-check` y JSDoc |
-| UI | Sin framework |
-| Backend | Hono sobre Pages Functions (`hono/cloudflare-pages`) |
-| Tests | Vitest con dos proyectos: `client` (`happy-dom`) y `server` (`node` + D1 en memoria) |
-| Formato y lint | Prettier + ESLint mínimo |
-| Node | `.nvmrc` con 22 |
-| CI | GitHub Actions |
-| Deploy | Cloudflare Pages, sin cambios |
-
-Descartado: Next.js, React, ORMs y TypeScript completo.
-
-## Estructura objetivo
-
-```
-src/
-  client/
-    main.js           único punto de entrada
-    index.html
-    core/             api, router, store, dom
-    features/         catalog, player, subtitles, cast, series, account, tv-mode
-    styles/
-  server/
-    index.js          app Hono + middleware de auth
-    routes/           frame, cast, account, subtitles
-    lib/              auth, validación, respuestas
-public/               íconos, manifest, sw.js, vendor/
-functions/api/[[path]].js
-migrations/
-tests/{client,server,fixtures}/
-```
-
-Regla: una feature solo se comunica con otra a través de `core/`.
-
-## Tareas, en orden
-
-| Tarea | Qué | Depende de |
-|---|---|---|
-| `FGX-001` | Limpieza: Netlify, tests rotos, `.nvmrc` | |
-| `FGX-002` | Formateo y lint: Prettier, ESLint mínimo, `.git-blame-ignore-revs` | 001 |
-| `FGX-003` | CI con GitHub Actions y Vitest con proyectos `client` y `server` | 002 |
-| `FGX-004` | Cambio de estructura de herramientas: build con Vite y backend con Hono | 003 |
-| `FGX-005` | Separación de front y back en `src/client` y `src/server`, features y `core/` | 004 |
-
-Cada tarea es un PR propio y se despliega sola. La app funciona igual entre una y otra.
-
-## Riesgos conocidos
-
-- Los scripts del frontend comparten variables de nivel superior (por ejemplo `normalize` de
-  `app.js`). Al convertirlos en módulos esas referencias dejan de existir: hay que exportarlas e
-  importarlas explícitamente. Por eso `FGX-004` mantiene los scripts clásicos y `FGX-005` los
-  convierte.
-- `release.yml` usa `npm run build:pages` y `npm run validate`: cualquier cambio de scripts tiene
-  que mantenerlo funcionando.
-- `AGENTS.md` pide mantener el adaptador de Netlify: hay que actualizarlo en `FGX-001`.
+Hono es organización del router, no una reducción de requests ni una solución de Cast. La separación
+por features se compone desde main mediante contratos; no mover toda la lógica a core/store.

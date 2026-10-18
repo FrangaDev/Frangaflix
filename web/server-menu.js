@@ -1,46 +1,308 @@
 'use strict';
-window.FxServerMenu=(()=>{
- const el=id=>document.getElementById(id),stage=el('player'),shell=el('player-shell');if(!stage||!shell)return {};
- let active=false,connecting=false,current='',source=null,identity='',detail='',menuOpen=false;
- const states=new Map(),root=document.createElement('div');root.id='server-ui';root.hidden=true;
- const trigger=document.createElement('button');trigger.type='button';trigger.id='server-toggle';trigger.className='server-toggle';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','server-popup');trigger.setAttribute('aria-expanded','false');
- const dot=document.createElement('span');dot.className='server-dot';dot.setAttribute('aria-hidden','true');const label=document.createElement('span');label.className='server-toggle-label';const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent='☷';trigger.append(dot,label,icon);
- const card=document.createElement('div');card.id='server-connection';card.className='server-connection';card.hidden=true;const mark=document.createElement('span');mark.className='server-connection-mark';mark.textContent='fX';mark.setAttribute('aria-hidden','true');const title=document.createElement('strong'),description=document.createElement('p');description.setAttribute('role','status');description.setAttribute('aria-live','polite');card.append(mark,title,description);
- const popup=document.createElement('div');popup.id='server-popup';popup.hidden=true;popup.setAttribute('role','dialog');popup.setAttribute('aria-labelledby','server-popup-title');if(popup.showPopover)popup.setAttribute('popover','auto');
- const head=document.createElement('div');head.className='server-popup-head';const heading=document.createElement('strong');heading.id='server-popup-title';heading.textContent='Elegir servidor';const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Cerrar servidores');head.append(heading,close);
- const rows=document.createElement('div');rows.className='server-options';const note=document.createElement('p');note.className='server-popup-note';note.textContent='Disponible: el proveedor está habilitado. El video se confirma al reproducir. Si falló, podés reintentarlo.';popup.append(head,rows,note);root.append(trigger,card,popup);
- const providerName=id=>window.NativeSources?.providerName?.(id)||[...el('provider-select').options].find(o=>o.value===id)?.textContent||id||'Automático';
- function attach(){root.hidden=!active;if(active&&!stage.contains(root))stage.append(root);shell.classList.toggle('server-connecting',active&&connecting)}
- function place(){if(!menuOpen)return;popup.style.maxHeight=Math.min(480,innerHeight-24)+'px';const r=trigger.getBoundingClientRect(),p=popup.getBoundingClientRect();popup.style.left=Math.max(12,Math.min(r.right-p.width,innerWidth-p.width-12))+'px';popup.style.top=Math.max(12,Math.min(r.bottom+8,innerHeight-p.height-12))+'px'}
- function closeMenu(restore=false){if(!menuOpen)return;menuOpen=false;if(popup.hidePopover)try{popup.hidePopover()}catch{}popup.hidden=true;trigger.setAttribute('aria-expanded','false');window.FxControls?.current?.show();if(restore)trigger.focus()}
- async function choose(id){closeMenu();try{await window.DirectPlayer?.selectProvider?.(id)}catch{message('No se pudo cambiar el servidor. Reintentá desde Ajustes.',true)}}
- function renderRows(){
-  const focused=document.activeElement?.dataset?.providerId;rows.replaceChildren();
-  const catalog=window.NativeSources?.providerInfo?.()||[...el('provider-select').options].filter(o=>o.value).map(o=>({id:o.value,name:o.textContent,status:'unknown'}));
-  const automatic=document.createElement('button');automatic.type='button';automatic.className='server-option';automatic.textContent='Automático · probar alternativas';automatic.onclick=()=>choose('');rows.append(automatic);
-  for(const provider of catalog){
-   const state=states.get(provider.id),selected=provider.id===current,disabled=provider.status!=='available'&&provider.status!=='unknown';
-   const row=document.createElement('button');row.type='button';row.className='server-option';row.dataset.providerId=provider.id;row.disabled=disabled;row.setAttribute('aria-pressed',String(selected));
-   const name=document.createElement('strong');name.textContent=provider.name||providerName(provider.id);row.append(name);
-   const actualQuality=selected&&source?.quality&&!/^(auto|unknown|default)$/i.test(String(source.quality)),quality=actualQuality?String(source.quality):/\b4k\b/i.test(provider.tagline||'')?'4K':'';if(quality){const badge=document.createElement('span');badge.className='server-quality';badge.textContent=quality;badge.title=actualQuality?'Calidad informada por la fuente':'Calidad máxima anunciada; depende del título';row.append(badge)}
-   const status=document.createElement('span');status.className='server-option-status';status.dataset.state=state||provider.status;status.textContent=state==='connected'?'Conectado':state==='loading'?'Conectando…':state==='ready'?'Con fuentes':state==='failed'?'Sin respuesta':disabled?'No disponible':provider.id==='bowler'?'Solo manual':provider.status==='available'?'Disponible':'Sin comprobar';row.append(status);row.onclick=()=>choose(provider.id);rows.append(row);
+window.FxServerMenu = (() => {
+  const el = (id) => document.getElementById(id),
+    stage = el('player'),
+    shell = el('player-shell');
+  if (!stage || !shell) return {};
+  let active = false,
+    connecting = false,
+    current = '',
+    source = null,
+    identity = '',
+    detail = '',
+    menuOpen = false;
+  const states = new Map(),
+    root = document.createElement('div');
+  root.id = 'server-ui';
+  root.hidden = true;
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.id = 'server-toggle';
+  trigger.className = 'server-toggle';
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.setAttribute('aria-controls', 'server-popup');
+  trigger.setAttribute('aria-expanded', 'false');
+  const dot = document.createElement('span');
+  dot.className = 'server-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('span');
+  label.className = 'server-toggle-label';
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '☷';
+  trigger.append(dot, label, icon);
+  const card = document.createElement('div');
+  card.id = 'server-connection';
+  card.className = 'server-connection';
+  card.hidden = true;
+  const mark = document.createElement('span');
+  mark.className = 'server-connection-mark';
+  mark.textContent = 'fX';
+  mark.setAttribute('aria-hidden', 'true');
+  const title = document.createElement('strong'),
+    description = document.createElement('p');
+  description.setAttribute('role', 'status');
+  description.setAttribute('aria-live', 'polite');
+  card.append(mark, title, description);
+  const popup = document.createElement('div');
+  popup.id = 'server-popup';
+  popup.hidden = true;
+  popup.setAttribute('role', 'dialog');
+  popup.setAttribute('aria-labelledby', 'server-popup-title');
+  if (popup.showPopover) popup.setAttribute('popover', 'auto');
+  const head = document.createElement('div');
+  head.className = 'server-popup-head';
+  const heading = document.createElement('strong');
+  heading.id = 'server-popup-title';
+  heading.textContent = 'Elegir servidor';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.textContent = '×';
+  close.setAttribute('aria-label', 'Cerrar servidores');
+  head.append(heading, close);
+  const rows = document.createElement('div');
+  rows.className = 'server-options';
+  const note = document.createElement('p');
+  note.className = 'server-popup-note';
+  note.textContent =
+    'Disponible: el proveedor está habilitado. El video se confirma al reproducir. Si falló, podés reintentarlo.';
+  popup.append(head, rows, note);
+  root.append(trigger, card, popup);
+  const providerName = (id) =>
+    window.NativeSources?.providerName?.(id) ||
+    [...el('provider-select').options].find((o) => o.value === id)?.textContent ||
+    id ||
+    'Automático';
+  function attach() {
+    root.hidden = !active;
+    if (active && !stage.contains(root)) stage.append(root);
+    shell.classList.toggle('server-connecting', active && connecting);
   }
-  if(focused&&menuOpen)rows.querySelector('[data-provider-id="'+focused+'"]')?.focus({preventScroll:true});place();
- }
- function refresh(){if(!active)return;attach();label.textContent=providerName(current);trigger.dataset.state=connecting?'loading':states.get(current)||'unknown';title.textContent='Conectando con '+providerName(current);if(description.textContent!==detail)description.textContent=detail;card.hidden=!connecting;if(menuOpen)renderRows()}
- function begin(media,episode){const key=media.type+':'+media.id+':'+(episode?.season||1)+':'+(episode?.episode||1);if(key!==identity){states.clear();identity=key}active=true;connecting=true;current=el('provider-select').value||'';source=null;detail='Buscando una fuente de video…';refresh()}
- function providerState(id,state){if(!active)return;states.set(id,state);if(state==='loading'){current=id;connecting=true;source=null}refresh()}
- function mount(id,next){if(!active)return;current=id||current;source=next;connecting=true;states.set(current,'loading');refresh()}
- function connected(id,next){if(!active)return;const changed=connecting||states.get(id||current)!=='connected';current=id||current;source=next||source;connecting=false;states.set(current,'connected');if(changed)refresh();else attach()}
- function message(text,error=false){if(!active)return;detail=text;if(error||/^Video listo|^Reproduciendo|^Terminaste/.test(text))connecting=false;refresh()}
- function clear(){closeMenu();active=false;connecting=false;attach()}
- function openMenu(){if(!active)return;menuOpen=true;renderRows();popup.hidden=false;if(popup.showPopover)popup.showPopover();trigger.setAttribute('aria-expanded','true');window.FxControls?.current?.show();place();rows.querySelector('button:not(:disabled)')?.focus()}
- trigger.onclick=()=>menuOpen?closeMenu():openMenu();close.onclick=()=>closeMenu(true);
- popup.addEventListener('toggle',event=>{if(event.newState==='closed'&&menuOpen&&!popup.matches(':popover-open')){menuOpen=false;popup.hidden=true;trigger.setAttribute('aria-expanded','false')}});
- document.addEventListener('pointerdown',event=>{if(menuOpen&&!popup.contains(event.target)&&!trigger.contains(event.target))closeMenu()});
- document.addEventListener('focusin',event=>{if(menuOpen&&!popup.contains(event.target)&&!trigger.contains(event.target))closeMenu()});
- document.addEventListener('keydown',event=>{if(menuOpen&&['Escape','BrowserBack','GoBack'].includes(event.key)||menuOpen&&[4,166,461,10009].includes(event.keyCode)){event.preventDefault();event.stopImmediatePropagation();closeMenu(true)}else if(event.target===trigger&&event.key==='ArrowDown'){event.preventDefault();event.stopImmediatePropagation();openMenu() }},true);
- popup.addEventListener('keydown',event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;const buttons=[close,...rows.querySelectorAll('button:not(:disabled)')],index=buttons.indexOf(document.activeElement),next=event.key==='Home'?0:event.key==='End'?buttons.length-1:Math.max(0,Math.min(buttons.length-1,index+(event.key==='ArrowDown'?1:-1)));event.preventDefault();buttons[next]?.focus()});
- window.addEventListener('resize',place);window.addEventListener('scroll',place,true);
- return {begin,providerState,mount,connected,message,clear,refresh,closeMenu};
+  function place() {
+    if (!menuOpen) return;
+    popup.style.maxHeight = Math.min(480, innerHeight - 24) + 'px';
+    const r = trigger.getBoundingClientRect(),
+      p = popup.getBoundingClientRect();
+    popup.style.left = Math.max(12, Math.min(r.right - p.width, innerWidth - p.width - 12)) + 'px';
+    popup.style.top = Math.max(12, Math.min(r.bottom + 8, innerHeight - p.height - 12)) + 'px';
+  }
+  function closeMenu(restore = false) {
+    if (!menuOpen) return;
+    menuOpen = false;
+    if (popup.hidePopover)
+      try {
+        popup.hidePopover();
+      } catch {
+        // El popover puede estar cerrado; ocultar igualmente el contenedor.
+      }
+    popup.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    window.FxControls?.current?.show();
+    if (restore) trigger.focus();
+  }
+  async function choose(id) {
+    closeMenu();
+    try {
+      await window.DirectPlayer?.selectProvider?.(id);
+    } catch {
+      message('No se pudo cambiar el servidor. Reintentá desde Ajustes.', true);
+    }
+  }
+  function renderRows() {
+    const focused = document.activeElement?.dataset?.providerId;
+    rows.replaceChildren();
+    const catalog =
+      window.NativeSources?.providerInfo?.() ||
+      [...el('provider-select').options]
+        .filter((o) => o.value)
+        .map((o) => ({ id: o.value, name: o.textContent, status: 'unknown' }));
+    const automatic = document.createElement('button');
+    automatic.type = 'button';
+    automatic.className = 'server-option';
+    automatic.textContent = 'Automático · probar alternativas';
+    automatic.onclick = () => choose('');
+    rows.append(automatic);
+    for (const provider of catalog) {
+      const state = states.get(provider.id),
+        selected = provider.id === current,
+        disabled = provider.status !== 'available' && provider.status !== 'unknown';
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'server-option';
+      row.dataset.providerId = provider.id;
+      row.disabled = disabled;
+      row.setAttribute('aria-pressed', String(selected));
+      const name = document.createElement('strong');
+      name.textContent = provider.name || providerName(provider.id);
+      row.append(name);
+      const actualQuality =
+          selected && source?.quality && !/^(auto|unknown|default)$/i.test(String(source.quality)),
+        quality = actualQuality
+          ? String(source.quality)
+          : /\b4k\b/i.test(provider.tagline || '')
+            ? '4K'
+            : '';
+      if (quality) {
+        const badge = document.createElement('span');
+        badge.className = 'server-quality';
+        badge.textContent = quality;
+        badge.title = actualQuality
+          ? 'Calidad informada por la fuente'
+          : 'Calidad máxima anunciada; depende del título';
+        row.append(badge);
+      }
+      const status = document.createElement('span');
+      status.className = 'server-option-status';
+      status.dataset.state = state || provider.status;
+      status.textContent =
+        state === 'connected'
+          ? 'Conectado'
+          : state === 'loading'
+            ? 'Conectando…'
+            : state === 'ready'
+              ? 'Con fuentes'
+              : state === 'failed'
+                ? 'Sin respuesta'
+                : disabled
+                  ? 'No disponible'
+                  : provider.id === 'bowler'
+                    ? 'Solo manual'
+                    : provider.status === 'available'
+                      ? 'Disponible'
+                      : 'Sin comprobar';
+      row.append(status);
+      row.onclick = () => choose(provider.id);
+      rows.append(row);
+    }
+    if (focused && menuOpen)
+      rows.querySelector('[data-provider-id="' + focused + '"]')?.focus({ preventScroll: true });
+    place();
+  }
+  function refresh() {
+    if (!active) return;
+    attach();
+    label.textContent = providerName(current);
+    trigger.dataset.state = connecting ? 'loading' : states.get(current) || 'unknown';
+    title.textContent = 'Conectando con ' + providerName(current);
+    if (description.textContent !== detail) description.textContent = detail;
+    card.hidden = !connecting;
+    if (menuOpen) renderRows();
+  }
+  function begin(media, episode) {
+    const key =
+      media.type + ':' + media.id + ':' + (episode?.season || 1) + ':' + (episode?.episode || 1);
+    if (key !== identity) {
+      states.clear();
+      identity = key;
+    }
+    active = true;
+    connecting = true;
+    current = el('provider-select').value || '';
+    source = null;
+    detail = 'Buscando una fuente de video…';
+    refresh();
+  }
+  function providerState(id, state) {
+    if (!active) return;
+    states.set(id, state);
+    if (state === 'loading') {
+      current = id;
+      connecting = true;
+      source = null;
+    }
+    refresh();
+  }
+  function mount(id, next) {
+    if (!active) return;
+    current = id || current;
+    source = next;
+    connecting = true;
+    states.set(current, 'loading');
+    refresh();
+  }
+  function connected(id, next) {
+    if (!active) return;
+    const changed = connecting || states.get(id || current) !== 'connected';
+    current = id || current;
+    source = next || source;
+    connecting = false;
+    states.set(current, 'connected');
+    if (changed) refresh();
+    else attach();
+  }
+  function message(text, error = false) {
+    if (!active) return;
+    detail = text;
+    if (error || /^Video listo|^Reproduciendo|^Terminaste/.test(text)) connecting = false;
+    refresh();
+  }
+  function clear() {
+    closeMenu();
+    active = false;
+    connecting = false;
+    attach();
+  }
+  function openMenu() {
+    if (!active) return;
+    menuOpen = true;
+    renderRows();
+    popup.hidden = false;
+    if (popup.showPopover) popup.showPopover();
+    trigger.setAttribute('aria-expanded', 'true');
+    window.FxControls?.current?.show();
+    place();
+    rows.querySelector('button:not(:disabled)')?.focus();
+  }
+  trigger.onclick = () => (menuOpen ? closeMenu() : openMenu());
+  close.onclick = () => closeMenu(true);
+  popup.addEventListener('toggle', (event) => {
+    if (event.newState === 'closed' && menuOpen && !popup.matches(':popover-open')) {
+      menuOpen = false;
+      popup.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (menuOpen && !popup.contains(event.target) && !trigger.contains(event.target)) closeMenu();
+  });
+  document.addEventListener('focusin', (event) => {
+    if (menuOpen && !popup.contains(event.target) && !trigger.contains(event.target)) closeMenu();
+  });
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        (menuOpen && ['Escape', 'BrowserBack', 'GoBack'].includes(event.key)) ||
+        (menuOpen && [4, 166, 461, 10009].includes(event.keyCode))
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeMenu(true);
+      } else if (event.target === trigger && event.key === 'ArrowDown') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        openMenu();
+      }
+    },
+    true,
+  );
+  popup.addEventListener('keydown', (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const buttons = [close, ...rows.querySelectorAll('button:not(:disabled)')],
+      index = buttons.indexOf(document.activeElement),
+      next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? buttons.length - 1
+            : Math.max(
+                0,
+                Math.min(buttons.length - 1, index + (event.key === 'ArrowDown' ? 1 : -1)),
+              );
+    event.preventDefault();
+    buttons[next]?.focus();
+  });
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+  return { begin, providerState, mount, connected, message, clear, refresh, closeMenu };
 })();

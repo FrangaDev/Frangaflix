@@ -6,6 +6,7 @@ argument-hint: [archivo de contexto a regenerar: project | architecture; vacío 
 # /init-context
 
 ## Fuentes (en este orden de confianza)
+
 1. El código: `web/` o `src/client/`, `server/` o `src/server/`, `functions/`, `migrations/`,
    `package.json`, `wrangler.jsonc`.
 2. `docs/*.md`, `.claude/progress/*.md`, `.claude/plans/*.md`, `AGENTS.md`, `git log` reciente.
@@ -14,6 +15,7 @@ argument-hint: [archivo de contexto a regenerar: project | architecture; vacío 
 Si una nota y el código no coinciden, gana el código; decirlo en el resumen.
 
 ## Contexto (`.claude/context/`)
+
 - `project.md`: qué es, dónde corre, servicios externos, límites y estado. Cambiar solo lo que las
   fuentes contradicen.
 - `architecture.md`: la arquitectura como está hoy (carpetas, frontend, rutas de API, auth, D1,
@@ -22,6 +24,7 @@ Si una nota y el código no coinciden, gana el código; decirlo en el resumen.
 - No tocar `rules/`, `practices/`, `skills/`, `commands/` ni `agents/`.
 
 ## Specs (`docs/specs/`)
+
 - Crear solo lo que falta. Nunca sobrescribir una tarea, spec o índice existente.
 - Si `docs/specs/` solo tiene el índice, escribir las specs iniciales
   (`@practices/spec-driven-development.md`):
@@ -35,8 +38,10 @@ Si una nota y el código no coinciden, gana el código; decirlo en el resumen.
 - `docs/tasks/` no se rellena hacia atrás: las tareas salen de pedidos reales.
 
 ## Alcance
+
 Si `$ARGUMENTS` nombra un archivo de contexto, regenerar solo ese y saltear las specs.
 
 ## Después
+
 Por archivo: qué se escribió o cambió, qué quedó igual, los `TODO:` y cualquier nota que
 contradijera al código.

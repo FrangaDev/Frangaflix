@@ -9,6 +9,7 @@ Arreglar solo los hallazgos del reporte o los que nombre el usuario; cualquier o
 va al resumen.
 
 ## Por hallazgo
+
 1. Reformularlo en una línea (qué, dónde, por qué importa).
 2. Leer el archivo y quién lo llama.
 3. Mostrar el cambio como diff y esperar confirmación.
@@ -17,6 +18,7 @@ va al resumen.
 De a uno, salvo que el usuario pida agruparlos.
 
 ## Restricciones
+
 - Seguir `@rules/rules.md`, `@practices/practices.md` y la skill de la capa.
 - El cambio más chico que lo arregle; sin refactors alrededor.
 - Hallazgo de confianza baja: confirmar que es real antes de tocar código.
@@ -26,5 +28,6 @@ De a uno, salvo que el usuario pida agruparlos.
 - Nunca commitear.
 
 ## Después
+
 Listar cada hallazgo como arreglado / omitido / necesita decisión, los archivos tocados, el
 resultado de la suite y la verificación manual pendiente.

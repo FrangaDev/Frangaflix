@@ -6,23 +6,23 @@ Describe el código **como está hoy**. La estructura objetivo está en
 
 ## Carpetas
 
-| Ruta | Contenido |
-|---|---|
-| `web/` | Fuente del frontend: `index.html`, 35 scripts, `style.css`, `sw.js`, manifest, íconos, `catalog.json`, `vendor/hls.min.js` |
-| `server/` | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`) |
-| `functions/api/` | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js` |
-| `netlify/functions/` | Adaptadores de Netlify sin uso (ver `FGX-001`) |
-| `migrations/` | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`) |
-| `scripts/` | `build-netlify.mjs` (copia `web/` a `dist/`), `validate-netlify.mjs`, `manage-users.mjs` |
-| `tests/` | 32 archivos `*.test.mjs` con `node:assert` y `d1-fixture.mjs` (D1 en memoria con `node:sqlite`) |
-| `docs/` | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`) |
-| `.github/workflows/release.yml` | Publica la release de GitHub al subir un tag `v*` |
+| Ruta                            | Contenido                                                                                                                        |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `web/`                          | Fuente del frontend: `index.html`, scripts clásicos, `style.css`, `sw.js`, manifest, íconos, `catalog.json`, `vendor/hls.min.js` |
+| `server/`                       | Lógica de las APIs, independiente de la plataforma (recibe `Request`, devuelve `Response`)                                       |
+| `functions/api/`                | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js`                                                      |
+| `migrations/`                   | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`)                                                                 |
+| `scripts/`                      | `build.mjs` (copia `web/` a `dist/`), `validate.mjs`, `manage-users.mjs`                                                         |
+| `tests/`                        | Vitest: client (happy-dom), server (Node) y fixtures (D1 en memoria con node:sqlite)                                             |
+| `docs/`                         | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`)                                                          |
+| `.github/workflows/ci.yml`      | Verifica PRs y main con formato, lint, server, client, build y validate                                                          |
+| `.github/workflows/release.yml` | Verifica y publica la release al subir un tag `v*`                                                                               |
 
 `dist/` se genera con `npm run build` y no se versiona.
 
 ## Frontend
 
-- Sin framework ni build: `index.html` carga 35 `<script defer>` en un orden fijo.
+- Sin framework ni build: `index.html` carga los `<script defer>` en un orden fijo.
 - Los scripts son clásicos, no módulos. Comparten estado de dos formas:
   - variables y funciones de nivel superior de un script que otros usan directamente
     (por ejemplo `normalize`, `$` y `esc` de `app.js`);
@@ -32,21 +32,21 @@ Describe el código **como está hoy**. La estructura objetivo está en
   y `/watch/*`. `direct.js` es el reproductor propio.
 - Persistencia local en `localStorage`; con sesión iniciada, `account-sync.js` sincroniza lista,
   vistos y progreso con D1.
-- El código está minificado a mano (líneas de hasta ~3.000 caracteres). Ver `FGX-002`.
+- Código formateado con Prettier; ESLint aplica controles mínimos de errores por entorno (FGX-002).
 
 ## Backend
 
 Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions/api/<api>/[[path]].js`.
 
-| Ruta | Módulo | Qué hace |
-|---|---|---|
-| `/api/frame/{home,search,providers,details,season,stream}` | `frame.js` | Consulta a FrameXTV con parámetros en lista blanca |
-| `/api/frame/media` | `frame.js` | Proxy de video y listas HLS (reescribe URLs), con `Range` |
-| `/api/cast/{prepare,subtitle,...}` | `cast.js` | Pases firmados (HMAC) para Chromecast y proxy de medios y subtítulos |
-| `/api/account/{session,login,logout,password,library}` | `account.js`, `account-auth.js` | Sesiones, contraseñas y biblioteca sincronizada |
-| `/api/account/admin/users` | `account-admin.js` | Alta, baja y cambio de contraseña de usuarios (solo `ADMIN_USERNAME`) |
-| `/api/opensubtitles/*` | `opensubtitles.js` | Búsqueda y descarga de subtítulos |
-| `/api/subtitlecat/*` | `subtitlecat.js` | Búsqueda y descarga de subtítulos |
+| Ruta                                                       | Módulo                          | Qué hace                                                              |
+| ---------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| `/api/frame/{home,search,providers,details,season,stream}` | `frame.js`                      | Consulta a FrameXTV con parámetros en lista blanca                    |
+| `/api/frame/media`                                         | `frame.js`                      | Proxy de video y listas HLS (reescribe URLs), con `Range`             |
+| `/api/cast/{prepare,subtitle,...}`                         | `cast.js`                       | Pases firmados (HMAC) para Chromecast y proxy de medios y subtítulos  |
+| `/api/account/{session,login,logout,password,library}`     | `account.js`, `account-auth.js` | Sesiones, contraseñas y biblioteca sincronizada                       |
+| `/api/account/admin/users`                                 | `account-admin.js`              | Alta, baja y cambio de contraseña de usuarios (solo `ADMIN_USERNAME`) |
+| `/api/opensubtitles/*`                                     | `opensubtitles.js`              | Búsqueda y descarga de subtítulos                                     |
+| `/api/subtitlecat/*`                                       | `subtitlecat.js`                | Búsqueda y descarga de subtítulos                                     |
 
 - `functions/api/_middleware.js` exige sesión en `/api/frame/*`, `/api/subtitlecat/*` y
   `/api/opensubtitles/*` cuando `ACCOUNTS_ENABLED` es `true`. **Ese middleware solo existe en
@@ -65,22 +65,29 @@ Cada API tiene su módulo en `server/` y un adaptador de 3 líneas en `functions
 
 ## D1
 
-| Tabla | Contenido |
-|---|---|
-| `accounts` | Usuario, hash, salt, iteraciones, activo |
-| `account_sessions` | Hash del token, usuario, vencimiento |
-| `login_attempts` | Contadores de intentos por bucket |
-| `library_records` | Favoritos, historial y vistos por usuario, con versión y borrado lógico |
+| Tabla              | Contenido                                                               |
+| ------------------ | ----------------------------------------------------------------------- |
+| `accounts`         | Usuario, hash, salt, iteraciones, activo                                |
+| `account_sessions` | Hash del token, usuario, vencimiento                                    |
+| `login_attempts`   | Contadores de intentos por bucket                                       |
+| `library_records`  | Favoritos, historial y vistos por usuario, con versión y borrado lógico |
 
 ## Cómo correr y verificar
 
-Requiere Node 22.16 o posterior (`nvm use 22`; el Node por defecto de la máquina es el 18 y falla).
+Requiere Node 22.16 o posterior (`nvm use`; no se presupone la versión del host).
 
 ```bash
-npm test                              # los 29 tests listados en package.json
+npm run check                         # formato → lint → suites activas → build → validate
 npm run build                         # copia web/ a dist/
 npm run validate                      # chequeos de scripts, manifest e íconos
 npx wrangler@4.151.0 pages dev dist   # funciones y estáticos en local
 ```
 
-`npm test` no corre `audio`, `providers` ni `provider-fallback`: están rotos (ver `FGX-001`).
+`npm test` usa Vitest con dos proyectos: client (happy-dom) y server (Node), con scripts
+independientes test:client/test:server y test:watch. Los tests clásicos conservan sus aserciones
+node:assert dentro de describe/it. Las integraciones con D1 y APIs permanecen en server aunque
+carguen el cliente en una VM. Las fixtures están en tests/fixtures/.
+
+`build:pages` ejecuta `check`, de modo que Pages falla si los tests o la validación fallan.
+La protección de main es configuración externa; ver `docs/specs/despliegue-y-validacion.md`.
+El plan canónico es `docs/reestructuracion.md`.

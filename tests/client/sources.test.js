@@ -1,0 +1,354 @@
+// @ts-check
+import { URL as FileURL } from 'node:url';
+import { describe, it } from 'vitest';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFile } from 'node:fs/promises';
+
+describe('sources', () => {
+  it('conserva los casos de regresión existentes', async () => {
+    const calls = [];
+    const context = {
+      window: {},
+      location: { href: 'https://frangaflix.test/' },
+      URL,
+      URLSearchParams,
+      AbortSignal,
+      fetch: async (address) => {
+        calls.push(String(address));
+        return new Response(
+          JSON.stringify({
+            success: true,
+            sources: [
+              {
+                url: 'https://media.test/russian.m3u8',
+                type: 'hls',
+                language: 'ru',
+                quality: '2160p',
+              },
+              {
+                url: 'https://media.test/english.m3u8',
+                type: 'hls',
+                language: 'en',
+                quality: '1080p',
+              },
+            ],
+            subtitles: [],
+          }),
+        );
+      },
+      FxSourceHealth: { order: (list) => list, record() {} },
+    };
+    context.window = context;
+    vm.createContext(context);
+    vm.runInContext(
+      await readFile(new FileURL('../../web/sources.js', import.meta.url), 'utf8'),
+      context,
+    );
+    const result = await context.NativeSources.resolve(
+      { id: '969681', type: 'movie', title: 'Test' },
+      { season: 1, episode: 1 },
+      '',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.match(calls[0], /^\/api\/frame\/api\/stream\?/);
+    assert.match(calls[0], /provider=miner/);
+    assert.equal(result.provider, 'miner');
+    assert.equal(result.sources[0].language, 'en');
+    assert.equal(result.sources[0].quality, '1080p');
+    assert.ok(context.NativeSources.providerList().length > 20);
+    calls.length = 0;
+    context.fetch = async (address) => {
+      calls.push(String(address));
+      return new Response(JSON.stringify({ success: false, error: 'Sin fuentes' }));
+    };
+    await assert.rejects(
+      context.NativeSources.resolve(
+        { id: '969681', type: 'movie', title: 'Test' },
+        { season: 1, episode: 1 },
+        '',
+        new AbortController().signal,
+        () => {},
+      ),
+    );
+    assert.ok(
+      !calls.some((address) => /[?&]provider=bowler(?:&|$)/.test(address)),
+      'Bowler must never run in Automatic',
+    );
+    calls.length = 0;
+    await assert.rejects(
+      context.NativeSources.resolve(
+        { id: '969681', type: 'movie', title: 'Test' },
+        { season: 1, episode: 1 },
+        'bowler',
+        new AbortController().signal,
+        () => {},
+      ),
+    );
+    assert.equal(calls.length, 1);
+    assert.match(calls[0], /[?&]provider=bowler(?:&|$)/);
+    const ids = context.NativeSources.setProviders([
+      { id: 'headhunter', name: 'Headhunter XXXI', category: 'movie_tv', status: 'available' },
+      { id: 'new_source', name: 'New', category: 'movie_tv', status: 'available' },
+      { id: 'offline', name: 'Offline', category: 'movie_tv', status: 'unavailable' },
+    ]);
+    assert.deepEqual(Array.from(ids), ['headhunter', 'new_source']);
+    console.log(
+      'Passed: same-origin FrameX route, Miner priority, English/quality ranking, Bowler manual-only and dynamic providers.',
+    );
+
+    // A nominal extractor success must not hide usable API fallback sources.
+    context.FxProviderExtractors = {
+      resolve: async () => ({ success: true, sources: [null, {}, { url: 'javascript:bad' }] }),
+    };
+    let attempts = 0;
+    context.fetch = async () => {
+      attempts++;
+      if (attempts === 1) return new Response('Unavailable', { status: 503 });
+      return Response.json({
+        success: true,
+        sources: [
+          null,
+          {},
+          { url: 'https://media.test/fallback.mp4' },
+          { url: 'https://media.test/fallback.mp4' },
+        ],
+      });
+    };
+    const fallback = await context.NativeSources.resolve(
+      { id: '1', type: 'movie' },
+      { season: 1, episode: 1 },
+      'miner',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.equal(attempts, 2, 'transient API failure is retried once');
+    assert.equal(
+      fallback.sources.length,
+      1,
+      'malformed and duplicate entries do not break fallback',
+    );
+    assert.equal(fallback.sources[0].url, 'https://media.test/fallback.mp4');
+
+    context.FxProviderExtractors.resolve = async () => null;
+    context.NativeSources.setProviders([
+      { id: 'miner', category: 'movie_tv', status: 'available' },
+      { id: 'headhunter', category: 'movie_tv', status: 'available' },
+      { id: 'valkyrie', category: 'movie_tv', status: 'available' },
+    ]);
+    context.fetch = async (address) =>
+      Response.json({
+        success: true,
+        sources: String(address).includes('provider=headhunter')
+          ? [{ url: 'https://media.test/working.m3u8' }]
+          : [],
+      });
+    const recovered = await context.NativeSources.resolve(
+      { id: '1', type: 'movie' },
+      { season: 1, episode: 1 },
+      '',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.deepEqual(
+      Array.from(recovered.attemptedProviders),
+      ['miner', 'valkyrie', 'headhunter'],
+      'failed attempts travel with the result for playback recovery',
+    );
+    const excluded = new Set(recovered.attemptedProviders);
+    let repeated = 0;
+    context.fetch = async () => {
+      repeated++;
+      throw Error('must not repeat');
+    };
+    await assert.rejects(
+      context.NativeSources.resolve(
+        { id: '1', type: 'movie' },
+        { season: 1, episode: 1 },
+        '',
+        new AbortController().signal,
+        () => {},
+        excluded,
+      ),
+    );
+    assert.equal(repeated, 0, 'exhausted providers are not queried again');
+    const controller = new AbortController();
+    context.FxProviderExtractors.resolve = async () => {
+      controller.abort();
+      return { success: true, sources: [{ url: 'https://media.test/stale.mp4' }] };
+    };
+    await assert.rejects(
+      context.NativeSources.resolve(
+        { id: '1', type: 'movie' },
+        { season: 1, episode: 1 },
+        'miner',
+        controller.signal,
+        () => {},
+      ),
+    );
+    assert.equal(repeated, 0, 'cancellation never starts the API fallback');
+    console.log(
+      'Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers and cancellation.',
+    );
+
+    const providerEvents = [];
+    context.FxServerMenu = { providerState: (id, state) => providerEvents.push([id, state]) };
+    context.FxProviderExtractors.resolve = async () => null;
+    context.fetch = async (address) =>
+      Response.json({
+        success: true,
+        sources: String(address).includes('provider=headhunter')
+          ? [{ url: 'https://media.test/working.m3u8' }]
+          : [],
+      });
+    await context.NativeSources.resolve(
+      { id: '10', type: 'movie' },
+      { season: 1, episode: 1 },
+      '',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.deepEqual(providerEvents, [
+      ['miner', 'loading'],
+      ['miner', 'failed'],
+      ['valkyrie', 'loading'],
+      ['valkyrie', 'failed'],
+      ['headhunter', 'loading'],
+      ['headhunter', 'ready'],
+    ]);
+    context.NativeSources.setProviders([
+      { id: 'miner', name: 'Miner XIX', category: 'movie_tv', status: 'available', tagline: '4K' },
+      { id: 'offline', name: 'Sin servicio', category: 'movie_tv', status: 'unavailable' },
+    ]);
+    assert.equal(context.NativeSources.providerInfo()[1].status, 'unavailable');
+    assert.equal(context.NativeSources.providerName('miner'), 'Miner XIX');
+    console.log(
+      'Passed provider menu data: real resolver states, disabled catalog entries and provider labels without extra probing.',
+    );
+
+    // Bowler labels often carry the audio language in `quality`, not `language`.
+    context.fetch = async () =>
+      Response.json({
+        success: true,
+        sources: [
+          { url: 'https://media.test/hindi.m3u8', quality: '2160p | Hindi' },
+          { url: 'https://media.test/english.m3u8', quality: '720p | English' },
+          { url: 'https://media.test/spanish.m3u8', quality: '1080p | Español latino' },
+          { url: 'https://media.test/coded.m3u8', language: 'es-419', quality: '480p' },
+          { url: 'https://media.test/unknown.m3u8', quality: '1080p' },
+          {
+            url: 'https://media.test/conflicting.m3u8',
+            language: 'hi',
+            quality: '1080p | English',
+          },
+        ],
+      });
+    const bowler = await context.NativeSources.resolve(
+      { id: '671', type: 'movie' },
+      { season: 1, episode: 1 },
+      'bowler',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.deepEqual(
+      Array.from(bowler.sources, (s) => s.language),
+      ['en', 'es', 'es'],
+    );
+    assert.deepEqual(
+      Array.from(bowler.sources, (s) => s.url),
+      [
+        'https://media.test/english.m3u8',
+        'https://media.test/spanish.m3u8',
+        'https://media.test/coded.m3u8',
+      ],
+    );
+    context.fetch = async () =>
+      Response.json({
+        success: true,
+        sources: [{ url: 'https://media.test/hindi.m3u8', quality: '1080p | Hindi' }],
+      });
+    await assert.rejects(
+      context.NativeSources.resolve(
+        { id: '603', type: 'movie' },
+        { season: 1, episode: 1 },
+        'bowler',
+        new AbortController().signal,
+        () => {},
+      ),
+      /inglés o español/,
+    );
+    const other = await context.NativeSources.resolve(
+      { id: '603', type: 'movie' },
+      { season: 1, episode: 1 },
+      'miner',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.equal(
+      other.sources.length,
+      1,
+      'other providers retain their existing language behavior',
+    );
+    console.log(
+      'Passed Bowler language restriction: quality labels, explicit language codes, English priority, unknown/other-language exclusion and clear empty result.',
+    );
+
+    const inventory = context.NativeSources.setProviders([
+      { id: 'miner', category: 'movie_tv', status: 'available' },
+      { id: 'new_provider', category: 'movie_tv', status: 'available' },
+      { id: 'disabled', category: 'movie_tv', status: 'maintenance' },
+      { id: 'anime', category: 'anime', status: 'available' },
+      { id: 'bad/id', category: 'movie_tv', status: 'available' },
+    ]);
+    assert.deepEqual(
+      Array.from(inventory),
+      ['miner', 'new_provider'],
+      'CLEAN-H02: solo proveedores disponibles válidos',
+    );
+    const metadataCalls = [];
+    context.fetch = async (address) => {
+      const url = new URL(address, 'https://frangaflix.test');
+      metadataCalls.push(url);
+      assert.equal(
+        url.pathname,
+        '/api/frame/api/stream',
+        'CLEAN-S01: ningún prefetch de listas o segmentos',
+      );
+      assert.equal(url.searchParams.get('title'), 'Toy Story 5');
+      assert.equal(url.searchParams.get('year'), '2026');
+      return Response.json({
+        success: true,
+        sources: Array.from({ length: 8 }, (_, index) => ({
+          url: 'https://media.test/variant-' + index + '.m3u8',
+          type: 'hls',
+          headers: {},
+          language: index === 7 ? 'en' : 'hi',
+          quality: index === 7 ? '720p' : '1080p',
+        })),
+      });
+    };
+    const variants = await context.NativeSources.resolve(
+      { id: '1084244', type: 'movie', title: 'Toy Story 5', year: '2026' },
+      { season: 1, episode: 1 },
+      'new_provider',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.equal(
+      variants.sources.length,
+      8,
+      'CLEAN-H03: no truncar variantes ni descartar por headers vacíos',
+    );
+    assert.equal(
+      variants.sources[0].url,
+      'https://media.test/variant-7.m3u8',
+      'inglés posterior a la sexta fuente sigue primero',
+    );
+    assert.equal(metadataCalls.length, 1);
+    assert.equal(metadataCalls[0].searchParams.get('provider'), 'new_provider');
+    console.log(
+      'Pasaron casos heredados: inventario válido, proveedor nuevo, metadatos, ocho variantes y ausencia de prefetch.',
+    );
+  });
+});
