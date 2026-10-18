@@ -1,6 +1,6 @@
 # Progreso: reproducción
 
-FGX-010 está en curso: la búsqueda automática de fuentes ahora tiene un límite global de 60 s y
-cancela la solicitud activa. Pruebas focalizadas, lint, build y validate están en verde; la suite
-completa queda bloqueada por los siete casos preexistentes de `build-vite.test.js` en Windows y el
-formato global por 211 archivos preexistentes. Falta resolver esos bloqueos antes de publicar.
+La reparación del transporte de video quedó registrada como FGX-010 y está integrada. La corrección
+de carga automática —límite global de 60 s, cancelación de la consulta pendiente y mensaje de
+vencimiento— también está integrada; su registro se normalizó en FGX-011 tras el choque de
+identificadores. No hay ramas de reproducción pendientes de integrar.
