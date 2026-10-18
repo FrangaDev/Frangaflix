@@ -47,4 +47,4 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
 
 - Versión 1.5.0 (`CHANGELOG.md`, `docs/releases/`).
 - En marcha: la reestructuración del proyecto (`.claude/plans/reestructuracion.md`), con plan canónico en `docs/reestructuracion.md`. FGX-006 establece la base de validación;
-  FGX-001 y FGX-002 están completadas; FGX-003 a FGX-005 y FGX-007 siguen pendientes.
+  FGX-001 a FGX-003 están completadas; FGX-004, FGX-007 y FGX-005 siguen pendientes.

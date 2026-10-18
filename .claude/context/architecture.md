@@ -13,9 +13,9 @@ Describe el código **como está hoy**. La estructura objetivo está en
 | `functions/api/`                | Adaptadores de Cloudflare Pages Functions: uno por API más `_middleware.js`                                                      |
 | `migrations/`                   | Migraciones de D1 (`0001_user_library.sql`, `0002_accounts.sql`)                                                                 |
 | `scripts/`                      | `build.mjs` (copia `web/` a `dist/`), `validate.mjs`, `manage-users.mjs`                                                         |
-| `tests/`                        | archivos `*.test.mjs` con `node:assert` y `d1-fixture.mjs` (D1 en memoria con `node:sqlite`)                                     |
+| `tests/`                        | Vitest: client (happy-dom), server (Node) y fixtures (D1 en memoria con node:sqlite)                                             |
 | `docs/`                         | Documentación funcional, releases, tareas (`tasks/`) y specs (`specs/`)                                                          |
-| `.github/workflows/ci.yml`      | Verifica PRs y main con npm ci y check                                                                                           |
+| `.github/workflows/ci.yml`      | Verifica PRs y main con formato, lint, server, client, build y validate                                                          |
 | `.github/workflows/release.yml` | Verifica y publica la release al subir un tag `v*`                                                                               |
 
 `dist/` se genera con `npm run build` y no se versiona.
@@ -83,8 +83,10 @@ npm run validate                      # chequeos de scripts, manifest e íconos
 npx wrangler@4.151.0 pages dev dist   # funciones y estáticos en local
 ```
 
-`npm test` usa `node --test tests/*.test.mjs`: descubre todos los tests actuales. Los tres
-tests históricos de audio-policy fueron retirados en FGX-001 y sus casos vigentes migrados.
+`npm test` usa Vitest con dos proyectos: client (happy-dom) y server (Node), con scripts
+independientes test:client/test:server y test:watch. Los tests clásicos conservan sus aserciones
+node:assert dentro de describe/it. Las integraciones con D1 y APIs permanecen en server aunque
+carguen el cliente en una VM. Las fixtures están en tests/fixtures/.
 
 `build:pages` ejecuta `check`, de modo que Pages falla si los tests o la validación fallan.
 La protección de main es configuración externa; ver `docs/specs/despliegue-y-validacion.md`.

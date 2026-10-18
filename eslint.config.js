@@ -22,11 +22,15 @@ export default [
     rules: { 'no-undef': 'off' },
   },
   {
+    files: ['tests/client/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+  {
     files: ['server/**/*.js', 'functions/**/*.js'],
     languageOptions: { globals: globals.worker },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/**/*.mjs', '*.config.js'],
+    files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'tests/**/*.js', '*.config.js'],
     languageOptions: { globals: globals.node },
   },
 ];

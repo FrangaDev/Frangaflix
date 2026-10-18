@@ -5,7 +5,7 @@ Catálogo y reproductor personal con cuentas privadas, biblioteca sincronizada, 
 - Producción: https://frangaflix.pages.dev/
 - Código del frontend: `web/`; APIs: `server/`; adaptadores: `functions/api/`.
 - Las ramas de reestructuración se unificaron en el [plan canónico](docs/reestructuracion.md).
-  FGX-001 está completada; FGX-002 a FGX-005 y FGX-007 siguen pendientes.
+  FGX-001 a FGX-003 están completadas; FGX-004, FGX-007 y FGX-005 siguen pendientes.
 
 ## Desarrollo y comprobación
 
@@ -17,8 +17,17 @@ npm ci
 npm run check
 ```
 
-`npm test` descubre todos los archivos `tests/*.test.mjs` con el runner nativo de Node.
-`check` ejecuta esas pruebas, genera `dist/` y valida sus recursos. La configuración actual
+`npm test` ejecuta los proyectos Vitest `client` (happy-dom) y `server` (Node).
+Las APIs y las integraciones con D1/Request se prueban en `tests/server/`; el frontend en
+`tests/client/`. La fixture D1 usa SQLite en memoria, sin datos de producción.
+
+```bash
+npm run test:client   # navegador simulado
+npm run test:server   # APIs e integraciones
+npm run test:watch    # modo interactivo de Vitest
+```
+
+`check` verifica formato y lint, ejecuta ambos proyectos, genera `dist/` y valida sus recursos. La configuración actual
 de Pages sigue siendo `npm run build:pages` y salida `dist`. Ese comando llama al mismo `check`:
 si falla una prueba o la validación, el build termina con error y no se genera un despliegue válido.
 

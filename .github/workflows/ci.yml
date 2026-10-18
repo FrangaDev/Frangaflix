@@ -25,5 +25,15 @@ jobs:
           cache: npm
       - name: Instalar dependencias
         run: npm ci
-      - name: Verificar, compilar y validar
-        run: npm run check
+      - name: Verificar formato
+        run: npm run format:check
+      - name: Analizar errores
+        run: npm run lint
+      - name: Probar servidor
+        run: npm run test:server
+      - name: Probar cliente
+        run: npm run test:client
+      - name: Compilar
+        run: npm run build
+      - name: Validar Cloudflare
+        run: npm run validate

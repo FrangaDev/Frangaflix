@@ -7,10 +7,11 @@ paths:
 
 ## Estado actual y objetivo
 
-- **Hoy:** cada `tests/*.test.mjs` es un script con `node:assert` que se corre con
-  `node tests/x.test.mjs`. Los tests del frontend cargan los scripts de `web/` con `node:vm` y un
-  DOM falso hecho a mano. `tests/d1-fixture.mjs` simula D1 con `node:sqlite`. `npm test` usa `node --test tests/*.test.mjs` y descubre todos esos archivos automáticamente.
-- **Después de `FGX-003`:** Vitest con dos proyectos.
+- Vitest ejecuta dos proyectos con Node 22.16 o posterior. Los casos heredados conservan
+  node:assert dentro de describe/it y cargan scripts clásicos con node:vm hasta FGX-005.
+- happy-dom aporta DOM/almacenamiento a las pruebas de cliente. Se conservan las fixtures de
+  medios y Cast que requieren contratos propios. Las integraciones mixtas con APIs/D1 viven en
+  server para usar Request nativo y SQLite; no se reemplazan por mocks de consultas.
 
 | Proyecto | Carpeta         | Entorno     | Qué cubre                                                           |
 | -------- | --------------- | ----------- | ------------------------------------------------------------------- |

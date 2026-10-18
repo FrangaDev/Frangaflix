@@ -1,14 +1,14 @@
 # Progreso: reestructuración
 
-- FGX-006: plan unificado, contratos, CI de base y build de Pages protegido.
+- FGX-006: plan unificado, contratos y validación previa al build de Pages.
 - FGX-001: limpieza de adaptadores y pruebas exclusivas de Cloudflare.
-- FGX-002: Prettier y ESLint con versiones fijas; formato en commit independiente f1c04d2,
-  excluido de blame. Hallazgos resueltos preservando las recuperaciones opcionales.
-- Node 22.23.3: 30 archivos de prueba pasaron, sin fallos ni omitidos; formato, lint, build y validate correctos.
-- Pages local aislado: login visible sin errores en Chromium en inicio, ficha y reproductor;
-  proveedores sin sesión 401 y Cast OPTIONS 204. Preview y despliegue remotos no comprobados.
-- Configuración de protección de main y ejecuciones remotas de Actions pendientes de confirmar.
-- FGX-003, FGX-004, FGX-007 y FGX-005 siguen pendientes, en ese orden.
+- FGX-002: Prettier/ESLint y formato separado con ignore-revs.
+- FGX-003: Vitest 5.0.5 y happy-dom 21.0.3; 30 suites heredadas migradas sin perder sus
+  895 llamadas estáticas a assert. Tres casos nuevos con DOM/almacenamiento reales.
+- Node 22.23.3: 33 tests en 31 archivos, 19 client (17 archivos), 14 server (14 archivos).
+  Las mutaciones de los tres casos nuevos y las pruebas rotas temporales fallan correctamente.
+- CI separa servidor y cliente; Pages y release mantienen check. No cambia el build ni producción.
+- Ejecuciones remotas, protección de main y despliegue no comprobados: GitHub API devuelve 403.
 
-Próxima tarea: FGX-003, migrar y ampliar la suite con Vitest.
+Próxima tarea: FGX-004, router Hono, manteniendo los contratos existentes.
 Plan canónico: docs/reestructuracion.md.
