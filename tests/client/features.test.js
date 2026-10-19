@@ -44,6 +44,16 @@ describe('features', () => {
     assert.equal(context.FxSourceHealth.order()[0], 'bowler');
     context.FxSourceHealth.record('bowler', false);
     assert.notEqual(context.FxSourceHealth.order()[0], 'bowler');
+    context.FxSourceHealth.recordQuery('miner', { elapsedMs: 600, sourceCount: 3 });
+    context.FxSourceHealth.recordQuery('valkyrie', { elapsedMs: 14000, sourceCount: 2 });
+    assert.equal(context.FxSourceHealth.order(['valkyrie', 'miner'])[0], 'miner');
+    context.FxSourceHealth.recordQuery('miner', { elapsedMs: -1, sourceCount: 99 });
+    assert.equal(context.FxSourceHealth.read().miner.queryRuns, 1, 'ignores invalid query samples');
+    assert.equal(
+      values.get('frangaflix-source-health-v4').includes('https://'),
+      false,
+      'query health stores only aggregate timing data',
+    );
     const fast = { url: 'https://fast.example/video.m3u8?token=secret', server: 'Fast' },
       slow = { url: 'https://slow.example/video.m3u8?token=private', server: 'Slow' };
     context.FxSourceHealth.recordSource('miner', fast, {

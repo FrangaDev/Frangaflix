@@ -4,6 +4,17 @@
 identificar y luego otros idiomas, usando calidad como segundo criterio. En general no descarga
 ni comprueba un video antes de probarlo en el reproductor. La disponibilidad depende de terceros.
 
+El navegador conserva sÃ³lo datos agregados locales de salud: Ã©xitos/fallos, demora de consulta,
+cantidad de fuentes recibidas y calidad de experiencia por host y etiqueta. Esos datos no contienen
+URLs, tokens ni cookies y se usan para ordenar los prÃ³ximos intentos automÃ¡ticos: una consulta que
+respondiÃ³ rÃ¡pido obtiene una ventaja acotada, sin eliminar proveedores nuevos ni evitar que se
+intenten las alternativas. El Ã©xito de reproducciÃ³n sigue teniendo mÃ¡s peso que una respuesta
+rÃ¡pida que no llegÃ³ a iniciar video.
+
+Cuando una consulta falla, el estado distingue entre demora, ausencia de fuentes y error de
+consulta. Una vez elegida una fuente, el reproductor conserva su mensaje especÃ­fico si no recibe
+los primeros datos y permite cambiar fuente o reintentar.
+
 ## Transporte multimedia
 
 Los extractores usan el proxy público `https://api.framextv.tech/api/proxy` para los recursos que

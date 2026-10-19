@@ -72,11 +72,39 @@ export function createSourceHealth(host = globalThis) {
       const h = data[p] || {},
         cooldown =
           h.lastFailure > 0 && h.lastFailure >= h.lastSuccess && now - h.lastFailure < 600000;
+      const queryBonus = Number.isFinite(Number(h.queryMs))
+        ? 4 - Math.min(12, Number(h.queryMs) / 1000)
+        : 0;
       return (
-        (cooldown ? -100 : 0) + Math.min(h.success || 0, 20) * 2 - Math.min(h.failure || 0, 20)
+        (cooldown ? -100 : 0) +
+        Math.min(h.success || 0, 20) * 2 -
+        Math.min(h.failure || 0, 20) +
+        queryBonus
       );
     };
     return [...providers].sort((a, b) => score(b) - score(a));
+  }
+  function recordQuery(provider, sample = {}) {
+    if (!/^[a-z0-9_]{1,50}$/.test(provider || '')) return;
+    const elapsedMs = Number(sample.elapsedMs),
+      sourceCount = Number(sample.sourceCount);
+    if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs > 60000) return;
+    const data = read(),
+      old = data[provider] || {},
+      queryMs = Number.isFinite(Number(old.queryMs))
+        ? Math.round(Number(old.queryMs) * 0.7 + elapsedMs * 0.3)
+        : Math.round(elapsedMs);
+    data[provider] = {
+      ...old,
+      queryMs,
+      queryRuns: Math.min(100, (old.queryRuns || 0) + 1),
+      lastQuery: environment.Date.now(),
+      lastSourceCount:
+        Number.isFinite(sourceCount) && sourceCount >= 0
+          ? Math.min(100, Math.round(sourceCount))
+          : 0,
+    };
+    writeKey(providerStorage, data);
   }
   function sourceKey(provider, source = {}) {
     let host = 'desconocido';
@@ -155,5 +183,15 @@ export function createSourceHealth(host = globalThis) {
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map((item) => item.source);
   }
-  return { record, order, read, recordSource, orderSources, readSources, sourceKey, sourceScore };
+  return {
+    record,
+    recordQuery,
+    order,
+    read,
+    recordSource,
+    orderSources,
+    readSources,
+    sourceKey,
+    sourceScore,
+  };
 }

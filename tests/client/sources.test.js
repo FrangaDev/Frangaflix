@@ -5,7 +5,8 @@ import { createSources } from '../../src/client/features/player/sources.js';
 
 describe('sources', () => {
   it('conserva los casos de regresión existentes', async () => {
-    const calls = [];
+    const calls = [],
+      querySamples = [];
     const context = {
       window: {},
       location: { href: 'https://frangaflix.test/' },
@@ -35,7 +36,13 @@ describe('sources', () => {
           }),
         );
       },
-      FxSourceHealth: { order: (list) => list, record() {} },
+      FxSourceHealth: {
+        order: (list) => list,
+        record() {},
+        recordQuery(provider, sample) {
+          querySamples.push({ provider, ...sample });
+        },
+      },
     };
     context.window = context;
     context.NativeSources = createSources(
@@ -64,6 +71,11 @@ describe('sources', () => {
     assert.equal(result.provider, 'miner');
     assert.equal(result.sources[0].language, 'en');
     assert.equal(result.sources[0].quality, '1080p');
+    assert.deepEqual(querySamples[0], {
+      provider: 'miner',
+      elapsedMs: result.diagnostics[0].elapsedMs,
+      sourceCount: 2,
+    });
     assert.ok(context.NativeSources.providerList().length > 20);
     calls.length = 0;
     context.fetch = async (address) => {
@@ -404,6 +416,34 @@ describe('sources', () => {
     console.log(
       'Pasaron casos heredados: inventario válido, proveedor nuevo, metadatos, ocho variantes y ausencia de prefetch.',
     );
+  });
+
+  it('distingue una consulta lenta de la ausencia de fuentes', async () => {
+    const statuses = [];
+    const sources = createSources(
+      {
+        sourceHealth: { record() {}, recordQuery() {} },
+      },
+      {
+        location: { href: 'https://frangaflix.test/' },
+        URL,
+        URLSearchParams,
+        AbortSignal,
+        fetch: async () => {
+          throw new DOMException('The operation timed out', 'TimeoutError');
+        },
+      },
+    );
+    await assert.rejects(
+      sources.resolve(
+        { id: '1', type: 'movie' },
+        { season: 1, episode: 1 },
+        'miner',
+        new AbortController().signal,
+        (message) => statuses.push(message),
+      ),
+    );
+    assert.match(statuses.at(-1), /consulta.*tardó demasiado/i);
   });
 
   it('prioriza la API de Pages y usa el extractor cuando no hay fuentes', async () => {
