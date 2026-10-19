@@ -4,6 +4,12 @@
 identificar y luego otros idiomas, usando calidad como segundo criterio. En general no descarga
 ni comprueba un video antes de probarlo en el reproductor. La disponibilidad depende de terceros.
 
+El navegador conserva únicamente métricas agregadas locales de los proveedores que sí entregaron
+fuentes: demora de consulta, cantidad de fuentes y cantidad de muestras. No incluye URLs, tokens
+ni cookies. En Automático esa demora aporta una preferencia pequeña para el siguiente intento,
+pero los éxitos, fallos recientes y el orden de respaldo conservan más peso: nunca se descarta un
+proveedor ni se premia una respuesta rápida que no entregó fuentes.
+
 Dentro de cada grupo de idioma, primero van las fuentes que se pueden ver directo (`skipProxy`
 o servidores que FrameXTV también reproduce directo: `cheaptruckrepairs.cc`,
 `solarpanelcleaning.cc`) y después la calidad. El idioma sigue siendo el primer criterio.

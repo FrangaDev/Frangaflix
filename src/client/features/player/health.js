@@ -72,11 +72,46 @@ export function createSourceHealth(host = globalThis) {
       const h = data[p] || {},
         cooldown =
           h.lastFailure > 0 && h.lastFailure >= h.lastSuccess && now - h.lastFailure < 600000;
+      // La rapidez sólo desempata de forma acotada: un proveedor que no logra reproducir
+      // no puede subir por haber respondido rápido sin fuentes.
+      const queryBonus = Number.isFinite(Number(h.queryMs))
+        ? 4 - Math.min(12, Number(h.queryMs) / 1000)
+        : 0;
       return (
-        (cooldown ? -100 : 0) + Math.min(h.success || 0, 20) * 2 - Math.min(h.failure || 0, 20)
+        (cooldown ? -100 : 0) +
+        Math.min(h.success || 0, 20) * 2 -
+        Math.min(h.failure || 0, 20) +
+        queryBonus
       );
     };
     return [...providers].sort((a, b) => score(b) - score(a));
+  }
+  /** Guarda sólo una media local de consultas que sí devolvieron fuentes. */
+  function recordQuery(provider, sample = {}) {
+    if (!/^[a-z0-9_]{1,50}$/.test(provider || '')) return;
+    const elapsedMs = Number(sample.elapsedMs),
+      sourceCount = Number(sample.sourceCount);
+    if (
+      !Number.isFinite(elapsedMs) ||
+      elapsedMs < 0 ||
+      elapsedMs > 60000 ||
+      !Number.isFinite(sourceCount) ||
+      sourceCount < 1
+    )
+      return;
+    const data = read(),
+      old = data[provider] || {},
+      queryMs = Number.isFinite(Number(old.queryMs))
+        ? Math.round(Number(old.queryMs) * 0.7 + elapsedMs * 0.3)
+        : Math.round(elapsedMs);
+    data[provider] = {
+      ...old,
+      queryMs,
+      queryRuns: Math.min(100, (old.queryRuns || 0) + 1),
+      lastQuery: environment.Date.now(),
+      lastSourceCount: Math.min(100, Math.round(sourceCount)),
+    };
+    writeKey(providerStorage, data);
   }
   /** Dominio del servidor real, aunque la fuente pase por los proxies de Pages o FrameXTV. */
   function serverHost(source) {
@@ -169,5 +204,15 @@ export function createSourceHealth(host = globalThis) {
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map((item) => item.source);
   }
-  return { record, order, read, recordSource, orderSources, readSources, sourceKey, sourceScore };
+  return {
+    record,
+    recordQuery,
+    order,
+    read,
+    recordSource,
+    orderSources,
+    readSources,
+    sourceKey,
+    sourceScore,
+  };
 }
