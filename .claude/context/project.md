@@ -50,6 +50,6 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
   FGX-008 a FGX-012 también están hechas.
 - FGX-013 a FGX-016 están implementadas. FGX-016 agrega la prioridad local acotada por demora
   de consultas con fuentes (`docs/tasks/FGX-016.md`) y está en `fgx-016-mejoras-reproductor`.
-- Pendiente externo: validar desde la red del usuario una película y un episodio antes de integrar
-  FGX-016. La migración `0003` y las dos cuentas administradoras nuevas siguen pendientes en
-  producción (FGX-014).
+- FGX-016 se validó en producción desde la red del usuario con una película y un episodio; está
+  lista para integrar mediante PR. La migración `0003` y las dos cuentas administradoras nuevas
+  siguen pendientes en producción (FGX-014).
