@@ -91,7 +91,7 @@ describe('new-episodes', () => {
     assert.equal(route, '/watch/123/2/1');
     assert.equal(opened.options.watch, true);
     assert.equal(opened.options.season, 2);
-    assert.equal(player.value, 'direct');
+    assert.equal(player.value, 'embed', 'mantiene el modo elegido en este navegador');
     opened = null;
     ctx.FxAccount.mode = 'locked';
     ctx.watchEpisode(media, { season: 2, episode: 2 });

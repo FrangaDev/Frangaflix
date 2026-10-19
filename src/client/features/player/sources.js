@@ -232,6 +232,7 @@ export function createSources(dependencies, host = globalThis) {
       );
   }
   async function backend(media, episode, provider, parent) {
+    const started = environment.Date.now();
     const query = new environment.URLSearchParams({
       id: media.id,
       type: media.type,
@@ -241,16 +242,16 @@ export function createSources(dependencies, host = globalThis) {
       title: media.title || '',
       year: media.year || '',
     });
-    const apiAbort = new environment.AbortController();
-    const directAbort = new environment.AbortController();
     const apiSignal = environment.AbortSignal.any([
       parent,
-      apiAbort.signal,
       environment.AbortSignal.timeout(
         ['headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
       ),
     ]);
-    const directSignal = environment.AbortSignal.any([parent, directAbort.signal]);
+    const directSignal = environment.AbortSignal.any([
+      parent,
+      environment.AbortSignal.timeout(28000),
+    ]);
     let hedgeTimer;
     const queryApi = async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -290,16 +291,36 @@ export function createSources(dependencies, host = globalThis) {
         }),
       ]);
       if (parent.aborted) throw parent.reason;
-      if (early.data) return early.data;
+      if (early.data)
+        return { data: early.data, additional: null, elapsedMs: environment.Date.now() - started };
       if (early.error) {
         try {
-          return await queryDirect();
+          return {
+            data: await queryDirect(),
+            additional: null,
+            elapsedMs: environment.Date.now() - started,
+          };
         } catch {
           throw early.error;
         }
       }
+      const direct = queryDirect(),
+        apiResult = api.then((data) => ({ kind: 'api', data })),
+        directResult = direct.then((data) => ({ kind: 'direct', data })),
+        settled = Promise.allSettled([apiResult, directResult]);
       try {
-        return await Promise.any([api, queryDirect()]);
+        const first = await Promise.any([apiResult, directResult]);
+        return {
+          data: first.data,
+          elapsedMs: environment.Date.now() - started,
+          additional: settled.then((results) =>
+            results.flatMap((result) =>
+              result.status === 'fulfilled' && result.value.kind !== first.kind
+                ? [result.value.data]
+                : [],
+            ),
+          ),
+        };
       } catch (error) {
         throw error.errors?.[0] || error;
       }
@@ -308,8 +329,6 @@ export function createSources(dependencies, host = globalThis) {
       throw error;
     } finally {
       environment.clearTimeout(hedgeTimer);
-      apiAbort.abort();
-      directAbort.abort();
     }
   }
 
@@ -396,41 +415,59 @@ export function createSources(dependencies, host = globalThis) {
     const race = new environment.AbortController();
     const scoped = environment.AbortSignal.any([signal, race.signal]);
     const providers = ordered.filter((provider) => !excluded.has(provider)),
-      attemptedProviders = [];
-    onStatus(
-      'Consultando ' +
-        providers
-          .slice(0, PROVIDER_CONCURRENCY)
-          .map((provider) => names[provider] || provider)
-          .join(', ') +
-        ' · prioridad inglés y alta calidad…',
-    );
-    const query = async (provider) => {
+      attemptedProviders = [],
+      diagnostics = [];
+    let last = '';
+    for (const provider of providers) {
+      if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
+      attemptedProviders.push(provider);
+      const started = environment.Date.now();
       dependencies.servers?.providerState?.(provider, 'loading');
       try {
-        const data = await backend(media, episode, provider, scoped),
+        const result = await backend(media, episode, provider, signal),
+          data = result.data,
           usable = sources(data, provider);
-        if (!usable.length) throw Error(provider === 'bowler' ? BOWLER_MESSAGE : 'Sin fuentes');
-        attemptedProviders.push(provider);
-        dependencies.servers?.providerState?.(provider, 'ready');
-        return { ...data, sources: usable, provider };
-      } catch (error) {
-        // Las consultas canceladas por otra ganadora o por el plazo no cuentan como fallo.
-        if (scoped.aborted) {
-          // Si se cambió de título, la búsqueda nueva maneja sus propios estados.
-          if (!parent.aborted) dependencies.servers?.providerState?.(provider, 'idle');
-          throw error;
+        if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
+        if (usable.length) {
+          dependencies.servers?.providerState?.(provider, 'ready');
+          const known = new Set(usable.map((source) => source.url));
+          return {
+            ...data,
+            sources: usable,
+            provider,
+            attemptedProviders,
+            diagnostics: [
+              ...diagnostics,
+              { provider, elapsedMs: result.elapsedMs, sourceCount: usable.length },
+            ],
+            additional: result.additional
+              ?.then((items) =>
+                items
+                  .flatMap((item) => sources(item, provider))
+                  .filter((item) => {
+                    if (known.has(item.url)) return false;
+                    known.add(item.url);
+                    return true;
+                  }),
+              )
+              .catch(() => []),
+          };
         }
-        attemptedProviders.push(provider);
-        dependencies.servers?.providerState?.(provider, 'failed');
-        dependencies.sourceHealth?.record(provider, false);
-        onStatus(
-          'Ese servidor no devolvió fuentes. ' +
-            (selected ? 'Probá Automático.' : 'Probando la siguiente alternativa…'),
-        );
-        throw provider === 'bowler' && error.message === 'Sin fuentes'
-          ? Error(BOWLER_MESSAGE)
-          : error;
+        if (provider === 'bowler')
+          throw Error(
+            'Bowler no devolvió fuentes identificadas en inglés o español para este título.',
+          );
+      } catch (error) {
+        if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
+        diagnostics.push({
+          provider,
+          elapsedMs: Math.max(0, environment.Date.now() - started),
+          sourceCount: 0,
+        });
+        last =
+          provider === 'bowler' && error.message === 'Sin fuentes'
+            ? 'Bowler no devolvió fuentes identificadas en inglés o español para este título.'
+            : error.message;
       }
     };
     try {
