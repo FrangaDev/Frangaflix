@@ -412,14 +412,18 @@ export function createSources(dependencies, host = globalThis) {
     ]);
     const timeoutError = () =>
       Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
-    const race = new environment.AbortController();
-    const scoped = environment.AbortSignal.any([signal, race.signal]);
     const providers = ordered.filter((provider) => !excluded.has(provider)),
       attemptedProviders = [],
       diagnostics = [];
-    let last = '';
-    for (const provider of providers) {
-      if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
+    onStatus(
+      'Consultando ' +
+        providers
+          .slice(0, PROVIDER_CONCURRENCY)
+          .map((provider) => names[provider] || provider)
+          .join(', ') +
+        ' · prioridad inglés y alta calidad…',
+    );
+    const query = async (provider) => {
       attemptedProviders.push(provider);
       const started = environment.Date.now();
       dependencies.servers?.providerState?.(provider, 'loading');
@@ -427,47 +431,46 @@ export function createSources(dependencies, host = globalThis) {
         const result = await backend(media, episode, provider, signal),
           data = result.data,
           usable = sources(data, provider);
-        if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
-        if (usable.length) {
-          dependencies.servers?.providerState?.(provider, 'ready');
-          const known = new Set(usable.map((source) => source.url));
-          return {
-            ...data,
-            sources: usable,
-            provider,
-            attemptedProviders,
-            diagnostics: [
-              ...diagnostics,
-              { provider, elapsedMs: result.elapsedMs, sourceCount: usable.length },
-            ],
-            additional: result.additional
-              ?.then((items) =>
-                items
-                  .flatMap((item) => sources(item, provider))
-                  .filter((item) => {
-                    if (known.has(item.url)) return false;
-                    known.add(item.url);
-                    return true;
-                  }),
-              )
-              .catch(() => []),
-          };
-        }
-        if (provider === 'bowler')
-          throw Error(
-            'Bowler no devolvió fuentes identificadas en inglés o español para este título.',
-          );
+        if (!usable.length) throw Error(provider === 'bowler' ? BOWLER_MESSAGE : 'Sin fuentes');
+        dependencies.servers?.providerState?.(provider, 'ready');
+        const known = new Set(usable.map((source) => source.url));
+        return {
+          ...data,
+          sources: usable,
+          provider,
+          diagnostics: [
+            ...diagnostics,
+            { provider, elapsedMs: result.elapsedMs, sourceCount: usable.length },
+          ],
+          additional: result.additional
+            ?.then((items) =>
+              items
+                .flatMap((item) => sources(item, provider))
+                .filter((item) => {
+                  if (known.has(item.url)) return false;
+                  known.add(item.url);
+                  return true;
+                }),
+            )
+            .catch(() => []),
+        };
       } catch (error) {
-        if (signal.aborted) throw parent.aborted ? parent.reason : timeoutError();
+        // Las consultas canceladas por el plazo o por cambiar de título no cuentan como fallo.
+        if (signal.aborted) throw error;
         diagnostics.push({
           provider,
           elapsedMs: Math.max(0, environment.Date.now() - started),
           sourceCount: 0,
         });
-        last =
-          provider === 'bowler' && error.message === 'Sin fuentes'
-            ? 'Bowler no devolvió fuentes identificadas en inglés o español para este título.'
-            : error.message;
+        dependencies.servers?.providerState?.(provider, 'failed');
+        dependencies.sourceHealth?.record(provider, false);
+        onStatus(
+          'Ese servidor no devolvió fuentes. ' +
+            (selected ? 'Probá Automático.' : 'Probando la siguiente alternativa…'),
+        );
+        throw provider === 'bowler' && error.message === 'Sin fuentes'
+          ? Error(BOWLER_MESSAGE)
+          : error;
       }
     };
     try {
@@ -481,8 +484,6 @@ export function createSources(dependencies, host = globalThis) {
           ? error.message
           : 'No encontramos fuentes en los servidores disponibles',
       );
-    } finally {
-      race.abort();
     }
   }
   return {
