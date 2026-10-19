@@ -48,5 +48,8 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
 - Versión 1.5.0 (`CHANGELOG.md`, `docs/releases/`).
 - Reestructuración completada (FGX-001 a FGX-007; plan canónico en `docs/reestructuracion.md`).
   FGX-008 a FGX-012 también están hechas.
-- En marcha: FGX-013, recuperar rapidez y cobertura de fuentes del reproductor
-  (`docs/tasks/FGX-013.md`), en la rama `fgx-013-recuperar-fuentes-reproductor`.
+- FGX-013 a FGX-016 están implementadas. FGX-016 agrega la prioridad local acotada por demora
+  de consultas con fuentes (`docs/tasks/FGX-016.md`) y está en `fgx-016-mejoras-reproductor`.
+- Pendiente externo: validar desde la red del usuario una película y un episodio antes de integrar
+  FGX-016. La migración `0003` y las dos cuentas administradoras nuevas siguen pendientes en
+  producción (FGX-014).
