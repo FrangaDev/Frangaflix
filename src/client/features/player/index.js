@@ -120,6 +120,33 @@ export function createPlayer(dependencies, host = globalThis) {
       return '';
     }
   }
+  function appendSources(additional, token) {
+    if (token !== generation || !Array.isArray(additional)) return;
+    const known = new Set(sources.map((source) => source.url)),
+      added = additional
+        .map((source) => ({ ...source, url: safeURL(source.url) }))
+        .filter((source) => source.url && !known.has(source.url) && known.add(source.url));
+    if (!added.length) return;
+    const first = sources.length;
+    sources.push(...added);
+    for (const [index, source] of added.entries()) {
+      const option = environment.document.createElement('option');
+      option.value = String(first + index);
+      option.textContent =
+        (source.server || 'Fuente ' + (first + index + 1)) +
+        (source.quality ? ' · ' + source.quality : '');
+      el('source-select').append(option);
+    }
+    status(
+      'Se agregaron ' +
+        added.length +
+        ' fuente' +
+        (added.length === 1 ? '' : 's') +
+        ' alternativa' +
+        (added.length === 1 ? '' : 's') +
+        '.',
+    );
+  }
   function options(select, items) {
     select.replaceChildren();
     for (const [value, label] of items) {
@@ -1198,6 +1225,7 @@ export function createPlayer(dependencies, host = globalThis) {
       el('direct-controls').hidden = false;
       el('subtitle-tools').hidden = false;
       mount(0, start, token, onProgress);
+      data.additional?.then((additional) => appendSources(additional, token));
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
       status(
@@ -1682,6 +1710,7 @@ export function createPlayer(dependencies, host = globalThis) {
       );
       resolving = false;
       mount(0, time, token, onProgress);
+      data.additional?.then((additional) => appendSources(additional, token));
       return true;
     } catch {
       if (

@@ -448,6 +448,11 @@ describe('sources', () => {
     );
     assert.equal(first.sources[0].url, 'https://cdn.test/ready.mp4');
     assert.deepEqual(
+      first.diagnostics.map(({ provider, sourceCount }) => ({ provider, sourceCount })),
+      [{ provider: 'miner', sourceCount: 1 }],
+    );
+    assert.ok(first.diagnostics[0].elapsedMs >= 0);
+    assert.deepEqual(
       calls.map(([name]) => name),
       ['api'],
     );
@@ -475,18 +480,30 @@ describe('sources', () => {
     assert.equal(sources.normalizeUrl('javascript:alert(1)'), '');
   });
 
-  it('usa el extractor mientras la API tarda y cancela la consulta perdedora', async () => {
-    let apiSignal;
+  it('usa el extractor mientras la API tarda y conserva sus fuentes posteriores', async () => {
+    let apiSignal, resolveApi;
     const host = {
       location: { href: 'https://frangaflix.test/' },
       URL,
       URLSearchParams,
       AbortSignal,
+      setTimeout(fn) {
+        queueMicrotask(fn);
+        return 1;
+      },
+      clearTimeout() {},
       fetch: async (_address, { signal }) => {
         apiSignal = signal;
-        return new Promise((_resolve, reject) =>
-          signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
-        );
+        return new Promise((resolve, reject) => {
+          resolveApi = () =>
+            resolve(
+              Response.json({
+                success: true,
+                sources: [{ url: 'https://media.test/later.mp4', quality: '1080p' }],
+              }),
+            );
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
       },
     };
     const sources = createSources(
@@ -504,15 +521,23 @@ describe('sources', () => {
       },
       host,
     );
-    const result = await sources.resolve(
-      { id: '46260', type: 'tv' },
-      { season: 1, episode: 1 },
-      'miner',
-      new AbortController().signal,
-      () => {},
-    );
+    const controller = new AbortController(),
+      result = await sources.resolve(
+        { id: '46260', type: 'tv' },
+        { season: 1, episode: 1 },
+        'miner',
+        controller.signal,
+        () => {},
+      );
     assert.equal(result.sources.length, 1);
     assert.equal(new URL(result.sources[0].url).pathname, '/api/frame/media');
-    assert.equal(apiSignal.aborted, true);
+    assert.equal(apiSignal.aborted, false);
+    resolveApi();
+    const additional = await result.additional;
+    assert.deepEqual(
+      additional.map((source) => source.url),
+      ['https://media.test/later.mp4'],
+    );
+    controller.abort();
   });
 });

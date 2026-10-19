@@ -73,8 +73,6 @@ export function createResumeWatching(dependencies, catalogState, host = globalTh
     const saved = dependencies.store.playbackHistory[dependencies.media.key(media)];
     if (!saved) return dependencies.catalog.openDetail(media);
     const nums = { season: saved.season || 1, episode: saved.episode || 1 };
-    dependencies.dom.$('playback-mode').value = 'direct';
-    dependencies.preferences.set('mode', 'direct');
     dependencies.router.setRoute(dependencies.router.watchURL(media, nums));
     dependencies.catalog.openDetail(media, { watch: true, route: false, ...nums });
     environment.window.scrollTo(0, 0);
@@ -94,8 +92,6 @@ export function createWatchEpisode(dependencies, catalogState, host = globalThis
   function watchEpisode(media, episode) {
     if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode)) return;
     dependencies.suggestions?.close();
-    dependencies.dom.$('playback-mode').value = 'direct';
-    dependencies.preferences.set('mode', 'direct');
     const nums = { season: episode.season, episode: episode.episode };
     dependencies.router.setRoute(dependencies.router.watchURL(media, nums));
     dependencies.catalog.openDetail(media, { watch: true, route: false, ...nums });

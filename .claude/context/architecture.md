@@ -36,7 +36,8 @@ del navegador; accede a almacenamiento y fetch de forma tardía, dentro del mane
 El catálogo separa estado, vistas y acciones. Series confirma temporadas y episodios; player
 mantiene selección y recuperación de fuentes, con un límite total de 60 s en Automático para no
 dejar consultas bloqueadas. La API de Pages inicia primero y el extractor alternativo entra a los
-800 ms si hace falta; el primer resultado utilizable cancela el otro. Los enlaces del proxy de
+800 ms si hace falta; el primer resultado utilizable inicia la reproducción y una respuesta posterior
+agrega alternativas sin persistir sus enlaces. Los enlaces del proxy de
 FrameXTV y las referencias HLS pasan por `/api/frame/media`. Player también conserva controles,
 ajustes y descargas. Subtitles conserva
 ambos servicios, selección, sincronización y apariencia. Cast mantiene el SDK externo y el
