@@ -366,6 +366,20 @@ export function createSources(dependencies, host = globalThis) {
   function providerName(id) {
     return names[id] || id || 'Automático';
   }
+  function failureStatus(error, selected) {
+    const detail = String(error?.message || '');
+    if (error?.name === 'TimeoutError' || /timeout|timed out|tardó demasiado/i.test(detail))
+      return selected
+        ? 'La consulta de este servidor tardó demasiado. Probá Automático o reintentá.'
+        : 'Una consulta tardó demasiado. Seguimos buscando alternativas…';
+    if (/sin fuentes|no devolvió fuentes/i.test(detail))
+      return selected
+        ? 'Este servidor no devolvió fuentes. Probá Automático o reintentá.'
+        : 'Un servidor no devolvió fuentes. Seguimos buscando alternativas…';
+    return selected
+      ? 'No se pudo consultar este servidor. Probá Automático o reintentá.'
+      : 'Falló la consulta de un servidor. Seguimos buscando alternativas…';
+  }
   /**
    * Corre hasta PROVIDER_CONCURRENCY consultas y devuelve la primera fuente utilizable.
    * @returns {Promise<any>}
@@ -432,6 +446,10 @@ export function createSources(dependencies, host = globalThis) {
           data = result.data,
           usable = sources(data, provider);
         if (!usable.length) throw Error(provider === 'bowler' ? BOWLER_MESSAGE : 'Sin fuentes');
+        dependencies.sourceHealth?.recordQuery(provider, {
+          elapsedMs: result.elapsedMs,
+          sourceCount: usable.length,
+        });
         dependencies.servers?.providerState?.(provider, 'ready');
         const known = new Set(usable.map((source) => source.url));
         return {
@@ -464,10 +482,7 @@ export function createSources(dependencies, host = globalThis) {
         });
         dependencies.servers?.providerState?.(provider, 'failed');
         dependencies.sourceHealth?.record(provider, false);
-        onStatus(
-          'Ese servidor no devolvió fuentes. ' +
-            (selected ? 'Probá Automático.' : 'Probando la siguiente alternativa…'),
-        );
+        onStatus(failureStatus(error, selected));
         throw provider === 'bowler' && error.message === 'Sin fuentes'
           ? Error(BOWLER_MESSAGE)
           : error;

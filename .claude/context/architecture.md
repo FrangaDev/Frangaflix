@@ -14,7 +14,7 @@
 | `public/`                   | Íconos, manifest, SW, catálogo inicial, headers y HLS con su licencia                        |
 | `functions/api/[[path]].js` | Único adaptador de Cloudflare Pages mediante handle(app)                                     |
 | `tests/`                    | Vitest client/server, DOM real y D1 de prueba con SQLite en memoria                          |
-| `migrations/`               | Esquema D1 existente; FGX-005 no agrega migraciones                                          |
+| `migrations/`               | Esquema D1: biblioteca, cuentas y ajuste global de FrameXTV (`0001` a `0003`)                |
 
 `dist/` se genera con Vite y no se versiona. Cloudflare mantiene `npm run build:pages` y salida
 `dist`. El plan canónico está en `docs/reestructuracion.md`.
@@ -34,10 +34,13 @@ rotos y la invalidación de búsquedas de ruta obsoletas. `core/environment` ada
 del navegador; accede a almacenamiento y fetch de forma tardía, dentro del manejo de errores.
 
 El catálogo separa estado, vistas y acciones. Series confirma temporadas y episodios; player
-mantiene selección y recuperación de fuentes, con un límite total de 60 s en Automático para no
-dejar consultas bloqueadas. La API de Pages inicia primero y el extractor alternativo entra a los
-800 ms si hace falta; el primer resultado utilizable inicia la reproducción y una respuesta posterior
-agrega alternativas sin persistir sus enlaces. Los enlaces del proxy de
+mantiene selección y recuperación de fuentes, con un límite total de 60 s en Automático o selección
+manual para no dejar consultas bloqueadas. Automático consulta hasta tres proveedores en paralelo;
+la API de Pages inicia primero y el extractor alternativo entra a los 800 ms si hace falta. El primer
+resultado utilizable inicia la reproducción y las respuestas posteriores agregan alternativas sin
+persistir sus enlaces. `player/health` conserva en local sólo métricas agregadas: los resultados de
+reproducción ordenan fuentes y la demora de consultas con fuentes desempata proveedores sin reemplazar
+su historial de éxito/fallo. Los enlaces del proxy de
 FrameXTV y las referencias HLS pasan por `/api/frame/media`. Player también conserva controles,
 ajustes y descargas. Subtitles conserva
 ambos servicios, selección, sincronización y apariencia. Cast mantiene el SDK externo y el
@@ -55,8 +58,10 @@ para que la TV no necesite esa cookie. OPTIONS, HEAD, Range y CORS mantienen sus
 Ver `docs/specs/api-y-autenticacion.md`.
 
 Se conservan cookie, D1, claves de localStorage, sincronización multiusuario y progreso con
-proveedor y subtítulos. No se guardan enlaces temporales en la biblioteca. Las fuentes no se
-descartan por preflight; Bowler sigue siendo manual y admite solo inglés/español identificados.
+proveedor y subtítulos. `app_settings` guarda el interruptor global de respaldo FrameXTV, sólo
+modificable por administradores; su caché de 30 s evita una lectura D1 por segmento. No se guardan
+enlaces temporales en la biblioteca. Las fuentes no se descartan por preflight; Bowler sigue siendo
+manual y admite solo inglés/español identificados.
 
 ## Validación
 
@@ -65,10 +70,10 @@ no-undef activo y límites entre features. Vitest importa módulos directamente:
 DOM hechas a mano; happy-dom interpreta el HTML real. Se simulan solo APIs externas, multimedia,
 geometría y fallos de almacenamiento necesarios para casos deterministas.
 
-112 pruebas en 36 archivos: los 56 casos anteriores, dos de preferencias, cuatro de Cast,
-36 de descargas HLS, dos variantes de transporte de API/proxy, dos de inicio rápido (FGX-012) y
-diez de rendimiento de fuentes con reloj virtual (FGX-013; cuatro `it.fails` marcan defectos aún
-abiertos).
+La suite actual tiene 143 pruebas en 41 archivos (verificadas el 18/10/2026). Cubre, entre otros,
+cuentas y ajuste administrativo, transporte directo/firmado/FrameXTV, consultas concurrentes,
+alternativas tardías y telemetría local de fuentes. Las pruebas de campo con proveedores reales y
+Cast físico siguen fuera de la suite automatizada.
 Las 895 llamadas heredadas a assert se conservaron. Build verifica entrada modular única,
 manifest de chunks, archivos públicos byte por byte y referencias HTML/CSS. Los recorridos locales
 usan D1 aislada y Chromium a 1280/375 px, con medios de prueba; no acreditan Cast físico ni
