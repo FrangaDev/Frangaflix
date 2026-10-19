@@ -1,5 +1,10 @@
 import { recoverProvider } from '../lib/provider-recovery.js';
+import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
+import { readSettings } from '../lib/settings.js';
 const UPSTREAM = 'https://api.framextv.tech';
+const API_TIMEOUT_MS = 22000;
+const MEDIA_TIMEOUT_MS = 50000;
+const MAX_PLAYLIST_LENGTH = 2000000;
 const routes = new Set(['home', 'search', 'providers', 'stream', 'details', 'season']);
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -34,7 +39,158 @@ function mediaPath(path) {
     throw Error('Ruta multimedia no permitida');
   return target;
 }
-export async function frameRoute(request) {
+/**
+ * Destino real de una fuente: desenvuelve el proxy de FrameXTV y conserva sus encabezados.
+ * @param {any} source Fuente del proveedor.
+ * @returns {{url: string, referer: string, origin: string} | null}
+ */
+function upstreamTarget(source) {
+  if (!source || typeof source !== 'object' || typeof source.url !== 'string') return null;
+  let referer = source.headers?.Referer || source.headers?.referer || '',
+    origin = source.headers?.Origin || source.headers?.origin || '';
+  try {
+    let url = new URL(source.url);
+    if (url.origin === UPSTREAM && url.pathname === '/api/proxy') {
+      referer = url.searchParams.get('referer') || url.searchParams.get('ref') || referer;
+      origin = url.searchParams.get('origin') || origin;
+      url = new URL(url.searchParams.get('url') || '');
+    }
+    return { url: mediaTarget(url.href).href, referer, origin };
+  } catch {
+    // Una fuente sin destino válido conserva solo su transporte original.
+    return null;
+  }
+}
+/**
+ * Agrega a cada fuente su URL directa y, con sesión, la capa firmada de Pages.
+ * @returns {Promise<any>}
+ */
+async function streamPayload(data, request, origin, env) {
+  const out = rewrite(data, origin),
+    { frameProxy } = await readSettings(env),
+    signer = Array.isArray(data?.sources) ? await passSigner(request) : null;
+  out.transport = { frameProxy };
+  if (!Array.isArray(data?.sources)) return out;
+  out.sources = await Promise.all(
+    data.sources.map(async (source, index) => {
+      const target = upstreamTarget(source);
+      if (!target) return out.sources[index];
+      return {
+        ...out.sources[index],
+        directUrl: target.url,
+        ...(signer ? { signedUrl: await signer.sign(target.url, target) } : {}),
+      };
+    }),
+  );
+  return out;
+}
+/**
+ * Reescribe las referencias de una lista HLS con la función de enlace de cada transporte.
+ * @param {string} text Lista original.
+ * @param {(value: string) => string | Promise<string>} link
+ * @returns {Promise<string>}
+ */
+async function rewritePlaylist(text, link) {
+  const lines = await Promise.all(
+    text.split(/\r?\n/).map(async (line) => {
+      if (!line.startsWith('#')) return line.trim() ? link(line.trim()) : line;
+      let out = line;
+      for (const [whole, uri] of line.matchAll(/URI="([^"]+)"/g))
+        out = out.replace(whole, 'URI="' + (await link(uri)) + '"');
+      return out;
+    }),
+  );
+  return lines.join('\n');
+}
+const isPlaylist = (type, path) => /mpegurl/i.test(type) || /\.m3u8(?:[?&]|$)/i.test(path);
+function rangeHeader(request, headers) {
+  if (!request.headers.has('Range')) return true;
+  const range = request.headers.get('Range');
+  if (!/^bytes=\d+-\d*$/.test(range)) return false;
+  headers.Range = range;
+  return true;
+}
+function upstreamFailure(response) {
+  if (response.status >= 300 && response.status < 400)
+    return json(
+      { success: false, error: 'El proveedor redirigió la consulta; probá otra fuente' },
+      502,
+    );
+  return json(
+    { success: false, error: 'Proveedor HTTP ' + response.status },
+    response.status === 404 ? 404 : 502,
+  );
+}
+function mediaHeaders(response) {
+  const headers = new Headers({
+    'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  for (const name of ['Content-Range', 'Accept-Ranges'])
+    if (response.headers.has(name)) headers.set(name, response.headers.get(name));
+  return headers;
+}
+/**
+ * Capa firmada: Pages pide el recurso al servidor del video, sin pasar por FrameXTV.
+ * @param {Request} request Request autenticado.
+ * @param {URL} incoming URL recibida.
+ * @returns {Promise<Response>}
+ */
+async function directRoute(request, incoming) {
+  let target, pass;
+  try {
+    target = mediaTarget(incoming.searchParams.get('u') || '');
+    pass = await verifyPass(request, incoming.searchParams.get('t') || '', target);
+  } catch {
+    return json({ success: false, error: 'Enlace de video no válido o vencido' }, 403);
+  }
+  const headers = { Accept: '*/*' };
+  if (pass.referer) headers.Referer = pass.referer;
+  if (pass.requestOrigin) headers.Origin = pass.requestOrigin;
+  if (!rangeHeader(request, headers))
+    return json({ success: false, error: 'Rango no válido' }, 400);
+  try {
+    const response = await fetch(target, {
+      headers,
+      redirect: 'manual',
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(MEDIA_TIMEOUT_MS)]),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return upstreamFailure(response);
+    }
+    const outHeaders = mediaHeaders(response);
+    if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname))
+      return new Response(response.body, { status: response.status, headers: outHeaders });
+    const text = await response.text();
+    if (!text.trimStart().startsWith('#EXTM3U') || text.length > MAX_PLAYLIST_LENGTH)
+      return json({ success: false, error: 'Lista multimedia no válida' }, 502);
+    const signer = await passSigner(request);
+    const rewritten = await rewritePlaylist(text, (value) => {
+      const child = new URL(value, target);
+      // Una referencia al proxy de FrameXTV sigue su propio transporte y su interruptor.
+      if (child.origin === UPSTREAM && child.pathname === '/api/proxy')
+        return address(child.href, incoming.origin);
+      return signer.sign(child.href, { referer: pass.referer, origin: pass.requestOrigin });
+    });
+    outHeaders.set('Content-Type', 'application/vnd.apple.mpegurl');
+    outHeaders.delete('Content-Range');
+    return new Response(rewritten, { status: 200, headers: outHeaders });
+  } catch (error) {
+    return json(
+      {
+        success: false,
+        error:
+          error.name === 'TimeoutError'
+            ? 'El servidor del video tardó demasiado'
+            : 'No se pudo consultar el servidor del video',
+      },
+      502,
+    );
+  }
+}
+export async function frameRoute(request, env = {}) {
   const incoming = new URL(request.url),
     route = incoming.pathname.split('/').at(-1);
   const download = incoming.searchParams.get('download');
@@ -49,6 +205,7 @@ export async function frameRoute(request) {
   if (request.method !== 'GET') return json({ success: false, error: 'Método no permitido' }, 405);
   if (request.headers.get('Origin') && request.headers.get('Origin') !== incoming.origin)
     return json({ success: false, error: 'Origen no permitido' }, 403);
+  if (route === 'direct') return directRoute(request, incoming);
   try {
     let target;
     if (route === 'media') {
@@ -57,6 +214,15 @@ export async function frameRoute(request) {
       } catch {
         return json({ success: false, error: 'Ruta multimedia no permitida' }, 400);
       }
+      if (!(await readSettings(env)).frameProxy)
+        return json(
+          {
+            success: false,
+            code: 'FRAME_PROXY_DISABLED',
+            error: 'El respaldo de video por FrameXTV está desactivado.',
+          },
+          503,
+        );
     } else {
       if (!routes.has(route)) return json({ success: false, error: 'Ruta no encontrada' }, 404);
       target = new URL('/api/' + route, UPSTREAM);
@@ -94,17 +260,15 @@ export async function frameRoute(request) {
         return json({ success: false, error: 'Título o proveedor no válido' }, 400);
     }
     const headers = { Accept: route === 'media' ? '*/*' : 'application/json' };
-    if (route === 'media' && request.headers.has('Range')) {
-      const range = request.headers.get('Range');
-      if (!/^bytes=\d+-\d*$/.test(range))
-        return json({ success: false, error: 'Rango no válido' }, 400);
-      headers.Range = range;
-    }
+    if (route === 'media' && !rangeHeader(request, headers))
+      return json({ success: false, error: 'Rango no válido' }, 400);
     const recovery = async () => {
       if (route !== 'stream') return null;
       try {
         const data = await recoverProvider(target.searchParams, request.signal);
-        return data?.sources?.length ? json(rewrite(data, incoming.origin)) : null;
+        return data?.sources?.length
+          ? json(await streamPayload(data, request, incoming.origin, env))
+          : null;
       } catch (error) {
         if (request.signal.aborted) throw error;
         return null;
@@ -117,7 +281,7 @@ export async function frameRoute(request) {
         redirect: 'manual',
         signal: AbortSignal.any([
           request.signal,
-          AbortSignal.timeout(route === 'media' ? 50000 : 22000),
+          AbortSignal.timeout(route === 'media' ? MEDIA_TIMEOUT_MS : API_TIMEOUT_MS),
         ]),
       });
     } catch (error) {
@@ -133,19 +297,9 @@ export async function frameRoute(request) {
       }
     }
 
-    if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
-      return json(
-        { success: false, error: 'El proveedor redirigió la consulta; probá otra fuente' },
-        502,
-      );
-    }
     if (!response.ok) {
       await response.body?.cancel();
-      return json(
-        { success: false, error: 'Proveedor HTTP ' + response.status },
-        response.status === 404 ? 404 : 502,
-      );
+      return upstreamFailure(response);
     }
     if (route !== 'media') {
       const text = await response.text();
@@ -159,7 +313,11 @@ export async function frameRoute(request) {
         const recovered = await recovery();
         if (recovered) return recovered;
       }
-      return json(rewrite(data, incoming.origin));
+      return json(
+        route === 'stream'
+          ? await streamPayload(data, request, incoming.origin, env)
+          : rewrite(data, incoming.origin),
+      );
     }
     const type = response.headers.get('Content-Type') || 'application/octet-stream';
     const outHeaders = new Headers({
@@ -180,9 +338,9 @@ export async function frameRoute(request) {
     for (const name of ['Content-Range', 'Accept-Ranges'])
       if (response.headers.has(name)) outHeaders.set(name, response.headers.get(name));
     const embeddedPath = target.searchParams.get('url') || '';
-    if (/mpegurl/i.test(type) || /\.m3u8(?:[?&]|$)/i.test(embeddedPath)) {
+    if (isPlaylist(type, embeddedPath)) {
       const text = await response.text();
-      if (!text.trimStart().startsWith('#EXTM3U') || text.length > 2000000)
+      if (!text.trimStart().startsWith('#EXTM3U') || text.length > MAX_PLAYLIST_LENGTH)
         return json({ success: false, error: 'Lista multimedia no válida' }, 502);
       const embedded = target.searchParams.get('url');
       let base = target;
@@ -205,16 +363,7 @@ export async function frameRoute(request) {
         proxy.searchParams.set('url', child.href);
         return address(proxy.href, incoming.origin);
       };
-      const rewritten = text
-        .split(/\r?\n/)
-        .map((line) =>
-          line.startsWith('#')
-            ? line.replace(/URI="([^"]+)"/g, (_, uri) => 'URI="' + link(uri) + '"')
-            : line.trim()
-              ? link(line.trim())
-              : line,
-        )
-        .join('\n');
+      const rewritten = await rewritePlaylist(text, link);
       outHeaders.set('Content-Type', 'application/vnd.apple.mpegurl');
       return new Response(rewritten, { status: 200, headers: outHeaders });
     }

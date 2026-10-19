@@ -4,13 +4,23 @@
 identificar y luego otros idiomas, usando calidad como segundo criterio. En general no descarga
 ni comprueba un video antes de probarlo en el reproductor. La disponibilidad depende de terceros.
 
+Dentro de cada grupo de idioma, primero van las fuentes que se pueden ver directo (`skipProxy`
+o servidores que FrameXTV también reproduce directo: `cheaptruckrepairs.cc`,
+`solarpanelcleaning.cc`) y después la calidad. El idioma sigue siendo el primer criterio.
+
 ## Transporte multimedia
 
-Los extractores usan el proxy público `https://api.framextv.tech/api/proxy` para los recursos que
-requieren referente/origen. Mantienen esos parámetros al construir los enlaces; las pistas que
-el proveedor entrega directamente conservan su contrato. Como la red del usuario bloquea ese
-dominio, el reproductor convierte los enlaces del proxy en `/api/frame/media`; las referencias
-HLS anidadas siguen el mismo transporte. No hay sondeos previos que descarten fuentes.
+Cada fuente conserva su `url` canónica, que es `/api/frame/media` cuando el proveedor la entrega
+envuelta en `https://api.framextv.tech/api/proxy`. Además arma `transports`, en orden de prueba:
+
+- `direct`: la URL del servidor del video, sacada del parámetro `url` del proxy o de `directUrl`.
+- `signed`: `signedUrl`, solo si apunta a `/api/frame/direct` del mismo origen.
+- `frame`: la `url` canónica, solo si FrameXTV está activado.
+
+`/api/frame/stream` agrega `directUrl`, `signedUrl` (con sesión) y `transport.frameProxy` a cada
+respuesta. La sesión también informa `settings.frameProxy`. El navegador nunca contacta dominios
+de FrameXTV. No hay sondeos previos que descarten fuentes: cambiar de capa es el respaldo ante un
+fallo real de reproducción.
 
 Cast autoriza también ese proxy y mantiene un puente firmado como alternativa; las descargas
 resuelven variantes y segmentos a través del mismo transporte. Un enlace extraído no garantiza

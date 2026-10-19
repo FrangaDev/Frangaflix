@@ -4,7 +4,7 @@
   "compatibility_date": "2026-10-12",
   "vars": {
     "ACCOUNTS_ENABLED": "true",
-    "ADMIN_USERNAME": "fran",
+    "ADMIN_USERNAME": "fran,frangallardo,franlopez",
   },
   "d1_databases": [
     {

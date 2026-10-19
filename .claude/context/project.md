@@ -46,5 +46,7 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
 ## Estado actual
 
 - Versión 1.5.0 (`CHANGELOG.md`, `docs/releases/`).
-- En marcha: la reestructuración del proyecto (`.claude/plans/reestructuracion.md`), con plan canónico en `docs/reestructuracion.md`. FGX-006 establece la base de validación;
-  FGX-001 a FGX-004 y FGX-007 están completadas; FGX-005 sigue pendiente.
+- Reestructuración completada (FGX-001 a FGX-007; plan canónico en `docs/reestructuracion.md`).
+  FGX-008 a FGX-012 también están hechas.
+- En marcha: FGX-013, recuperar rapidez y cobertura de fuentes del reproductor
+  (`docs/tasks/FGX-013.md`), en la rama `fgx-013-recuperar-fuentes-reproductor`.

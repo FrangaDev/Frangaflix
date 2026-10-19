@@ -78,13 +78,23 @@ export function createSourceHealth(host = globalThis) {
     };
     return [...providers].sort((a, b) => score(b) - score(a));
   }
-  function sourceKey(provider, source = {}) {
-    let host = 'desconocido';
+  /** Dominio del servidor real, aunque la fuente pase por los proxies de Pages o FrameXTV. */
+  function serverHost(source) {
     try {
-      host = new environment.URL(source.url).hostname.toLowerCase();
+      let u = new environment.URL(source.directUrl || source.url, environment.location?.href);
+      if (u.pathname === '/api/frame/direct') u = new environment.URL(u.searchParams.get('u'));
+      if (u.pathname === '/api/frame/media')
+        u = new environment.URL(u.searchParams.get('path'), 'https://api.framextv.tech');
+      if (u.hostname === 'api.framextv.tech' && u.pathname === '/api/proxy')
+        u = new environment.URL(u.searchParams.get('url'));
+      return u.hostname.toLowerCase();
     } catch {
       // Agrupar la fuente como desconocida cuando su URL no se puede interpretar.
+      return 'desconocido';
     }
+  }
+  function sourceKey(provider, source = {}) {
+    const host = serverHost(source);
     const label = String(source.server || source.name || source.transport || 'fuente')
       .toLowerCase()
       .replace(/[^a-z0-9áéíóúüñ._ -]/g, '')
@@ -119,6 +129,10 @@ export function createSourceHealth(host = globalThis) {
       rebufferCount: blend(old.rebufferCount, sample.rebufferCount),
       rebufferMs: blend(old.rebufferMs, sample.rebufferMs),
       playMs: blend(old.playMs, sample.playMs),
+      transport: ['direct', 'signed', 'frame'].includes(sample.transport)
+        ? sample.transport
+        : old.transport || '',
+      updatedAt: environment.Date.now(),
       lastSuccess: success ? environment.Date.now() : old.lastSuccess || 0,
       lastFailure: failure ? environment.Date.now() : old.lastFailure || 0,
     };

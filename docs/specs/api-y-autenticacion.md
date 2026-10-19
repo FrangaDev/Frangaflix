@@ -7,11 +7,13 @@ Los futuros routers conservan métodos, códigos, formatos y encabezados; un tra
 | -------------------------------------------- | ---------- | ------------------------------------------------------------------- |
 | `/api/account/login`                         | POST       | Sin sesión previa; credenciales y límites de intentos en el handler |
 | `/api/account/logout`                        | POST       | El handler revoca la sesión si existe y borra la cookie             |
-| `/api/account/session`                       | GET        | Cookie válida; no es la ruta de login                               |
+| `/api/account/session`                       | GET        | Cookie válida; devuelve `user` y `settings.frameProxy`              |
 | `/api/account/library`                       | GET, PATCH | Cookie válida; datos aislados por usuario                           |
 | `/api/account/password`                      | POST       | Cookie y contraseña actual; origen propio obligatorio               |
 | `/api/account/admin/users`                   | GET, POST  | Cookie y verificación de administrador en el servidor               |
+| `/api/account/admin/settings`                | GET, PUT   | Cookie, administrador y, en PUT, origen propio y `{frameProxy}`     |
 | `/api/frame/*`, incluida `/api/frame/api/*`  | GET        | Cookie en el middleware si `ACCOUNTS_ENABLED=true`                  |
+| `/api/frame/direct`                          | GET        | Cookie y pase firmado con esa misma sesión; 403 si no coincide      |
 | `/api/opensubtitles/*`, `/api/subtitlecat/*` | GET        | Cookie en el middleware si `ACCOUNTS_ENABLED=true`                  |
 | `/api/cast/prepare`                          | POST       | Cookie verificada por el handler y control de origen                |
 | `/api/cast/media`, `/api/cast/subtitle`      | GET, HEAD  | Pase firmado vigente; no cookie del receptor                        |
@@ -28,6 +30,29 @@ La prueba `tests/server/api-auth-contract.test.js` recorre el router Hono y los 
 sesiones real en memoria: cubre login sin cookie, rutas protegidas, prefijo heredado, sesión,
 preparación y medios Cast sin cookie y preflight. Las pruebas de cuenta y Cast cubren el detalle
 de credenciales, límites, firma, revocación, HLS, subtítulos y rangos.
+
+## Administradores y ajustes globales
+
+`ADMIN_USERNAME` admite uno o varios nombres separados por coma; hoy `fran,frangallardo,franlopez`.
+Solo el servidor decide quién administra. `PUT /api/account/admin/settings` acepta exactamente
+`{"frameProxy": boolean}`: 400 con otro cuerpo, 403 sin permiso u origen ajeno, 405 con otro
+método. El valor se guarda en `app_settings` (migración `0003`) junto con quién lo cambió y cuándo.
+El servidor lo cachea 30 segundos por isolate; sin la migración usa el valor activado.
+
+Con FrameXTV desactivado, `/api/frame/media` responde 503 `FRAME_PROXY_DISABLED` sin contactarlo.
+El catálogo, la búsqueda y `/api/frame/stream` siguen consultando a FrameXTV desde el servidor.
+Cast conserva su transporte propio y no lo afecta el interruptor.
+
+## Pase de video firmado
+
+`/api/frame/direct?t=…&u=…` sirve el recurso `u` del servidor del video, sin FrameXTV. El pase
+`t` es un HMAC-SHA256 cuya clave es el token de la cookie de sesión: no se guarda ni sirve en otra
+sesión. Cubre un origen (no una ruta), el `Referer` y el `Origin` que pide el servidor y un
+vencimiento de 6 horas. `u` debe ser HTTPS, sin credenciales, con un dominio público (sin IP
+literales ni `localhost`) y del origen del pase. No se siguen redirecciones (502); se valida
+`Range`; las listas HLS se reescriben firmando cada referencia hija y las que apuntan al proxy de
+FrameXTV vuelven a `/api/frame/media`. Un pase inválido, vencido, ajeno o para otro origen
+devuelve 403 sin contactar al destino.
 
 ## Huecos conocidos
 

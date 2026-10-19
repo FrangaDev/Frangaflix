@@ -48,7 +48,16 @@ export function createPlayer(dependencies, host = globalThis) {
     healthyProviders = new Set(),
     failedProviders = new Set(),
     playingSince = 0,
+    currentLayer = 0,
     recoveryCause = '';
+  // La capa directa falla rápido para pasar enseguida al respaldo de la misma fuente.
+  const DIRECT_LOAD_TIMEOUT_MS = 8000;
+  const SOURCE_LOAD_TIMEOUT_MS = 15000;
+  const LAYER_NAMES = {
+    direct: 'directa',
+    signed: 'Frangaflix',
+    frame: 'FrameXTV',
+  };
   const el = (id) => environment.document.getElementById(id);
   function getPlaybackState() {
     if (!activeMedia) return null;
@@ -243,7 +252,7 @@ export function createPlayer(dependencies, host = globalThis) {
       playbackProfile()
     ];
   }
-  function hlsConfig() {
+  function hlsConfig(direct = false) {
     const mode = playbackProfile(),
       settings =
         mode === 'stable'
@@ -284,6 +293,21 @@ export function createPlayer(dependencies, host = globalThis) {
       maxRetryDelayMs,
       backoff: 'exponential',
     });
+    // En la capa directa un rechazo (CORS, 403) se informa sin reintentos largos.
+    const loadPolicy = (timeToFirstByte, timeout, errors) =>
+      direct
+        ? {
+            maxTimeToFirstByteMs: 6000,
+            maxLoadTimeMs: timeout,
+            timeoutRetry: retry(0, 0),
+            errorRetry: retry(1, 500, 1000),
+          }
+        : {
+            maxTimeToFirstByteMs: timeToFirstByte,
+            maxLoadTimeMs: timeout,
+            timeoutRetry: retry(errors[0], errors[1]),
+            errorRetry: retry(errors[2], 1000),
+          };
     return {
       ...settings,
       backBufferLength: 45,
@@ -297,30 +321,9 @@ export function createPlayer(dependencies, host = globalThis) {
       useMediaCapabilities: true,
       capLevelOnFPSDrop: true,
       maxLoadingDelay: 4,
-      fragLoadPolicy: {
-        default: {
-          maxTimeToFirstByteMs: 12000,
-          maxLoadTimeMs: 120000,
-          timeoutRetry: retry(4, 500),
-          errorRetry: retry(6, 1000),
-        },
-      },
-      playlistLoadPolicy: {
-        default: {
-          maxTimeToFirstByteMs: 12000,
-          maxLoadTimeMs: 30000,
-          timeoutRetry: retry(3, 750),
-          errorRetry: retry(4, 1000),
-        },
-      },
-      manifestLoadPolicy: {
-        default: {
-          maxTimeToFirstByteMs: 12000,
-          maxLoadTimeMs: 30000,
-          timeoutRetry: retry(3, 750),
-          errorRetry: retry(3, 1000),
-        },
-      },
+      fragLoadPolicy: { default: loadPolicy(12000, 120000, [4, 500, 6]) },
+      playlistLoadPolicy: { default: loadPolicy(12000, 30000, [3, 750, 4]) },
+      manifestLoadPolicy: { default: loadPolicy(12000, 30000, [3, 750, 3]) },
     };
   }
   function parseSubtitles(text) {
@@ -620,7 +623,7 @@ export function createPlayer(dependencies, host = globalThis) {
         ? Math.round(l.bitrate / 1000) + ' kbps'
         : 'Resolución no informada';
   }
-  function mount(index, start, token, onProgress) {
+  function mount(index, start, token, onProgress, layer = 0) {
     if (token !== generation) return;
     environment.clearTimeout(stallTimer);
     environment.clearTimeout(loadTimer);
@@ -639,6 +642,17 @@ export function createPlayer(dependencies, host = globalThis) {
       return;
     }
     triedSources.add(source.url);
+    const layers = Array.isArray(source.transports) ? source.transports : null,
+      transport = layers ? layers[layer] : null;
+    if (layers && !transport) {
+      recoveryCause = 'Esta fuente solo se puede ver por FrameXTV, que está desactivado.';
+      status(recoveryCause + ' Probando otra fuente…');
+      recover(index, start, token, onProgress);
+      return;
+    }
+    currentLayer = layer;
+    const playbackURL = transport?.url || source.url,
+      direct = transport?.kind === 'direct';
     el('player-toolbar').hidden = false;
     el('player-next').hidden = activeMedia?.type !== 'tv';
     el('player-shell').hidden = false;
@@ -647,7 +661,8 @@ export function createPlayer(dependencies, host = globalThis) {
     v.controls = true;
     v.playsInline = true;
     v.preload = 'auto';
-    v.crossOrigin = 'anonymous';
+    // Un MP4 directo sin CORS se reproduce igual; con crossOrigin el navegador lo bloquearía.
+    if (!direct) v.crossOrigin = 'anonymous';
     v.setAttribute('aria-label', 'Reproductor de Frangaflix');
     v.setAttribute('controlsList', 'nofullscreen');
     el('player').replaceChildren(v);
@@ -674,7 +689,11 @@ export function createPlayer(dependencies, host = globalThis) {
     } catch {
       v.controls = true;
     }
-    status('Cargando video desde la fuente elegida…');
+    status(
+      'Cargando video desde la fuente elegida' +
+        (transport ? ' · conexión ' + LAYER_NAMES[transport.kind] : '') +
+        '…',
+    );
     el('source-select').value = String(index);
     el('playback-profile').value = playbackProfile();
     options(el('quality-select'), [['-1', 'Automática · menos cortes']]);
@@ -721,6 +740,7 @@ export function createPlayer(dependencies, host = globalThis) {
         rebufferCount: metric.rebufferCount,
         rebufferMs: metric.rebufferMs,
         playMs: metric.playMs,
+        transport: transport?.kind,
       });
     };
     const fail = (reason) => {
@@ -728,6 +748,19 @@ export function createPlayer(dependencies, host = globalThis) {
       failed = true;
       environment.clearInterval(watchdogTimer);
       watchdogTimer = null;
+      if (layers && layer + 1 < layers.length) {
+        // Otra capa de la misma fuente, en el mismo minuto, antes de cambiar de fuente.
+        const time = v.currentTime > 0 ? v.currentTime : lastPosition;
+        status(
+          'La conexión ' +
+            LAYER_NAMES[transport.kind] +
+            ' no respondió. Probando la conexión ' +
+            LAYER_NAMES[layers[layer + 1].kind] +
+            ' de la misma fuente…',
+        );
+        mount(index, time, token, onProgress, layer + 1);
+        return;
+      }
       recordQoE(false);
       const code = v.error?.code;
       recoveryCause =
@@ -743,9 +776,12 @@ export function createPlayer(dependencies, host = globalThis) {
       status(recoveryCause + ' Probando otra fuente…');
       recover(index, lastPosition, token, onProgress);
     };
-    loadTimer = environment.setTimeout(() => {
-      if (current() && v.readyState < 2) fail('La fuente no pudo cargar el video a tiempo.');
-    }, 15000);
+    loadTimer = environment.setTimeout(
+      () => {
+        if (current() && v.readyState < 2) fail('La fuente no pudo cargar el video a tiempo.');
+      },
+      direct ? DIRECT_LOAD_TIMEOUT_MS : SOURCE_LOAD_TIMEOUT_MS,
+    );
     // Observe playback itself, including freezes without a waiting/error event.
     watchdogTimer = environment.setInterval(() => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
@@ -922,7 +958,7 @@ export function createPlayer(dependencies, host = globalThis) {
     });
     const isHLS = dependencies.sources.kind(source) === 'hls';
     if (isHLS && environment.window.Hls?.isSupported()) {
-      const instance = new environment.Hls(hlsConfig());
+      const instance = new environment.Hls(hlsConfig(direct));
       hls = instance;
       let mediaRecoveries = 0,
         networkRecoveries = 0;
@@ -949,7 +985,11 @@ export function createPlayer(dependencies, host = globalThis) {
           instance.recoverMediaError();
           return;
         }
-        if (data.type === environment.Hls.ErrorTypes.NETWORK_ERROR && networkRecoveries++ < 2) {
+        if (
+          !direct &&
+          data.type === environment.Hls.ErrorTypes.NETWORK_ERROR &&
+          networkRecoveries++ < 2
+        ) {
           status('Reintentando conexión con el servidor…');
           environment.setTimeout(() => {
             if (current() && !failed)
@@ -1093,7 +1133,7 @@ export function createPlayer(dependencies, host = globalThis) {
           );
         }
       };
-      instance.loadSource(source.url);
+      instance.loadSource(playbackURL);
       instance.attachMedia(v);
     } else if (!isHLS || v.canPlayType('application/vnd.apple.mpegurl')) {
       options(el('quality-select'), [
@@ -1101,7 +1141,7 @@ export function createPlayer(dependencies, host = globalThis) {
       ]);
       el('quality-select').disabled = true;
       dependencies.settings?.refresh();
-      v.src = source.url;
+      v.src = playbackURL;
       v.load();
     } else fail('Este navegador no admite el formato de esta fuente HLS.');
     el('playback-profile').onchange = () => {
@@ -1115,7 +1155,7 @@ export function createPlayer(dependencies, host = globalThis) {
         Number.isFinite(remoteVideo.currentTime) && remoteVideo.currentTime > 0
           ? remoteVideo.currentTime
           : start;
-      mount(index, time, token, onProgress);
+      mount(index, time, token, onProgress, currentLayer);
     };
     el('source-select').onchange = () => {
       const remoteVideo = dependencies.cast?.target?.(v) || v;
@@ -1193,8 +1233,7 @@ export function createPlayer(dependencies, host = globalThis) {
       currentProvider = data.provider;
       const usable = (data.sources || [])
         .map((s) => ({ ...s, url: safeURL(s.url) }))
-        .filter((s) => s.url)
-        .sort((a, b) => Number(!!a.skipProxy) - Number(!!b.skipProxy));
+        .filter((s) => s.url);
       sources = dependencies.sourceHealth?.orderSources(currentProvider, usable) || usable;
       if (!sources.length) throw Error('Sin fuentes compatibles');
       const seen = new Set();

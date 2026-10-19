@@ -1,0 +1,115 @@
+/* Panel de cuenta: ícono de usuario, datos, ajustes de administración y mediciones. */
+:root {
+  --account-avatar: #b6ef6522;
+  --account-ok: #b6ef65;
+  --account-failed: #ff8a8a;
+}
+#account-button.account-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+}
+#account-button.account-icon-button.signed-in {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+#account-dialog .account-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 10px;
+}
+#account-dialog .account-profile[hidden],
+#account-dialog .account-stats[hidden],
+#account-dialog .account-admin[hidden] {
+  display: none;
+}
+#account-dialog .account-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--account-avatar);
+  color: var(--accent);
+  font-size: 19px;
+  font-weight: 700;
+}
+#account-dialog .account-profile p {
+  margin: 0;
+}
+#account-dialog .account-role {
+  color: var(--muted);
+  font-size: 12px;
+}
+#account-dialog .account-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+}
+#account-dialog .account-stats div {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: center;
+}
+#account-dialog .account-stats dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+#account-dialog .account-stats dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+#account-dialog .account-admin {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+#account-dialog .account-admin h3 {
+  margin: 8px 0 6px;
+  font-size: 13px;
+}
+#account-dialog .account-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#account-dialog .account-switch input {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+#account-dialog .account-switch input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+#account-dialog .account-diagnostics {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+#account-dialog .account-diagnostics .ok {
+  color: var(--account-ok);
+}
+#account-dialog .account-diagnostics .failed {
+  color: var(--account-failed);
+}
+body.tv-mode #account-dialog .account-switch,
+body.tv-mode #account-dialog .account-diagnostics {
+  font-size: 16px;
+}

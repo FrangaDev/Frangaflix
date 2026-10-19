@@ -28,7 +28,8 @@ conservando el minuto. Al agotarlas, Automático busca otro proveedor sin repeti
 Una selección manual no cambia de proveedor por sí sola. Las reglas de orden de idioma y la
 excepción de Bowler están en [fuentes.md](fuentes.md).
 
-Si una fuente no entrega primeros datos de video en 15 segundos, se prueba la siguiente. Los
+Si una fuente no entrega primeros datos de video en 15 segundos (8 en la capa directa), se prueba
+la capa o la fuente siguiente. Los
 errores explícitos de la fuente permiten cambiar antes; el plazo no se usa para descartar fuentes
 durante la búsqueda.
 
@@ -40,4 +41,6 @@ película o abrir un episodio conserva la elección. No se sincroniza con D1 ni 
 
 La disponibilidad de proveedores externos no está garantizada. El límite evita una carga
 indefinida, pero no convierte una fuente caída en una fuente reproducible. Cada segmento HLS que
-pasa por Pages consume una solicitud de Function y la verificación de sesión correspondiente.
+pasa por las capas Frangaflix o FrameXTV consume una solicitud de Function y la verificación de
+sesión correspondiente. Los proveedores que el navegador extrae por su cuenta (Miner y Valkyrie
+cuando la API tarda) no tienen capa Frangaflix: solo directa y FrameXTV.

@@ -11,7 +11,15 @@ export function createSources(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
 
   const API = '/api/frame';
+  const FRAME_ORIGIN = 'https://api.framextv.tech';
   const automaticTimeout = Math.max(1, Number(dependencies.automaticTimeout) || 60000);
+  // Proveedores consultados a la vez: uno lento o caído no frena a los demás.
+  const PROVIDER_CONCURRENCY = 3;
+  // Servidores que FrameXTV también reproduce directo desde el navegador.
+  const DIRECT_HOSTS = ['cheaptruckrepairs.cc', 'solarpanelcleaning.cc'];
+  const BOWLER_MESSAGE =
+    'Bowler no devolvió fuentes identificadas en inglés o español para este título.';
+  let transportPolicy = { frameProxy: true };
   const preferred = [
     'miner',
     'valkyrie',
@@ -68,7 +76,7 @@ export function createSources(dependencies, host = globalThis) {
     if (typeof value !== 'string' || !value.trim()) return '';
     try {
       const u = new environment.URL(value, environment.location.href);
-      if (u.protocol !== 'https:' || u.username || u.password) return '';
+      if (!allowedURL(u)) return '';
       if (u.origin === 'https://api.framextv.tech' && u.pathname === '/api/proxy') {
         const local = new environment.URL('/api/frame/media', environment.location.href);
         local.searchParams.set('path', u.pathname + u.search);
@@ -78,6 +86,71 @@ export function createSources(dependencies, host = globalThis) {
     } catch {
       return '';
     }
+  }
+  // Las rutas propias valen también en el servidor local por HTTP; las externas exigen HTTPS.
+  function allowedURL(u) {
+    const own = u.origin === environment.location.origin;
+    return (own || u.protocol === 'https:') && !u.username && !u.password;
+  }
+  function httpsURL(value) {
+    if (typeof value !== 'string' || !value) return '';
+    try {
+      const u = new environment.URL(value, environment.location.href);
+      return allowedURL(u) ? u.href : '';
+    } catch {
+      return '';
+    }
+  }
+  /** URL del servidor del video, sin el proxy de FrameXTV ni el de Pages. */
+  function directURL(source) {
+    if (source.directUrl) return httpsURL(source.directUrl);
+    const address = httpsURL(source.url);
+    if (!address) return '';
+    let u = new environment.URL(address);
+    if (u.origin === environment.location.origin && u.pathname === '/api/frame/media')
+      u = new environment.URL(u.searchParams.get('path') || '', FRAME_ORIGIN);
+    if (u.origin === FRAME_ORIGIN && u.pathname === '/api/proxy')
+      return httpsURL(u.searchParams.get('url') || '');
+    return u.origin === environment.location.origin ? '' : u.href;
+  }
+  function signedURL(source) {
+    const address = httpsURL(source.signedUrl);
+    if (!address) return '';
+    const u = new environment.URL(address);
+    return u.origin === environment.location.origin && u.pathname === '/api/frame/direct'
+      ? u.href
+      : '';
+  }
+  /**
+   * Capas de transporte en orden de prueba: directa, Pages firmado y proxy de FrameXTV.
+   * @returns {{kind: 'direct' | 'signed' | 'frame', url: string}[]}
+   */
+  function transports(source, normalized) {
+    const frame = normalized.includes('/api/frame/media?') ? normalized : '';
+    const layers = [
+      { kind: 'direct', url: directURL({ ...source, url: normalized }) },
+      { kind: 'signed', url: signedURL(source) },
+      { kind: 'frame', url: transportPolicy.frameProxy ? frame : '' },
+    ];
+    const seen = new Set();
+    return layers.filter((layer) => layer.url && !seen.has(layer.url) && seen.add(layer.url));
+  }
+  function directRank(source) {
+    const host = (() => {
+      try {
+        return new environment.URL(source.transports?.[0]?.url || '').hostname;
+      } catch {
+        return '';
+      }
+    })();
+    return source.skipProxy ||
+      DIRECT_HOSTS.some((name) => host === name || host.endsWith('.' + name))
+      ? 0
+      : 1;
+  }
+  function setTransportPolicy(policy = {}) {
+    if (typeof policy.frameProxy === 'boolean') transportPolicy = { frameProxy: policy.frameProxy };
+    return { ...transportPolicy };
   }
   function kind(source) {
     if (['mp4', 'file'].includes(String(source.type).toLowerCase())) return 'mp4';
@@ -139,16 +212,21 @@ export function createSources(dependencies, host = globalThis) {
       .map((source) =>
         provider === 'bowler' ? { ...source, language: bowlerLanguage(source) } : source,
       )
-      .map((source, index) => ({
-        ...source,
-        url: url(source.url),
-        type: kind(source),
-        sourceIndex: index,
-      }))
+      .map((source, index) => {
+        const normalized = url(source.url);
+        return {
+          ...source,
+          url: normalized,
+          type: kind(source),
+          transports: normalized ? transports(source, normalized) : [],
+          sourceIndex: index,
+        };
+      })
       .filter((source) => source.url && !seen.has(source.url) && seen.add(source.url))
       .sort(
         (a, b) =>
           languageRank(a) - languageRank(b) ||
+          directRank(a) - directRank(b) ||
           quality(b) - quality(a) ||
           a.sourceIndex - b.sourceIndex,
       );
@@ -187,6 +265,7 @@ export function createSources(dependencies, host = globalThis) {
         if (!response.ok) throw Error('Consulta HTTP ' + response.status);
         const data = await response.json();
         if (apiSignal.aborted) throw apiSignal.reason;
+        setTransportPolicy(data.transport || {});
         if (!data.success) throw Error(data.error || 'Sin fuentes');
         if (sources(data, provider).length) return data;
         throw Error('Sin fuentes');
@@ -287,15 +366,54 @@ export function createSources(dependencies, host = globalThis) {
   function providerName(id) {
     return names[id] || id || 'Automático';
   }
+  /**
+   * Corre hasta PROVIDER_CONCURRENCY consultas y devuelve la primera fuente utilizable.
+   * @returns {Promise<any>}
+   */
+  function firstUsable(providers, query, signal) {
+    return new Promise((resolve, reject) => {
+      let next = 0,
+        running = 0,
+        done = false,
+        lastError = null;
+      const settle = (callback, value) => {
+        if (done) return;
+        done = true;
+        callback(value);
+      };
+      signal.addEventListener('abort', () => settle(reject, signal.reason), { once: true });
+      const launch = () => {
+        while (!done && running < PROVIDER_CONCURRENCY && next < providers.length) {
+          running++;
+          query(providers[next++]).then(
+            (value) => settle(resolve, value),
+            (error) => {
+              lastError = error;
+              running--;
+              if (next >= providers.length && running === 0) settle(reject, lastError);
+              else launch();
+            },
+          );
+        }
+        if (!providers.length) settle(reject, Error('Sin proveedores'));
+      };
+      launch();
+    });
+  }
   async function resolve(media, episode, selected, parent, onStatus, excluded = new Set()) {
     const automatic = available.filter((provider) => provider !== 'bowler');
     const ordered = selected
       ? [selected]
       : dependencies.sourceHealth?.order(automatic) || automatic;
-    const deadline = selected ? null : environment.AbortSignal.timeout(automaticTimeout);
-    const signal = deadline ? environment.AbortSignal.any([parent, deadline]) : parent;
+    // Automático y selección manual comparten el mismo techo: ninguna carga queda abierta.
+    const signal = environment.AbortSignal.any([
+      parent,
+      environment.AbortSignal.timeout(automaticTimeout),
+    ]);
     const timeoutError = () =>
       Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
+    const race = new environment.AbortController();
+    const scoped = environment.AbortSignal.any([signal, race.signal]);
     const providers = ordered.filter((provider) => !excluded.has(provider)),
       attemptedProviders = [],
       diagnostics = [];
@@ -305,9 +423,6 @@ export function createSources(dependencies, host = globalThis) {
       attemptedProviders.push(provider);
       const started = environment.Date.now();
       dependencies.servers?.providerState?.(provider, 'loading');
-      onStatus(
-        'Consultando ' + (names[provider] || provider) + ' · prioridad inglés y alta calidad…',
-      );
       try {
         const result = await backend(media, episode, provider, signal),
           data = result.data,
@@ -354,18 +469,26 @@ export function createSources(dependencies, host = globalThis) {
             ? 'Bowler no devolvió fuentes identificadas en inglés o español para este título.'
             : error.message;
       }
-      dependencies.servers?.providerState?.(provider, 'failed');
-      dependencies.sourceHealth?.record(provider, false);
-      onStatus(
-        'Ese servidor no devolvió fuentes. ' +
-          (selected ? 'Probá Automático.' : 'Probando la siguiente alternativa…'),
+    };
+    try {
+      const result = await firstUsable(providers, query, signal);
+      return { ...result, attemptedProviders: [...attemptedProviders] };
+    } catch (error) {
+      if (parent.aborted) throw parent.reason;
+      if (signal.aborted) throw timeoutError();
+      throw Error(
+        error?.message && error.message !== 'Sin proveedores'
+          ? error.message
+          : 'No encontramos fuentes en los servidores disponibles',
       );
+    } finally {
+      race.abort();
     }
-    throw Error(last || 'No encontramos fuentes en los servidores disponibles');
   }
   return {
     resolve,
     kind,
+    setTransportPolicy,
     setProviders,
     providerList,
     providerInfo,
