@@ -1,4 +1,5 @@
 // @ts-check
+import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 
 /**
@@ -239,6 +240,38 @@ export function createSources(dependencies, host = globalThis) {
           a.sourceIndex - b.sourceIndex,
       );
   }
+  async function attachTransports(data, provider, signal) {
+    if (signal.aborted) throw signal.reason;
+    const eligible = (data.sources || []).filter((source) =>
+      providerMediaTarget(source.url, provider),
+    );
+    if (!eligible.length) return data;
+    try {
+      const response = await environment.fetch(API + '/attach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider,
+          sources: eligible.slice(0, 32).map((source) => ({ url: source.url })),
+        }),
+        signal: environment.AbortSignal.any([signal, environment.AbortSignal.timeout(5000)]),
+      });
+      if (!response.ok) return data;
+      const signed = await response.json();
+      if (signal.aborted) throw signal.reason;
+      const byURL = new Map(
+        (Array.isArray(signed.sources) ? signed.sources : []).map((source) => [source.url, source]),
+      );
+      return {
+        ...data,
+        sources: data.sources.map((source) => ({ ...source, ...byURL.get(source.url) })),
+      };
+    } catch (error) {
+      if (signal.aborted) throw signal.reason;
+      // La firma es un transporte adicional: un fallo no elimina fuentes del extractor.
+      return data;
+    }
+  }
   async function backend(media, episode, provider, parent) {
     const started = environment.Date.now();
     const query = new environment.URLSearchParams({
@@ -284,7 +317,16 @@ export function createSources(dependencies, host = globalThis) {
       if (directSignal.aborted) throw directSignal.reason;
       const data = await dependencies.extractors?.resolve(provider, media, episode, directSignal);
       if (directSignal.aborted) throw directSignal.reason;
-      if (data?.success && sources(data, provider).length) return data;
+      if (data?.success && sources(data, provider).length) {
+        const signed = await attachTransports(data, provider, directSignal);
+        if (directSignal.aborted) throw directSignal.reason;
+        return {
+          ...signed,
+          additional: data.additional?.then((items) =>
+            Promise.all(items.map((item) => attachTransports(item, provider, directSignal))),
+          ),
+        };
+      }
       throw Error('Sin fuentes');
     };
     const pack = (data, other = null) => {

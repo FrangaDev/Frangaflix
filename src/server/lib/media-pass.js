@@ -93,13 +93,17 @@ export async function passSigner(request, { now = Date.now() } = {}) {
       const cacheKey = JSON.stringify(pass);
       if (!issued.has(cacheKey)) {
         const body = base64url(cacheKey);
+        // Las referencias de una lista se firman en paralelo: compartir también la firma pendiente.
         issued.set(
           cacheKey,
-          body + '.' + hex(await crypto.subtle.sign('HMAC', key, encoder.encode(body))),
+          crypto.subtle
+            .sign('HMAC', key, encoder.encode(body))
+            .then((signature) => body + '.' + hex(signature)),
         );
       }
       return (
-        '/api/frame/direct?' + new URLSearchParams({ t: issued.get(cacheKey), u: target.href })
+        '/api/frame/direct?' +
+        new URLSearchParams({ t: await issued.get(cacheKey), u: target.href })
       );
     },
   };

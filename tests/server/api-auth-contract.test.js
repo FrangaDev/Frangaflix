@@ -75,6 +75,46 @@ describe('api-auth-contract', () => {
         );
       }
 
+      const attachBody = JSON.stringify({
+        provider: 'miner',
+        sources: [
+          {
+            url:
+              'https://api.framextv.tech/api/proxy?url=' +
+              encodeURIComponent('https://moon.zenoak.top/hls/test.m3u8'),
+          },
+        ],
+      });
+      for (const path of ['/api/frame/attach', '/api/frame/api/attach']) {
+        for (const invalidCookie of ['', '__Host-frangaflix-session=' + 'a'.repeat(64)]) {
+          const blocked = await through(
+            new Request(origin + path, {
+              method: 'POST',
+              headers: {
+                Origin: origin,
+                'Content-Type': 'application/json',
+                Cookie: invalidCookie,
+              },
+              body: attachBody,
+            }),
+          );
+          assert.equal(
+            blocked.status,
+            401,
+            'FIR-AUTH: exige una sesión real, no sólo un token bien formado',
+          );
+        }
+        const attached = await through(
+          new Request(origin + path, {
+            method: 'POST',
+            headers: { ...headers, Origin: origin, 'Content-Type': 'application/json' },
+            body: attachBody,
+          }),
+        );
+        assert.equal(attached.status, 200, 'FIR-AUTH: firma con sesión real');
+        assert.ok((await attached.json()).sources[0].signedUrl);
+      }
+
       const source =
         origin +
         '/api/frame/media?' +

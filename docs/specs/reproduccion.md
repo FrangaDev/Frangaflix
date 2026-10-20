@@ -74,4 +74,5 @@ Iniciar otra reproducción borra ese detalle; no se persiste ni se sincroniza.
 La disponibilidad de proveedores externos no está garantizada. El límite evita una carga
 indefinida, pero no convierte una fuente caída en una fuente reproducible. Cada segmento HLS que
 pasa por las capas Frangaflix o FrameXTV consume una solicitud de Function y la verificación de
-sesión correspondiente. Las fuentes que el navegador extrae por su cuenta como último respaldo si Pages falla no tienen capa Frangaflix: solo directa y FrameXTV.
+sesión correspondiente. El respaldo del navegador agrega transporte firmado para los CDNs conocidos mediante un lote
+autenticado; fuera de esa lista conserva directa/FrameXTV. Ver fuentes.md.
