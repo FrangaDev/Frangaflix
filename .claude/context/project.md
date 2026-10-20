@@ -17,14 +17,17 @@ público.
 
 ## Servicios externos
 
-| Servicio                   | Para qué                                           | Cómo se accede                                                       |
-| -------------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
-| FrameXTV                   | Catálogo, búsqueda, proveedores y fuentes de video | `/api/frame/*` (proxy propio, la red del usuario bloquea el dominio) |
-| OpenSubtitles (Stremio v3) | Búsqueda de subtítulos                             | `/api/opensubtitles/*`                                               |
-| Subtitle Cat               | Subtítulos descargables                            | `/api/subtitlecat/*`                                                 |
-| Cinemeta / Stremio         | Identificación y fichas                            | Directo desde el navegador                                           |
-| TVmaze                     | Temporadas, episodios y miniaturas                 | Directo desde el navegador                                           |
-| hls.js                     | Reproducción HLS                                   | Vendorizado en `public/vendor/`                                      |
+| Servicio                   | Para qué                                           | Cómo se accede                                                          |
+| -------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------- |
+| FrameXTV                   | Catálogo, búsqueda, proveedores y fuentes de video | `/api/frame/*` (proxy propio, la red del usuario bloquea el dominio)    |
+| OpenSubtitles (Stremio v3) | Búsqueda de subtítulos                             | `/api/opensubtitles/*`                                                  |
+| Subtitle Cat               | Subtítulos descargables                            | `/api/subtitlecat/*`                                                    |
+| Cinemeta / Stremio         | Identificación y fichas                            | Directo desde el navegador                                              |
+| TVmaze                     | Temporadas, episodios y miniaturas                 | Directo desde el navegador                                              |
+| Extractores alternativos   | Fuentes de video y resolución de enlaces           | Desde el navegador: Videasy, Movy, Cinejoy, Wing, Vidlink y enc-dec.app |
+| Wikidata                   | Colecciones de películas para sagas                | Directo desde el navegador                                              |
+| Google Cast                | Envío al receptor                                  | SDK externo de Google y `/api/cast/*`                                   |
+| hls.js                     | Reproducción HLS                                   | Vendorizado en `public/vendor/`                                         |
 
 La disponibilidad de video depende de terceros: que un título esté en el catálogo no garantiza que
 tenga fuentes.
@@ -49,7 +52,10 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
 - Reestructuración completada (FGX-001 a FGX-007; plan canónico en `docs/reestructuracion.md`).
   FGX-008 a FGX-012 también están hechas.
 - FGX-013 a FGX-016 están implementadas. FGX-016 agrega la prioridad local acotada por demora
-  de consultas con fuentes (`docs/tasks/FGX-016.md`) y está en `fgx-016-mejoras-reproductor`.
+  de consultas con fuentes (`docs/tasks/FGX-016.md`) y ya está integrada mediante el PR #14
+  (`fe26c60`, también confirmado como punta remota de `main`).
 - FGX-016 se validó en producción desde la red del usuario con una película y un episodio; está
-  lista para integrar mediante PR. La migración `0003` y las dos cuentas administradoras nuevas
-  siguen pendientes en producción (FGX-014).
+  integrada en el repositorio. La migración `0003` y las dos cuentas administradoras nuevas
+  siguen sin confirmación remota en el registro de FGX-014.
+- TODO: confirmar en producción la migración `0003` y las cuentas de FGX-014; la configuración
+  versionada no prueba el estado de D1 ni la existencia de usuarios.

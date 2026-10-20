@@ -63,7 +63,13 @@ modificable por administradores; su caché de 30 s evita una lectura D1 por segm
 enlaces temporales en la biblioteca. Las fuentes no se descartan por preflight; Bowler sigue siendo
 manual y admite solo inglés/español identificados.
 
-## Validación
+## Desarrollo y validación
+
+`npm ci` instala las dependencias fijadas. `npm run check` ejecuta formato, lint, tests, build y
+validate; `npm run build:pages` delega en ese mismo comando. Para servir la salida compilada:
+`npx wrangler@4.151.0 pages dev dist`, con D1 local y sus migraciones; no usar D1 de producción
+para pruebas de escritura. `wrangler.jsonc` declara `ACCOUNTS_ENABLED=true` y los administradores
+`fran,frangallardo,franlopez`; esas declaraciones no confirman migraciones ni cuentas remotas.
 
 Node 22: formato, lint, Vitest, build y validate forman el bloqueo de publicación. Frontend tiene
 no-undef activo y límites entre features. Vitest importa módulos directamente: no usa VM ni clases
