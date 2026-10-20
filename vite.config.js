@@ -11,5 +11,11 @@ export default defineConfig({
     assetsInlineLimit: 0,
     target: 'es2022',
     manifest: true,
+    rollupOptions: {
+      input: {
+        app: fileURLToPath(new URL('./src/client/index.html', import.meta.url)),
+        laboratorio: fileURLToPath(new URL('./src/client/laboratorio/index.html', import.meta.url)),
+      },
+    },
   },
 });

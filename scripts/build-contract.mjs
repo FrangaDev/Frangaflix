@@ -38,32 +38,43 @@ async function files(directory, prefix = '') {
  * @param {URL} source Directorio src/client con barra final.
  * @param {URL} output Directorio dist con barra final.
  * @param {URL} publicSource Recursos estáticos con barra final.
+ * @param {string[]} entryPaths Páginas explícitas; cada una tiene una entrada modular.
  * @returns {Promise<{scripts: number, staticAssets: number}>}
  */
 export async function validateFrontend(
   source,
   output,
   publicSource = new URL('../../public/', source),
+  entryPaths = ['index.html'],
 ) {
-  const original = await readFile(new URL('index.html', source), 'utf8');
-  const compiled = await readFile(new URL('index.html', output), 'utf8');
-  for (const html of [original, compiled]) {
-    const entries = scripts(html);
-    assert.equal(entries.length, 1, 'Debe haber una única entrada modular.');
-    assert.equal(entries[0].type, 'module', 'Cambió el modo de carga modular.');
-    assert.ok(
-      entries[0].src && !entries[0].body && !entries[0].nomodule,
-      'Entrada modular inválida.',
-    );
-  }
   const manifest = JSON.parse(await readFile(new URL('.vite/manifest.json', output), 'utf8'));
   const entries = Object.values(manifest).filter((chunk) => chunk.isEntry);
-  assert.equal(entries.length, 1, 'El manifest debe conservar una única entrada.');
   assert.equal(
-    scripts(compiled)[0].src,
-    '/' + entries[0].file,
-    'La entrada HTML no coincide con el manifest.',
+    entries.length,
+    entryPaths.length,
+    'El manifest debe conservar las entradas declaradas.',
   );
+  const pages = [];
+  for (const path of entryPaths) {
+    const original = await readFile(new URL(path, source), 'utf8');
+    const compiled = await readFile(new URL(path, output), 'utf8');
+    pages.push(compiled);
+    for (const html of [original, compiled]) {
+      const scriptsInPage = scripts(html);
+      assert.equal(scriptsInPage.length, 1, 'Debe haber una única entrada modular por página.');
+      assert.equal(scriptsInPage[0].type, 'module', 'Cambió el modo de carga modular.');
+      assert.ok(
+        scriptsInPage[0].src && !scriptsInPage[0].body && !scriptsInPage[0].nomodule,
+        'Entrada modular inválida.',
+      );
+    }
+    assert.ok(manifest[path]?.isEntry, 'Entrada ausente del manifest: ' + path);
+    assert.equal(
+      scripts(compiled)[0].src,
+      '/' + manifest[path].file,
+      'La entrada HTML no coincide con el manifest.',
+    );
+  }
   for (const chunk of Object.values(manifest)) {
     for (const path of [chunk.file, ...(chunk.css || []), ...(chunk.assets || [])]) {
       const info = await stat(new URL(path, output));
@@ -91,9 +102,9 @@ export async function validateFrontend(
     return url;
   }
 
-  for (const [tag] of compiled.matchAll(
-    /<(?:script|link|img|source|video|audio|track|iframe|input|object)\b[^>]*>/gi,
-  )) {
+  for (const [tag] of pages
+    .join('\n')
+    .matchAll(/<(?:script|link|img|source|video|audio|track|iframe|input|object)\b[^>]*>/gi)) {
     for (const name of ['src', 'href', 'poster', 'data']) await resource(attribute(tag, name));
     const srcset = attribute(tag, 'srcset');
     if (srcset && !srcset.startsWith('data:'))
@@ -112,5 +123,5 @@ export async function validateFrontend(
     for (const match of css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)/gi))
       await resource(match[1] ?? match[2] ?? match[3], new URL(path, origin + '/').href);
   }
-  return { scripts: scripts(compiled).length, staticAssets: sourceFiles.length };
+  return { scripts: pages.length, staticAssets: sourceFiles.length };
 }

@@ -54,6 +54,40 @@ afterEach(async () => {
 const validate = () => validateFrontend(source, output, publicSource);
 
 describe('Salida modular de Vite y recursos públicos', () => {
+  it('valida las dos páginas declaradas y rechaza una entrada del laboratorio perdida', async () => {
+    await mkdir(new URL('laboratorio/', source));
+    await writeFile(
+      new URL('laboratorio/index.html', source),
+      '<html><head><script type="module" src="./main.js"></script></head><body></body></html>',
+    );
+    await writeFile(
+      new URL('laboratorio/main.js', source),
+      'document.body.textContent = "Laboratorio";',
+    );
+    await build({
+      configFile: false,
+      root: fileURLToPath(source),
+      publicDir: fileURLToPath(publicSource),
+      logLevel: 'silent',
+      build: {
+        outDir: fileURLToPath(output),
+        emptyOutDir: true,
+        manifest: true,
+        rollupOptions: {
+          input: {
+            app: fileURLToPath(new URL('index.html', source)),
+            laboratorio: fileURLToPath(new URL('laboratorio/index.html', source)),
+          },
+        },
+      },
+    });
+    const entries = ['index.html', 'laboratorio/index.html'];
+    expect((await validateFrontend(source, output, publicSource, entries)).scripts).toBe(2);
+    await unlink(new URL('laboratorio/index.html', output));
+    await expect(validateFrontend(source, output, publicSource, entries)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
   it('VITE-H01 compila CSS y módulos dependientes conservando recursos y URLs', async () => {
     const result = await validate();
     expect(result.scripts).toBe(1);
