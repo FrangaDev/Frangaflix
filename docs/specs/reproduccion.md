@@ -6,10 +6,25 @@ Al elegir una película o un episodio, el reproductor propio inicia la consulta 
 `/api/frame/api/stream`. Si no responde con fuentes en 800 ms, inicia también el extractor alternativo
 del proveedor y usa la primera respuesta con fuentes utilizables para iniciar la reproducción. Si la
 otra consulta también responde, sus fuentes se normalizan y agregan como alternativas durante la
-misma sesión; no se guardan enlaces ni se espera su resultado para empezar. En
+misma búsqueda y proveedor; no se guardan enlaces ni se espera su resultado para empezar. Las
+ciudades del extractor de Miner/Valkyrie también se entregan por etapas: la primera con fuentes
+permite empezar y las restantes agregan alternativas y subtítulos nativos sin bloquear la carga. En
 Automático prueba los proveedores ordenados por su historial local; Bowler queda fuera de ese modo
 y solo se consulta por selección manual. Las fuentes obtenidas se ordenan y se prueban desde el
 reproductor, sin preflight que descarte enlaces.
+
+Automático consulta hasta tres proveedores simultáneos. Al elegir uno cancela las consultas
+pendientes de los otros, sin contarlas como fallos ni agotarlas: pueden consultarse nuevamente
+si el proveedor elegido no reproduce. Sólo se excluyen los que fallaron de verdad y el proveedor
+cuyas fuentes se agotaron. Una respuesta tardía pertenece a su búsqueda y proveedor; no puede
+agregarse a una recuperación posterior ni volver a mostrar carga sobre un video que ya reproduce.
+
+El perfil **Máxima calidad** prioriza resolución entre las fuentes iniciales del mismo idioma,
+conservando el orden de fiabilidad como desempate. Una fuente de mayor resolución declarada que llega después se
+prueba conservando el minuto, sin empeorar la prioridad de idioma. Si la fuente anterior ya
+reproducía, queda disponible como respaldo si la mejora falla. No cambia automáticamente una
+fuente o resolución elegida manualmente, un video pausado ni una sesión Cast. En Equilibrado/Estable, las
+alternativas se agregan al selector sin interrumpir el video.
 
 Los enlaces de `api.framextv.tech/api/proxy` se convierten en `/api/frame/media`. Esa ruta reescribe
 también las referencias de listas HLS maestras y variantes, segmentos y claves, para que el
@@ -28,14 +43,20 @@ conservando el minuto. Al agotarlas, Automático busca otro proveedor sin repeti
 Una selección manual no cambia de proveedor por sí sola. Las reglas de orden de idioma y la
 excepción de Bowler están en [fuentes.md](fuentes.md).
 
-Si una fuente no entrega primeros datos de video en 15 segundos (8 en la capa directa), se prueba
-la capa o la fuente siguiente. Los
-errores explícitos de la fuente permiten cambiar antes; el plazo no se usa para descartar fuentes
-durante la búsqueda.
+Sin progreso HTTP, el plazo inicial sigue siendo 15 segundos (8 en la capa directa). Sólo bytes
+nuevos recibidos renuevan ese plazo, con un máximo absoluto de 45 segundos por capa hasta obtener
+video. Eventos sin bytes, repetidos o de una carga vieja no lo renuevan. El límite evita descartar
+una descarga pesada que avanza y evita una espera indefinida. Los errores explícitos permiten
+cambiar antes; no se usa el plazo para descartar fuentes durante la búsqueda.
 
 El selector **FrameXTV · original** es una preferencia local de cada navegador y dispositivo. Todas
 las cuentas habilitadas pueden usarlo cuando su red permite el acceso directo al embed; retomar una
 película o abrir un episodio conserva la elección. No se sincroniza con D1 ni afecta otras sesiones.
+
+El último fallo de la sesión permanece en **Ajustes → Fuente**, aunque la recuperación ya haya
+montado otra fuente. Informa etiqueta y calidad declarada, conexión intentada y motivo controlado
+(rechazo HTTP, formato, decodificación o tiempo agotado), sin enlaces ni mensajes internos del
+proveedor. Iniciar otra reproducción borra ese detalle; no se persiste ni se sincroniza.
 
 ## Huecos conocidos
 

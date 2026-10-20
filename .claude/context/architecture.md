@@ -76,7 +76,7 @@ no-undef activo y límites entre features. Vitest importa módulos directamente:
 DOM hechas a mano; happy-dom interpreta el HTML real. Se simulan solo APIs externas, multimedia,
 geometría y fallos de almacenamiento necesarios para casos deterministas.
 
-La suite actual tiene 143 pruebas en 41 archivos (verificadas el 18/10/2026). Cubre, entre otros,
+La suite actual tiene 168 pruebas en 42 archivos (verificadas el 20/10/2026). Cubre, entre otros,
 cuentas y ajuste administrativo, transporte directo/firmado/FrameXTV, consultas concurrentes,
 alternativas tardías y telemetría local de fuentes. Las pruebas de campo con proveedores reales y
 Cast físico siguen fuera de la suite automatizada.
@@ -97,5 +97,17 @@ puente firmado y la compatibilidad con el worker anterior.
 
 La prioridad declarada de fuentes reconoce 2K/QHD, 4K/UHD y dimensiones explícitas, sin confundir
 la calidad concreta con el nombre comercial del servidor. No acredita resolución efectiva.
-El extractor alternativo de Miner aún espera el conjunto Miami/Atlanta/Dallas antes de devolver
-fuentes; no hay medición de su demora real para Backrooms desde este entorno (acceso 403).
+El extractor de Miner/Valkyrie entrega la primera ciudad con fuentes y publica las restantes de
+forma incremental. Sources cancela proveedores perdedores sin agotarlos, y publica alternativas y
+subtítulos sólo para la búsqueda vigente. El player reutiliza la conexión que reprodujo para el
+mismo proveedor/origen durante la sesión. Bytes nuevos renuevan el plazo inicial de 8/15 s, hasta
+un máximo de 45 s por capa; no cambia el límite de consulta de 60 s.
+
+Backrooms: el handler de Pages entregó y permitió decodificar un cuadro 3840×2080 H.264/AAC. El
+primer segmento tenía 12,5 MB: medido entre 4,84 y 8,58 s, además de lista e inicialización. No se
+probó la reproducción completa en el navegador del usuario. La tabla app_settings sigue ausente
+en D1 de producción al consultar; el respaldo usa el valor predeterminado activado.
+
+En Máxima calidad, player puede mejorar una fuente al llegar otra superior durante la misma
+búsqueda/proveedor, conservando minuto y respaldo reproducido. No interrumpe fuente manual,
+pausa ni Cast; otros perfiles conservan la reproducción y sólo agregan alternativas.

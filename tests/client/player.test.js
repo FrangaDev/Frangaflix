@@ -137,6 +137,7 @@ describe('player', () => {
         return {
           provider: excluded ? 'headhunter' : 'bowler',
           attemptedProviders: excluded ? ['headhunter'] : ['miner', 'valkyrie', 'bowler'],
+          exhaustedProviders: excluded ? ['headhunter'] : ['miner', 'valkyrie', 'bowler'],
           sources: (excluded
             ? ['https://video.test/3']
             : ['https://video.test/1', 'https://video.test/2']
