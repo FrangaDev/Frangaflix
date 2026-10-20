@@ -1,19 +1,16 @@
 # Progreso: reproducción
 
-FGX-020: recuperación de Miner/Valkyrie/Barbarian desde Pages, para no depender del extractor
-externo del navegador cuando la API no devuelve fuentes.
+FGX-021: corrección de arranque para fuentes protegidas y reanudación HLS.
 
-- Protocolos compartidos sin DOM en src/shared; servidor con orígenes/rutas fijos, límites de
-  respuesta de 2 MB, cancelación y techo de 18 s. API y extracción se cubren a los 800 ms.
-- El navegador espera esa resolución por el mismo origen; conserva extracción externa como
-  último respaldo. Las fuentes reciben el pase de video de la sesión mediante streamPayload.
-- Prueba local con servicios reales y sesión sintética: ocho fuentes de Miner, ocho signedUrl,
-  respuesta en 1,659 s. No se descargó video ni se probaron credenciales reales.
-- La sesión y el catálogo del usuario funcionan; sus fallos de video en FrameXTV no identifican
-  por sí solos la causa de la red laboral. No se inspeccionó ese navegador.
-- FGX-019 sigue vigente: mejora de calidad, alternativas incrementales, recuperación de proveedores
-  y plazos de reproducción ligados a progreso real.
+- Fallo aportado por el usuario: Miner Miami 4K/2160p, capa directa, sin video ni buffer.
+- Fuente comprobada con servicios reales: 3840×2080 H.264/AAC; decodificación en memoria del
+  inicio y del minuto 29:57 correcta. No acredita reproducción en su navegador.
+- Fuentes envueltas con pase propio usan Pages primero; conservan todas las capas de respaldo,
+  hosts directos, skipProxy y la preferencia aprendida por reproducción real.
+- HLS recibe el minuto guardado desde su construcción; no debe descargar el inicio antes de
+  buscarlo. El diagnóstico muestra conexión actual y último fallo con recurso/HTTP controlados.
+- Sin nuevas dependencias, solicitudes por segmento, cambios D1 ni extensión de plazos.
 
-Validación: Node 22, check completo en verde, 176 pruebas/43 archivos y seis mutaciones
-controladas detectadas y restauradas. Integración y despliegue se registran en el PR de FGX-020. La reproducción en la red del usuario
-requiere confirmación posterior al despliegue; no se da por acreditada desde la suite local.
+Validación Node 22: check completo correcto, 181 pruebas/43 archivos y siete mutaciones
+detectadas/restauradas. Publicación pendiente. La reproducción 2160p en la red del usuario sigue pendiente
+hasta su confirmación; no se considera resuelta por la suite o por ffmpeg.

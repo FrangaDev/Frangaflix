@@ -118,3 +118,8 @@ redirecciones desactivadas, límites y cancelación. Pages recupera Miner/Valkyr
 800 ms si la API tarda; las fuentes pasan por streamPayload y reciben signedUrl de la sesión.
 Para esos proveedores el navegador espera Pages antes de usar el extractor externo como último
 respaldo. No se cambia autenticación, transporte de Cast, D1 ni solicitudes por segmento.
+
+FGX-021: las fuentes envueltas con pase propio usan Pages firmado primero, conservando
+directa/FrameXTV como respaldos y la prioridad directa explícita o aprendida por reproducción.
+HLS recibe el minuto en startPosition desde su construcción para evitar descargar el inicio al
+reanudar. El diagnóstico distingue conexión activa y último fallo con recurso/HTTP controlados.

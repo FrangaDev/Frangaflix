@@ -49,6 +49,7 @@ export function createPlayer(dependencies, host = globalThis) {
     failedProviders = new Set(),
     playingSince = 0,
     currentLayer = 0,
+    currentTransport = '',
     recoveryCause = '',
     lastSourceFailure = '',
     sourceLookup = 0,
@@ -683,7 +684,7 @@ export function createPlayer(dependencies, host = globalThis) {
       ? `${video.videoWidth}×${video.videoHeight}`
       : 'Resolución pendiente';
     el('stream-info').textContent =
-      `${dimensions} · Buffer: ${Math.floor(ahead)} s · ${profileLabel()} · ${el('quality-select').disabled ? el('quality-select').options[0]?.textContent || 'Calidad de la fuente' : el('quality-select').value === '-1' ? 'Calidad automática' : 'Calidad manual'}${lastSourceFailure ? ' · Último fallo: ' + lastSourceFailure : ''}`;
+      `${dimensions} · Buffer: ${Math.floor(ahead)} s · ${profileLabel()} · ${el('quality-select').disabled ? el('quality-select').options[0]?.textContent || 'Calidad de la fuente' : el('quality-select').value === '-1' ? 'Calidad automática' : 'Calidad manual'}${currentTransport ? ' · Conexión actual: ' + LAYER_NAMES[currentTransport] : ''}${lastSourceFailure ? ' · Último fallo: ' + lastSourceFailure : ''}`;
   }
   function levelLabel(l) {
     const w = l.width || 0,
@@ -739,6 +740,7 @@ export function createPlayer(dependencies, host = globalThis) {
       return;
     }
     currentLayer = layer;
+    currentTransport = transport?.kind || '';
     const playbackURL = transport?.url || source.url,
       direct = transport?.kind === 'direct';
     el('player-toolbar').hidden = false;
@@ -1066,6 +1068,8 @@ export function createPlayer(dependencies, host = globalThis) {
     if (isHLS && environment.window.Hls?.isSupported()) {
       const instance = new environment.Hls({
         ...hlsConfig(direct),
+        // Evita descargar el inicio antes de buscar el minuto guardado en loadedmetadata.
+        startPosition: Math.max(0, Number(start) || 0),
         // Sólo datos recibidos renuevan el plazo; una conexión abierta no prueba avance.
         xhrSetup(xhr) {
           let loaded = 0;
@@ -1114,10 +1118,23 @@ export function createPlayer(dependencies, host = globalThis) {
           }, networkRecoveries * 750);
           return;
         }
+        const resource = /^frag/.test(data.details || '')
+          ? 'el segmento de video'
+          : /^key/.test(data.details || '')
+            ? 'la clave de video'
+            : /^(manifest|level|audioTrack|subtitleTrack)/.test(data.details || '')
+              ? 'la lista de video'
+              : 'el video';
+        const networkReason =
+          'No se pudo descargar ' +
+          resource +
+          (http >= 100 && http <= 599
+            ? ' (HTTP ' + http + ').'
+            : ' (sin respuesta HTTP del navegador).');
         fail(
           data.type === environment.Hls.ErrorTypes.MEDIA_ERROR
             ? 'La fuente falló al decodificar el video.'
-            : 'No se pudo recuperar la conexión con esta fuente.',
+            : networkReason,
         );
       });
       const applyQuality = (level) => {

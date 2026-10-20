@@ -57,15 +57,21 @@ El selector **FrameXTV · original** es una preferencia local de cada navegador 
 las cuentas habilitadas pueden usarlo cuando su red permite el acceso directo al embed; retomar una
 película o abrir un episodio conserva la elección. No se sincroniza con D1 ni afecta otras sesiones.
 
+HLS recibe `startPosition` al crearse, antes de cargar la lista. Reanudar o cambiar de capa/fuente
+no requiere descargar un segmento inicial antes de buscar el minuto guardado. El ajuste posterior
+en `loadedmetadata` se conserva para el reproductor nativo y para acotar la posición a la duración.
+
 El último fallo de la sesión permanece en **Ajustes → Fuente**, aunque la recuperación ya haya
 montado otra fuente. Informa etiqueta y calidad declarada, conexión intentada y motivo controlado
 (rechazo HTTP, formato, decodificación o tiempo agotado), sin enlaces ni mensajes internos del
-proveedor. Iniciar otra reproducción borra ese detalle; no se persiste ni se sincroniza.
+proveedor. También muestra la conexión actualmente montada, separada del último fallo. Los
+fallos de red distinguen lista, segmento, clave o video cuando HLS identifica el recurso, y el
+código HTTP o la falta de respuesta HTTP observable; no atribuyen el fallo a una política de red.
+Iniciar otra reproducción borra ese detalle; no se persiste ni se sincroniza.
 
 ## Huecos conocidos
 
 La disponibilidad de proveedores externos no está garantizada. El límite evita una carga
 indefinida, pero no convierte una fuente caída en una fuente reproducible. Cada segmento HLS que
 pasa por las capas Frangaflix o FrameXTV consume una solicitud de Function y la verificación de
-sesión correspondiente. Los proveedores que el navegador extrae por su cuenta (Miner y Valkyrie
-cuando la API tarda) no tienen capa Frangaflix: solo directa y FrameXTV.
+sesión correspondiente. Las fuentes que el navegador extrae por su cuenta como último respaldo si Pages falla no tienen capa Frangaflix: solo directa y FrameXTV.
