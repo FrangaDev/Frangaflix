@@ -94,3 +94,8 @@ Los extractores forman enlaces a api.framextv.tech/api/proxy. El navegador los c
 `/api/frame/media`, incluidas las referencias HLS, para evitar el bloqueo de ese dominio. Cada
 segmento transportado así cuenta como Function de Pages y verifica la sesión; Cast conserva su
 puente firmado y la compatibilidad con el worker anterior.
+
+La prioridad declarada de fuentes reconoce 2K/QHD, 4K/UHD y dimensiones explícitas, sin confundir
+la calidad concreta con el nombre comercial del servidor. No acredita resolución efectiva.
+El extractor alternativo de Miner aún espera el conjunto Miami/Atlanta/Dallas antes de devolver
+fuentes; no hay medición de su demora real para Backrooms desde este entorno (acceso 403).
