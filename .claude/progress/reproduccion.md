@@ -21,3 +21,15 @@ clasificación de etiquetas 2K/4K y dimensiones explícitas; no cambia el perfil
 del primer proveedor. Pendiente comparar listas HLS y tiempos reales: el entorno responde 403
 al consultar los servicios. El extractor de Miner espera sus tres servidores; sigue pendiente
 resolver esa espera sin perder alternativas de mayor calidad.
+
+Evidencia del usuario para Backrooms: Miner XIX ofrece calidad única 1280×692 con Máxima calidad
+seleccionada; las otras fuentes no cargan. El problema observado no se explica por el límite ABR
+ni se resuelve sólo con la clasificación de etiquetas. Falta identificar la fuente concreta que
+funciona en FrameXTV y el fallo de transporte/reproducción de esa misma fuente en Frangaflix.
+
+Consulta real posterior: el extractor de Miner devolvió ocho fuentes en 0,906 s. Miami 2160p
+respondió por el proxy de FrameXTV y su cabecera confirmó 3840×2080, H.264/AAC. La API de stream
+falló por 429 del servicio de clave temporal tras 9,07 s. Sólo se leyeron listas y cabeceras de
+inicialización: no se probó reproducción ni la ruta de Pages de producción. Detalle en FGX-018.
+
+La lista maestra de Dallas declara una única variante 1280×692, coincidente con la captura.
