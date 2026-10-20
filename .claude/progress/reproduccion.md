@@ -1,16 +1,21 @@
 # Progreso: reproducción
 
-FGX-021: corrección de arranque para fuentes protegidas y reanudación HLS.
+FGX-022: conservar la conexión firmada cuando la consulta desde Pages falla y el navegador
+extrae las fuentes de respaldo.
 
-- Fallo aportado por el usuario: Miner Miami 4K/2160p, capa directa, sin video ni buffer.
-- Fuente comprobada con servicios reales: 3840×2080 H.264/AAC; decodificación en memoria del
-  inicio y del minuto 29:57 correcta. No acredita reproducción en su navegador.
-- Fuentes envueltas con pase propio usan Pages primero; conservan todas las capas de respaldo,
-  hosts directos, skipProxy y la preferencia aprendida por reproducción real.
-- HLS recibe el minuto guardado desde su construcción; no debe descargar el inicio antes de
-  buscarlo. El diagnóstico muestra conexión actual y último fallo con recurso/HTTP controlados.
-- Sin nuevas dependencias, solicitudes por segmento, cambios D1 ni extensión de plazos.
+- El usuario confirma que FGX-021 aún no reproduce UHD: llega a FrameXTV tras fallar directa.
+- Prueba desde Workers: /seed devuelve 429, pero CDN entrega lista/init por acceso directo.
+  El código confirma que el respaldo del navegador perdía signedUrl; ahora se firma por lotes.
+- Lista cerrada de tres CDNs conocidos, HLS HTTPS/443, encabezados fijos, sesión real, origen
+  obligatorio, 32 URLs/64 KiB y cancelación. Un host no admitido conserva sus capas anteriores.
+- Prueba con handlers reales desde Worker: attach 200; lista firmada 200 en 1,136 s; init
+  206/1.212 bytes en 270 ms y segmento 206/65.536 bytes en 174 ms (lectura parcial en memoria).
+- Worker, consumidor y cola temporales eliminados; ningún cron activado. Sin cambios D1 ni
+  nuevas solicitudes por segmento. Una petición autenticada adicional por lote de respaldo.
 
-Validación Node 22: check completo correcto, 181 pruebas/43 archivos y siete mutaciones
-detectadas/restauradas. Publicación pendiente. La reproducción 2160p en la red del usuario sigue pendiente
-hasta su confirmación; no se considera resuelta por la suite o por ffmpeg.
+Suite Node 22: 191 pruebas/45 archivos, build, lint, formato y validate correctos. Trece mutaciones
+detectadas/restauradas y una regresión concurrente que falló antes del arreglo. Publicación y confirmación de reproducción del usuario en curso. La prueba remota del servidor
+no sustituye la reproducción en su navegador.
+
+La firma de listas largas comparte HMAC pendiente: 1.105 referencias del mismo ámbito
+generan una firma en vez de 1.105, conservando separación por origen y encabezados.

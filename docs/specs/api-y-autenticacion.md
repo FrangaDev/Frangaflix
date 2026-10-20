@@ -3,21 +3,22 @@
 Contrato actual, verificado en `src/server/index.js`, `src/server/routes/account.js` y `src/server/routes/cast.js`.
 Los futuros routers conservan métodos, códigos, formatos y encabezados; un traslado no cambia la API.
 
-| Ruta                                         | Métodos    | Autorización                                                        |
-| -------------------------------------------- | ---------- | ------------------------------------------------------------------- |
-| `/api/account/login`                         | POST       | Sin sesión previa; credenciales y límites de intentos en el handler |
-| `/api/account/logout`                        | POST       | El handler revoca la sesión si existe y borra la cookie             |
-| `/api/account/session`                       | GET        | Cookie válida; devuelve `user` y `settings.frameProxy`              |
-| `/api/account/library`                       | GET, PATCH | Cookie válida; datos aislados por usuario                           |
-| `/api/account/password`                      | POST       | Cookie y contraseña actual; origen propio obligatorio               |
-| `/api/account/admin/users`                   | GET, POST  | Cookie y verificación de administrador en el servidor               |
-| `/api/account/admin/settings`                | GET, PUT   | Cookie, administrador y, en PUT, origen propio y `{frameProxy}`     |
-| `/api/frame/*`, incluida `/api/frame/api/*`  | GET        | Cookie en el middleware si `ACCOUNTS_ENABLED=true`                  |
-| `/api/frame/direct`                          | GET        | Cookie y pase firmado con esa misma sesión; 403 si no coincide      |
-| `/api/opensubtitles/*`, `/api/subtitlecat/*` | GET        | Cookie en el middleware si `ACCOUNTS_ENABLED=true`                  |
-| `/api/cast/prepare`                          | POST       | Cookie verificada por el handler y control de origen                |
-| `/api/cast/media`, `/api/cast/subtitle`      | GET, HEAD  | Pase firmado vigente; no cookie del receptor                        |
-| `/api/cast/media`, `/api/cast/subtitle`      | OPTIONS    | Preflight público: 204 y encabezados CORS                           |
+| Ruta                                                  | Métodos    | Autorización                                                             |
+| ----------------------------------------------------- | ---------- | ------------------------------------------------------------------------ |
+| `/api/account/login`                                  | POST       | Sin sesión previa; credenciales y límites de intentos en el handler      |
+| `/api/account/logout`                                 | POST       | El handler revoca la sesión si existe y borra la cookie                  |
+| `/api/account/session`                                | GET        | Cookie válida; devuelve `user` y `settings.frameProxy`                   |
+| `/api/account/library`                                | GET, PATCH | Cookie válida; datos aislados por usuario                                |
+| `/api/account/password`                               | POST       | Cookie y contraseña actual; origen propio obligatorio                    |
+| `/api/account/admin/users`                            | GET, POST  | Cookie y verificación de administrador en el servidor                    |
+| `/api/account/admin/settings`                         | GET, PUT   | Cookie, administrador y, en PUT, origen propio y `{frameProxy}`          |
+| `/api/frame/*`, incluida `/api/frame/api/*`           | GET        | Cookie en el middleware si `ACCOUNTS_ENABLED=true`                       |
+| `/api/frame/attach` (y alias `/api/frame/api/attach`) | POST       | Cookie verificada en Hono, origen propio obligatorio y lote JSON acotado |
+| `/api/frame/direct`                                   | GET        | Cookie y pase firmado con esa misma sesión; 403 si no coincide           |
+| `/api/opensubtitles/*`, `/api/subtitlecat/*`          | GET        | Cookie en el middleware si `ACCOUNTS_ENABLED=true`                       |
+| `/api/cast/prepare`                                   | POST       | Cookie verificada por el handler y control de origen                     |
+| `/api/cast/media`, `/api/cast/subtitle`               | GET, HEAD  | Pase firmado vigente; no cookie del receptor                             |
+| `/api/cast/media`, `/api/cast/subtitle`               | OPTIONS    | Preflight público: 204 y encabezados CORS                                |
 
 Los handlers conservan sus chequeos de origen y método: no se eliminan al incorporar Hono.
 La verificación de cookies no se aplica globalmente a `/api/*`: bloquearía login y Cast.
@@ -48,7 +49,8 @@ Cast conserva su transporte propio y no lo afecta el interruptor.
 `/api/frame/direct?t=…&u=…` sirve el recurso `u` del servidor del video, sin FrameXTV. El pase
 `t` es un HMAC-SHA256 cuya clave es el token de la cookie de sesión: no se guarda ni sirve en otra
 sesión. Cubre un origen (no una ruta), el `Referer` y el `Origin` que pide el servidor y un
-vencimiento de 6 horas. `u` debe ser HTTPS, sin credenciales, con un dominio público (sin IP
+vencimiento de 6 horas. Las referencias concurrentes con el mismo origen y encabezados
+comparten la firma pendiente dentro de esa petición; los ámbitos distintos no comparten pase. `u` debe ser HTTPS, sin credenciales, con un dominio público (sin IP
 literales ni `localhost`) y del origen del pase. No se siguen redirecciones (502); se valida
 `Range`; las listas HLS se reescriben firmando cada referencia hija y las que apuntan al proxy de
 FrameXTV vuelven a `/api/frame/media`. Un pase inválido, vencido, ajeno o para otro origen
@@ -83,3 +85,21 @@ Para Miner/Valkyrie/Barbarian, `/api/frame/stream` y su alias conservan la misma
 respuesta. Pages inicia extracción con destinos fijos si la API falla o demora 800 ms. Sólo se
 reciben ID/tipo/episodio, nunca un destino de extracción arbitrario; los enlaces de video se
 firman para la sesión con el contrato existente. No cambia autorización de Cast ni D1.
+
+## Transporte del extractor del navegador
+
+Si Pages no puede consultar fuentes, el extractor del navegador conserva el transporte firmado
+para HLS conocidos de Miner/Valkyrie/Barbarian mediante POST /api/frame/attach. Acepta únicamente
+`{provider,sources:[{url}]}`, hasta 32 entradas y 64 KiB; método/tipo inválido da 405/415,
+origen o cookie ausente da 403 (con cuentas activas Hono verifica primero sesión real: 401),
+JSON/estructura/proveedor inválido da 400 y tamaño excedido da 413.
+
+Las URLs deben estar envueltas en el proxy fijo de FrameXTV, apuntar por HTTPS/443 a
+moon.zenoak.top, sun.paleoak.top o e2e.majorplay.net y terminar en .m3u8, sin credenciales ni
+fragmento. El servidor fija Referer/Origin por proveedor, ignorando los del cliente. Nunca
+consulta el destino durante la firma. Devuelve pases de la sesión sólo para las entradas
+admitidas; el navegador conserva todas las demás con sus transportes anteriores. No admite
+hosts arbitrarios ni amplía el alcance del pase multimedia existente.
+
+Cada lote de respaldo agrega una solicitud autenticada, no solicitudes por segmento ni cambios
+D1. Un host nuevo conserva el respaldo previo hasta incorporarse explícitamente a la lista.

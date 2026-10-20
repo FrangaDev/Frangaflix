@@ -73,3 +73,8 @@ Los casos de políticas retiradas no se reactivaron.
 
 Un proveedor puede devolver un video incorrecto o un idioma mal etiquetado. No se realiza validación
 visual del contenido. Ver también [recuperación](../provider-recovery.md).
+
+Cuando se usa el extractor del navegador, las fuentes HLS conocidas reciben transporte firmado
+por lotes mediante /api/frame/attach, incluso las ciudades adicionales. La validación cerrada y
+sus límites están en [api-y-autenticacion.md](api-y-autenticacion.md). El intento tiene techo de
+5 s y se cancela con la búsqueda. Fallar al firmar no elimina fuentes ni sus capas anteriores.

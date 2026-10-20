@@ -123,3 +123,11 @@ FGX-021: las fuentes envueltas con pase propio usan Pages firmado primero, conse
 directa/FrameXTV como respaldos y la prioridad directa explícita o aprendida por reproducción.
 HLS recibe el minuto en startPosition desde su construcción para evitar descargar el inicio al
 reanudar. El diagnóstico distingue conexión activa y último fallo con recurso/HTTP controlados.
+
+El extractor del navegador también puede obtener signedUrl mediante POST /api/frame/attach:
+Hono valida la sesión, el handler exige origen propio y JSON acotado, y provider-media compartido
+admite sólo HLS de CDNs conocidos con encabezados fijos. No hay fetch durante la firma. Las
+ciudades tardías pasan por el mismo mecanismo; un error conserva todas las fuentes y capas.
+
+passSigner comparte la promesa de HMAC pendiente al reescribir listas largas en paralelo,
+con caché sólo dentro del request y separada por origen, encabezados y vencimiento.

@@ -1,3 +1,4 @@
+import { attachSourceTransport } from '../lib/client-source-transport.js';
 import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
 import { readSettings } from '../lib/settings.js';
@@ -203,6 +204,7 @@ export async function frameRoute(request, env = {}) {
       /[\\/:*?"<>|\u0000-\u001f\u007f]/.test(download))
   )
     return json({ success: false, error: 'Nombre de descarga no válido' }, 400);
+  if (route === 'attach') return attachSourceTransport(request);
   if (request.method !== 'GET') return json({ success: false, error: 'Método no permitido' }, 405);
   if (request.headers.get('Origin') && request.headers.get('Origin') !== incoming.origin)
     return json({ success: false, error: 'Origen no permitido' }, 403);

@@ -46,6 +46,47 @@ const streamRequest = (headers = {}) =>
   new Request(ORIGIN + '/api/frame/stream?id=1&type=movie&provider=miner', { headers });
 
 describe('transporte firmado de video', () => {
+  it('FIR-P01 comparte HMAC concurrente sin mezclar orígenes ni encabezados', async () => {
+    const originalSign = crypto.subtle.sign;
+    let calls = 0;
+    crypto.subtle.sign = async (...args) => {
+      calls++;
+      return originalSign.apply(crypto.subtle, args);
+    };
+    try {
+      const signer = await passSigner(new Request(ORIGIN, { headers: SESSION }), { now: 1000 });
+      const paths = await Promise.all(
+        Array.from({ length: 1105 }, (_, i) =>
+          signer.sign('https://cdn.test/segment-' + i + '.m4s', {
+            referer: 'https://player.test/',
+          }),
+        ),
+      );
+      assert.equal(calls, 1);
+      assert.equal(
+        new Set(paths.map((path) => new URL(path, ORIGIN).searchParams.get('t'))).size,
+        1,
+      );
+      const otherHost = await signer.sign('https://other.test/segment.m4s', {
+        referer: 'https://player.test/',
+      });
+      const otherHeaders = await signer.sign('https://cdn.test/segment.m4s', {
+        referer: 'https://second.test/',
+      });
+      assert.equal(calls, 3);
+      assert.notEqual(
+        new URL(otherHost, ORIGIN).searchParams.get('t'),
+        new URL(paths[0], ORIGIN).searchParams.get('t'),
+      );
+      assert.notEqual(
+        new URL(otherHeaders, ORIGIN).searchParams.get('t'),
+        new URL(paths[0], ORIGIN).searchParams.get('t'),
+      );
+    } finally {
+      crypto.subtle.sign = originalSign;
+    }
+  });
+
   it('PERF-H05 agrega la URL directa y la capa firmada a cada fuente con sesión', async () => {
     upstream(stream);
     const data = await (await frameRoute(streamRequest(SESSION))).json();
