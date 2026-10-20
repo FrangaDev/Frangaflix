@@ -46,7 +46,7 @@ export default [
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
   },
   {
-    files: ['src/server/**/*.js', 'functions/**/*.js'],
+    files: ['src/server/**/*.js', 'src/shared/**/*.js', 'functions/**/*.js'],
     languageOptions: { globals: globals.worker },
   },
   {

@@ -63,3 +63,7 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
 - FGX-019: consulta incremental, recuperación sin descartar proveedores pendientes y selección de
   mayor calidad con plazos ligados a progreso real. Ver docs/tasks/FGX-019.md para mediciones y
   límites de la validación; la disponibilidad de terceros sigue siendo externa al proyecto.
+
+- FGX-020 incorpora recuperación de Miner/Valkyrie/Barbarian desde Pages y fuentes firmadas para
+  la sesión, evitando que la recuperación dependa primero de servicios externos del navegador.
+  Los demás extractores conservan su ruta anterior. Ver docs/tasks/FGX-020.md.

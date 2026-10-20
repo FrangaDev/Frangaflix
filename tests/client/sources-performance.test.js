@@ -89,7 +89,7 @@ function harness(plan, { extractor = async () => null } = {}) {
     });
   };
   const host = {
-    location: { href: 'https://frangaflix.test/' },
+    location: new URL('https://frangaflix.test/'),
     URL,
     URLSearchParams,
     AbortController,
@@ -200,11 +200,13 @@ describe('rendimiento de fuentes', () => {
       finish = resolve;
     });
     const { sources, clock } = harness(
-      { miner: 'hang' },
+      { headhunter: 'hang' },
       { extractor: async () => ({ success: true, sources: hls('early'), additional: more }) },
     );
     const controller = new AbortController();
-    const result = track(sources.resolve(MEDIA, EPISODE, 'miner', controller.signal, () => {}));
+    const result = track(
+      sources.resolve(MEDIA, EPISODE, 'headhunter', controller.signal, () => {}),
+    );
     await clock.advance(800);
     assert.equal(result.settled, true);
     const received = [],
@@ -229,12 +231,12 @@ describe('rendimiento de fuentes', () => {
   });
 
   it('PERF-B01 no inicia el extractor a los 799 ms y lo inicia a los 800 ms', async () => {
-    const { sources, clock, extractorCalls } = harness({ miner: 'hang' });
-    track(sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}));
+    const { sources, clock, extractorCalls } = harness({ headhunter: 'hang' });
+    track(sources.resolve(MEDIA, EPISODE, 'headhunter', new AbortController().signal, () => {}));
     await clock.advance(799);
-    assert.equal(extractorCalls('miner'), 0);
+    assert.equal(extractorCalls('headhunter'), 0);
     await clock.advance(1);
-    assert.equal(extractorCalls('miner'), 1);
+    assert.equal(extractorCalls('headhunter'), 1);
   });
 
   it('PERF-B02 Automático sigue buscando a los 59.999 ms y corta a los 60.000 ms', async () => {
@@ -374,5 +376,30 @@ describe('entrega incremental de ciudades del extractor', () => {
     assert.ok(
       additions.flatMap((item) => item.sources).some((source) => /Boise/.test(source.server)),
     );
+  });
+});
+
+describe('resolución por el mismo origen', () => {
+  it('SRV-H03 Miner espera Pages y no inicia consultas externas en paralelo', async () => {
+    const { sources, clock, extractorCalls } = harness({
+      miner: {
+        after: 1800,
+        sources: [
+          { url: 'https://media.test/video.m3u8', signedUrl: '/api/frame/direct?t=test&u=video' },
+        ],
+      },
+    });
+    const result = track(
+      sources.resolve(MEDIA, EPISODE, 'miner', new AbortController().signal, () => {}),
+    );
+    await clock.advance(800);
+    expectNoExternal();
+    await clock.advance(1000);
+    expectNoExternal();
+    assert.equal(result.settled, true);
+    assert.ok(result.value.sources[0].transports.some((layer) => layer.kind === 'signed'));
+    function expectNoExternal() {
+      assert.equal(extractorCalls('miner'), 0);
+    }
   });
 });

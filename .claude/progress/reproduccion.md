@@ -1,20 +1,19 @@
 # Progreso: reproducción
 
-FGX-019 corrige la consulta y recuperación general, sobre el trabajo de FGX-018.
+FGX-020: recuperación de Miner/Valkyrie/Barbarian desde Pages, para no depender del extractor
+externo del navegador cuando la API no devuelve fuentes.
 
-- Automático no agota proveedores por iniciarlos: cancela pendientes y permite reconsultarlos.
-- Miner/Valkyrie entregan ciudades por etapas; las fuentes y subtítulos tardíos quedan ligados a
-  la búsqueda/proveedor. No muestran carga sobre una reproducción activa.
-- La conexión que reprodujo se prioriza para el mismo proveedor/origen durante esa sesión.
-- Máxima calidad prueba fuentes superiores tardías sin perder el minuto ni el respaldo funcional;
-  respeta idioma, elección manual, pausa y Cast. Equilibrado sólo agrega alternativas.
-- Bytes nuevos renuevan los plazos iniciales de 8/15 s, con techo de 45 s por capa. Eventos viejos,
-  sin datos o repetidos no lo renuevan. La consulta conserva el techo de 60 s.
-- Backrooms: primer segmento UHD 12,5 MB; handler de Pages y FFmpeg confirmaron cuadro
-  3840×2080 H.264/AAC. No es una prueba del navegador del usuario ni de Cast físico.
-- D1 remoto: app_settings no existe, así que el respaldo FrameXTV usa activado por defecto.
-  No se modificó configuración ni datos de producción.
+- Protocolos compartidos sin DOM en src/shared; servidor con orígenes/rutas fijos, límites de
+  respuesta de 2 MB, cancelación y techo de 18 s. API y extracción se cubren a los 800 ms.
+- El navegador espera esa resolución por el mismo origen; conserva extracción externa como
+  último respaldo. Las fuentes reciben el pase de video de la sesión mediante streamPayload.
+- Prueba local con servicios reales y sesión sintética: ocho fuentes de Miner, ocho signedUrl,
+  respuesta en 1,659 s. No se descargó video ni se probaron credenciales reales.
+- La sesión y el catálogo del usuario funcionan; sus fallos de video en FrameXTV no identifican
+  por sí solos la causa de la red laboral. No se inspeccionó ese navegador.
+- FGX-019 sigue vigente: mejora de calidad, alternativas incrementales, recuperación de proveedores
+  y plazos de reproducción ligados a progreso real.
 
-Validación: Node 22, check completo en verde, 168 pruebas/42 archivos. Veintiuna mutaciones
-controladas detectadas y restauradas. Integración y despliegue se verifican en el PR de FGX-019.
-La disponibilidad permanente de terceros no se puede garantizar. Detalle y mediciones en docs/tasks/FGX-019.md.
+Validación: Node 22, check completo en verde, 176 pruebas/43 archivos y seis mutaciones
+controladas detectadas y restauradas. Integración y despliegue se registran en el PR de FGX-020. La reproducción en la red del usuario
+requiere confirmación posterior al despliegue; no se da por acreditada desde la suite local.

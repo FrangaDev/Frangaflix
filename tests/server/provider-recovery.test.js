@@ -74,7 +74,7 @@ describe('provider-recovery', () => {
               result: { stage1: 'https://untrusted.example/steal', token: 'secret' },
             });
       await assert.rejects(recoverProvider(params('hog_rider'), signal), /Origen/);
-      assert.equal(await recoverProvider(params('miner'), signal), null);
+      assert.equal(await recoverProvider(params('unknown'), signal), null);
       console.log(
         'Provider recovery: encrypted IDs, TV parameters, internal failover and fixed-origin protection passed',
       );

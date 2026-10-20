@@ -76,7 +76,7 @@ no-undef activo y límites entre features. Vitest importa módulos directamente:
 DOM hechas a mano; happy-dom interpreta el HTML real. Se simulan solo APIs externas, multimedia,
 geometría y fallos de almacenamiento necesarios para casos deterministas.
 
-La suite actual tiene 168 pruebas en 42 archivos (verificadas el 20/10/2026). Cubre, entre otros,
+La suite actual tiene 176 pruebas en 43 archivos (verificadas el 20/10/2026). Cubre, entre otros,
 cuentas y ajuste administrativo, transporte directo/firmado/FrameXTV, consultas concurrentes,
 alternativas tardías y telemetría local de fuentes. Las pruebas de campo con proveedores reales y
 Cast físico siguen fuera de la suite automatizada.
@@ -111,3 +111,10 @@ en D1 de producción al consultar; el respaldo usa el valor predeterminado activ
 En Máxima calidad, player puede mejorar una fuente al llegar otra superior durante la misma
 búsqueda/proveedor, conservando minuto y respaldo reproducido. No interrumpe fuente manual,
 pausa ni Cast; otros perfiles conservan la reproducción y sólo agregan alternativas.
+
+FGX-020: src/shared/provider-extractors.js contiene los protocolos puros compartidos; el wrapper
+client/player usa browserEnvironment y el servidor usa una capa de red con orígenes/rutas fijos,
+redirecciones desactivadas, límites y cancelación. Pages recupera Miner/Valkyrie/Barbarian a los
+800 ms si la API tarda; las fuentes pasan por streamPayload y reciben signedUrl de la sesión.
+Para esos proveedores el navegador espera Pages antes de usar el extractor externo como último
+respaldo. No se cambia autenticación, transporte de Cast, D1 ni solicitudes por segmento.

@@ -35,6 +35,13 @@ proveedor y origen durante esa reproducción. Se conservan todas las capas como 
 preferencia sólo vive en memoria y se borra al iniciar otra reproducción. Una cabecera o una
 lista descargada no alcanza para aprender esa preferencia.
 
+La recuperación de Miner/Valkyrie/Barbarian puede ejecutarse en Pages usando protocolos de
+`src/shared/provider-extractors.js`. No acepta una URL del cliente: sólo ID, tipo, episodio y un
+proveedor conocido. Sus respuestas reciben las mismas capas directa/firmada/FrameXTV que la API.
+Las consultas salientes de extracción tienen lista fija de orígenes/rutas, no siguen redirecciones,
+limitan sus cuerpos a 2 MB y se cancelan con la petición. La extracción completa tiene techo de 18 s.
+No se agregan pedidos de Function ni consultas D1 por segmento de video.
+
 `/api/frame/stream` agrega `directUrl`, `signedUrl` (con sesión) y `transport.frameProxy` a cada
 respuesta. La sesión también informa `settings.frameProxy`. El navegador nunca contacta dominios
 de FrameXTV. No hay sondeos previos que descarten fuentes: cambiar de capa es el respaldo ante un
