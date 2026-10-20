@@ -65,6 +65,8 @@ function harness(playlist) {
     startLoad() {}
     recoverMediaError() {}
   }
+  const timers = new Map();
+  let timerId = 0;
   const host = {
     window: {},
     document,
@@ -76,8 +78,11 @@ function harness(playlist) {
     URL,
     URLSearchParams,
     Date,
-    setTimeout: () => 0,
-    clearTimeout() {},
+    setTimeout: (fn, ms) => {
+      timers.set(++timerId, { fn, ms });
+      return timerId;
+    },
+    clearTimeout: (id) => timers.delete(id),
     setInterval: () => 0,
     clearInterval() {},
     fetch: async () => Response.json({ providers: [] }),
@@ -106,7 +111,19 @@ function harness(playlist) {
     host,
   );
   const video = () => get('player').querySelector('video');
-  return { player, instances, video, messages };
+  return {
+    player,
+    instances,
+    video,
+    messages,
+    get,
+    expire(ms) {
+      const entry = [...timers].find(([, timer]) => timer.ms === ms);
+      assert.ok(entry, 'existe el plazo de carga');
+      timers.delete(entry[0]);
+      entry[1].fn();
+    },
+  };
 }
 const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
@@ -149,6 +166,35 @@ describe('capas de transporte en el reproductor', () => {
     assert.equal(instances.at(-1).url, framed('https://cdn.test/a.m3u8'));
     instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
     assert.equal(instances.at(-1).url, 'https://cdn.test/b.m3u8');
+  });
+
+  it('conserva el motivo de fallo al pasar de 2160p a otra fuente sin exponer enlaces', async () => {
+    const first = { ...layered('private-token'), server: 'Miner · Miami', quality: '2160p' };
+    const { player, instances, get, video } = harness([first, layered('b')]);
+    await play(player);
+    for (let i = 0; i < 3; i++) {
+      instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    }
+    assert.equal(instances.at(-1).url, 'https://cdn.test/b.m3u8');
+    const current = video();
+    current.dispatchEvent(new current.ownerDocument.defaultView.Event('timeupdate'));
+    const detail = get('stream-info').textContent;
+    assert.match(detail, /Miner · Miami.*2160p/);
+    assert.match(detail, /FrameXTV.*HTTP 403/);
+    assert.doesNotMatch(detail, /private-token|https:|[?&]t=/);
+    await play(player);
+    assert.doesNotMatch(get('stream-info').textContent, /HTTP 403/);
+  });
+
+  it('conserva el plazo agotado de 2160p después del cambio automático', async () => {
+    const first = { ...layered('uhd'), server: 'Miner · Miami', quality: '2160p' };
+    const { player, instances, get, expire } = harness([first, layered('hd')]);
+    await play(player);
+    expire(8000);
+    expire(15000);
+    expire(15000);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/hd.m3u8');
+    assert.match(get('stream-info').textContent, /2160p.*FrameXTV.*a tiempo/);
   });
 
   it('PERF-N03 una fuente sin capas disponibles cede a la siguiente con un motivo', async () => {

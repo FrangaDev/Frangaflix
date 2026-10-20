@@ -49,7 +49,8 @@ export function createPlayer(dependencies, host = globalThis) {
     failedProviders = new Set(),
     playingSince = 0,
     currentLayer = 0,
-    recoveryCause = '';
+    recoveryCause = '',
+    lastSourceFailure = '';
   // La capa directa falla rápido para pasar enseguida al respaldo de la misma fuente.
   const DIRECT_LOAD_TIMEOUT_MS = 8000;
   const SOURCE_LOAD_TIMEOUT_MS = 15000;
@@ -418,6 +419,7 @@ export function createPlayer(dependencies, host = globalThis) {
     resumeProvider = false;
     dependencies.servers?.clear?.();
     recoveryCause = '';
+    lastSourceFailure = '';
     currentProvider = '';
     playingSince = 0;
     healthyProviders = new Set();
@@ -611,7 +613,7 @@ export function createPlayer(dependencies, host = globalThis) {
       ? `${video.videoWidth}×${video.videoHeight}`
       : 'Resolución pendiente';
     el('stream-info').textContent =
-      `${dimensions} · Buffer: ${Math.floor(ahead)} s · ${profileLabel()} · ${el('quality-select').disabled ? el('quality-select').options[0]?.textContent || 'Calidad de la fuente' : el('quality-select').value === '-1' ? 'Calidad automática' : 'Calidad manual'}`;
+      `${dimensions} · Buffer: ${Math.floor(ahead)} s · ${profileLabel()} · ${el('quality-select').disabled ? el('quality-select').options[0]?.textContent || 'Calidad de la fuente' : el('quality-select').value === '-1' ? 'Calidad automática' : 'Calidad manual'}${lastSourceFailure ? ' · Último fallo: ' + lastSourceFailure : ''}`;
   }
   function levelLabel(l) {
     const w = l.width || 0,
@@ -702,6 +704,7 @@ export function createPlayer(dependencies, host = globalThis) {
     el('audio-select').disabled = true;
     const current = () => token === generation && sourceTicket === sourceGeneration && video === v;
     notifySettings();
+    streamInfo();
     let failed = false,
       lastPosition = start,
       lastMovementAt = environment.Date.now(),
@@ -746,6 +749,21 @@ export function createPlayer(dependencies, host = globalThis) {
     const fail = (reason) => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
       failed = true;
+      const code = v.error?.code;
+      const failureReason =
+        typeof reason === 'string'
+          ? reason
+          : code === 3
+            ? 'La fuente falló al decodificar el video.'
+            : code === 4
+              ? 'El formato de esta fuente no es compatible.'
+              : code === 2
+                ? 'Falló la descarga de esta fuente.'
+                : 'El servidor no respondió a tiempo.';
+      const label = String(source.server || currentProvider || 'Fuente').slice(0, 100);
+      const quality = String(source.quality || '').slice(0, 40);
+      lastSourceFailure = `${label}${quality ? ' · ' + quality : ''} · conexión ${LAYER_NAMES[transport?.kind] || 'original'}: ${failureReason}`;
+      streamInfo();
       environment.clearInterval(watchdogTimer);
       watchdogTimer = null;
       if (layers && layer + 1 < layers.length) {
@@ -762,17 +780,7 @@ export function createPlayer(dependencies, host = globalThis) {
         return;
       }
       recordQoE(false);
-      const code = v.error?.code;
-      recoveryCause =
-        typeof reason === 'string'
-          ? reason
-          : code === 3
-            ? 'La fuente falló al decodificar el video.'
-            : code === 4
-              ? 'El formato de esta fuente no es compatible.'
-              : code === 2
-                ? 'Falló la descarga de esta fuente.'
-                : 'El servidor no respondió a tiempo.';
+      recoveryCause = failureReason;
       status(recoveryCause + ' Probando otra fuente…');
       recover(index, lastPosition, token, onProgress);
     };

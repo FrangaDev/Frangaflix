@@ -33,3 +33,6 @@ falló por 429 del servicio de clave temporal tras 9,07 s. Sólo se leyeron list
 inicialización: no se probó reproducción ni la ruta de Pages de producción. Detalle en FGX-018.
 
 La lista maestra de Dallas declara una única variante 1280×692, coincidente con la captura.
+
+Se conserva el último fallo en Ajustes → Fuente para diagnosticar el cambio silencioso de 2160p
+a otra fuente. Incluye conexión y motivo controlado, sólo en memoria de la sesión.

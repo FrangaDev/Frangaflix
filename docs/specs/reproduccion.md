@@ -37,6 +37,11 @@ El selector **FrameXTV · original** es una preferencia local de cada navegador 
 las cuentas habilitadas pueden usarlo cuando su red permite el acceso directo al embed; retomar una
 película o abrir un episodio conserva la elección. No se sincroniza con D1 ni afecta otras sesiones.
 
+El último fallo de la sesión permanece en **Ajustes → Fuente**, aunque la recuperación ya haya
+montado otra fuente. Informa etiqueta y calidad declarada, conexión intentada y motivo controlado
+(rechazo HTTP, formato, decodificación o tiempo agotado), sin enlaces ni mensajes internos del
+proveedor. Iniciar otra reproducción borra ese detalle; no se persiste ni se sincroniza.
+
 ## Huecos conocidos
 
 La disponibilidad de proveedores externos no está garantizada. El límite evita una carga
