@@ -348,36 +348,38 @@ export function createExtractors(host = globalThis) {
             ['boise', 'Boise 4K'],
           ];
     const loader = provider === 'miner' ? minerCity : valkyrieCity;
-    let results = await Promise.allSettled(
-        config.map(([path, label]) => loader(path, label, media, episode, key, signal)),
-      ),
-      sources = [],
-      subtitles = [];
-    for (const item of results)
-      if (item.status === 'fulfilled') {
-        sources.push(...item.value.sources);
-        subtitles.push(...item.value.subtitles);
-      }
-    if (!sources.length && provider !== 'miner') {
-      results = await Promise.allSettled(
-        [
+    const batch = async (cities) => {
+      const pending = cities.map(async ([path, label]) => {
+        const result = await loader(path, label, media, episode, key, signal);
+        if (!result.sources.length) throw Error('Sin fuentes');
+        return result;
+      });
+      const settled = Promise.allSettled(pending);
+      const first = await Promise.any(pending);
+      return {
+        success: true,
+        provider,
+        ...first,
+        additional: settled.then((items) =>
+          items.flatMap((item) =>
+            item.status === 'fulfilled' && item.value !== first ? [item.value] : [],
+          ),
+        ),
+      };
+    };
+    try {
+      return await batch(config);
+    } catch {
+      if (signal.aborted) throw signal.reason;
+      if (provider !== 'miner')
+        return batch([
           ['atlanta', 'Atlanta 1080p'],
           ['phoenix', 'Phoenix 1080p'],
-        ].map(([path, label]) => loader(path, label, media, episode, key, signal)),
-      );
-      for (const item of results)
-        if (item.status === 'fulfilled') {
-          sources.push(...item.value.sources);
-          subtitles.push(...item.value.subtitles);
-        }
+        ]);
+      throw Error('Miner no devolvió fuentes activas');
     }
-    const unique = (list) => [...new Map(list.map((item) => [item.url, item])).values()];
-    sources = unique(sources);
-    subtitles = unique(subtitles);
-    if (!sources.length)
-      throw Error((provider === 'miner' ? 'Miner' : 'Valkyrie') + ' no devolvió fuentes activas');
-    return { success: true, provider, sources, subtitles };
   }
+
   async function headhunter(media, episode, parent) {
     const origin = 'https://vidlink.pro',
       signal = environment.AbortSignal.any([parent, environment.AbortSignal.timeout(18000)]);

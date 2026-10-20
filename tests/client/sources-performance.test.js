@@ -1,6 +1,7 @@
 // @ts-check
 import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
+import { createExtractors } from '../../src/client/features/player/extractors.js';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { createSourceHealth } from '../../src/client/features/player/health.js';
 
@@ -151,6 +152,82 @@ describe('rendimiento de fuentes', () => {
     assert.equal(extractorCalls('miner'), 0, 'el extractor no se inicia si la API respondió antes');
   });
 
+  it('REC-H01 cancela proveedores pendientes sin darlos por agotados', async () => {
+    const { sources, clock, inFlight } = harness({
+      miner: 'hang',
+      valkyrie: { after: 200, sources: hls('fast') },
+      headhunter: 'hang',
+    });
+    const result = track(
+      sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}),
+    );
+    await clock.advance(200);
+    assert.equal(result.value.provider, 'valkyrie');
+    assert.deepEqual(result.value.exhaustedProviders, ['valkyrie']);
+    assert.equal(inFlight(), 0);
+  });
+
+  it('REC-S01 permite reconsultar los proveedores cancelados tras fallar el elegido', async () => {
+    const { sources, clock, calls } = harness({
+      miner: 'hang',
+      valkyrie: { after: 100, sources: hls('first') },
+      headhunter: 'hang',
+    });
+    const first = track(
+      sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}),
+    );
+    await clock.advance(100);
+    assert.ok(first.value.exhaustedProviders);
+    const controller = new AbortController();
+    track(
+      sources.resolve(
+        MEDIA,
+        EPISODE,
+        '',
+        controller.signal,
+        () => {},
+        new Set(first.value.exhaustedProviders),
+      ),
+    );
+    await clock.advance(1);
+    assert.equal(calls.filter((name) => name === 'miner').length, 2);
+    controller.abort();
+  });
+
+  it('REC-H05 publica alternativas del extractor aunque la API siga pendiente', async () => {
+    let finish;
+    const more = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const { sources, clock } = harness(
+      { miner: 'hang' },
+      { extractor: async () => ({ success: true, sources: hls('early'), additional: more }) },
+    );
+    const controller = new AbortController();
+    const result = track(sources.resolve(MEDIA, EPISODE, 'miner', controller.signal, () => {}));
+    await clock.advance(800);
+    assert.equal(result.settled, true);
+    const received = [],
+      captions = [];
+    result.value.subscribeAdditional((items, subtitles) => {
+      received.push(...items);
+      captions.push(...subtitles);
+    });
+    finish([
+      {
+        sources: hls('late-uhd'),
+        subtitles: [{ url: 'https://media.test/es.vtt', language: 'es' }],
+      },
+    ]);
+    await clock.advance(1);
+    assert.deepEqual(
+      received.map((source) => source.url),
+      ['https://media.test/late-uhd.m3u8'],
+    );
+    assert.equal(captions[0].url, 'https://media.test/es.vtt');
+    controller.abort();
+  });
+
   it('PERF-B01 no inicia el extractor a los 799 ms y lo inicia a los 800 ms', async () => {
     const { sources, clock, extractorCalls } = harness({ miner: 'hang' });
     track(sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}));
@@ -258,6 +335,44 @@ describe('medición de calidad por fuente', () => {
     assert.equal(
       health.sourceKey('miner', { url: proxied, server: 'Miner' }).split('|')[1],
       'cdn-a.test',
+    );
+  });
+});
+
+describe('entrega incremental de ciudades del extractor', () => {
+  it('REC-H04 entrega la primera ciudad sin esperar otra colgada y conserva las alternativas', async () => {
+    let finishBoise;
+    const gate = new Promise((resolve) => {
+      finishBoise = resolve;
+    });
+    const extractor = createExtractors({
+      fetch: async (address, options) => {
+        const u = new URL(address);
+        if (u.pathname === '/seed') return Response.json({ seed: 'test-seed' });
+        if (u.pathname === '/boise/sources') {
+          await gate;
+          return new Response('boise');
+        }
+        if (u.pathname === '/miami/sources') return new Response('miami');
+        const { text } = JSON.parse(options.body);
+        return Response.json({
+          status: 200,
+          result: { playlist: 'https://video.test/' + text + '.m3u8' },
+        });
+      },
+    });
+    const state = track(
+      extractor.resolve('valkyrie', MEDIA, EPISODE, new AbortController().signal),
+    );
+    for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+    const early = state.settled;
+    finishBoise();
+    for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(early, true, 'la ciudad con fuentes no espera a la más lenta');
+    assert.match(state.value.sources[0].server, /Miami/);
+    const additions = await state.value.additional;
+    assert.ok(
+      additions.flatMap((item) => item.sources).some((source) => /Boise/.test(source.server)),
     );
   });
 });

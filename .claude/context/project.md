@@ -59,3 +59,7 @@ idioma de los commits, qué no guardar en Git) están en `AGENTS.md`. No se repi
   siguen sin confirmación remota en el registro de FGX-014.
 - TODO: confirmar en producción la migración `0003` y las cuentas de FGX-014; la configuración
   versionada no prueba el estado de D1 ni la existencia de usuarios.
+
+- FGX-019: consulta incremental, recuperación sin descartar proveedores pendientes y selección de
+  mayor calidad con plazos ligados a progreso real. Ver docs/tasks/FGX-019.md para mediciones y
+  límites de la validación; la disponibilidad de terceros sigue siendo externa al proyecto.

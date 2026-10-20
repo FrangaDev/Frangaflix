@@ -285,6 +285,15 @@ export function createSources(dependencies, host = globalThis) {
       if (data?.success && sources(data, provider).length) return data;
       throw Error('Sin fuentes');
     };
+    const pack = (data, other = null) => {
+      const updates = [Promise.resolve(data.additional || [])];
+      if (other) {
+        const next = other.catch(() => null);
+        updates.push(next.then((item) => (item ? [item] : [])));
+        updates.push(next.then((item) => item?.additional || []));
+      }
+      return { data, elapsedMs: environment.Date.now() - started, updates };
+    };
     try {
       const api = queryApi();
       const early = await Promise.race([
@@ -297,36 +306,20 @@ export function createSources(dependencies, host = globalThis) {
         }),
       ]);
       if (parent.aborted) throw parent.reason;
-      if (early.data)
-        return { data: early.data, additional: null, elapsedMs: environment.Date.now() - started };
+      if (early.data) return pack(early.data);
       if (early.error) {
         try {
-          return {
-            data: await queryDirect(),
-            additional: null,
-            elapsedMs: environment.Date.now() - started,
-          };
+          return pack(await queryDirect());
         } catch {
           throw early.error;
         }
       }
       const direct = queryDirect(),
         apiResult = api.then((data) => ({ kind: 'api', data })),
-        directResult = direct.then((data) => ({ kind: 'direct', data })),
-        settled = Promise.allSettled([apiResult, directResult]);
+        directResult = direct.then((data) => ({ kind: 'direct', data }));
       try {
         const first = await Promise.any([apiResult, directResult]);
-        return {
-          data: first.data,
-          elapsedMs: environment.Date.now() - started,
-          additional: settled.then((results) =>
-            results.flatMap((result) =>
-              result.status === 'fulfilled' && result.value.kind !== first.kind
-                ? [result.value.data]
-                : [],
-            ),
-          ),
-        };
+        return pack(first.data, first.kind === 'api' ? direct : api);
       } catch (error) {
         throw error.errors?.[0] || error;
       }
@@ -434,7 +427,9 @@ export function createSources(dependencies, host = globalThis) {
       Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
     const providers = ordered.filter((provider) => !excluded.has(provider)),
       attemptedProviders = [],
-      diagnostics = [];
+      diagnostics = [],
+      exhausted = new Set(),
+      controllers = new Map();
     onStatus(
       'Consultando ' +
         providers
@@ -444,11 +439,14 @@ export function createSources(dependencies, host = globalThis) {
         ' · prioridad inglés y alta calidad…',
     );
     const query = async (provider) => {
+      const controller = new environment.AbortController();
+      controllers.set(provider, controller);
+      const querySignal = environment.AbortSignal.any([signal, controller.signal]);
       attemptedProviders.push(provider);
       const started = environment.Date.now();
       dependencies.servers?.providerState?.(provider, 'loading');
       try {
-        const result = await backend(media, episode, provider, signal),
+        const result = await backend(media, episode, provider, querySignal),
           data = result.data,
           usable = sources(data, provider);
         if (!usable.length) throw Error(provider === 'bowler' ? BOWLER_MESSAGE : 'Sin fuentes');
@@ -458,6 +456,36 @@ export function createSources(dependencies, host = globalThis) {
         });
         dependencies.servers?.providerState?.(provider, 'ready');
         const known = new Set(usable.map((source) => source.url));
+        const knownSubtitles = new Set((data.subtitles || []).map((item) => item.url));
+        const backlog = [],
+          listeners = new Set();
+        const updates = result.updates.map((promise) =>
+          Promise.resolve(promise)
+            .then((items) => {
+              if (querySignal.aborted) return [];
+              const batch = items
+                .flatMap((item) => sources(item, provider))
+                .filter((item) => {
+                  if (known.has(item.url)) return false;
+                  known.add(item.url);
+                  return true;
+                });
+              const subtitles = items
+                .flatMap((item) => (Array.isArray(item.subtitles) ? item.subtitles : []))
+                .filter((item) => item && typeof item.url === 'string')
+                .map((item) => ({ ...item, url: url(item.url) }))
+                .filter(
+                  (item) =>
+                    item.url && !knownSubtitles.has(item.url) && knownSubtitles.add(item.url),
+                );
+              if (batch.length || subtitles.length) {
+                backlog.push({ sources: batch, subtitles });
+                for (const listener of listeners) listener(batch, subtitles);
+              }
+              return batch;
+            })
+            .catch(() => []),
+        );
         return {
           ...data,
           sources: usable,
@@ -466,21 +494,20 @@ export function createSources(dependencies, host = globalThis) {
             ...diagnostics,
             { provider, elapsedMs: result.elapsedMs, sourceCount: usable.length },
           ],
-          additional: result.additional
-            ?.then((items) =>
-              items
-                .flatMap((item) => sources(item, provider))
-                .filter((item) => {
-                  if (known.has(item.url)) return false;
-                  known.add(item.url);
-                  return true;
-                }),
-            )
-            .catch(() => []),
+          additional: Promise.all(updates).then((items) => items.flat()),
+          subscribeAdditional(listener) {
+            for (const batch of backlog) listener(batch.sources, batch.subtitles);
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
         };
       } catch (error) {
         // Las consultas canceladas por el plazo o por cambiar de título no cuentan como fallo.
-        if (signal.aborted) throw error;
+        if (querySignal.aborted) {
+          dependencies.servers?.providerState?.(provider, 'idle');
+          throw error;
+        }
+        exhausted.add(provider);
         diagnostics.push({
           provider,
           elapsedMs: Math.max(0, environment.Date.now() - started),
@@ -496,7 +523,15 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const result = await firstUsable(providers, query, signal);
-      return { ...result, attemptedProviders: [...attemptedProviders] };
+      exhausted.add(result.provider);
+      for (const [provider, controller] of controllers) {
+        if (provider !== result.provider) controller.abort();
+      }
+      return {
+        ...result,
+        attemptedProviders: [...attemptedProviders],
+        exhaustedProviders: [...exhausted],
+      };
     } catch (error) {
       if (parent.aborted) throw parent.reason;
       if (signal.aborted) throw timeoutError();

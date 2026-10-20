@@ -50,10 +50,14 @@ export function createPlayer(dependencies, host = globalThis) {
     playingSince = 0,
     currentLayer = 0,
     recoveryCause = '',
-    lastSourceFailure = '';
+    lastSourceFailure = '',
+    sourceLookup = 0,
+    manualSourceChoice = false;
+  const workingTransports = new Map();
   // La capa directa falla rápido para pasar enseguida al respaldo de la misma fuente.
   const DIRECT_LOAD_TIMEOUT_MS = 8000;
   const SOURCE_LOAD_TIMEOUT_MS = 15000;
+  const MAX_STARTUP_MS = 45000;
   const LAYER_NAMES = {
     direct: 'directa',
     signed: 'Frangaflix',
@@ -130,8 +134,22 @@ export function createPlayer(dependencies, host = globalThis) {
       return '';
     }
   }
-  function appendSources(additional, token) {
-    if (token !== generation || !Array.isArray(additional)) return;
+  function appendSources(additional, token, provider, lookup, additionalSubtitles = []) {
+    if (
+      lookup !== sourceLookup ||
+      provider !== currentProvider ||
+      token !== generation ||
+      !Array.isArray(additional)
+    )
+      return;
+    const knownSubtitles = new Set(subtitles.map((item) => item.url));
+    const newSubtitles = additionalSubtitles
+      .map((item) => ({ ...item, url: safeURL(item.url) }))
+      .filter((item) => item.url && !knownSubtitles.has(item.url) && knownSubtitles.add(item.url));
+    if (newSubtitles.length) {
+      subtitles.push(...newSubtitles);
+      subtitleOptions();
+    }
     const known = new Set(sources.map((source) => source.url)),
       added = additional
         .map((source) => ({ ...source, url: safeURL(source.url) }))
@@ -147,15 +165,65 @@ export function createPlayer(dependencies, host = globalThis) {
         (source.quality ? ' · ' + source.quality : '');
       el('source-select').append(option);
     }
-    status(
-      'Se agregaron ' +
-        added.length +
-        ' fuente' +
-        (added.length === 1 ? '' : 's') +
-        ' alternativa' +
-        (added.length === 1 ? '' : 's') +
-        '.',
+    dependencies.settings?.refresh?.();
+    upgradeQuality(added, first, token);
+  }
+  function rankPlaybackSources(provider, list) {
+    const ordered = dependencies.sourceHealth?.orderSources(provider, list) || list;
+    const quality = dependencies.sources.quality;
+    const languageRank = dependencies.sources.languageRank;
+    const selected = dependencies.preferences.get('quality');
+    if (
+      playbackProfile() !== 'quality' ||
+      (selected && selected !== 'auto') ||
+      !quality ||
+      !languageRank
+    )
+      return ordered;
+    return [...ordered].sort(
+      (a, b) => languageRank(a) - languageRank(b) || quality(b) - quality(a),
     );
+  }
+  function upgradeQuality(added, first, token) {
+    if (
+      playbackProfile() !== 'quality' ||
+      manualSourceChoice ||
+      dependencies.cast?.isRemote?.(video)
+    )
+      return;
+    if (video?.paused && video.readyState >= 2) return;
+    const selectedQuality = dependencies.preferences.get('quality');
+    if (selectedQuality && selectedQuality !== 'auto') return;
+    const quality = dependencies.sources.quality;
+    const languageRank = dependencies.sources.languageRank;
+    if (!quality || !languageRank) return;
+    const active = sources[Number(el('source-select').value)];
+    if (!active) return;
+    const currentQuality = video?.videoHeight || quality(active);
+    const candidate = added
+      .map((source, index) => ({ source, index: first + index }))
+      .filter(
+        ({ source }) =>
+          !triedSources.has(source.url) &&
+          languageRank(source) <= languageRank(active) &&
+          quality(source) > currentQuality,
+      )
+      .sort(
+        (a, b) =>
+          languageRank(a.source) - languageRank(b.source) || quality(b.source) - quality(a.source),
+      )[0];
+    if (!candidate) return;
+    const time = video?.currentTime > 0 ? video.currentTime : requestedStart;
+    // Si la mejora falla, la fuente que ya reproducía sigue siendo un respaldo válido.
+    if (playingSince) triedSources.delete(active.url);
+    mount(candidate.index, time, token, progressCallback);
+  }
+
+  function listenAdditional(data, token, lookup) {
+    const append = (items, subtitles) =>
+      appendSources(items, token, data.provider, lookup, subtitles);
+    if (data.subscribeAdditional) data.subscribeAdditional(append);
+    else data.additional?.then(append);
   }
   function options(select, items) {
     select.replaceChildren();
@@ -420,6 +488,8 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.servers?.clear?.();
     recoveryCause = '';
     lastSourceFailure = '';
+    manualSourceChoice = false;
+    workingTransports.clear();
     currentProvider = '';
     playingSince = 0;
     healthyProviders = new Set();
@@ -625,7 +695,15 @@ export function createPlayer(dependencies, host = globalThis) {
         ? Math.round(l.bitrate / 1000) + ' kbps'
         : 'Resolución no informada';
   }
-  function mount(index, start, token, onProgress, layer = 0) {
+  function transportHost(source) {
+    try {
+      const direct = source.transports?.find((entry) => entry.kind === 'direct');
+      return currentProvider + '|' + new environment.URL(direct?.url || source.url).origin;
+    } catch {
+      return '';
+    }
+  }
+  function mount(index, start, token, onProgress, layer = 0, previousLayers = null) {
     if (token !== generation) return;
     environment.clearTimeout(stallTimer);
     environment.clearTimeout(loadTimer);
@@ -644,7 +722,15 @@ export function createPlayer(dependencies, host = globalThis) {
       return;
     }
     triedSources.add(source.url);
-    const layers = Array.isArray(source.transports) ? source.transports : null,
+    const preferredTransport = workingTransports.get(transportHost(source));
+    const layers =
+        previousLayers ||
+        (Array.isArray(source.transports)
+          ? [...source.transports].sort(
+              (a, b) =>
+                Number(b.kind === preferredTransport) - Number(a.kind === preferredTransport),
+            )
+          : null),
       transport = layers ? layers[layer] : null;
     if (layers && !transport) {
       recoveryCause = 'Esta fuente solo se puede ver por FrameXTV, que está desactivado.';
@@ -776,7 +862,7 @@ export function createPlayer(dependencies, host = globalThis) {
             LAYER_NAMES[layers[layer + 1].kind] +
             ' de la misma fuente…',
         );
-        mount(index, time, token, onProgress, layer + 1);
+        mount(index, time, token, onProgress, layer + 1, layers);
         return;
       }
       recordQoE(false);
@@ -784,12 +870,22 @@ export function createPlayer(dependencies, host = globalThis) {
       status(recoveryCause + ' Probando otra fuente…');
       recover(index, lastPosition, token, onProgress);
     };
-    loadTimer = environment.setTimeout(
-      () => {
-        if (current() && v.readyState < 2) fail('La fuente no pudo cargar el video a tiempo.');
-      },
-      direct ? DIRECT_LOAD_TIMEOUT_MS : SOURCE_LOAD_TIMEOUT_MS,
-    );
+    const armStartupTimeout = (delay) => {
+      environment.clearTimeout(loadTimer);
+      loadTimer = environment.setTimeout(() => {
+        if (current() && !failed && v.readyState < 2)
+          fail('La fuente no pudo cargar el video a tiempo.');
+      }, delay);
+    };
+    const networkProgress = (event) => {
+      if (!current() || failed || metric.firstPlayingAt || !(event.loaded > 0)) return;
+      const remaining = MAX_STARTUP_MS - (environment.Date.now() - metric.mountedAt);
+      if (remaining <= 0) return;
+      armStartupTimeout(
+        Math.min(direct ? DIRECT_LOAD_TIMEOUT_MS : SOURCE_LOAD_TIMEOUT_MS, remaining),
+      );
+    };
+    armStartupTimeout(direct ? DIRECT_LOAD_TIMEOUT_MS : SOURCE_LOAD_TIMEOUT_MS);
     // Observe playback itself, including freezes without a waiting/error event.
     watchdogTimer = environment.setInterval(() => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
@@ -844,6 +940,8 @@ export function createPlayer(dependencies, host = globalThis) {
         return;
       }
       if (!current() || failed) return;
+      if (transport?.kind && transportHost(source))
+        workingTransports.set(transportHost(source), transport.kind);
       dependencies.servers?.connected?.(currentProvider, source);
       const now = environment.Date.now();
       playingSince = now;
@@ -966,7 +1064,18 @@ export function createPlayer(dependencies, host = globalThis) {
     });
     const isHLS = dependencies.sources.kind(source) === 'hls';
     if (isHLS && environment.window.Hls?.isSupported()) {
-      const instance = new environment.Hls(hlsConfig(direct));
+      const instance = new environment.Hls({
+        ...hlsConfig(direct),
+        // Sólo datos recibidos renuevan el plazo; una conexión abierta no prueba avance.
+        xhrSetup(xhr) {
+          let loaded = 0;
+          xhr.addEventListener('progress', (event) => {
+            if (!(event.loaded > loaded)) return;
+            loaded = event.loaded;
+            networkProgress(event);
+          });
+        },
+      });
       hls = instance;
       let mediaRecoveries = 0,
         networkRecoveries = 0;
@@ -1166,6 +1275,7 @@ export function createPlayer(dependencies, host = globalThis) {
       mount(index, time, token, onProgress, currentLayer);
     };
     el('source-select').onchange = () => {
+      manualSourceChoice = true;
       const remoteVideo = dependencies.cast?.target?.(v) || v;
       const time =
         Number.isFinite(remoteVideo.currentTime) && remoteVideo.currentTime > 0
@@ -1203,6 +1313,7 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.servers?.begin?.(media, episode);
     const token = generation;
     const controller = new environment.AbortController();
+    const lookup = ++sourceLookup;
     abort = controller;
     status('Consultando fuentes de video…');
     try {
@@ -1236,13 +1347,13 @@ export function createPlayer(dependencies, host = globalThis) {
         );
       }
       if (token !== generation) return;
-      for (const provider of data.attemptedProviders || [data.provider])
+      for (const provider of data.exhaustedProviders || [data.provider])
         triedProviders.add(provider);
       currentProvider = data.provider;
       const usable = (data.sources || [])
         .map((s) => ({ ...s, url: safeURL(s.url) }))
         .filter((s) => s.url);
-      sources = dependencies.sourceHealth?.orderSources(currentProvider, usable) || usable;
+      sources = rankPlaybackSources(currentProvider, usable);
       if (!sources.length) throw Error('Sin fuentes compatibles');
       const seen = new Set();
       subtitles = (data.subtitles || [])
@@ -1272,7 +1383,7 @@ export function createPlayer(dependencies, host = globalThis) {
       el('direct-controls').hidden = false;
       el('subtitle-tools').hidden = false;
       mount(0, start, token, onProgress);
-      data.additional?.then((additional) => appendSources(additional, token));
+      listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
       status(
@@ -1685,6 +1796,7 @@ export function createPlayer(dependencies, host = globalThis) {
     environment.clearTimeout(loadTimer);
     environment.clearTimeout(stallTimer);
     const recoveringSource = sourceGeneration;
+    const lookup = ++sourceLookup;
     const time = castFailure ? start : video?.currentTime > 0 ? video.currentTime : start;
     const next =
       sources
@@ -1741,13 +1853,10 @@ export function createPlayer(dependencies, host = globalThis) {
         resolving = false;
         return false;
       }
-      for (const provider of data.attemptedProviders || [data.provider])
+      for (const provider of data.exhaustedProviders || [data.provider])
         triedProviders.add(provider);
       currentProvider = data.provider;
-      sources =
-        dependencies.sourceHealth?.orderSources(currentProvider, data.sources || []) ||
-        data.sources ||
-        [];
+      sources = rankPlaybackSources(currentProvider, data.sources || []);
       options(
         el('source-select'),
         sources.map((s, i) => [
@@ -1757,7 +1866,7 @@ export function createPlayer(dependencies, host = globalThis) {
       );
       resolving = false;
       mount(0, time, token, onProgress);
-      data.additional?.then((additional) => appendSources(additional, token));
+      listenAdditional(data, token, lookup);
       return true;
     } catch {
       if (

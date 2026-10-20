@@ -22,7 +22,7 @@ const layered = (name) => ({
   ],
 });
 
-function harness(playlist) {
+function harness(playlist, resolver, extraDependencies = {}) {
   const { document, get } = browserFixture();
   Object.defineProperty(document, 'hidden', { configurable: true, value: false });
   get('provider-select').value = '';
@@ -66,7 +66,8 @@ function harness(playlist) {
     recoverMediaError() {}
   }
   const timers = new Map();
-  let timerId = 0;
+  let timerId = 0,
+    now = 1000000;
   const host = {
     window: {},
     document,
@@ -77,9 +78,13 @@ function harness(playlist) {
     TextDecoder,
     URL,
     URLSearchParams,
-    Date,
+    Date: class extends Date {
+      static now() {
+        return now;
+      }
+    },
     setTimeout: (fn, ms) => {
-      timers.set(++timerId, { fn, ms });
+      timers.set(++timerId, { fn, ms, at: now + ms });
       return timerId;
     },
     clearTimeout: (id) => timers.delete(id),
@@ -97,16 +102,21 @@ function harness(playlist) {
       preferences: { get: (name) => preferences[name], set: (n, v) => (preferences[n] = v) },
       sources: {
         kind: () => 'hls',
-        resolve: async () => ({
-          provider: 'miner',
-          attemptedProviders: ['miner'],
-          sources: playlist.map((source) => ({ ...source })),
-          subtitles: [],
-        }),
+        quality: createSources({}).quality,
+        languageRank: createSources({}).languageRank,
+        resolve:
+          resolver ||
+          (async () => ({
+            provider: 'miner',
+            attemptedProviders: ['miner'],
+            sources: playlist.map((source) => ({ ...source })),
+            subtitles: [],
+          })),
       },
       servers: { message: (text) => messages.push(text) },
       timing,
       subtitleMatch,
+      ...extraDependencies,
     },
     host,
   );
@@ -116,7 +126,21 @@ function harness(playlist) {
     instances,
     video,
     messages,
+    preferences,
     get,
+    advance(ms) {
+      const until = now + ms;
+      for (;;) {
+        const next = [...timers]
+          .filter(([, timer]) => timer.at <= until)
+          .sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next) break;
+        timers.delete(next[0]);
+        now = next[1].at;
+        next[1].fn();
+      }
+      now = until;
+    },
     expire(ms) {
       const entry = [...timers].find(([, timer]) => timer.ms === ms);
       assert.ok(entry, 'existe el plazo de carga');
@@ -195,6 +219,316 @@ describe('capas de transporte en el reproductor', () => {
     expire(15000);
     assert.equal(instances.at(-1).url, 'https://cdn.test/hd.m3u8');
     assert.match(get('stream-info').textContent, /2160p.*FrameXTV.*a tiempo/);
+  });
+
+  it('REC-S02 ignora fuentes tardías del proveedor anterior tras recuperar por otro', async () => {
+    let finish;
+    let calls = 0;
+    const oldAdditional = new Promise((resolve) => {
+      finish = resolve;
+    });
+    const { player, instances, get } = harness([], async () => {
+      calls++;
+      return calls === 1
+        ? { provider: 'miner', sources: [layered('old')], additional: oldAdditional }
+        : { provider: 'valkyrie', sources: [layered('new')] };
+    });
+    await play(player);
+    for (let i = 0; i < 3; i++)
+      instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(instances.at(-1).url, 'https://cdn.test/new.m3u8');
+    finish([layered('stale')]);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(get('source-select').options.length, 1);
+    assert.equal(player.getDownloadState().sources[0].url, layered('new').url);
+  });
+
+  it('REC-B01 renueva el plazo sólo con datos y conserva el límite total de 45 s', async () => {
+    const { player, instances, advance } = harness([layered('slow-uhd'), layered('next')]);
+    await play(player);
+    advance(8000); // La capa directa falla rápido; comienza la firmada.
+    const signed = instances.at(-1);
+    const listeners = {};
+    signed.config.xhrSetup({
+      addEventListener: (name, fn) => {
+        listeners[name] = fn;
+      },
+    });
+    for (let i = 0; i < 4; i++) {
+      advance(10000);
+      listeners.progress({ loaded: (i + 1) * 1000 });
+      assert.equal(instances.at(-1), signed);
+    }
+    advance(4999);
+    assert.equal(instances.at(-1), signed);
+    advance(1);
+    assert.notEqual(instances.at(-1), signed);
+    assert.equal(instances.at(-1).url, framed('https://cdn.test/slow-uhd.m3u8'));
+  });
+
+  it('REC-B02 sin bytes y REC-S03 los eventos de cargas viejas no renuevan la actual', async () => {
+    const { player, instances, advance } = harness([layered('slow'), layered('next')]);
+    await play(player);
+    advance(8000);
+    const signed = instances.at(-1),
+      listeners = {};
+    signed.config.xhrSetup({
+      addEventListener: (name, fn) => {
+        listeners[name] = fn;
+      },
+    });
+    advance(14000);
+    listeners.progress({ loaded: 0 });
+    advance(1000);
+    const frame = instances.at(-1);
+    assert.notEqual(frame, signed);
+    advance(14000);
+    listeners.progress({ loaded: 1000 });
+    advance(1000);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/next.m3u8');
+  });
+
+  it('REC-H02 reutiliza la conexión que reprodujo para otras fuentes del mismo host', async () => {
+    const { player, instances, get, video } = harness([layered('a'), layered('b')]);
+    await play(player);
+    instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    const v = video();
+    v.dispatchEvent(new v.ownerDocument.defaultView.Event('playing'));
+    get('source-select').value = '1';
+    get('source-select').onchange();
+    assert.equal(instances.at(-1).url, framed('https://cdn.test/b.m3u8'));
+    await play(player);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/a.m3u8');
+  });
+
+  it('REC-N01 una conexión que funcionó no se aplica a otro host', async () => {
+    const other = layered('b');
+    other.transports[0].url = 'https://other.test/b.m3u8';
+    const { player, instances, get, video } = harness([layered('a'), other]);
+    await play(player);
+    instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    const v = video();
+    v.dispatchEvent(new v.ownerDocument.defaultView.Event('playing'));
+    get('source-select').value = '1';
+    get('source-select').onchange();
+    assert.equal(instances.at(-1).url, 'https://other.test/b.m3u8');
+  });
+
+  it('REC-S01 el reproductor sólo excluye proveedores realmente agotados', async () => {
+    const exclusions = [];
+    let calls = 0;
+    const { player, instances } = harness(
+      [],
+      async (_media, _episode, _selected, _signal, _status, excluded) => {
+        exclusions.push(excluded ? [...excluded] : []);
+        calls++;
+        return calls === 1
+          ? {
+              provider: 'valkyrie',
+              attemptedProviders: ['miner', 'valkyrie', 'headhunter'],
+              exhaustedProviders: ['valkyrie'],
+              sources: [layered('first')],
+            }
+          : { provider: 'miner', sources: [layered('second')] };
+      },
+    );
+    await play(player);
+    for (let i = 0; i < 3; i++)
+      instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(exclusions[1], ['valkyrie']);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/second.m3u8');
+  });
+
+  it('REC-B02 eventos repetidos con los mismos bytes no prolongan la carga', async () => {
+    const { player, instances, advance } = harness([layered('repeat')]);
+    await play(player);
+    advance(8000);
+    const signed = instances.at(-1),
+      events = {};
+    signed.config.xhrSetup({ addEventListener: (name, fn) => (events[name] = fn) });
+    advance(10000);
+    events.progress({ loaded: 1000 });
+    advance(10000);
+    events.progress({ loaded: 1000 });
+    advance(5000);
+    assert.notEqual(instances.at(-1), signed);
+  });
+
+  it('REC-B04 una descarga directa que recibe datos no se corta a los 8 s', async () => {
+    const { player, instances, advance } = harness([layered('direct-uhd')]);
+    await play(player);
+    const direct = instances.at(-1),
+      events = {};
+    direct.config.xhrSetup({ addEventListener: (name, fn) => (events[name] = fn) });
+    advance(7000);
+    events.progress({ loaded: 1000 });
+    advance(1001);
+    assert.equal(instances.at(-1), direct);
+    advance(6999);
+    assert.notEqual(instances.at(-1), direct);
+  });
+
+  it('REC-H06 una alternativa tardía no vuelve a mostrar carga sobre un video en reproducción', async () => {
+    let deliver;
+    const { player, get, video } = harness([], async () => ({
+      provider: 'miner',
+      sources: [layered('a')],
+      subscribeAdditional: (callback) => {
+        deliver = callback;
+      },
+    }));
+    await play(player);
+    const v = video();
+    v.dispatchEvent(new v.ownerDocument.defaultView.Event('playing'));
+    const message = get('player-status').textContent;
+    deliver([layered('b')]);
+    assert.equal(get('source-select').options.length, 2);
+    assert.equal(get('player-status').textContent, message);
+    assert.match(message, /Reproduciendo/);
+  });
+
+  it('REC-Q01 Máxima calidad elige una fuente superior tardía y puede volver a la que reproducía', async () => {
+    let deliver;
+    const low = { ...layered('hd'), quality: '720p', language: 'en' };
+    const { player, instances, get, video, preferences } = harness([], async () => ({
+      provider: 'miner',
+      sources: [low],
+      subscribeAdditional: (callback) => {
+        deliver = callback;
+      },
+    }));
+    preferences.playbackProfile = 'quality';
+    await play(player);
+    const old = video();
+    old.currentTime = 123;
+    old.paused = false;
+    old.dispatchEvent(new old.ownerDocument.defaultView.Event('playing'));
+    deliver([{ ...layered('uhd'), quality: '2160p', language: 'en' }]);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/uhd.m3u8');
+    const upgraded = video();
+    upgraded.duration = 7200;
+    upgraded.dispatchEvent(new upgraded.ownerDocument.defaultView.Event('loadedmetadata'));
+    assert.equal(upgraded.currentTime, 123);
+    for (let i = 0; i < 3; i++)
+      instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    assert.equal(instances.at(-1).url, 'https://cdn.test/hd.m3u8');
+    assert.equal(get('source-select').value, '0');
+  });
+
+  it('REC-Q02 respeta una fuente elegida manualmente aunque llegue otra superior', async () => {
+    let deliver;
+    const { player, instances, get, preferences } = harness([], async () => ({
+      provider: 'miner',
+      sources: [
+        { ...layered('hd'), quality: '720p' },
+        { ...layered('manual'), quality: '720p' },
+      ],
+      subscribeAdditional: (callback) => {
+        deliver = callback;
+      },
+    }));
+    preferences.playbackProfile = 'quality';
+    await play(player);
+    get('source-select').value = '1';
+    get('source-select').onchange();
+    deliver([{ ...layered('uhd'), quality: '2160p' }]);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/manual.m3u8');
+  });
+
+  it('REC-Q03 Equilibrado agrega calidad superior sin interrumpir la reproducción', async () => {
+    let deliver;
+    const { player, instances } = harness([], async () => ({
+      provider: 'miner',
+      sources: [{ ...layered('hd'), quality: '720p' }],
+      subscribeAdditional: (callback) => {
+        deliver = callback;
+      },
+    }));
+    await play(player);
+    deliver([{ ...layered('uhd'), quality: '2160p' }]);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/hd.m3u8');
+  });
+
+  it('REC-Q04 no cambia inglés por otro idioma para ganar resolución', async () => {
+    let deliver;
+    const { player, instances, preferences } = harness([], async () => ({
+      provider: 'miner',
+      sources: [{ ...layered('en'), quality: '720p', language: 'en' }],
+      subscribeAdditional: (callback) => {
+        deliver = callback;
+      },
+    }));
+    preferences.playbackProfile = 'quality';
+    await play(player);
+    deliver([{ ...layered('es'), quality: '2160p', language: 'es' }]);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/en.m3u8');
+  });
+
+  it('REC-Q05 no reanuda un video pausado para mejorar calidad', async () => {
+    let deliver;
+    const { player, instances, video, preferences } = harness([], async () => ({
+      provider: 'miner',
+      sources: [{ ...layered('paused'), quality: '720p' }],
+      subscribeAdditional: (callback) => {
+        deliver = callback;
+      },
+    }));
+    preferences.playbackProfile = 'quality';
+    await play(player);
+    video().readyState = 2;
+    video().paused = true;
+    deliver([{ ...layered('uhd'), quality: '2160p' }]);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/paused.m3u8');
+  });
+
+  it('REC-Q06 no interrumpe Cast al llegar una calidad superior', async () => {
+    let deliver;
+    const { player, instances, preferences } = harness(
+      [],
+      async () => ({
+        provider: 'miner',
+        sources: [{ ...layered('cast'), quality: '720p' }],
+        subscribeAdditional: (callback) => {
+          deliver = callback;
+        },
+      }),
+      { cast: { isRemote: () => true } },
+    );
+    preferences.playbackProfile = 'quality';
+    await play(player);
+    deliver([{ ...layered('uhd'), quality: '2160p' }]);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/cast.m3u8');
+  });
+
+  it('REC-Q07 respeta una resolución guardada manualmente', async () => {
+    let deliver;
+    const { player, instances, preferences } = harness([], async () => ({
+      provider: 'miner',
+      sources: [{ ...layered('hd'), quality: '720p' }],
+      subscribeAdditional: (callback) => {
+        deliver = callback;
+      },
+    }));
+    preferences.playbackProfile = 'quality';
+    preferences.quality = '720';
+    await play(player);
+    deliver([{ ...layered('uhd'), quality: '2160p' }]);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/hd.m3u8');
+  });
+
+  it('REC-Q08 Máxima calidad prioriza la resolución entre fuentes iniciales del mismo idioma', async () => {
+    const { player, instances, preferences } = harness([
+      { ...layered('hd'), quality: '720p', language: 'en' },
+      { ...layered('uhd'), quality: '2160p', language: 'en' },
+      { ...layered('other'), quality: '2160p', language: 'es' },
+    ]);
+    preferences.playbackProfile = 'quality';
+    await play(player);
+    assert.equal(instances.at(-1).url, 'https://cdn.test/uhd.m3u8');
   });
 
   it('PERF-N03 una fuente sin capas disponibles cede a la siguiente con un motivo', async () => {

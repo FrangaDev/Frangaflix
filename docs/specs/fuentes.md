@@ -30,6 +30,11 @@ envuelta en `https://api.framextv.tech/api/proxy`. Además arma `transports`, en
 - `signed`: `signedUrl`, solo si apunta a `/api/frame/direct` del mismo origen.
 - `frame`: la `url` canónica, solo si FrameXTV está activado.
 
+Cuando una conexión entrega reproducción real, se prueba primero para otras fuentes del mismo
+proveedor y origen durante esa reproducción. Se conservan todas las capas como alternativas; la
+preferencia sólo vive en memoria y se borra al iniciar otra reproducción. Una cabecera o una
+lista descargada no alcanza para aprender esa preferencia.
+
 `/api/frame/stream` agrega `directUrl`, `signedUrl` (con sesión) y `transport.frameProxy` a cada
 respuesta. La sesión también informa `settings.frameProxy`. El navegador nunca contacta dominios
 de FrameXTV. No hay sondeos previos que descarten fuentes: cambiar de capa es el respaldo ante un
