@@ -175,11 +175,17 @@ export function createSources(dependencies, host = globalThis) {
     return 2;
   }
   function quality(source) {
-    const label = [source.quality, source.resolution, source.name, source.server]
-        .filter(Boolean)
-        .join(' '),
-      match = label.match(/(?:2160|1440|1080|720|480|360)/);
-    return match ? Number(match[0]) : 0;
+    // La calidad explícita prevalece sobre capacidades anunciadas en el nombre del servidor.
+    for (const value of [source.quality, source.resolution, source.name, source.server]) {
+      const label = String(value || '');
+      const dimensions = label.match(/\b(\d{3,5})\s*[x×]\s*(\d{3,5})\b/i);
+      if (dimensions) return Number(dimensions[2]);
+      if (/\b(?:4k|uhd)\b/i.test(label)) return 2160;
+      if (/\b(?:2k|qhd)\b/i.test(label)) return 1440;
+      const height = label.match(/\b(2160|1440|1080|720|480|360)p?\b/i);
+      if (height) return Number(height[1]);
+    }
+    return 0;
   }
   function bowlerLanguage(source) {
     const explicit = [

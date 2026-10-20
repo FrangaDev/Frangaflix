@@ -15,3 +15,9 @@ el historial recibido, con FGX-016 integrada mediante el PR #14 (`fe26c60`).
 
 Pendiente: confirmar migración y cuentas remotas de FGX-014. La disponibilidad real de proveedores y Cast físico no
 se acredita desde la suite local.
+
+FGX-018: revisión de Backrooms (FrameXTV Miner frente a Frangaflix Automático). Corregida la
+clasificación de etiquetas 2K/4K y dimensiones explícitas; no cambia el perfil ABR ni la elección
+del primer proveedor. Pendiente comparar listas HLS y tiempos reales: el entorno responde 403
+al consultar los servicios. El extractor de Miner espera sus tres servidores; sigue pendiente
+resolver esa espera sin perder alternativas de mayor calidad.

@@ -10,6 +10,13 @@ ni cookies. En Automático esa demora aporta una preferencia pequeña para el si
 pero los éxitos, fallos recientes y el orden de respaldo conservan más peso: nunca se descarta un
 proveedor ni se premia una respuesta rápida que no entregó fuentes.
 
+La calidad declarada reconoce alturas (`1080p`, `1440p`), dimensiones (`3840x1600`) y
+etiquetas comerciales (`2K`/`QHD`, `4K`/`UHD`). Para ordenar, 2K/QHD equivale a 1440 y
+4K/UHD a 2160; es una estimación a partir de la etiqueta, no una medición del video. Los campos
+se interpretan en orden: calidad, resolución, nombre y servidor. Una calidad explícita de 1080p
+no se convierte en 4K porque el nombre del servidor anuncie 4K. La resolución efectiva se consulta
+en el manifiesto HLS y las dimensiones del video.
+
 Dentro de cada grupo de idioma, primero van las fuentes que se pueden ver directo (`skipProxy`
 o servidores que FrameXTV también reproduce directo: `cheaptruckrepairs.cc`,
 `solarpanelcleaning.cc`) y después la calidad. El idioma sigue siendo el primer criterio.
