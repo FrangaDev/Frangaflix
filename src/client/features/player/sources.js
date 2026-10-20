@@ -122,7 +122,7 @@ export function createSources(dependencies, host = globalThis) {
       : '';
   }
   /**
-   * Capas de transporte en orden de prueba: directa, Pages firmado y proxy de FrameXTV.
+   * Las fuentes protegidas empiezan por Pages; las explícitamente directas conservan su orden.
    * @returns {{kind: 'direct' | 'signed' | 'frame', url: string}[]}
    */
   function transports(source, normalized) {
@@ -132,13 +132,15 @@ export function createSources(dependencies, host = globalThis) {
       { kind: 'signed', url: signedURL(source) },
       { kind: 'frame', url: transportPolicy.frameProxy ? frame : '' },
     ];
+    // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
+    if (frame && directRank(source) > 0) layers.unshift(layers.splice(1, 1)[0]);
     const seen = new Set();
     return layers.filter((layer) => layer.url && !seen.has(layer.url) && seen.add(layer.url));
   }
   function directRank(source) {
     const host = (() => {
       try {
-        return new environment.URL(source.transports?.[0]?.url || '').hostname;
+        return new environment.URL(directURL(source)).hostname;
       } catch {
         return '';
       }

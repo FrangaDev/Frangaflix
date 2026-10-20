@@ -153,6 +153,41 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
+  it('ARR-H03/S01 carga HLS en el minuto guardado incluso al cambiar de capa', async () => {
+    const { player, instances } = harness([layered('uhd')]);
+    await player.play(
+      { id: '1', type: 'movie', title: 'Prueba' },
+      { season: 1, episode: 1 },
+      1797,
+      () => {},
+    );
+    assert.equal(instances.at(-1).config.startPosition, 1797);
+    instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    assert.equal(instances.at(-1).config.startPosition, 1797);
+    assert.equal(instances.at(-1).url, ORIGIN + '/api/frame/direct?t=x&u=uhd');
+  });
+
+  it('ARR-B01 configura el arranque HLS desde cero', async () => {
+    const { player, instances } = harness([layered('uhd')]);
+    await play(player);
+    assert.equal(instances.at(-1).config.startPosition, 0);
+  });
+
+  it('ARR-H04/N02 distingue la conexión activa del fallo de red sin filtrar datos', async () => {
+    const { player, instances, get } = harness([layered('uhd')]);
+    await play(player);
+    instances.at(-1).emit('error', {
+      fatal: true,
+      type: 'network',
+      details: 'fragLoadError',
+      response: { code: 0 },
+      error: Error('https://private.test/?token=secreto'),
+    });
+    assert.match(get('stream-info').textContent, /Conexión actual: Frangaflix/);
+    assert.match(get('stream-info').textContent, /directa:.*segmento.*sin respuesta HTTP/);
+    assert.doesNotMatch(get('stream-info').textContent, /private|token|secreto/);
+  });
+
   it('PERF-H04 monta primero la URL directa', async () => {
     const { player, instances } = harness([layered('a')]);
     await play(player);
@@ -592,7 +627,7 @@ describe('orden y capas de las fuentes', () => {
     );
   });
 
-  it('PERF-H10 arma directa, firmada y FrameXTV para una fuente del proxy', async () => {
+  it('ARR-H01 prioriza Pages firmado para una fuente del proxy', async () => {
     const result = await resolveWith({
       success: true,
       sources: [
@@ -605,9 +640,69 @@ describe('orden y capas de las fuentes', () => {
     });
     assert.deepEqual(
       result.sources[0].transports.map((layer) => layer.kind),
-      ['direct', 'signed', 'frame'],
+      ['signed', 'direct', 'frame'],
     );
     assert.equal(result.sources[0].url, framed('https://cdn.test/a.m3u8'));
+  });
+
+  it('ARR-H02 conserva acceso directo para skipProxy y hosts conocidos', async () => {
+    for (const [target, skipProxy] of [
+      ['https://cdn.test/direct.mp4', true],
+      ['https://cheaptruckrepairs.cc/direct.m3u8', false],
+    ]) {
+      const result = await resolveWith({
+        success: true,
+        sources: [
+          {
+            url: framed(target),
+            directUrl: target,
+            skipProxy,
+            signedUrl: '/api/frame/direct?t=x&u=y',
+          },
+        ],
+      });
+      assert.deepEqual(
+        result.sources[0].transports.map((layer) => layer.kind),
+        ['direct', 'signed', 'frame'],
+      );
+    }
+  });
+
+  it('ARR-S02 agota las tres conexiones de 2160p antes de bajar de fuente', async () => {
+    const result = await resolveWith({
+      success: true,
+      sources: [
+        {
+          url: framed('https://cdn.test/uhd.m3u8'),
+          signedUrl: '/api/frame/direct?t=x&u=uhd',
+          quality: '2160p',
+        },
+        {
+          url: framed('https://cdn.test/hd.m3u8'),
+          signedUrl: '/api/frame/direct?t=x&u=hd',
+          quality: '720p',
+        },
+      ],
+    });
+    const { player, instances, preferences } = harness(result.sources);
+    preferences.playbackProfile = 'quality';
+    await player.play(
+      { id: '1', type: 'movie', title: 'Prueba' },
+      { season: 1, episode: 1 },
+      1797,
+      () => {},
+    );
+    for (const expected of [
+      ORIGIN + '/api/frame/direct?t=x&u=uhd',
+      'https://cdn.test/uhd.m3u8',
+      framed('https://cdn.test/uhd.m3u8'),
+    ]) {
+      assert.equal(instances.at(-1).url, expected);
+      assert.equal(instances.at(-1).config.startPosition, 1797);
+      instances.at(-1).emit('error', { fatal: true, type: 'network', response: { code: 403 } });
+    }
+    assert.equal(instances.at(-1).url, ORIGIN + '/api/frame/direct?t=x&u=hd');
+    assert.equal(instances.at(-1).config.startPosition, 1797);
   });
 
   it('PERF-N08 con FrameXTV desactivado no ofrece esa capa', async () => {
@@ -618,7 +713,7 @@ describe('orden y capas de las fuentes', () => {
     });
     assert.deepEqual(
       result.sources[0].transports.map((layer) => layer.kind),
-      ['direct', 'signed'],
+      ['signed', 'direct'],
     );
   });
 
@@ -654,7 +749,7 @@ describe('orden y capas de las fuentes', () => {
     assert.equal(result.sources.length, 1, 'una URL externa por HTTP sigue sin aceptarse');
     assert.deepEqual(
       result.sources[0].transports.map((layer) => layer.kind),
-      ['direct', 'signed', 'frame'],
+      ['signed', 'direct', 'frame'],
     );
   });
 });

@@ -82,3 +82,8 @@ Estado: `todo` · `covered` (test existente) · `new` (escrito para esta spec) �
 - Mutaciones detectadas y restauradas: cobertura 800→700 ms (B01), plazo 60→59 s (B02),
   `early.data` ignorado (H01), API sin señal del llamador (B02, S02) y reintento ante cualquier
   estado (H01, N01).
+
+FGX-021 actualiza PERF-H10/N08/E03: para fuentes envueltas con pase propio válido el orden
+es firmada, directa, FrameXTV (esta última sólo si está activada). Las fuentes explícitamente
+directas y la preferencia aprendida por reproducción conservan su prioridad. ARR-H01/H02/S02
+en arranque-hls.md especifican y prueban el contrato vigente.

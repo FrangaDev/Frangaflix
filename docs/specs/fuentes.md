@@ -24,11 +24,17 @@ o servidores que FrameXTV también reproduce directo: `cheaptruckrepairs.cc`,
 ## Transporte multimedia
 
 Cada fuente conserva su `url` canónica, que es `/api/frame/media` cuando el proveedor la entrega
-envuelta en `https://api.framextv.tech/api/proxy`. Además arma `transports`, en orden de prueba:
+envuelta en `https://api.framextv.tech/api/proxy`. Además arma `transports`:
 
 - `direct`: la URL del servidor del video, sacada del parámetro `url` del proxy o de `directUrl`.
 - `signed`: `signedUrl`, solo si apunta a `/api/frame/direct` del mismo origen.
 - `frame`: la `url` canónica, solo si FrameXTV está activado.
+
+Para fuentes envueltas, con pase propio válido, se prueba primero `signed`: evita exigir acceso
+externo/CORS al navegador y conserva los encabezados del proveedor. Quedan `direct` y `frame`
+como respaldos; `skipProxy` y los hosts directos conocidos conservan directa primero. Sin pase
+válido no se agrega esa capa. Desactivar FrameXTV sólo quita `frame`. No se comprueba ni descarta
+ninguna fuente antes de reproducir.
 
 Cuando una conexión entrega reproducción real, se prueba primero para otras fuentes del mismo
 proveedor y origen durante esa reproducción. Se conservan todas las capas como alternativas; la
