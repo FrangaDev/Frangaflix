@@ -78,3 +78,8 @@ Las rutas desconocidas fuera de las familias existentes devuelven 404 `{error: "
 y no-store. Dentro de una familia se conserva la respuesta del handler. Un fallo inesperado del
 router devuelve 500 `{error: "No se pudo procesar la solicitud."}` sin detalles internos ni logs
 con URLs temporales o credenciales. Los formatos de error heredados no se unifican en esta tarea.
+
+Para Miner/Valkyrie/Barbarian, `/api/frame/stream` y su alias conservan la misma autenticación y
+respuesta. Pages inicia extracción con destinos fijos si la API falla o demora 800 ms. Sólo se
+reciben ID/tipo/episodio, nunca un destino de extracción arbitrario; los enlaces de video se
+firman para la sesión con el contrato existente. No cambia autorización de Cast ni D1.

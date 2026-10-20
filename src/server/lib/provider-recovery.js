@@ -1,3 +1,5 @@
+// @ts-check
+import { recoverExtractedSources } from './extracted-sources.js';
 // Fixed-origin extraction fallback. Never accepts a URL supplied by the client.
 const ENC = 'https://enc-dec.app/api';
 const origins = {
@@ -6,6 +8,8 @@ const origins = {
   lavahound: 'https://vidfast.vc',
 };
 export async function recoverProvider(params, parent) {
+  if (['miner', 'valkyrie', 'barbarian'].includes(params.get('provider')))
+    return recoverExtractedSources(params, parent);
   const provider = params.get('provider'),
     origin = origins[provider];
   if (!origin) return null;

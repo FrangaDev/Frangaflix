@@ -1,6 +1,7 @@
 import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
 import { readSettings } from '../lib/settings.js';
+import { resolveServerStream } from '../lib/stream-recovery.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -258,6 +259,13 @@ export async function frameRoute(request, env = {}) {
           !/^[a-z0-9_]{1,50}$/.test(target.searchParams.get('provider') || ''))
       )
         return json({ success: false, error: 'Título o proveedor no válido' }, 400);
+    }
+    if (
+      route === 'stream' &&
+      ['miner', 'valkyrie', 'barbarian'].includes(target.searchParams.get('provider'))
+    ) {
+      const data = await resolveServerStream(target, request.signal);
+      return json(await streamPayload(data, request, incoming.origin, env));
     }
     const headers = { Accept: route === 'media' ? '*/*' : 'application/json' };
     if (route === 'media' && !rangeHeader(request, headers))

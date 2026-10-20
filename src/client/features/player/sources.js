@@ -254,10 +254,6 @@ export function createSources(dependencies, host = globalThis) {
         ['headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
       ),
     ]);
-    const directSignal = environment.AbortSignal.any([
-      parent,
-      environment.AbortSignal.timeout(28000),
-    ]);
     let hedgeTimer;
     const queryApi = async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -279,6 +275,10 @@ export function createSources(dependencies, host = globalThis) {
       throw Error('Sin fuentes');
     };
     const queryDirect = async () => {
+      const directSignal = environment.AbortSignal.any([
+        parent,
+        environment.AbortSignal.timeout(28000),
+      ]);
       if (directSignal.aborted) throw directSignal.reason;
       const data = await dependencies.extractors?.resolve(provider, media, episode, directSignal);
       if (directSignal.aborted) throw directSignal.reason;
@@ -296,15 +296,21 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const api = queryApi();
-      const early = await Promise.race([
-        api.then(
-          (data) => ({ data }),
-          (error) => ({ error }),
-        ),
-        new Promise((resolve) => {
-          hedgeTimer = environment.setTimeout(() => resolve({ pending: true }), 800);
-        }),
-      ]);
+      const apiFirst = ['miner', 'valkyrie', 'barbarian'].includes(provider);
+      const early = apiFirst
+        ? await api.then(
+            (data) => ({ data }),
+            (error) => ({ error }),
+          )
+        : await Promise.race([
+            api.then(
+              (data) => ({ data }),
+              (error) => ({ error }),
+            ),
+            new Promise((resolve) => {
+              hedgeTimer = environment.setTimeout(() => resolve({ pending: true }), 800);
+            }),
+          ]);
       if (parent.aborted) throw parent.reason;
       if (early.data) return pack(early.data);
       if (early.error) {

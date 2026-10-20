@@ -544,7 +544,7 @@ describe('sources', () => {
       result = await sources.resolve(
         { id: '46260', type: 'tv' },
         { season: 1, episode: 1 },
-        'miner',
+        'headhunter',
         controller.signal,
         () => {},
       );
