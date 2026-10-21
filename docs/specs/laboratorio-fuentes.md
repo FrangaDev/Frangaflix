@@ -1,12 +1,12 @@
 # Laboratorio experimental de fuentes
 
-Disponible únicamente en la rama experimental, en `/laboratorio/`. No está integrado en main.
+Disponible en `/laboratorio/` para cuentas administradoras.
 Tiene una entrada HTML y JavaScript propia; no monta la aplicación habitual, no escribe
 historial, progreso o preferencias y no inicializa Cast.
 
 ## Uso
 
-1. Iniciar sesión en el mismo sitio de prueba si las cuentas están activadas.
+1. Iniciar sesión con una cuenta administradora.
 2. Abrir `/laboratorio/` e ingresar ID TMDB, tipo y proveedor. Para una serie, indicar episodio.
 3. Consultar fuentes. La opción predeterminada usa Pages; la alternativa habilita también el
    respaldo de extracción del navegador.
@@ -69,6 +69,5 @@ En Cloudflare se habilitaron previews únicamente para `experimental/continuacio
 La rama de producción sigue siendo main. Pages comparte configuración entre previews:
 si se habilitan más ramas, también deberán declarar bindings de prueba.
 
-No se ha comprobado reproducción en un navegador real ni en la red del usuario. La prueba
-automatizada simula las APIs multimedia; el manifiesto obtenido desde el entorno no sustituye
-esa verificación.
+La suite automatizada simula las APIs multimedia y no garantiza la disponibilidad de cada
+proveedor. La preview aislada permite probar cambios sin modificar la D1 de producción.

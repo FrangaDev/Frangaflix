@@ -1,5 +1,45 @@
 # Cambios
 
+## 1.6.0 · 2026-10-20
+
+Esta versión reúne los cambios posteriores a v1.5.0 y deja una etiqueta verificable del código
+integrado en `main`.
+
+### Reproductor y fuentes
+
+- Recuperación de video desde Cloudflare Pages y respaldo firmado del navegador, sin exponer el
+  navegador a dominios bloqueados de FrameXTV. Inicio y reanudación HLS desde el minuto guardado.
+- Consulta concurrente de proveedores, alternativas que llegan durante la reproducción y mejores
+  criterios para ordenar calidad, idioma y conexiones. Diagnóstico del último fallo y opción de
+  usar el reproductor original de FrameXTV cuando la red lo permite.
+- Prueba de fuentes bajo el reproductor para todas las cuentas: panel plegable con proveedor,
+  consulta, fuente y conexión, usando el título y episodio abiertos.
+- Laboratorio independiente en `/laboratorio/` para administradores, con prueba de transporte,
+  eventos de reproducción y reporte sin enlaces temporales. La preview usa una D1 separada.
+- Descarga local de HLS sin cifrar y subtítulos activos en archivo separado, además de la descarga
+  MP4 existente. La disponibilidad sigue dependiendo de los proveedores.
+
+### Series y subtítulos
+
+- Al terminar un capítulo, **Seguir viendo** ofrece el siguiente episodio confirmado para empezar
+  desde cero; la cuenta sincroniza ese estado entre dispositivos.
+- Los diálogos largos de subtítulos continúan en varias líneas y los ubicados abajo crecen hacia
+  arriba para evitar cortes.
+
+### Plataforma
+
+- Migración a módulos y Vite, con build de dos páginas, pruebas de cliente y servidor, formato,
+  lint y validación antes del despliegue de Cloudflare Pages. Se retiraron los adaptadores Netlify.
+- Panel de cuenta y administración, control global del respaldo FrameXTV y sincronización de las
+  preferencias y el progreso correspondientes.
+
+### Límites conocidos
+
+- Una fuente listada o un manifiesto recibido no garantiza que el video se reproduzca. La
+  disponibilidad, el audio y los subtítulos pueden variar por proveedor y episodio.
+- El laboratorio y las comprobaciones automatizadas no sustituyen una prueba de reproducción en
+  cada dispositivo o red. El embed original requiere acceso directo a FrameXTV.
+
 ## 1.5.0 · 2026-10-16
 
 Esta versión reúne los cambios posteriores a v1.4.0 y conserva la compatibilidad con Cloudflare Pages y Netlify.

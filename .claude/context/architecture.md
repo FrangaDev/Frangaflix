@@ -1,6 +1,6 @@
 # Arquitectura actual
 
-FGX-023 agrega, sólo en la rama experimental, `/laboratorio/` con una entrada Vite separada
+FGX-023 agrega `/laboratorio/` con una entrada Vite separada
 de la aplicación habitual. Su composición usa `createSources` sin historial ni métricas
 persistentes y un reproductor de prueba sin cambios automáticos de fuente. El build valida
 las dos páginas explícitas; cada una conserva una única entrada modular.
@@ -81,7 +81,7 @@ no-undef activo y límites entre features. Vitest importa módulos directamente:
 DOM hechas a mano; happy-dom interpreta el HTML real. Se simulan solo APIs externas, multimedia,
 geometría y fallos de almacenamiento necesarios para casos deterministas.
 
-La suite actual tiene 176 pruebas en 43 archivos (verificadas el 20/10/2026). Cubre, entre otros,
+La suite tiene 206 pruebas en 50 archivos (verificadas el 20/10/2026). Cubre, entre otros,
 cuentas y ajuste administrativo, transporte directo/firmado/FrameXTV, consultas concurrentes,
 alternativas tardías y telemetría local de fuentes. Las pruebas de campo con proveedores reales y
 Cast físico siguen fuera de la suite automatizada.

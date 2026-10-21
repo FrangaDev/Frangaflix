@@ -77,7 +77,7 @@ fallos de red distinguen lista, segmento, clave o video cuando HLS identifica el
 código HTTP o la falta de respuesta HTTP observable; no atribuyen el fallo a una política de red.
 Iniciar otra reproducción borra ese detalle; no se persiste ni se sincroniza.
 
-En la rama experimental, todas las cuentas ven **Prueba de fuentes** debajo del reproductor
+Todas las cuentas ven **Prueba de fuentes** debajo del reproductor
 normal y antes de las sugerencias. El panel empieza plegado y se abre con su flecha, como
 **Opciones de reproducción**. Usa el título y episodio abiertos; no pide el ID TMDB.
 **Proveedor** y **Consulta** vuelven a buscar fuentes conservando el minuto. «Desde Frangaflix»

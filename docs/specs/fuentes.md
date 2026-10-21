@@ -48,7 +48,7 @@ Las consultas salientes de extracción tienen lista fija de orígenes/rutas, no 
 limitan sus cuerpos a 2 MB y se cancelan con la petición. La extracción completa tiene techo de 18 s.
 No se agregan pedidos de Function ni consultas D1 por segmento de video.
 
-En la rama experimental, la reproducción habitual consulta también el extractor del navegador
+La reproducción habitual consulta también el extractor del navegador
 para el proveedor elegido aunque Pages ya haya encontrado fuentes. La lista inicial permite
 empezar a reproducir sin esperar esa segunda consulta; las fuentes nuevas se agregan después,
 con firma cuando el destino es elegible. La opción «Máxima calidad» puede pasar a una fuente

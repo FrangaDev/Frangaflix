@@ -8,13 +8,13 @@ Ver `.claude/practices/spec-driven-development.md`.
 
 ## Specs
 
-| Spec                                                     | Cubre                                                                  |
-| -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [api-y-autenticacion.md](api-y-autenticacion.md)         | Contrato de rutas, métodos, cookie y pases Cast                        |
-| [fuentes.md](fuentes.md)                                 | Orden general y excepción de idiomas de Bowler                         |
-| [reproduccion.md](reproduccion.md)                       | Consulta, carga y recuperación de fuentes del reproductor              |
-| [despliegue-y-validacion.md](despliegue-y-validacion.md) | Check local, bloqueo de Pages y configuración externa de CI            |
-| [laboratorio-fuentes.md](laboratorio-fuentes.md)         | Prueba experimental de fuentes, conexiones y evidencia de reproducción |
+| Spec                                                     | Cubre                                                       |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| [api-y-autenticacion.md](api-y-autenticacion.md)         | Contrato de rutas, métodos, cookie y pases Cast             |
+| [fuentes.md](fuentes.md)                                 | Orden general y excepción de idiomas de Bowler              |
+| [reproduccion.md](reproduccion.md)                       | Consulta, carga y recuperación de fuentes del reproductor   |
+| [despliegue-y-validacion.md](despliegue-y-validacion.md) | Check local, bloqueo de Pages y configuración externa de CI |
+| [laboratorio-fuentes.md](laboratorio-fuentes.md)         | Prueba de fuentes, conexiones y evidencia de reproducción   |
 
 ## Documentación existente que funciona como spec
 
