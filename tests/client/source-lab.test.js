@@ -83,6 +83,22 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
+  it('usa una política de carga y búfer equivalente al reproductor', async () => {
+    await query();
+    get('play').click();
+    expect(instances[0].config).toMatchObject({
+      maxBufferLength: 120,
+      maxMaxBufferLength: 240,
+      maxBufferSize: 128000000,
+      fragLoadPolicy: {
+        default: { maxTimeToFirstByteMs: 12000, maxLoadTimeMs: 120000 },
+      },
+      playlistLoadPolicy: {
+        default: { maxTimeToFirstByteMs: 12000, maxLoadTimeMs: 30000 },
+      },
+    });
+  });
+
   it('identifica servidores conocidos de Movy sin exportar etiquetas arbitrarias', async () => {
     resolver.resolve.mockResolvedValue({
       sources: [{ ...source, provider: 'movy', server: 'Movy · Phoenix' }],
