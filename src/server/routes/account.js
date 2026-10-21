@@ -76,6 +76,7 @@ export function sanitizeOperation(operation) {
               duration: number(value.duration),
               updated: number(value.updated, 1e14),
               completed: value.completed === true,
+              upNext: value.type === 'tv' && value.upNext === true,
               dismissed: value.dismissed === true,
               playback: sanitizePlaybackState(value.playback),
             }

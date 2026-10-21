@@ -42,7 +42,8 @@ async function browser(env, username, { diagnostics = {}, storage = new Map() } 
   let cookie = login.headers.get('Set-Cookie').split(';')[0];
   const { document } = browserFixture();
   const events = new EventTarget(),
-    applied = [];
+    applied = [],
+    navigations = [];
   const context = {
     window: null,
     innerWidth: 1000,
@@ -51,6 +52,7 @@ async function browser(env, username, { diagnostics = {}, storage = new Map() } 
       observe() {}
     },
     document,
+    location: { href: 'https://test/', assign: (path) => navigations.push(path) },
     crypto,
     Event,
     TextEncoder,
@@ -93,14 +95,14 @@ async function browser(env, username, { diagnostics = {}, storage = new Map() } 
     if (account.user?.isAdmin)
       await waitFor(() => q('[data-frame-status]').textContent, 'ajustes cargados');
   };
-  return { account, applied, q, open, document };
+  return { account, applied, navigations, q, open, document };
 }
 
 describe('panel de cuenta', () => {
   it('DASH-H01 un administrador ve sus datos, el interruptor y las mediciones', async () => {
     const { env } = await setup();
     const storage = new Map();
-    const { q, open } = await browser(env, 'frangallardo', {
+    const { q, open, navigations } = await browser(env, 'frangallardo', {
       storage,
       diagnostics: {
         one: {
@@ -120,6 +122,10 @@ describe('panel de cuenta', () => {
     assert.equal(q('[data-account-role]').textContent, 'Administrador');
     assert.equal(q('[data-account-stats]').hidden, false);
     assert.equal(q('.account-admin').hidden, false);
+    assert.equal(q('[data-account-lab]').hidden, false);
+    assert.equal(q('[data-account-admin]').nextElementSibling, q('[data-account-lab]'));
+    q('[data-account-lab]').click();
+    assert.deepEqual(navigations, ['/laboratorio/']);
     assert.equal(q('[data-frame-switch]').checked, true);
     assert.equal(
       q('[data-diagnostics] li').textContent,
@@ -134,6 +140,7 @@ describe('panel de cuenta', () => {
     assert.equal(q('[data-account-role]').textContent, 'Usuario');
     assert.equal(q('.account-admin').hidden, true);
     assert.equal(q('[data-account-admin]').hidden, true);
+    assert.equal(q('[data-account-lab]').hidden, true);
   });
 
   it('DASH-H02 apagar el interruptor guarda en D1, avisa al reproductor y llega a otra cuenta', async () => {

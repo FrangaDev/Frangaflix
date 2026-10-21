@@ -153,14 +153,17 @@ describe('controls', () => {
     assert.equal(document.pictureInPictureElement, video);
     api.update();
     assert.equal(video.textTracks[0].cues[0].line, 84);
+    assert.equal(video.textTracks[0].cues[0].lineAlign, 'end');
     assert.equal(video.textTracks[0].cues[0].size, 88);
     assert.equal(video.textTracks[0].cues[0].position, 50);
     captionVertical = 66;
     api.update();
     assert.equal(video.textTracks[0].cues[0].line, 66);
+    assert.equal(video.textTracks[0].cues[0].lineAlign, 'center');
     captionVertical = 16;
     api.update();
     assert.equal(video.textTracks[0].cues[0].line, 16);
+    assert.equal(video.textTracks[0].cues[0].lineAlign, 'start');
     captionVertical = 44;
     api.update();
     assert.equal(video.textTracks[0].cues[0].line, 44);

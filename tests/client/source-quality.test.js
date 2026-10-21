@@ -49,4 +49,89 @@ describe('calidad declarada de fuentes', () => {
       '/other.m3u8',
     ]);
   });
+
+  it('agrega una fuente 4K firmada del navegador aunque Pages ya devolvió 1080p', async () => {
+    const target = 'https://moon.zenoak.top/backrooms/miami.m3u8';
+    const wrapped = 'https://api.framextv.tech/api/proxy?url=' + encodeURIComponent(target);
+    const calls = [];
+    const sources = createSources(
+      {
+        browserEnrichment: true,
+        extractors: {
+          async resolve(provider) {
+            expect(provider).toBe('miner');
+            return {
+              success: true,
+              sources: [{ url: wrapped, server: 'Miner · Miami', quality: '4K', type: 'hls' }],
+            };
+          },
+        },
+      },
+      {
+        location: { href: 'https://frangaflix.test/', origin: 'https://frangaflix.test' },
+        fetch: async (address, options) => {
+          calls.push(String(address));
+          if (String(address).endsWith('/attach')) {
+            expect(JSON.parse(options.body).sources[0].url).toBe(wrapped);
+            return Response.json({
+              sources: [{ url: wrapped, signedUrl: '/api/frame/direct?t=test&u=miami' }],
+            });
+          }
+          return Response.json({
+            success: true,
+            sources: [{ url: 'https://media.test/backrooms-hd.m3u8', quality: '1080p' }],
+          });
+        },
+      },
+    );
+    const result = await sources.resolve(
+      media,
+      { season: 1, episode: 1 },
+      'miner',
+      new AbortController().signal,
+      () => {},
+    );
+    expect(result.sources).toHaveLength(1);
+    const arrivals = [];
+    result.subscribeAdditional((batch) => arrivals.push(...batch));
+    await result.additional;
+    expect(arrivals).toHaveLength(1);
+    expect(arrivals[0].quality).toBe('4K');
+    expect(arrivals[0].transports.some((layer) => layer.kind === 'signed')).toBe(true);
+    expect(calls.some((address) => address.endsWith('/attach'))).toBe(true);
+  });
+
+  it('la consulta desde Frangaflix omite el extractor del navegador', async () => {
+    let extractorCalls = 0;
+    const sources = createSources(
+      {
+        browserEnrichment: true,
+        extractors: {
+          async resolve() {
+            extractorCalls++;
+            throw Error('No se debe consultar');
+          },
+        },
+      },
+      {
+        location: { href: 'https://frangaflix.test/', origin: 'https://frangaflix.test' },
+        fetch: async () =>
+          Response.json({
+            success: true,
+            sources: [{ url: 'https://media.test/backrooms-hd.m3u8', quality: '1080p' }],
+          }),
+      },
+    );
+    expect(sources.setBrowserQueryMode('pages')).toBe('pages');
+    const result = await sources.resolve(
+      media,
+      { season: 1, episode: 1 },
+      'miner',
+      new AbortController().signal,
+      () => {},
+    );
+    await result.additional;
+    expect(extractorCalls).toBe(0);
+    expect(result.sources).toHaveLength(1);
+  });
 });

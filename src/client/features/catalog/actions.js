@@ -574,6 +574,7 @@ export function createPlayEmbed(dependencies, catalogState, host = globalThis) {
       duration: same ? old?.duration || 0 : 0,
       completed: false,
       dismissed: false,
+      upNext: false,
       updated: environment.Date.now(),
       playback: same ? old?.playback || null : null,
     };
@@ -598,7 +599,11 @@ export function createRecordProgress(dependencies, catalogState, host = globalTh
   const environment = browserEnvironment(host);
   function recordProgress(m, nums, time, duration) {
     const entry = dependencies.store.playbackHistory[dependencies.media.key(m)];
-    if (!entry) return;
+    if (
+      !entry ||
+      (m.type === 'tv' && (entry.season !== nums.season || entry.episode !== nums.episode))
+    )
+      return;
     entry.time = time;
     entry.duration = Number.isFinite(duration) ? duration : entry.duration || 0;
     entry.updated = environment.Date.now();
@@ -620,6 +625,46 @@ export function createRecordProgress(dependencies, catalogState, host = globalTh
     }
   }
   return recordProgress;
+}
+
+/** Deja el episodio confirmado siguiente listo para iniciar al volver al inicio. */
+export function createQueueNextEpisode(dependencies, host = globalThis) {
+  const environment = browserEnvironment(host);
+  function queueNextEpisode(media, finished, next) {
+    if (
+      media.type !== 'tv' ||
+      !Number.isInteger(next?.season) ||
+      !Number.isInteger(next?.episode) ||
+      next.season < 1 ||
+      next.episode < 1
+    )
+      return;
+    const entry = dependencies.store.playbackHistory[dependencies.media.key(media)];
+    if (!entry || entry.season !== finished.season || entry.episode !== finished.episode) return;
+    const finishedKey = dependencies.media.episodeKey(media, finished);
+    if (!dependencies.store.watched[finishedKey]) {
+      dependencies.store.watched[finishedKey] = {
+        season: finished.season,
+        episode: finished.episode,
+        updated: environment.Date.now(),
+      };
+      dependencies.store.save('frangaflix-watched', dependencies.store.watched);
+      dependencies.catalog.renderEpisodes();
+    }
+    Object.assign(entry, {
+      season: next.season,
+      episode: next.episode,
+      time: 0,
+      duration: 0,
+      completed: false,
+      upNext: true,
+      dismissed: false,
+      playback: null,
+      updated: environment.Date.now(),
+    });
+    dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
+  }
+  return queueNextEpisode;
 }
 
 /**
@@ -695,6 +740,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         duration: same ? old?.duration || 0 : 0,
         completed: false,
         dismissed: false,
+        upNext: false,
         updated: environment.Date.now(),
         playback: same ? old?.playback || null : null,
       };
@@ -709,6 +755,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         (time, duration) => dependencies.catalog.recordProgress(m, nums, time, duration),
         {
           resume: same ? old?.playback : null,
+          onEpisodeEnded: (next) => dependencies.catalog.queueNextEpisode(m, nums, next),
           onSettings: (state) => {
             const entry = dependencies.store.playbackHistory[dependencies.media.key(m)];
             if (

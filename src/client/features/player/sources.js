@@ -4,7 +4,7 @@ import { browserEnvironment } from '../../core/environment.js';
 
 /**
  * Crea una instancia aislada de Sources.
- * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number}} dependencies Contratos suministrados desde main.
+ * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -21,6 +21,7 @@ export function createSources(dependencies, host = globalThis) {
   const BOWLER_MESSAGE =
     'Bowler no devolvió fuentes identificadas en inglés o español para este título.';
   let transportPolicy = { frameProxy: true };
+  let browserQueryMode = dependencies.browserEnrichment ? 'fallback' : 'recovery';
   const preferred = [
     'miner',
     'valkyrie',
@@ -155,6 +156,10 @@ export function createSources(dependencies, host = globalThis) {
     if (typeof policy.frameProxy === 'boolean') transportPolicy = { frameProxy: policy.frameProxy };
     return { ...transportPolicy };
   }
+  function setBrowserQueryMode(mode) {
+    if (['pages', 'fallback', 'recovery'].includes(mode)) browserQueryMode = mode;
+    return browserQueryMode;
+  }
   function kind(source) {
     if (['mp4', 'file'].includes(String(source.type).toLowerCase())) return 'mp4';
     if (String(source.type).toLowerCase() === 'hls') return 'hls';
@@ -273,6 +278,7 @@ export function createSources(dependencies, host = globalThis) {
     }
   }
   async function backend(media, episode, provider, parent) {
+    const queryMode = browserQueryMode;
     const started = environment.Date.now();
     const query = new environment.URLSearchParams({
       id: media.id,
@@ -340,6 +346,7 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const api = queryApi();
+      if (queryMode === 'pages') return pack(await api);
       const apiFirst = ['miner', 'valkyrie', 'barbarian'].includes(provider);
       const early = apiFirst
         ? await api.then(
@@ -356,7 +363,11 @@ export function createSources(dependencies, host = globalThis) {
             }),
           ]);
       if (parent.aborted) throw parent.reason;
-      if (early.data) return pack(early.data);
+      if (early.data)
+        return pack(
+          early.data,
+          queryMode === 'fallback' && dependencies.extractors?.resolve ? queryDirect() : null,
+        );
       if (early.error) {
         try {
           return pack(await queryDirect());
@@ -596,6 +607,7 @@ export function createSources(dependencies, host = globalThis) {
     resolve,
     kind,
     setTransportPolicy,
+    setBrowserQueryMode,
     setProviders,
     providerList,
     providerInfo,

@@ -21,6 +21,7 @@ import {
   createSources,
   createExtractors,
   createSourceHealth,
+  createInlineSourceLab,
 } from './features/player/index.js';
 import {
   createOpenSubtitles,
@@ -208,6 +209,7 @@ catalog = createCatalog({
 });
 extractors = createExtractors();
 sources = createSources({
+  browserEnrichment: true,
   get extractors() {
     return extractors;
   },
@@ -348,6 +350,7 @@ player = createPlayer({
     return timing;
   },
 });
+createInlineSourceLab({ player, sources });
 createBackups({
   get account() {
     return account;

@@ -171,6 +171,15 @@ describe('features', () => {
             duration: 100,
             poster: 'https://evil.test/x',
           },
+          'tv:3': {
+            id: '3',
+            type: 'tv',
+            title: 'Serie',
+            season: 2,
+            episode: 4,
+            time: 0,
+            upNext: true,
+          },
         },
         'fran-cinema-caption-offsets': { 'movie:1': { seconds: 2, rate: 1.04 } },
         'frangaflix-subtitle-versions': {
@@ -185,6 +194,7 @@ describe('features', () => {
     };
     let clean = context.FxBackups.sanitize(backup);
     assert.equal(clean['fran-cinema-history']['movie:1'].poster, '');
+    assert.equal(clean['fran-cinema-history']['tv:3'].upNext, true);
     assert.equal(clean['fran-cinema-caption-offsets']['movie:1'].rate, 1.04);
     assert.equal('url' in clean['frangaflix-subtitle-versions']['movie:1'], false);
     const poisoned = JSON.parse(
@@ -196,7 +206,7 @@ describe('features', () => {
       JSON.stringify({ 'movie:2': { id: '2', type: 'movie', title: 'Existente' } }),
     );
     context.FxBackups.importData(backup);
-    assert.equal(Object.keys(JSON.parse(values.get('fran-cinema-history'))).length, 2);
+    assert.equal(Object.keys(JSON.parse(values.get('fran-cinema-history'))).length, 3);
     context.FxFilters = createFilters({ metadata: context.FxMetadata }, context);
     const year = document.createElement('option');
     year.value = '2020';

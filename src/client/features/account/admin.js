@@ -29,6 +29,15 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   button.dataset.accountAdmin = '';
   button.textContent = 'Administrar usuarios';
   account.append(button);
+  const labButton = environment.document.createElement('button');
+  labButton.type = 'button';
+  labButton.hidden = true;
+  labButton.dataset.accountLab = '';
+  labButton.textContent = 'Laboratorio de fuentes';
+  labButton.onclick = () => {
+    if (authorized()) environment.location.assign('/laboratorio/');
+  };
+  account.append(labButton);
   const dialog = environment.document.createElement('dialog');
   dialog.id = 'admin-dialog';
   dialog.innerHTML =
@@ -75,6 +84,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   }
   function refresh() {
     button.hidden = !authorized();
+    labButton.hidden = !authorized();
     panel.hidden = !authorized();
     if (!authorized()) reset();
   }

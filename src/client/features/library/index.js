@@ -83,6 +83,7 @@ export function createBackups(dependencies, host = globalThis) {
           duration: number(v.duration),
           updated: number(v.updated, 1e14),
           completed: v.completed === true,
+          upNext: v.type === 'tv' && v.upNext === true,
           dismissed: v.dismissed === true,
           playback: dependencies.resume?.sanitize(v.playback) || null,
         }));

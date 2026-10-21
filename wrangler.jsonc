@@ -14,4 +14,20 @@
       "migrations_dir": "migrations",
     },
   ],
+  "env": {
+    "preview": {
+      "vars": {
+        "ACCOUNTS_ENABLED": "true",
+        "ADMIN_USERNAME": "laboratorio",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "frangaflix-laboratorio",
+          "database_id": "603ea28f-3acd-4c5f-ab99-e770de95971b",
+          "migrations_dir": "migrations",
+        },
+      ],
+    },
+  },
 }

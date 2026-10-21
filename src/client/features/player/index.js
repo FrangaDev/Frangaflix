@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 
 /**
  * Crea una instancia aislada de Player.
@@ -14,6 +15,7 @@ export function createPlayer(dependencies, host = globalThis) {
     nextEpisode = null;
   let requestedStart = 0,
     settingsCallback = null,
+    endedCallback = null,
     subtitleChoice = null,
     restoringChoice = false,
     resumeProvider = false;
@@ -65,6 +67,40 @@ export function createPlayer(dependencies, host = globalThis) {
     frame: 'FrameXTV',
   };
   const el = (id) => environment.document.getElementById(id);
+  const announceSources = () =>
+    environment.window.dispatchEvent?.(new environment.Event('frangaflix:player-sources'));
+  function sourceChoices() {
+    return {
+      active: !!activeMedia && !el('player-shell').hidden,
+      provider: currentProvider || el('provider-select').value,
+      selectedIndex: sources.length ? Number(el('source-select').value) : -1,
+      connection: currentTransport,
+      sources: sources.map((source) => ({
+        server: source.server || 'Fuente',
+        quality: source.quality || 'Auto',
+        type: source.type || 'hls',
+        connections: (source.transports || []).map((item) => item.kind),
+      })),
+    };
+  }
+  function chooseSourceConnection(index, kind) {
+    if (!activeMedia || !Number.isInteger(index) || index < 0 || index >= sources.length)
+      return false;
+    const layers = sources[index].transports || [];
+    const selected = layers.find((item) => item.kind === kind);
+    if (!selected) return false;
+    const target = dependencies.cast?.target?.(video) || video;
+    const time =
+      Number.isFinite(target?.currentTime) && target.currentTime > 0
+        ? target.currentTime
+        : requestedStart;
+    manualSourceChoice = true;
+    mount(index, time, generation, progressCallback, 0, [
+      selected,
+      ...layers.filter((item) => item !== selected),
+    ]);
+    return true;
+  }
   function getPlaybackState() {
     if (!activeMedia) return null;
     return (
@@ -168,6 +204,7 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     dependencies.settings?.refresh?.();
     upgradeQuality(added, first, token);
+    announceSources();
   }
   function rankPlaybackSources(provider, list) {
     const ordered = dependencies.sourceHealth?.orderSources(provider, list) || list;
@@ -442,6 +479,12 @@ export function createPlayer(dependencies, host = globalThis) {
     captionCues = cues;
     if (!captionTrack) captionTrack = v.addTextTrack('subtitles', 'Subtítulos', 'es');
     const offset = Math.max(-600, Math.min(600, Number(el('subtitle-offset').value) || 0));
+    const width =
+      v.getBoundingClientRect().width ||
+      el('player').getBoundingClientRect().width ||
+      environment.window.innerWidth;
+    const size = Number(dependencies.captions?.getAppearance?.()?.size) || 26;
+    const lineLimit = captionLineLimit(width, size);
     for (const cue of cues) {
       const rate = Math.max(0.85, Math.min(1.15, (Number(el('subtitle-rate').value) || 100) / 100));
       const mapped =
@@ -450,7 +493,9 @@ export function createPlayer(dependencies, host = globalThis) {
           ? { start: Math.max(0, cue.start + offset), end: cue.end + offset, text: cue.text }
           : null);
       if (mapped && mapped.end > mapped.start)
-        captionTrack.addCue(new environment.VTTCue(mapped.start, mapped.end, mapped.text));
+        captionTrack.addCue(
+          new environment.VTTCue(mapped.start, mapped.end, wrapCaptionText(mapped.text, lineLimit)),
+        );
     }
     captionTrack.mode = 'showing';
     dependencies.controls?.current?.layoutCaptions();
@@ -483,6 +528,7 @@ export function createPlayer(dependencies, host = globalThis) {
     nextEpisode = null;
     notifySettings();
     settingsCallback = null;
+    endedCallback = null;
     subtitleChoice = null;
     restoringChoice = false;
     resumeProvider = false;
@@ -536,6 +582,7 @@ export function createPlayer(dependencies, host = globalThis) {
     el('stream-info').textContent = '';
     subStatus('');
     el('player-status').classList.remove('error');
+    announceSources();
   }
   async function loadSubtitleCues(candidate, signal) {
     if (candidate.cues) return candidate.cues;
@@ -785,6 +832,7 @@ export function createPlayer(dependencies, host = globalThis) {
         '…',
     );
     el('source-select').value = String(index);
+    announceSources();
     el('playback-profile').value = playbackProfile();
     options(el('quality-select'), [['-1', 'Automática · menos cortes']]);
     options(el('audio-select'), [['-1', 'Predeterminado']]);
@@ -1318,6 +1366,7 @@ export function createPlayer(dependencies, host = globalThis) {
     activeMedia = media;
     activeEpisode = episode;
     settingsCallback = settings.onSettings || null;
+    endedCallback = settings.onEpisodeEnded || null;
     const saved = dependencies.resume?.sanitize(settings.resume);
     subtitleChoice = saved?.subtitle || null;
     restoringChoice = !!saved?.subtitle;
@@ -1327,6 +1376,7 @@ export function createPlayer(dependencies, host = globalThis) {
     progressCallback = onProgress;
     el('player-shell').hidden = false;
     el('player').hidden = false;
+    announceSources();
     dependencies.servers?.begin?.(media, episode);
     const token = generation;
     const controller = new environment.AbortController();
@@ -1938,7 +1988,7 @@ export function createPlayer(dependencies, host = globalThis) {
   }
   function startNext() {
     if (!nextEpisode || el('next-episode-prompt').hidden) return;
-    const latest = dependencies.getNext?.(),
+    const latest = dependencies.getNext?.(activeEpisode?.season, activeEpisode?.episode),
       matches =
         latest && latest.season === nextEpisode.season && latest.episode === nextEpisode.episode;
     cancelNext();
@@ -1968,7 +2018,8 @@ export function createPlayer(dependencies, host = globalThis) {
     if (activeMedia?.type !== 'tv') return;
     const offer = generation + ':' + activeEpisode.season + ':' + activeEpisode.episode;
     if (nextOffer === offer) return;
-    const next = dependencies.getNext?.();
+    const next = dependencies.getNext?.(activeEpisode.season, activeEpisode.episode);
+    endedCallback?.(next);
     if (!next) {
       status(
         next === null
@@ -2200,6 +2251,7 @@ export function createPlayer(dependencies, host = globalThis) {
     await play(activeMedia, activeEpisode, time, progressCallback, {
       resume: state,
       onSettings: settingsCallback,
+      onEpisodeEnded: endedCallback,
     });
     return true;
   }
@@ -2213,6 +2265,8 @@ export function createPlayer(dependencies, host = globalThis) {
     play,
     stop,
     selectProvider,
+    sourceChoices,
+    chooseSourceConnection,
     getPlaybackState,
     parseSubtitles,
     recover,
@@ -2245,3 +2299,4 @@ export { createDownloads } from './downloads.js';
 export { createSources } from './sources.js';
 export { createExtractors } from './extractors.js';
 export { createSourceHealth } from './health.js';
+export { createInlineSourceLab } from './inline-source-lab.js';

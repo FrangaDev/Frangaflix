@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#10141c" />
+    <title>Frangaflix · Laboratorio de fuentes</title>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <main>
+      <p id="lab-access" role="status" aria-live="polite">Verificando acceso al laboratorio…</p>
+      <header>
+        <a href="/">← Volver a Frangaflix / iniciar sesión</a>
+        <p class="eyebrow">FRANGAFLIX · EXPERIMENTAL</p>
+        <h1>Laboratorio de fuentes</h1>
+        <p>Consultá un proveedor y probá cada conexión en el reproductor propio.</p>
+        <p class="muted">No guarda tu progreso. Usá la sesión de este mismo sitio.</p>
+      </header>
+      <div id="lab-content" hidden>
+        <section aria-labelledby="query-title">
+          <h2 id="query-title">1. Obtener fuentes</h2>
+          <form id="lab-query">
+            <div class="grid">
+              <label
+                >ID TMDB<input
+                  id="lab-id"
+                  inputmode="numeric"
+                  pattern="[0-9]{1,12}"
+                  required
+                  placeholder="1083381"
+              /></label>
+              <label
+                >Tipo<select id="lab-type">
+                  <option value="movie">Película</option>
+                  <option value="tv">Serie</option>
+                </select></label
+              >
+              <label
+                >Título (opcional)<input
+                  id="lab-title"
+                  maxlength="300"
+                  placeholder="Ayuda a algunos proveedores"
+              /></label>
+              <label>Proveedor<select id="lab-provider"></select></label>
+              <label
+                >Temporada<input
+                  id="lab-season"
+                  type="number"
+                  min="1"
+                  max="9999"
+                  value="1"
+                  required
+              /></label>
+              <label
+                >Episodio<input
+                  id="lab-episode"
+                  type="number"
+                  min="1"
+                  max="9999"
+                  value="1"
+                  required
+              /></label>
+              <label
+                >Consulta<select id="lab-mode">
+                  <option value="pages">Desde Frangaflix</option>
+                  <option value="fallback">Con respaldo del navegador</option>
+                </select></label
+              >
+            </div>
+            <div class="actions">
+              <button type="submit">Consultar fuentes</button
+              ><button id="lab-stop" type="button" class="secondary">Detener todo</button>
+            </div>
+          </form>
+          <p id="lab-status" role="status" aria-live="polite">
+            Ingresá el ID del título para comenzar.
+          </p>
+        </section>
+        <section aria-labelledby="play-title">
+          <h2 id="play-title">2. Probar reproducción</h2>
+          <p class="muted">
+            Cada prueba usa una sola conexión. Una calidad anunciada no confirma la resolución del
+            video.
+          </p>
+          <div class="grid">
+            <label
+              >Fuente<select id="lab-source" disabled>
+                <option>Sin fuentes</option>
+              </select></label
+            >
+            <label
+              >Conexión<select id="lab-transport" disabled>
+                <option>Sin conexión</option>
+              </select></label
+            >
+            <label
+              >Comenzar en el segundo<input id="lab-start" type="number" min="0" step="1" value="0"
+            /></label>
+          </div>
+          <div class="actions">
+            <button id="lab-play" type="button" disabled>Probar conexión</button>
+          </div>
+          <video
+            id="lab-video"
+            controls
+            playsinline
+            preload="none"
+            aria-label="Reproductor de prueba"
+          ></video>
+          <p id="lab-metrics" role="status">Todavía no hay una prueba de reproducción.</p>
+        </section>
+        <section aria-labelledby="report-title">
+          <h2 id="report-title">3. Diagnóstico</h2>
+          <p class="muted">
+            El informe omite enlaces temporales y datos de sesión. Copialo para comparar las
+            pruebas.
+          </p>
+          <button id="lab-copy" type="button" class="secondary">Copiar diagnóstico</button>
+          <p id="lab-copy-status" role="status"></p>
+          <pre id="lab-report" tabindex="0" aria-label="Informe de diagnóstico"></pre>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

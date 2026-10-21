@@ -430,13 +430,9 @@ export function createDetails(dependencies, host = globalThis) {
     renderEpisodes();
     dependencies.catalog.renderEpisodes();
   };
-  const getNext = () => {
+  const getNext = (season = Number(el('season').value), episode = Number(el('episode').value)) => {
     if (!details?.episodes.length) return undefined;
-    return dependencies.metadata.next(
-      details.episodes,
-      Number(el('season').value),
-      Number(el('episode').value),
-    );
+    return dependencies.metadata.next(details.episodes, season, episode);
   };
   el('cinema-mode').onclick = () => {
     const active = el('detail').classList.toggle('cinema');

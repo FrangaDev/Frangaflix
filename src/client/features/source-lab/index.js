@@ -1,0 +1,355 @@
+// @ts-check
+import { browserEnvironment } from '../../core/environment.js';
+
+const CONNECTIONS = { direct: 'Directa', signed: 'Frangaflix firmada', frame: 'Respaldo FrameXTV' };
+const MAX_EVENTS = 100;
+const finite = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+
+/**
+ * Prueba fuentes sin escribir historial ni cambiar de conexión automáticamente.
+ * @param {{sources: any, fallback: any}} dependencies Resolutores independientes.
+ * @param {any} host APIs de navegador o de prueba.
+ * @returns {{ready: Function, unavailable: Function, destroy: Function}} Ciclo de vida.
+ */
+export function createSourceLab(dependencies, host = globalThis) {
+  const environment = browserEnvironment(host);
+  const get = (name) => environment.document.getElementById('lab-' + name);
+  const video = get('video');
+  const bindings = new environment.AbortController();
+  const providers = dependencies.sources.providerList();
+  let queryController,
+    unsubscribe,
+    playbackController,
+    hls,
+    frameCallback,
+    hlsReady = false,
+    found = [],
+    events = [],
+    identity = {},
+    attempt = {},
+    frames = 0,
+    fragmentCount = 0,
+    receivedBytes = 0;
+  const on = (element, event, handler) =>
+    element.addEventListener(event, handler, { signal: bindings.signal });
+  function option(value, label) {
+    const element = environment.document.createElement('option');
+    element.value = String(value);
+    element.textContent = label;
+    return element;
+  }
+  get('provider').replaceChildren(
+    ...providers.map((provider) => option(provider, dependencies.sources.providerName(provider))),
+  );
+  get('provider').value = providers.includes('miner') ? 'miner' : providers[0];
+  function report() {
+    // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
+    return JSON.stringify(
+      { version: 'FGX-023', consulta: identity, prueba: attempt, eventos: events },
+      null,
+      2,
+    );
+  }
+  function record(event, values = {}) {
+    events.push({
+      segundo: Math.round(environment.performance.now()) / 1000,
+      evento: event,
+      ...values,
+    });
+    events = events.slice(-MAX_EVENTS);
+    get('report').textContent = report();
+  }
+  function snapshot() {
+    let buffer = 0;
+    for (let index = 0; index < video.buffered.length; index++) {
+      if (
+        video.buffered.start(index) <= video.currentTime &&
+        video.buffered.end(index) > video.currentTime
+      )
+        buffer = video.buffered.end(index) - video.currentTime;
+    }
+    return {
+      segundoVideo: Math.round(finite(video.currentTime) * 10) / 10,
+      ancho: finite(video.videoWidth),
+      alto: finite(video.videoHeight),
+      bufferSegundos: Math.round(buffer * 10) / 10,
+      cuadrosPresentados: frames,
+      segmentosRecibidos: fragmentCount,
+      bytesSegmentos: receivedBytes,
+    };
+  }
+  function metrics() {
+    const data = snapshot();
+    attempt = { ...attempt, ...data };
+    get('metrics').textContent =
+      `${data.ancho} × ${data.alto} · ${data.segundoVideo} s · Buffer ${data.bufferSegundos} s · ` +
+      (typeof video.requestVideoFrameCallback === 'function'
+        ? `${frames} cuadros presentados desde el inicio de esta prueba`
+        : 'Este navegador no informa cuadros presentados') +
+      ` · ${fragmentCount} segmentos recibidos`;
+    get('report').textContent = report();
+  }
+  function stopPlayback(preserve = true) {
+    if (preserve && finite(video.currentTime) > 0)
+      get('start').value = String(Math.floor(video.currentTime));
+    playbackController?.abort();
+    playbackController = null;
+    if (frameCallback != null) video.cancelVideoFrameCallback?.(frameCallback);
+    frameCallback = null;
+    hls?.destroy();
+    hls = null;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+  function stopQuery() {
+    queryController?.abort();
+    unsubscribe?.();
+    unsubscribe = null;
+  }
+  function connectionOptions() {
+    const source = found[Number(get('source').value)];
+    const connections = (source?.transports || []).filter((item) => CONNECTIONS[item.kind]);
+    get('transport').replaceChildren(
+      ...connections.map((item) => option(item.kind, CONNECTIONS[item.kind])),
+    );
+    get('transport').disabled = !connections.length;
+    get('play').disabled = !connections.length || !hlsReady;
+  }
+  function addSources(batch) {
+    const seen = new Set(found.map((source) => source.url));
+    for (const source of batch || []) {
+      if (!source.url || seen.has(source.url)) continue;
+      seen.add(source.url);
+      found.push(source);
+      get('source').append(
+        option(
+          found.length - 1,
+          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : 'MP4'}`,
+        ),
+      );
+    }
+    get('source').disabled = !found.length;
+    if (get('transport').disabled) connectionOptions();
+    get('status').textContent =
+      `${found.length} fuentes disponibles. Elegí una conexión y probala.`;
+    record('fuentes_disponibles', { cantidad: found.length });
+  }
+  async function query(event) {
+    event.preventDefault();
+    const id = get('id').value.trim();
+    const type = get('type').value;
+    const provider = get('provider').value;
+    const season = get('season').value;
+    const episode = get('episode').value;
+    if (
+      !/^\d{1,12}$/.test(id) ||
+      !['movie', 'tv'].includes(type) ||
+      !providers.includes(provider) ||
+      (type === 'tv' && ![season, episode].every((value) => /^[1-9]\d{0,3}$/.test(value)))
+    ) {
+      get('status').textContent = 'Revisá el ID, el tipo y el episodio.';
+      return;
+    }
+    stopQuery();
+    stopPlayback(false);
+    queryController = new environment.AbortController();
+    const current = queryController;
+    found = [];
+    events = [];
+    identity = {
+      id,
+      type,
+      provider,
+      ...(type === 'tv' ? { season, episode } : {}),
+      modo: get('mode').value === 'fallback' ? 'fallback' : 'pages',
+    };
+    attempt = {};
+    get('source').replaceChildren();
+    get('source').disabled = true;
+    connectionOptions();
+    get('metrics').textContent = 'Todavía no hay una prueba de reproducción.';
+    get('status').textContent = 'Consultando fuentes…';
+    record('consulta_iniciada');
+    const resolver = identity.modo === 'fallback' ? dependencies.fallback : dependencies.sources;
+    try {
+      const result = await resolver.resolve(
+        { id, type, title: get('title').value.slice(0, 300) },
+        { season, episode },
+        provider,
+        current.signal,
+        () => {},
+      );
+      if (current.signal.aborted) return;
+      if (!result?.sources?.length) {
+        get('status').textContent =
+          'El proveedor no devolvió fuentes. Probá otro proveedor o título.';
+        record('sin_fuentes');
+        return;
+      }
+      addSources(result.sources);
+      unsubscribe = result.subscribeAdditional?.((batch) => {
+        if (!current.signal.aborted) addSources(batch);
+      });
+    } catch {
+      if (current.signal.aborted) return;
+      get('status').textContent =
+        'No se pudieron obtener fuentes. Revisá tu sesión, la conexión o probá otro proveedor.';
+      record('consulta_fallida');
+    }
+  }
+  function play() {
+    const sourceIndex = Number(get('source').value);
+    const source = found[sourceIndex];
+    const transport = source?.transports?.find((item) => item.kind === get('transport').value);
+    if (!transport || !hlsReady) return;
+    const start = finite(get('start').value);
+    stopPlayback(false);
+    playbackController = new environment.AbortController();
+    const signal = playbackController.signal;
+    frames = 0;
+    fragmentCount = 0;
+    receivedBytes = 0;
+    attempt = {
+      fuente: sourceIndex + 1,
+      conexion: transport.kind,
+      tipo: source.type === 'hls' ? 'hls' : 'mp4',
+      inicio: start,
+    };
+    record('prueba_iniciada', attempt);
+    metrics();
+    const listen = (event, handler) => video.addEventListener(event, handler, { signal });
+    for (const event of ['playing', 'waiting', 'stalled', 'pause', 'ended'])
+      listen(event, () => {
+        record(event);
+        metrics();
+      });
+    listen('timeupdate', metrics);
+    listen('loadedmetadata', () => {
+      if (start > 0)
+        video.currentTime = Number.isFinite(video.duration)
+          ? Math.min(start, Math.max(0, video.duration - 0.1))
+          : start;
+      record('metadatos_recibidos', snapshot());
+      metrics();
+    });
+    listen('error', () => {
+      record('error_video', { codigo: finite(video.error?.code) });
+      get('status').textContent = 'Falló esta conexión. Consultá el diagnóstico y probá otra.';
+    });
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const presented = () => {
+        if (signal.aborted) return;
+        frames++;
+        if (frames === 1) {
+          record('primer_cuadro_presentado');
+          metrics();
+        }
+        frameCallback = video.requestVideoFrameCallback(presented);
+      };
+      frameCallback = video.requestVideoFrameCallback(presented);
+    }
+    const requestPlay = async () => {
+      try {
+        await video.play();
+      } catch {
+        if (!signal.aborted) {
+          record('play_rechazado');
+          get('status').textContent =
+            'El navegador no inició el video. Probá el botón de reproducción del video.';
+        }
+      }
+    };
+    if (source.type === 'hls' && environment.Hls?.isSupported()) {
+      const instance = new environment.Hls({
+        startPosition: start,
+        maxBufferLength: 20,
+        maxMaxBufferLength: 30,
+      });
+      hls = instance;
+      instance.on(environment.Hls.Events.MANIFEST_PARSED, () => {
+        if (signal.aborted) return;
+        record('manifiesto_recibido', { variantes: instance.levels?.length || 0 });
+        requestPlay();
+      });
+      instance.on(environment.Hls.Events.FRAG_LOADED, (_, data) => {
+        if (signal.aborted) return;
+        fragmentCount++;
+        receivedBytes += finite(data?.frag?.stats?.loaded);
+        record('segmento_recibido', { cantidad: fragmentCount, bytes: receivedBytes });
+        metrics();
+      });
+      instance.on(environment.Hls.Events.ERROR, (_, data) => {
+        if (signal.aborted) return;
+        const code = Number(data?.response?.code);
+        const resource = /^frag/.test(data?.details || '')
+          ? 'segmento'
+          : /^(manifest|level)/.test(data?.details || '')
+            ? 'lista'
+            : 'otro';
+        record('error_hls', {
+          fatal: !!data?.fatal,
+          recurso: resource,
+          http: code >= 100 && code <= 599 ? code : 0,
+        });
+        if (data?.fatal) {
+          get('status').textContent = 'Falló esta conexión. No se cambia automáticamente a otra.';
+          stopPlayback();
+        }
+      });
+      instance.loadSource(transport.url);
+      instance.attachMedia(video);
+    } else if (source.type !== 'hls' || video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = transport.url;
+      requestPlay();
+    } else {
+      get('status').textContent = 'Este navegador no tiene disponible un reproductor HLS.';
+      record('hls_no_disponible');
+      stopPlayback();
+    }
+  }
+  on(get('query'), 'submit', query);
+  on(get('play'), 'click', play);
+  on(get('source'), 'change', () => {
+    stopPlayback();
+    connectionOptions();
+  });
+  on(get('transport'), 'change', () => stopPlayback());
+  on(get('stop'), 'click', () => {
+    stopQuery();
+    stopPlayback();
+    record('detenido');
+    get('status').textContent = 'Consulta y reproducción detenidas.';
+  });
+  on(get('copy'), 'click', async () => {
+    try {
+      await environment.navigator.clipboard.writeText(report());
+      get('copy-status').textContent = 'Diagnóstico copiado.';
+    } catch {
+      get('copy-status').textContent =
+        'No se pudo copiar. Podés seleccionar el informe y copiarlo manualmente.';
+    }
+  });
+  const updateEpisode = () => {
+    get('season').disabled = get('episode').disabled = get('type').value !== 'tv';
+  };
+  on(get('type'), 'change', updateEpisode);
+  updateEpisode();
+  return {
+    ready() {
+      hlsReady = true;
+      connectionOptions();
+    },
+    unavailable() {
+      // MP4 y HLS nativo siguen disponibles aunque falle el script vendorizado.
+      hlsReady = true;
+      record('biblioteca_hls_no_disponible');
+      connectionOptions();
+    },
+    destroy() {
+      stopQuery();
+      stopPlayback(false);
+      bindings.abort();
+    },
+  };
+}

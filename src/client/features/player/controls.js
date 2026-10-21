@@ -146,7 +146,7 @@ export function createControls(dependencies, host = globalThis) {
         for (const cue of Array.from(track.cues || [])) {
           cue.snapToLines = false;
           cue.line = clamp(vertical, 8, 88);
-          cue.lineAlign = 'center';
+          cue.lineAlign = vertical >= 70 ? 'end' : vertical <= 30 ? 'start' : 'center';
           cue.position = 50;
           cue.positionAlign = 'center';
           cue.size = 88;

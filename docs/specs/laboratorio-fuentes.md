@@ -1,0 +1,73 @@
+# Laboratorio experimental de fuentes
+
+Disponible en `/laboratorio/` para cuentas administradoras.
+Tiene una entrada HTML y JavaScript propia; no monta la aplicación habitual, no escribe
+historial, progreso o preferencias y no inicializa Cast.
+
+## Uso
+
+1. Iniciar sesión con una cuenta administradora.
+2. Abrir `/laboratorio/` e ingresar ID TMDB, tipo y proveedor. Para una serie, indicar episodio.
+3. Consultar fuentes. La opción predeterminada usa Pages; la alternativa habilita también el
+   respaldo de extracción del navegador.
+4. Elegir una fuente y una conexión. El segundo inicial permite comparar la reanudación.
+5. Pulsar **Probar conexión**. Un error fatal detiene la prueba sin pasar a otra fuente.
+6. Copiar el diagnóstico. **Detener todo** cancela la consulta y la reproducción.
+
+La resolución reutiliza `createSources`: autenticación, firma, normalización, límites,
+cancelación y la excepción de Bowler conservan los contratos de [fuentes](fuentes.md).
+La ruta `/laboratorio/` verifica en Pages una sesión administradora antes de entregar la página.
+El propio frontend vuelve a verificarla antes de montar las pruebas. En los ajustes de una
+cuenta administradora, «Laboratorio de fuentes» aparece inmediatamente debajo de
+«Administrar usuarios» y abre esa ruta.
+En la ficha normal también hay un panel compacto bajo el reproductor para consultar y elegir
+proveedor, fuente y conexión del título abierto. Ese panel usa el reproductor habitual y sus
+respaldos; está disponible para todas las cuentas y comienza plegado. El laboratorio independiente
+sigue siendo la vista de diagnóstico aislada y reservada a administradores.
+Con respaldo del navegador, también se consultan extractores cuando Pages ya devolvió fuentes;
+las opciones nuevas se agregan sin reiniciar una prueba en curso.
+La consulta desde Pages puede recuperar fuentes mediante sus extractores, además de la API.
+Este laboratorio no identifica cuál de esas dos rutas internas respondió primero.
+
+Las fuentes y sus enlaces sólo viven en memoria durante la página. No se exportan URLs ni
+respuestas originales. Cambiar de consulta descarta las anteriores, incluidas respuestas tardías.
+Las ciudades adicionales se agregan sin interrumpir la conexión en reproducción.
+
+## Qué acredita cada señal
+
+| Señal                    | Evidencia                                     | No acredita                                                      |
+| ------------------------ | --------------------------------------------- | ---------------------------------------------------------------- |
+| Fuentes disponibles      | El resolutor devolvió enlaces normalizados    | Que el video se pueda descargar                                  |
+| Manifiesto recibido      | hls.js interpretó la lista                    | Que se pueda decodificar un segmento                             |
+| Segmento recibido        | hls.js descargó un fragmento                  | Que haya cuadros visibles                                        |
+| `playing`                | El elemento inició reproducción               | Una película completa sin cortes                                 |
+| Primer cuadro presentado | `requestVideoFrameCallback` observó un cuadro | Audio correcto, identidad del contenido o estabilidad prolongada |
+
+La resolución efectiva procede de `videoWidth`/`videoHeight`, no de la etiqueta comercial.
+El contador corresponde a callbacks de cuadros desde el inicio de la prueba, no al contador total
+del decodificador. Los navegadores sin esa API lo informan explícitamente. HLS nativo no ofrece
+los eventos de manifiesto/segmentos de hls.js.
+
+El informe tiene un máximo de 100 eventos. Incluye ID, proveedor, tipo/episodio, modo,
+índice de fuente, conexión, segundo, dimensiones, buffer, cuadros observados y bytes/segmentos.
+Los errores HLS sólo incluyen fatalidad, categoría del recurso y código HTTP observable.
+No se incluyen título libre, etiquetas del proveedor, URLs, pases, cookies ni excepciones crudas.
+
+## Aislamiento y límites
+
+Vite construye dos páginas explícitas, con una entrada modular cada una. La validación verifica
+ambas contra el manifest y comprueba sus recursos. El laboratorio reutiliza el HLS vendorizado.
+La página no incrusta FrameXTV ni necesita leer su iframe. No cambia endpoints, esquema D1,
+transportes de producción o proveedores.
+
+La preview usa D1 `frangaflix-laboratorio`, distinta de producción, con las tres migraciones
+vigentes y una cuenta administradora de prueba `laboratorio`. Su contraseña aleatoria no está
+versionada y no coincide con ninguna cuenta de producción. `env.preview` declara ese binding
+y las variables de prueba. No se copiaron cuentas ni datos de la base real.
+
+En Cloudflare se habilitaron previews únicamente para `experimental/continuacion-video`.
+La rama de producción sigue siendo main. Pages comparte configuración entre previews:
+si se habilitan más ramas, también deberán declarar bindings de prueba.
+
+La suite automatizada simula las APIs multimedia y no garantiza la disponibilidad de cada
+proveedor. La preview aislada permite probar cambios sin modificar la D1 de producción.

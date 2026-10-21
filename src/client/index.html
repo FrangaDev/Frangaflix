@@ -526,6 +526,32 @@
         <button id="retry">↻ Recargar reproductor</button
         ><a id="external" target="_blank" rel="noopener noreferrer">Abrir en FrameXTV ↗</a>
       </div>
+      <details id="inline-source-lab" hidden>
+        <summary>Prueba de fuentes</summary>
+        <div class="inline-source-lab-content">
+          <p class="fine">
+            Usa el título y episodio abiertos. Conserva el minuto al cambiar de fuente.
+          </p>
+          <div class="inline-source-lab-grid">
+            <label>Proveedor<select id="inline-lab-provider"></select></label>
+            <label
+              >Consulta<select id="inline-lab-mode">
+                <option value="pages">Desde Frangaflix</option>
+                <option value="fallback" selected>Con respaldo del navegador</option>
+              </select></label
+            >
+            <label>Fuente<select id="inline-lab-source" disabled></select></label>
+            <label>Conexión<select id="inline-lab-connection" disabled></select></label>
+          </div>
+          <div class="inline-source-lab-actions">
+            <button id="inline-lab-query" type="button">Consultar fuentes</button>
+            <button id="inline-lab-play" type="button" disabled>
+              Reproducir fuente y conexión
+            </button>
+          </div>
+          <p id="inline-lab-status" class="fine" role="status" aria-live="polite"></p>
+        </div>
+      </details>
       <section id="cast-section" class="detail-discovery" hidden aria-labelledby="cast-heading">
         <div class="discovery-head">
           <h3 id="cast-heading">Reparto y personajes</h3>

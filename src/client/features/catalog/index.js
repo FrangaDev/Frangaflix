@@ -20,6 +20,7 @@ import {
   createEpisodeNumbers,
   createPlayEmbed,
   createRecordProgress,
+  createQueueNextEpisode,
   createToggleWatched,
   createPlay,
   createRefreshLibrary,
@@ -68,6 +69,7 @@ export function createCatalog(dependencies, host = globalThis) {
   controller.episodeNumbers = createEpisodeNumbers(ports, state, host);
   controller.playEmbed = createPlayEmbed(ports, state, host);
   controller.recordProgress = createRecordProgress(ports, state, host);
+  controller.queueNextEpisode = createQueueNextEpisode(ports, host);
   controller.updatePlayAction = createUpdatePlayAction(ports, state, host);
   controller.renderEpisodes = createRenderEpisodes(ports, state, host);
   controller.toggleWatched = createToggleWatched(ports, state, host);

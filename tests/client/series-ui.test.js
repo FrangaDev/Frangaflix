@@ -125,6 +125,11 @@ describe('series-ui', () => {
     el('episode').value = 10;
     context.renderEpisodes();
     assert.equal(context.FxGetNext().season, 2);
+    assert.equal(
+      context.FxGetNext(1, 2).episode,
+      3,
+      'the playing episode takes priority over the selector',
+    );
     failure = true;
     await context.FxExperience.loadDetail({ id: '2000', type: 'tv', title: 'Otra' });
     assert.equal(el('series-recovery').hidden, false);

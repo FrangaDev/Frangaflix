@@ -514,7 +514,16 @@ describe('player', () => {
     preferences.autoSubtitles = false;
     context.NativeSources.resolve = async () => ({
       provider: 'miner',
-      sources: [{ url: 'https://video.test/unified' }, { url: 'https://video.test/backup' }],
+      sources: [
+        { url: 'https://video.test/unified' },
+        {
+          url: 'https://video.test/backup',
+          transports: [
+            { kind: 'direct', url: 'https://video.test/backup' },
+            { kind: 'signed', url: 'https://frangaflix.test/api/frame/direct?t=test' },
+          ],
+        },
+      ],
       subtitles: [],
     });
     const catSrt = '1\n00:00:01,000 --> 00:00:04,000\nDesde Subtitle Cat';
@@ -563,6 +572,17 @@ describe('player', () => {
     get('source-select').value = '1';
     get('source-select').onchange();
     video = get('player').children[0];
+    video.currentTime = 83;
+    assert.deepEqual(context.DirectPlayer.sourceChoices().sources[1].connections, [
+      'direct',
+      'signed',
+    ]);
+    assert.equal(context.DirectPlayer.chooseSourceConnection(1, 'signed'), true);
+    video = get('player').children[0];
+    video.duration = 200;
+    video.emit('loadedmetadata');
+    assert.equal(video.currentTime, 83);
+    assert.equal(latestHls.url, 'https://frangaflix.test/api/frame/direct?t=test');
     assert.equal(video.track.cues[0].text, 'Desde Subtitle Cat');
     assert.equal(get('subtitle-select').value, '0');
     get('subtitle-select').value = '';
@@ -1076,6 +1096,7 @@ describe('player', () => {
     preferences.autoNext = true;
     preferences.autoSubtitles = false;
     let nextClicks = 0;
+    const endedOffers = [];
     get('next').onclick = () => nextClicks++;
     context.FxMetadata = {
       safeImage: (value) => (value?.startsWith('https://image.tmdb.org/') ? value : ''),
@@ -1093,6 +1114,7 @@ describe('player', () => {
         { season: 1, episode: 10 },
         0,
         () => {},
+        { onEpisodeEnded: (next) => endedOffers.push(next) },
       );
       const v = get('player').children[0];
       v.duration = 200;
@@ -1100,6 +1122,7 @@ describe('player', () => {
       return v;
     }
     let ended = await endedEpisode('1001');
+    assert.equal(endedOffers[0].episode, 1, 'ending a series offers the confirmed next episode');
     assert.equal(get('next-episode-title').textContent, 'El regreso');
     assert.equal(get('next-episode-image').hidden, false);
     assert.equal(get('next-episode-countdown').value, 10);
