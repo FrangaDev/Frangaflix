@@ -26,6 +26,7 @@ export function createSources(dependencies, host = globalThis) {
     'miner',
     'valkyrie',
     'headhunter',
+    'movy',
     'barbarian',
     'electro_wizard',
     'super_pekka',
@@ -48,6 +49,7 @@ export function createSources(dependencies, host = globalThis) {
     'bowler',
   ];
   const names = {
+    movy: 'Movy',
     barbarian: 'Barbarian I',
     archer: 'Archer II',
     goblin: 'Goblin III',
@@ -135,7 +137,8 @@ export function createSources(dependencies, host = globalThis) {
       { kind: 'frame', url: transportPolicy.frameProxy ? frame : '' },
     ];
     // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
-    if (frame && directRank(source) > 0) layers.unshift(layers.splice(1, 1)[0]);
+    if ((frame || source.provider === 'movy') && directRank(source) > 0)
+      layers.unshift(layers.splice(1, 1)[0]);
     const seen = new Set();
     return layers.filter((layer) => layer.url && !seen.has(layer.url) && seen.add(layer.url));
   }
@@ -292,7 +295,7 @@ export function createSources(dependencies, host = globalThis) {
     const apiSignal = environment.AbortSignal.any([
       parent,
       environment.AbortSignal.timeout(
-        ['headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
+        ['movy', 'headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
       ),
     ]);
     let hedgeTimer;
@@ -346,7 +349,7 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const api = queryApi();
-      if (queryMode === 'pages') return pack(await api);
+      if (queryMode === 'pages' || provider === 'movy') return pack(await api);
       const apiFirst = ['miner', 'valkyrie', 'barbarian'].includes(provider);
       const early = apiFirst
         ? await api.then(

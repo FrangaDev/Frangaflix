@@ -3,6 +3,7 @@ import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
 import { readSettings } from '../lib/settings.js';
 import { resolveServerStream } from '../lib/stream-recovery.js';
+import { resolveMovySources } from '../lib/movy-sources.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -262,6 +263,17 @@ export async function frameRoute(request, env = {}) {
       )
         return json({ success: false, error: 'Título o proveedor no válido' }, 400);
     }
+    if (route === 'stream' && target.searchParams.get('provider') === 'movy') {
+      if (
+        target.searchParams.get('type') === 'tv' &&
+        ['season', 'episode'].some(
+          (key) => !/^[1-9]\d{0,3}$/.test(target.searchParams.get(key) || '1'),
+        )
+      )
+        return json({ success: false, error: 'Episodio no válido' }, 400);
+      const data = await resolveMovySources(target.searchParams, request.signal);
+      return json(await streamPayload(data, request, incoming.origin, env));
+    }
     if (
       route === 'stream' &&
       ['miner', 'valkyrie', 'barbarian'].includes(target.searchParams.get('provider'))
@@ -316,6 +328,12 @@ export async function frameRoute(request, env = {}) {
       if (text.length > 5000000)
         return json({ success: false, error: 'Respuesta demasiado grande' }, 502);
       const data = JSON.parse(text);
+      if (route === 'providers') {
+        data.providers = [
+          ...(Array.isArray(data.providers) ? data.providers : []).filter((p) => p?.id !== 'movy'),
+          { id: 'movy', name: 'Movy', category: 'movie_tv', status: 'available' },
+        ];
+      }
       if (
         route === 'stream' &&
         (data.success === false || (data.success === true && !data.sources?.length))

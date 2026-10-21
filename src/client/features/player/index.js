@@ -2182,6 +2182,7 @@ export function createPlayer(dependencies, host = globalThis) {
       'miner',
       'valkyrie',
       'headhunter',
+      'movy',
       'barbarian',
       'super_barbarian',
       'electro_wizard',
@@ -2213,7 +2214,10 @@ export function createPlayer(dependencies, host = globalThis) {
         byId = new Map((data.providers || []).map((p) => [p.id, p.name]));
       options(el('provider-select'), [
         ['', 'Automático'],
-        ...ids.map((id) => [id, byId.get(id) || id.replaceAll('_', ' ')]),
+        ...ids.map((id) => [
+          id,
+          byId.get(id) || dependencies.sources.providerName?.(id) || id.replaceAll('_', ' '),
+        ]),
       ]);
       restoreProvider();
       dependencies.servers?.refresh?.();
@@ -2221,7 +2225,10 @@ export function createPlayer(dependencies, host = globalThis) {
       const ids = dependencies.sources.providerList?.() || fallback;
       options(el('provider-select'), [
         ['', 'Automático'],
-        ...ids.map((id) => [id, id.replaceAll('_', ' ')]),
+        ...ids.map((id) => [
+          id,
+          dependencies.sources.providerName?.(id) || id.replaceAll('_', ' '),
+        ]),
       ]);
       restoreProvider();
     }

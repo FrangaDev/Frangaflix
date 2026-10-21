@@ -65,6 +65,27 @@ Cast autoriza también ese proxy y mantiene un puente firmado como alternativa; 
 resuelven variantes y segmentos a través del mismo transporte. Un enlace extraído no garantiza
 que el servidor entregue el video: puede responder 403, 404 o límites temporales.
 
+## Movy
+
+Movy usa el reproductor propio, sin embed. Pages obtiene la ficha del TMDB ID en
+`www.movy.sx` y consulta los 18 servidores publicados mediante `api.wecollege.net`.
+Comparte el descifrador mvm1 con Miner, pero reúne su lista completa independientemente
+de FrameXTV. Las series conservan temporada y episodio, sin sustituir otro título.
+
+La extracción limita la concurrencia a cuatro, cada servidor a siete segundos y el conjunto
+a cuarenta segundos. Un 401 renueva el seed una vez; los fallos parciales conservan las fuentes
+obtenidas. No filtra idiomas ni calidades, no comprueba videos antes de reproducirlos y unifica
+duplicados por URL. Las etiquetas se conservan sin atribuir 4K por el nombre de un servidor.
+
+Las fuentes reciben pase de sesión y encabezados de Movy mediante el transporte de Pages.
+El cliente prioriza esa capa firmada y conserva la directa como respaldo; no consulta FrameXTV
+ni ejecuta extracción externa en el navegador para Movy. El catálogo agrega Movy a la lista
+externa y la lista de respaldo local también lo incluye.
+
+Las pruebas usan fixtures sintéticos. Se inspeccionaron el protocolo y fichas reales, pero
+las fuentes y reproducción real siguen sin comprobarse por el bloqueo de red a la API.
+No se afirma que todos los servidores tengan cada título ni que entreguen la resolución declarada.
+
 ## Excepción de Bowler
 
 Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar

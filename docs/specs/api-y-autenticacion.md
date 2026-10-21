@@ -86,6 +86,14 @@ respuesta. Pages inicia extracción con destinos fijos si la API falla o demora 
 reciben ID/tipo/episodio, nunca un destino de extracción arbitrario; los enlaces de video se
 firman para la sesión con el contrato existente. No cambia autorización de Cast ni D1.
 
+## Movy
+
+Movy usa la ruta existente `/api/frame/stream?provider=movy`, protegida por el mismo middleware.
+Solo acepta el identificador TMDB, tipo y episodio; el servidor obtiene la ficha y consulta
+rutas fijas del proveedor, sin URLs de extracción aportadas por el cliente. Las fuentes
+reciben el pase firmado existente y no necesitan FrameXTV. Los parámetros inválidos de
+episodios devuelven 400. Ver [fuentes](fuentes.md#movy) para límites y disponibilidad.
+
 ## Transporte del extractor del navegador
 
 Si Pages no puede consultar fuentes, el extractor del navegador conserva el transporte firmado
