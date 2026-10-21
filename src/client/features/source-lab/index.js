@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 
 const CONNECTIONS = { direct: 'Directa', signed: 'Frangaflix firmada', frame: 'Respaldo FrameXTV' };
 const MAX_EVENTS = 100;
@@ -45,7 +46,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-023', consulta: identity, prueba: attempt, eventos: events },
+      { version: 'FGX-030', consulta: identity, prueba: attempt, eventos: events },
       null,
       2,
     );
@@ -191,11 +192,16 @@ export function createSourceLab(dependencies, host = globalThis) {
       unsubscribe = result.subscribeAdditional?.((batch) => {
         if (!current.signal.aborted) addSources(batch);
       });
-    } catch {
+    } catch (error) {
       if (current.signal.aborted) return;
+      const code = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error.code : '';
       get('status').textContent =
+        MOVY_ERRORS[code] ||
         'No se pudieron obtener fuentes. Revisá tu sesión, la conexión o probá otro proveedor.';
-      record('consulta_fallida');
+      record('consulta_fallida', {
+        http: movyHttpStatus(error?.status),
+        ...(code ? { codigo: code, httpProveedor: movyHttpStatus(error.upstreamStatus) } : {}),
+      });
     }
   }
   function play() {

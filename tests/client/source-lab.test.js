@@ -83,6 +83,25 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
+  it('informa HTTP y código controlado cuando falla la consulta de Movy', async () => {
+    const error = Object.assign(new Error('https://private.example/?token=secret'), {
+      status: 502,
+      code: 'MOVY_SEED_FAILED',
+      upstreamStatus: 403,
+    });
+    resolver.resolve.mockRejectedValue(error);
+    await query();
+    const report = JSON.parse(get('report').textContent);
+    expect(report.version).toBe('FGX-030');
+    expect(report.eventos.at(-1)).toMatchObject({
+      evento: 'consulta_fallida',
+      http: 502,
+      codigo: 'MOVY_SEED_FAILED',
+      httpProveedor: 403,
+    });
+    expect(get('status').textContent).toBe('Movy no pudo iniciar la consulta de fuentes.');
+    expect(get('report').textContent).not.toMatch(/private|secret|token/);
+  });
   it('usa la resolución existente y ofrece transportes sin guardar progreso', async () => {
     lab.destroy();
     host.fetch = vi.fn(async () =>

@@ -1,5 +1,6 @@
 // @ts-check
 import { decryptMovy } from './movy-codec.js';
+import { resolveMovySources } from './movy-sources.js';
 
 /**
  * Crea extractores sin dependencias de DOM, con APIs de red y criptografía suministradas.
@@ -383,6 +384,20 @@ export function createProviderExtractors(environment = globalThis) {
     return { success: true, provider: 'headhunter', sources, subtitles };
   }
   async function resolve(provider, media, episode, parent) {
+    if (provider === 'movy')
+      return resolveMovySources(
+        new environment.URLSearchParams({
+          id: String(media.id),
+          type: media.type,
+          title: media.title || '',
+          year: String(media.year || ''),
+          season: String(episode.season),
+          episode: String(episode.episode),
+        }),
+        parent,
+        environment,
+        { Accept: '*/*' },
+      );
     if (provider === 'headhunter') return headhunter(media, episode, parent);
     if (provider === 'barbarian') provider = 'valkyrie';
     if (provider === 'super_barbarian') return cineResolve(media, episode, parent);

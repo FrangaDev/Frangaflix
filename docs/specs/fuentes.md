@@ -67,8 +67,9 @@ que el servidor entregue el video: puede responder 403, 404 o límites temporale
 
 ## Movy
 
-Movy usa el reproductor propio, sin embed. Pages obtiene la ficha del TMDB ID en
-`www.movy.sx` y consulta los 18 servidores publicados mediante `api.wecollege.net`.
+Movy usa el reproductor propio, sin embed. Consulta los 18 servidores publicados mediante
+`api.wecollege.net` usando el ID TMDB, sin depender de descargar el HTML de `www.movy.sx`.
+Nombre y año son pistas opcionales; el laboratorio puede consultar sólo por ID.
 Comparte el descifrador mvm1 con Miner, pero reúne su lista completa independientemente
 de FrameXTV. Las series conservan temporada y episodio, sin sustituir otro título.
 
@@ -78,13 +79,17 @@ obtenidas. No filtra idiomas ni calidades, no comprueba videos antes de reproduc
 duplicados por URL. Las etiquetas se conservan sin atribuir 4K por el nombre de un servidor.
 
 Las fuentes reciben pase de sesión y encabezados de Movy mediante el transporte de Pages.
-El cliente prioriza esa capa firmada y conserva la directa como respaldo; no consulta FrameXTV
-ni ejecuta extracción externa en el navegador para Movy. El catálogo agrega Movy a la lista
-externa y la lista de respaldo local también lo incluye.
+El cliente prioriza esa capa firmada y conserva la directa como respaldo, sin consultar FrameXTV.
+Si Pages falla y el modo permite respaldo, se ejecuta el mismo extractor mediante CORS desde
+el navegador. Las fuentes HLS de los tres CDNs conocidos reciben firma mediante attach;
+las demás conservan conexión directa. Si Pages funciona, no se duplica la consulta. El modo
+exclusivo Pages no inicia respaldo. El catálogo y su lista local incluyen Movy.
 
 La suite usa fixtures sintéticos. Una consulta real obtuvo fuentes de Matrix y Chromium las
 mostró en el selector; la reproducción no arrancó porque el proxy del entorno bloqueó los CDNs
 con CONNECT 403. No se verificaron fotogramas decodificados ni resolución efectiva.
+Una prueba posterior del laboratorio para ID 969681 obtuvo 27 fuentes reales mediante respaldo
+del navegador pese a un 502 provocado en Pages, con firma de las fuentes conocidas.
 No se afirma que todos los servidores tengan cada título ni que entreguen la resolución declarada.
 
 ## Excepción de Bowler

@@ -89,20 +89,24 @@ firman para la sesión con el contrato existente. No cambia autorización de Cas
 ## Movy
 
 Movy usa la ruta existente `/api/frame/stream?provider=movy`, protegida por el mismo middleware.
-Solo acepta el identificador TMDB, tipo y episodio; el servidor obtiene la ficha y consulta
-rutas fijas del proveedor, sin URLs de extracción aportadas por el cliente. Las fuentes
+Acepta el identificador TMDB, tipo, episodio y nombre/año opcionales; consulta directamente
+rutas fijas del proveedor, sin descargar HTML ni aceptar URLs de extracción del cliente. Las fuentes
 reciben el pase firmado existente y no necesitan FrameXTV. Los parámetros inválidos de
 episodios devuelven 400. Ver [fuentes](fuentes.md#movy) para límites y disponibilidad.
+Los fallos controlados devuelven 502 con code y upstreamStatus: distinguen inicio rechazado,
+respuesta inicial inválida, fallo de servidores y ausencia de fuentes. Nunca exponen excepciones,
+URLs ni respuestas originales. El cliente conserva únicamente códigos conocidos y HTTP válido.
 
 ## Transporte del extractor del navegador
 
 Si Pages no puede consultar fuentes, el extractor del navegador conserva el transporte firmado
-para HLS conocidos de Miner/Valkyrie/Barbarian mediante POST /api/frame/attach. Acepta únicamente
+para HLS conocidos de Movy/Miner/Valkyrie/Barbarian mediante POST /api/frame/attach. Acepta únicamente
 `{provider,sources:[{url}]}`, hasta 32 entradas y 64 KiB; método/tipo inválido da 405/415,
 origen o cookie ausente da 403 (con cuentas activas Hono verifica primero sesión real: 401),
 JSON/estructura/proveedor inválido da 400 y tamaño excedido da 413.
 
-Las URLs deben estar envueltas en el proxy fijo de FrameXTV, apuntar por HTTPS/443 a
+Movy acepta URLs directas; los otros proveedores deben estar envueltos en el proxy fijo de FrameXTV.
+En ambos casos el destino debe apuntar por HTTPS/443 a
 moon.zenoak.top, sun.paleoak.top o e2e.majorplay.net y terminar en .m3u8, sin credenciales ni
 fragmento. El servidor fija Referer/Origin por proveedor, ignorando los del cliente. Nunca
 consulta el destino durante la firma. Devuelve pases de la sesión sólo para las entradas

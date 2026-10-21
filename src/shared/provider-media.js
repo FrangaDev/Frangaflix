@@ -1,6 +1,7 @@
 // @ts-check
 const FRAME = 'https://api.framextv.tech';
 const PLAYERS = {
+  movy: 'https://www.movy.sx',
   miner: 'https://www.movy.bz',
   valkyrie: 'https://player.videasy.to',
   barbarian: 'https://player.videasy.to',
@@ -14,14 +15,13 @@ export function providerMediaTarget(value, provider) {
   if (!origin || typeof value !== 'string' || value.length > 12000) return null;
   try {
     const wrapped = new URL(value);
-    if (
-      wrapped.origin !== FRAME ||
-      wrapped.pathname !== '/api/proxy' ||
-      wrapped.username ||
-      wrapped.password
-    )
-      return null;
-    const target = new URL(wrapped.searchParams.get('url') || '');
+    if (wrapped.username || wrapped.password) return null;
+    let target;
+    if (provider === 'movy') target = wrapped;
+    else {
+      if (wrapped.origin !== FRAME || wrapped.pathname !== '/api/proxy') return null;
+      target = new URL(wrapped.searchParams.get('url') || '');
+    }
     if (
       target.protocol !== 'https:' ||
       !HOSTS.has(target.hostname) ||

@@ -1,0 +1,13 @@
+// @ts-check
+// Mensajes controlados: nunca reenviar excepciones ni respuestas originales del proveedor.
+export const MOVY_ERRORS = Object.freeze({
+  MOVY_SEED_FAILED: 'Movy no pudo iniciar la consulta de fuentes.',
+  MOVY_SEED_INVALID: 'Movy devolvió una respuesta inicial no válida.',
+  MOVY_SOURCES_FAILED: 'Falló la consulta a los servidores de Movy.',
+  MOVY_NO_SOURCES: 'Movy no devolvió fuentes para este título.',
+});
+
+/** Código HTTP observable, sin convertir datos externos en mensajes. */
+export function movyHttpStatus(value) {
+  return Number.isInteger(value) && value >= 100 && value <= 599 ? value : 0;
+}

@@ -52,6 +52,10 @@ El informe tiene un máximo de 100 eventos. Incluye ID, proveedor, tipo/episodio
 índice de fuente, conexión, segundo, dimensiones, buffer, cuadros observados y bytes/segmentos.
 Los errores HLS sólo incluyen fatalidad, categoría del recurso y código HTTP observable.
 No se incluyen título libre, etiquetas del proveedor, URLs, pases, cookies ni excepciones crudas.
+Desde FGX-030, una consulta fallida conserva el HTTP observable y, para Movy, un código conocido
+y el HTTP del proveedor si fue devuelto. El texto externo de errores nunca se exporta. Movy en
+modo fallback puede consultar la API desde el navegador si Pages falla y firmar HLS conocido;
+el modo exclusivo Pages conserva el diagnóstico del servidor sin iniciar ese respaldo.
 
 ## Aislamiento y límites
 

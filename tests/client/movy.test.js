@@ -1,8 +1,116 @@
 // @ts-check
 import { describe, it, expect, vi } from 'vitest';
 import { createSources } from '../../src/client/features/player/sources.js';
+import { createExtractors } from '../../src/client/features/player/extractors.js';
+import { readFileSync } from 'node:fs';
+import { URL as FileURL } from 'node:url';
 
 describe('Movy en el reproductor', () => {
+  it('el respaldo consulta las 18 ciudades desde el navegador sin cargar HTML ni enviar encabezados prohibidos', async () => {
+    const vectors = JSON.parse(
+      readFileSync(new FileURL('../fixtures/movy-vectors.json', import.meta.url)),
+    );
+    const calls = [];
+    const fetch = vi.fn(async (value, options) => {
+      const url = new URL(value);
+      calls.push(url);
+      expect(url.hostname).toBe('api.wecollege.net');
+      expect(options.headers).toEqual({ Accept: '*/*' });
+      return url.pathname === '/seed'
+        ? Response.json({ seed: 'fixture-seed' })
+        : new Response(vectors.movie);
+    });
+    const extractor = createExtractors({ fetch });
+    const result = await extractor.resolve(
+      'movy',
+      { id: '603', type: 'movie' },
+      { season: 1, episode: 1 },
+      new AbortController().signal,
+    );
+    expect(result.sources).toHaveLength(2);
+    expect(calls.filter((u) => u.pathname.endsWith('/sources'))).toHaveLength(18);
+    expect(result.sources.map((s) => s.quality)).toContain('2160p');
+  });
+
+  it('si Pages rechaza Movy usa el respaldo y firma HLS conocido sin contactar FrameXTV', async () => {
+    const url = 'https://moon.zenoak.top/fixture/master.m3u8';
+    const fetch = vi.fn(async (value) => {
+      if (String(value).includes('/attach'))
+        return Response.json({
+          sources: [{ url, directUrl: url, signedUrl: '/api/frame/direct?t=test' }],
+        });
+      return Response.json({ code: 'MOVY_SEED_FAILED', upstreamStatus: 403 }, { status: 502 });
+    });
+    const resolve = vi.fn(async () => ({
+      success: true,
+      sources: [{ provider: 'movy', url, type: 'hls', quality: '2160p' }],
+    }));
+    const sources = createSources(
+      { extractors: { resolve }, browserEnrichment: true },
+      { location: new URL('https://frangaflix.test/'), fetch },
+    );
+    const result = await sources.resolve(
+      { id: '603', type: 'movie' },
+      { season: 1, episode: 1 },
+      'movy',
+      new AbortController().signal,
+      () => {},
+    );
+    expect(result.sources[0].transports.map((s) => s.kind)).toEqual(['signed', 'direct']);
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetch.mock.calls[1][1].body).provider).toBe('movy');
+    expect(fetch.mock.calls.every(([u]) => String(u).startsWith('/api/frame/'))).toBe(true);
+  });
+
+  it('el modo exclusivo Pages conserva su diagnóstico sin iniciar respaldo', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({ code: 'MOVY_SEED_FAILED', upstreamStatus: 429 }, { status: 502 }),
+    );
+    const resolve = vi.fn();
+    const sources = createSources(
+      { extractors: { resolve } },
+      { location: new URL('https://frangaflix.test/'), fetch },
+    );
+    sources.setBrowserQueryMode('pages');
+    await expect(
+      sources.resolve(
+        { id: '603', type: 'movie' },
+        { season: 1, episode: 1 },
+        'movy',
+        new AbortController().signal,
+        () => {},
+      ),
+    ).rejects.toMatchObject({ code: 'MOVY_SEED_FAILED', upstreamStatus: 429 });
+    expect(resolve).not.toHaveBeenCalled();
+  });
+  it('conserva un diagnóstico HTTP controlado y evita repetir un rechazo del proveedor', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json(
+        {
+          code: 'MOVY_SEED_FAILED',
+          upstreamStatus: 403,
+          error: 'https://secret.example/?token=private',
+        },
+        { status: 502 },
+      ),
+    );
+    const sources = createSources({}, { location: new URL('https://frangaflix.test/'), fetch });
+    await expect(
+      sources.resolve(
+        { id: '969681', type: 'movie' },
+        { season: 1, episode: 1 },
+        'movy',
+        new AbortController().signal,
+        () => {},
+      ),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: 'MOVY_SEED_FAILED',
+      upstreamStatus: 403,
+      message: 'Movy no pudo iniciar la consulta de fuentes.',
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
   it('expone Movy por defecto y reproduce con pase firmado sin consultas externas ni embed', async () => {
     const fetch = vi.fn(async () =>
       Response.json({

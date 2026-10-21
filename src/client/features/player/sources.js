@@ -1,6 +1,7 @@
 // @ts-check
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
+import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 
 /**
  * Crea una instancia aislada de Sources.
@@ -304,11 +305,24 @@ export function createSources(dependencies, host = globalThis) {
         const response = await environment.fetch(API + '/api/stream?' + query, {
           signal: apiSignal,
         });
-        if (attempt === 0 && [502, 503, 504].includes(response.status)) {
+        if (provider !== 'movy' && attempt === 0 && [502, 503, 504].includes(response.status)) {
           await response.body?.cancel();
           continue;
         }
-        if (!response.ok) throw Error('Consulta HTTP ' + response.status);
+        if (!response.ok) {
+          const error = new Error('Consulta HTTP ' + response.status);
+          error.status = movyHttpStatus(response.status);
+          if (provider === 'movy') {
+            // El diagnóstico sólo conserva códigos conocidos, nunca mensajes del servidor.
+            const detail = await response.json().catch(() => null);
+            if (Object.hasOwn(MOVY_ERRORS, detail?.code || '')) {
+              error.code = detail.code;
+              error.message = MOVY_ERRORS[detail.code];
+              error.upstreamStatus = movyHttpStatus(detail.upstreamStatus);
+            }
+          }
+          throw error;
+        }
         const data = await response.json();
         if (apiSignal.aborted) throw apiSignal.reason;
         setTransportPolicy(data.transport || {});
@@ -321,7 +335,7 @@ export function createSources(dependencies, host = globalThis) {
     const queryDirect = async () => {
       const directSignal = environment.AbortSignal.any([
         parent,
-        environment.AbortSignal.timeout(28000),
+        environment.AbortSignal.timeout(provider === 'movy' ? 45000 : 28000),
       ]);
       if (directSignal.aborted) throw directSignal.reason;
       const data = await dependencies.extractors?.resolve(provider, media, episode, directSignal);
@@ -349,7 +363,20 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const api = queryApi();
-      if (queryMode === 'pages' || provider === 'movy') return pack(await api);
+      if (queryMode === 'pages') return pack(await api);
+      if (provider === 'movy') {
+        try {
+          return pack(await api);
+        } catch (error) {
+          if (parent.aborted || !dependencies.extractors?.resolve) throw error;
+          // El respaldo consulta la API de Movy desde el navegador si Pages no consigue fuentes.
+          try {
+            return pack(await queryDirect());
+          } catch {
+            throw error;
+          }
+        }
+      }
       const apiFirst = ['miner', 'valkyrie', 'barbarian'].includes(provider);
       const early = apiFirst
         ? await api.then(
@@ -599,11 +626,17 @@ export function createSources(dependencies, host = globalThis) {
     } catch (error) {
       if (parent.aborted) throw parent.reason;
       if (signal.aborted) throw timeoutError();
-      throw Error(
+      const failure = new Error(
         error?.message && error.message !== 'Sin proveedores'
           ? error.message
           : 'No encontramos fuentes en los servidores disponibles',
       );
+      failure.status = movyHttpStatus(error?.status);
+      if (Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
+        failure.code = error.code;
+        failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);
+      }
+      throw failure;
     }
   }
   return {

@@ -3,7 +3,7 @@ import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
 import { readSettings } from '../lib/settings.js';
 import { resolveServerStream } from '../lib/stream-recovery.js';
-import { resolveMovySources } from '../lib/movy-sources.js';
+import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -397,6 +397,16 @@ export async function frameRoute(request, env = {}) {
     }
     return new Response(response.body, { status: response.status, headers: outHeaders });
   } catch (error) {
+    if (error instanceof MovySourceError)
+      return json(
+        {
+          success: false,
+          error: error.message,
+          code: error.code,
+          upstreamStatus: error.upstreamStatus,
+        },
+        502,
+      );
     return json(
       {
         success: false,

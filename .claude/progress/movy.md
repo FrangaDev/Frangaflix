@@ -1,19 +1,18 @@
 # Progreso: Movy
 
-FGX-029 implementada en experimental/fgx-029-movy; extracción real comprobada, reproducción bloqueada.
+FGX-030 corrige la ausencia de fuentes en modo fallback en experimental/fgx-029-movy.
 
-Movy figura en el selector y consulta desde Pages los 18 servidores del protocolo público,
-sin embed ni FrameXTV. Conserva calidades/idiomas y usa el pase firmado existente, con directa
-como respaldo. Cuatro consultas simultáneas, siete segundos por servidor, cuarenta en total,
-renovación concurrente de seed y conservación de fuentes parciales.
+El modo fallback antes forzaba Pages y no ejecutaba el respaldo del navegador para Movy.
+Ahora comparte motor de extracción, consulta por ID sin depender del HTML de Movy y usa el
+navegador si Pages falla. Los HLS de los tres CDNs conocidos reciben pase de sesión mediante
+attach, sin ampliar hosts. El laboratorio FGX-030 conserva HTTP y códigos controlados.
 
-Node 22: npm run check, 218 pruebas, build y validate. Worker Pages compilado.
-Se leyeron las fichas reales de Matrix/Breaking Bad y el bundle de reproducción.
-La API ya respondió: el extractor obtuvo 20 fuentes y 59 subtítulos de Matrix, incluidas
-etiquetas 2160p. Chromium mostró 22 fuentes en otra consulta, pero no reprodujo: 72 segundos
-de observación, tiempo 0, readyState 0 y cero fotogramas. El banco HTTPS usó frontend y handlers
-reales con proxy; solo se suministró la ficha de catálogo. Wrangler local seguía respondiendo 502.
-Los cinco hosts de video observados fallaron con CONNECT 403, incluido moon.zenoak.top.
-Se guardaron esos destinos concretos en el borrador de red. Falta aplicarlo/publicarlo y repetir
-la reproducción; no hay evidencia de video decodificado. Sin merge ni publicación de producción.
-Detalle: docs/tasks/FGX-029.md.
+Con el ID informado por el usuario (969681), Chromium obtuvo 27 fuentes reales mediante CORS
+pese a un 502 provocado en Pages, con firma disponible y sin excepciones JavaScript. Sesión
+administradora sintética sólo en el banco local. No se acreditan fotogramas ni reproducción.
+
+Node 22: npm run check con 227 pruebas, build y validate. Worker Pages compilado.
+El usuario seleccionó esta rama para el dominio habitual; falta verificar el despliegue público.
+Su informe anterior no contiene el HTTP y este entorno no puede abrir frangaflix.pages.dev.
+El diagnóstico nuevo permite distinguir un rechazo de la API si continúa. Sin cambios D1.
+Detalle: docs/tasks/FGX-030.md.

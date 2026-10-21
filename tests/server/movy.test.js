@@ -7,12 +7,20 @@ import { frameRoute } from '../../src/server/routes/frame.js';
 import { verifyPass } from '../../src/server/lib/media-pass.js';
 import { SESSION_COOKIE } from '../../src/server/lib/auth.js';
 import app from '../../src/server/index.js';
+import { attachSourceTransport } from '../../src/server/lib/client-source-transport.js';
 
 // Vectores sintéticos cifrados con el descifrador publicado por Movy el 21/10/2026.
 // Contienen únicamente dominios de ejemplo, sin tokens ni URLs de videos reales.
 const vectors = JSON.parse(readFileSync(new URL('../fixtures/movy-vectors.json', import.meta.url)));
 const query = (extra = {}) =>
-  new URLSearchParams({ provider: 'movy', type: 'movie', id: '603', ...extra });
+  new URLSearchParams({
+    provider: 'movy',
+    type: 'movie',
+    id: '603',
+    title: 'The Matrix',
+    year: '1999',
+    ...extra,
+  });
 const cookie = SESSION_COOKIE + '=' + 'a'.repeat(64);
 const titlePage = (id = 603, mediaType = 'movie') =>
   '<script id="__NEXT_DATA__" type="application/json">' +
@@ -72,6 +80,37 @@ function upstream({ tv = false, fail = '', renew = false } = {}) {
 }
 
 describe('Movy sin embed', () => {
+  it('firma el respaldo de Movy sólo para CDNs conocidos con origen propio y sesión', async () => {
+    const response = await attachSourceTransport(
+      new Request('https://frangaflix.test/api/frame/attach', {
+        method: 'POST',
+        headers: {
+          Cookie: cookie,
+          Origin: 'https://frangaflix.test',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          provider: 'movy',
+          sources: [
+            { url: 'https://moon.zenoak.top/fixture/master.m3u8' },
+            { url: 'https://untrusted.example.com/private.m3u8' },
+            { url: 'https://moon.zenoak.top.evil.example.com/private.m3u8' },
+          ],
+        }),
+      }),
+    );
+    const data = await response.json();
+    expect(response.status).toBe(200);
+    expect(data.sources).toHaveLength(1);
+    const signed = new URL(data.sources[0].signedUrl, 'https://frangaflix.test');
+    const request = new Request('https://frangaflix.test/api/frame/direct', {
+      headers: { Cookie: cookie },
+    });
+    expect(
+      (await verifyPass(request, signed.searchParams.get('t'), new URL(data.sources[0].directUrl)))
+        .referer,
+    ).toBe('https://www.movy.sx/');
+  });
   it('descifra el protocolo publicado y rechaza un seed o ID incorrectos', () => {
     expect(JSON.parse(decryptMovy(vectors.movie, 'fixture-seed', 603)).sources[0].quality).toBe(
       '2160p',
@@ -101,9 +140,7 @@ describe('Movy sin embed', () => {
     expect(
       mock.calls.find((c) => c.url.pathname === '/munich/sources').url.searchParams.get('language'),
     ).toBe('german');
-    expect(
-      mock.calls.find((c) => c.url.pathname === '/berlin/sources').url.searchParams.get('altTitle'),
-    ).toBe('Die%20Matrix');
+    expect(mock.calls.every((c) => c.url.hostname === 'api.wecollege.net')).toBe(true);
   });
 
   it('usa temporada y episodio concretos de series', async () => {
@@ -112,7 +149,8 @@ describe('Movy sin embed', () => {
       query({ id: '1396', type: 'tv', season: '2', episode: '3' }),
       new AbortController().signal,
     );
-    expect(mock.calls[0].url.pathname).toBe('/es/tv/1396');
+    expect(mock.calls[0].url.pathname).toBe('/seed');
+    expect(mock.calls[0].url.searchParams.get('mediaId')).toBe('1396');
     for (const { url } of mock.calls.filter((c) => c.url.pathname.endsWith('/sources'))) {
       expect(url.searchParams.get('mediaType')).toBe('tv');
       expect(url.searchParams.get('seasonId')).toBe('2');
@@ -223,10 +261,10 @@ describe('Movy sin embed', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('rechaza redirecciones, títulos distintos y cuerpos excesivos', async () => {
+  it('rechaza redirecciones, un seed inválido y cuerpos excesivos', async () => {
     for (const response of [
       new Response(null, { status: 302, headers: { Location: 'https://evil.example.com' } }),
-      new Response(titlePage(604)),
+      new Response('invalid-seed'),
       new Response('large', { headers: { 'Content-Length': '2000001' } }),
     ]) {
       const fetch = vi.fn(async () => response);
@@ -289,5 +327,45 @@ describe('Movy sin embed', () => {
     );
     const response = await frameRoute(new Request('https://frangaflix.test/api/frame/providers'));
     expect((await response.json()).providers.map((p) => p.id)).toEqual(['miner', 'movy']);
+  });
+
+  it('consulta por ID aunque la web de Movy no pueda abrirse y no haya título', async () => {
+    const mock = upstream();
+    const data = await resolveMovySources(
+      query({ title: '', year: '' }),
+      new AbortController().signal,
+    );
+    expect(data.sources.length).toBeGreaterThan(0);
+    expect(mock.calls.every((c) => c.url.hostname === 'api.wecollege.net')).toBe(true);
+    expect(
+      mock.calls.find((c) => c.url.pathname === '/miami/sources').url.searchParams.get('tmdbId'),
+    ).toBe('603');
+  });
+
+  it('identifica el rechazo inicial de Movy sin exponer la respuesta original', async () => {
+    const fetch = vi.fn(
+      async () => new Response('https://private.example/?token=secret', { status: 403 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const response = await frameRoute(
+      new Request('https://frangaflix.test/api/frame/stream?' + query()),
+    );
+    const text = await response.text();
+    expect(response.status).toBe(502);
+    expect(JSON.parse(text)).toMatchObject({ code: 'MOVY_SEED_FAILED', upstreamStatus: 403 });
+    expect(text).not.toMatch(/private|token|secret/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('distingue servidores rechazados de una consulta válida sin fuentes', async () => {
+    vi.stubGlobal('fetch', async (value) =>
+      new URL(value).pathname === '/seed'
+        ? Response.json({ seed: 'fixture-seed' })
+        : new Response('upstream-private', { status: 429 }),
+    );
+    await expect(resolveMovySources(query(), new AbortController().signal)).rejects.toMatchObject({
+      code: 'MOVY_SOURCES_FAILED',
+      upstreamStatus: 429,
+    });
   });
 });
