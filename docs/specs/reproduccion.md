@@ -69,6 +69,16 @@ fallos de red distinguen lista, segmento, clave o video cuando HLS identifica el
 código HTTP o la falta de respuesta HTTP observable; no atribuyen el fallo a una política de red.
 Iniciar otra reproducción borra ese detalle; no se persiste ni se sincroniza.
 
+En la rama experimental, una cuenta administradora ve **Prueba de fuentes** debajo del reproductor
+normal y antes de las sugerencias. El panel usa el título y episodio abiertos; no pide el ID TMDB.
+**Proveedor** y **Consulta** vuelven a buscar fuentes conservando el minuto. «Desde Frangaflix»
+usa solo la respuesta de Pages; «Con respaldo del navegador» agrega el extractor, incluso si
+Pages ya respondió. **Fuente** y **Conexión** muestran las opciones obtenidas, sin exponer URLs.
+**Reproducir fuente y conexión** monta la selección en el reproductor normal, conserva el minuto
+y deja las otras conexiones de la fuente como respaldo ante un fallo. El panel se oculta al
+cerrar el reproductor o perder la sesión administradora. El laboratorio independiente conserva
+su prueba de una sola conexión y su diagnóstico detallado.
+
 ## Huecos conocidos
 
 La disponibilidad de proveedores externos no está garantizada. El límite evita una carga

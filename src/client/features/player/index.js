@@ -65,6 +65,40 @@ export function createPlayer(dependencies, host = globalThis) {
     frame: 'FrameXTV',
   };
   const el = (id) => environment.document.getElementById(id);
+  const announceSources = () =>
+    environment.window.dispatchEvent?.(new environment.Event('frangaflix:player-sources'));
+  function sourceChoices() {
+    return {
+      active: !!activeMedia && !el('player-shell').hidden,
+      provider: currentProvider || el('provider-select').value,
+      selectedIndex: sources.length ? Number(el('source-select').value) : -1,
+      connection: currentTransport,
+      sources: sources.map((source) => ({
+        server: source.server || 'Fuente',
+        quality: source.quality || 'Auto',
+        type: source.type || 'hls',
+        connections: (source.transports || []).map((item) => item.kind),
+      })),
+    };
+  }
+  function chooseSourceConnection(index, kind) {
+    if (!activeMedia || !Number.isInteger(index) || index < 0 || index >= sources.length)
+      return false;
+    const layers = sources[index].transports || [];
+    const selected = layers.find((item) => item.kind === kind);
+    if (!selected) return false;
+    const target = dependencies.cast?.target?.(video) || video;
+    const time =
+      Number.isFinite(target?.currentTime) && target.currentTime > 0
+        ? target.currentTime
+        : requestedStart;
+    manualSourceChoice = true;
+    mount(index, time, generation, progressCallback, 0, [
+      selected,
+      ...layers.filter((item) => item !== selected),
+    ]);
+    return true;
+  }
   function getPlaybackState() {
     if (!activeMedia) return null;
     return (
@@ -168,6 +202,7 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     dependencies.settings?.refresh?.();
     upgradeQuality(added, first, token);
+    announceSources();
   }
   function rankPlaybackSources(provider, list) {
     const ordered = dependencies.sourceHealth?.orderSources(provider, list) || list;
@@ -536,6 +571,7 @@ export function createPlayer(dependencies, host = globalThis) {
     el('stream-info').textContent = '';
     subStatus('');
     el('player-status').classList.remove('error');
+    announceSources();
   }
   async function loadSubtitleCues(candidate, signal) {
     if (candidate.cues) return candidate.cues;
@@ -785,6 +821,7 @@ export function createPlayer(dependencies, host = globalThis) {
         '…',
     );
     el('source-select').value = String(index);
+    announceSources();
     el('playback-profile').value = playbackProfile();
     options(el('quality-select'), [['-1', 'Automática · menos cortes']]);
     options(el('audio-select'), [['-1', 'Predeterminado']]);
@@ -1327,6 +1364,7 @@ export function createPlayer(dependencies, host = globalThis) {
     progressCallback = onProgress;
     el('player-shell').hidden = false;
     el('player').hidden = false;
+    announceSources();
     dependencies.servers?.begin?.(media, episode);
     const token = generation;
     const controller = new environment.AbortController();
@@ -2213,6 +2251,8 @@ export function createPlayer(dependencies, host = globalThis) {
     play,
     stop,
     selectProvider,
+    sourceChoices,
+    chooseSourceConnection,
     getPlaybackState,
     parseSubtitles,
     recover,
@@ -2245,3 +2285,4 @@ export { createDownloads } from './downloads.js';
 export { createSources } from './sources.js';
 export { createExtractors } from './extractors.js';
 export { createSourceHealth } from './health.js';
+export { createInlineSourceLab } from './inline-source-lab.js';

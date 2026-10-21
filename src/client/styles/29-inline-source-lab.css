@@ -1,0 +1,56 @@
+#inline-source-lab {
+  width: min(100%, 1100px);
+  margin: 20px auto 30px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+#inline-source-lab[hidden] {
+  display: none;
+}
+#inline-source-lab .discovery-head {
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+#inline-source-lab .discovery-head .fine {
+  white-space: normal;
+}
+#inline-source-lab h3 {
+  margin: 0;
+}
+.inline-source-lab-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.inline-source-lab-grid label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.inline-source-lab-grid select {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+}
+.inline-source-lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.inline-source-lab-actions button {
+  min-height: 44px;
+}
+#inline-lab-status {
+  margin-bottom: 0;
+}
+@media (max-width: 560px) {
+  .inline-source-lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inline-source-lab-actions button {
+    flex: 1 1 100%;
+  }
+}

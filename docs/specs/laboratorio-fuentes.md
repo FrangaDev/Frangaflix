@@ -20,6 +20,9 @@ La ruta `/laboratorio/` verifica en Pages una sesión administradora antes de en
 El propio frontend vuelve a verificarla antes de montar las pruebas. En los ajustes de una
 cuenta administradora, «Laboratorio de fuentes» aparece inmediatamente debajo de
 «Administrar usuarios» y abre esa ruta.
+En la ficha normal también hay un panel compacto bajo el reproductor para consultar y elegir
+proveedor, fuente y conexión del título abierto. Ese panel usa el reproductor habitual y sus
+respaldos; el laboratorio independiente sigue siendo la vista de diagnóstico aislada.
 Con respaldo del navegador, también se consultan extractores cuando Pages ya devolvió fuentes;
 las opciones nuevas se agregan sin reiniciar una prueba en curso.
 La consulta desde Pages puede recuperar fuentes mediante sus extractores, además de la API.
