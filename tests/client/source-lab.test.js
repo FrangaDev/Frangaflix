@@ -83,6 +83,89 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
+  it('identifica servidores conocidos de Movy sin exportar etiquetas arbitrarias', async () => {
+    resolver.resolve.mockResolvedValue({
+      sources: [{ ...source, provider: 'movy', server: 'Movy · Phoenix' }],
+    });
+    await query();
+    get('play').click();
+    expect(JSON.parse(get('report').textContent).prueba.servidorMovy).toBe('phoenix');
+    resolver.resolve.mockResolvedValue({
+      sources: [
+        { ...source, provider: 'movy', server: 'Movy · https://secret.test/?token=private' },
+      ],
+    });
+    await query();
+    get('play').click();
+    expect(JSON.parse(get('report').textContent).prueba.servidorMovy).toBeUndefined();
+    expect(get('report').textContent).not.toMatch(/secret|private|token/);
+  });
+  it('distingue fallos de análisis y de búfer sin inventar un rechazo HTTP', async () => {
+    await query();
+    get('play').click();
+    instances[0].emit('error', {
+      details: 'fragParsingError',
+      type: 'muxError',
+      fatal: false,
+      error: Error('https://private.test/?token=secret'),
+    });
+    instances[0].emit('error', { details: 'bufferStalledError', type: 'mediaError', fatal: false });
+    const events = JSON.parse(get('report').textContent).eventos.filter(
+      (e) => e.evento === 'error_hls',
+    );
+    expect(events[0]).toMatchObject({ detalle: 'fragParsingError', tipo: 'muxError', http: 0 });
+    expect(events[1]).toMatchObject({ detalle: 'bufferStalledError', tipo: 'mediaError', http: 0 });
+    expect(get('report').textContent).not.toMatch(/private|secret|token/);
+  });
+
+  it('cuenta payload y estadísticas alternativas cuando frag.stats.loaded no está disponible', async () => {
+    await query();
+    get('play').click();
+    instances[0].emit('fragment', { payload: new ArrayBuffer(64), frag: { stats: { loaded: 0 } } });
+    instances[0].emit('fragment', {
+      payload: new ArrayBuffer(0),
+      stats: { loaded: 80, total: 80 },
+    });
+    instances[0].emit('fragment', { stats: { loaded: 0, total: 24 } });
+    const events = JSON.parse(get('report').textContent).eventos.filter(
+      (e) => e.evento === 'segmento_recibido',
+    );
+    expect(events.map((e) => e.bytesFragmento)).toEqual([64, 80, 24]);
+    expect(events.at(-1).bytes).toBe(168);
+  });
+
+  it('conserva códecs declarados y búsquedas de tiempo sin exportar campos externos', async () => {
+    await query();
+    get('play').click();
+    instances[0].levels = [
+      { videoCodec: 'hvc1.1.6.L153.B0', audioCodec: 'mp4a.40.2' },
+      { videoCodec: 'https://secret.test/?token=private', audioCodec: '<img onerror=bad>' },
+    ];
+    instances[0].emit('manifest');
+    get('video').currentTime = 231;
+    get('video').dispatchEvent(new Event('seeking'));
+    get('video').dispatchEvent(new Event('seeked'));
+    const events = JSON.parse(get('report').textContent).eventos;
+    expect(events.find((e) => e.evento === 'manifiesto_recibido')).toMatchObject({
+      codecsVideo: ['hvc1.1.6.L153.B0'],
+      codecsAudio: ['mp4a.40.2'],
+    });
+    expect(events.find((e) => e.evento === 'seeking').segundoVideo).toBe(231);
+    expect(get('report').textContent).not.toMatch(/secret|private|onerror/);
+  });
+
+  it('omite tipos y detalles arbitrarios y lee el HTTP de networkDetails', async () => {
+    await query();
+    get('play').click();
+    instances[0].emit('error', {
+      details: 'https://secret.test/?token=private',
+      type: 'private',
+      networkDetails: { status: 403 },
+    });
+    const event = JSON.parse(get('report').textContent).eventos.at(-1);
+    expect(event).toMatchObject({ detalle: 'otro', tipo: 'otro', http: 403 });
+    expect(get('report').textContent).not.toMatch(/secret|private|token/);
+  });
   it('informa HTTP y código controlado cuando falla la consulta de Movy', async () => {
     const error = Object.assign(new Error('https://private.example/?token=secret'), {
       status: 502,
@@ -92,7 +175,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-030');
+    expect(report.version).toBe('FGX-031');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

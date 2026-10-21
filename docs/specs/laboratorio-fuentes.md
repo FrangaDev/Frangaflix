@@ -50,12 +50,18 @@ los eventos de manifiesto/segmentos de hls.js.
 
 El informe tiene un máximo de 100 eventos. Incluye ID, proveedor, tipo/episodio, modo,
 índice de fuente, conexión, segundo, dimensiones, buffer, cuadros observados y bytes/segmentos.
-Los errores HLS sólo incluyen fatalidad, categoría del recurso y código HTTP observable.
+Los errores HLS incluyen fatalidad, categoría, HTTP observable y tipos/detalles de una lista
+cerrada, además del segundo, readyState y código nativo. HTTP 0 no establece por sí solo un
+fallo de red: puede acompañar errores de análisis, códec o búfer.
 No se incluyen título libre, etiquetas del proveedor, URLs, pases, cookies ni excepciones crudas.
 Desde FGX-030, una consulta fallida conserva el HTTP observable y, para Movy, un código conocido
 y el HTTP del proveedor si fue devuelto. El texto externo de errores nunca se exporta. Movy en
 modo fallback puede consultar la API desde el navegador si Pages falla y firmar HLS conocido;
 el modo exclusivo Pages conserva el diagnóstico del servidor sin iniciar ese respaldo.
+Desde FGX-031 se conservan códecs declarados con formato validado, servidor Movy conocido
+y eventos seeking/seeked. Los bytes de fragmento usan estadísticas del evento/loader o tamaño
+del payload; este puede haberse transferido al Worker. Es una medida de recepción, no una
+garantía de parseo. Se siguen omitiendo campos o mensajes externos que no estén admitidos.
 
 ## Aislamiento y límites
 

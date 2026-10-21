@@ -87,10 +87,13 @@ exclusivo Pages no inicia respaldo. El catálogo y su lista local incluyen Movy.
 
 La suite usa fixtures sintéticos. Una consulta real obtuvo fuentes de Matrix y Chromium las
 mostró en el selector; la reproducción no arrancó porque el proxy del entorno bloqueó los CDNs
-con CONNECT 403. No se verificaron fotogramas decodificados ni resolución efectiva.
+con CONNECT 403 en aquella prueba.
 Una prueba posterior del laboratorio para ID 969681 obtuvo 27 fuentes reales mediante respaldo
 del navegador pese a un 502 provocado en Pages, con firma de las fuentes conocidas.
 No se afirma que todos los servidores tengan cada título ni que entreguen la resolución declarada.
+Una prueba posterior de Phoenix, con conexión firmada, sí decodificó video a 1920 × 800 y
+reanudó desde el segundo 231. Se observaron demoras y buffer escaso; no valida estabilidad
+prolongada, identidad del contenido, audio, UHD ni el funcionamiento de los otros servidores.
 
 ## Excepción de Bowler
 

@@ -5,6 +5,46 @@ import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 const CONNECTIONS = { direct: 'Directa', signed: 'Frangaflix firmada', frame: 'Respaldo FrameXTV' };
 const MAX_EVENTS = 100;
 const finite = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
+const HLS_DETAILS = new Set([
+  'manifestLoadError',
+  'manifestLoadTimeOut',
+  'manifestParsingError',
+  'manifestIncompatibleCodecsError',
+  'levelLoadError',
+  'levelLoadTimeOut',
+  'levelParsingError',
+  'fragLoadError',
+  'fragLoadTimeOut',
+  'fragParsingError',
+  'fragDecryptError',
+  'fragGap',
+  'keyLoadError',
+  'keyLoadTimeOut',
+  'bufferAddCodecError',
+  'bufferAppendError',
+  'bufferAppendingError',
+  'bufferStalledError',
+  'bufferFullError',
+  'bufferSeekOverHole',
+  'bufferNudgeOnStall',
+  'remuxAllocError',
+  'internalException',
+  'aborted',
+]);
+const HLS_TYPES = new Set([
+  'networkError',
+  'mediaError',
+  'muxError',
+  'keySystemError',
+  'otherError',
+]);
+const MOVY_SERVER =
+  /^Movy · (Miami|Boise|Vegas|Reno|Oakland|Seattle|Phoenix|Atlanta|Portland|Austin|Dallas|Tampa|Orlando|Munich|Berlin|Paris|Delhi|Cancun)$/;
+const safeCodec = (value) =>
+  typeof value === 'string' &&
+  /^(?:avc1|avc3|hvc1|hev1|av01|vp09|mp4a|ac-3|ec-3|opus)(?:\.[A-Za-z0-9]{1,12}){0,6}$/.test(value)
+    ? value
+    : '';
 
 /**
  * Prueba fuentes sin escribir historial ni cambiar de conexión automáticamente.
@@ -46,7 +86,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-030', consulta: identity, prueba: attempt, eventos: events },
+      { version: 'FGX-031', consulta: identity, prueba: attempt, eventos: events },
       null,
       2,
     );
@@ -218,6 +258,9 @@ export function createSourceLab(dependencies, host = globalThis) {
     receivedBytes = 0;
     attempt = {
       fuente: sourceIndex + 1,
+      ...(source.provider === 'movy' && MOVY_SERVER.test(source.server || '')
+        ? { servidorMovy: source.server.match(MOVY_SERVER)[1].toLowerCase() }
+        : {}),
       conexion: transport.kind,
       tipo: source.type === 'hls' ? 'hls' : 'mp4',
       inicio: start,
@@ -225,9 +268,9 @@ export function createSourceLab(dependencies, host = globalThis) {
     record('prueba_iniciada', attempt);
     metrics();
     const listen = (event, handler) => video.addEventListener(event, handler, { signal });
-    for (const event of ['playing', 'waiting', 'stalled', 'pause', 'ended'])
+    for (const event of ['playing', 'waiting', 'stalled', 'pause', 'ended', 'seeking', 'seeked'])
       listen(event, () => {
-        record(event);
+        record(event, { segundoVideo: snapshot().segundoVideo });
         metrics();
       });
     listen('timeupdate', metrics);
@@ -275,19 +318,43 @@ export function createSourceLab(dependencies, host = globalThis) {
       hls = instance;
       instance.on(environment.Hls.Events.MANIFEST_PARSED, () => {
         if (signal.aborted) return;
-        record('manifiesto_recibido', { variantes: instance.levels?.length || 0 });
+        record('manifiesto_recibido', {
+          variantes: instance.levels?.length || 0,
+          codecsVideo: [
+            ...new Set(
+              (instance.levels || []).map((level) => safeCodec(level.videoCodec)).filter(Boolean),
+            ),
+          ].slice(0, 8),
+          codecsAudio: [
+            ...new Set(
+              (instance.levels || []).map((level) => safeCodec(level.audioCodec)).filter(Boolean),
+            ),
+          ].slice(0, 8),
+        });
         requestPlay();
       });
       instance.on(environment.Hls.Events.FRAG_LOADED, (_, data) => {
         if (signal.aborted) return;
         fragmentCount++;
-        receivedBytes += finite(data?.frag?.stats?.loaded);
-        record('segmento_recibido', { cantidad: fragmentCount, bytes: receivedBytes });
+        // El payload puede haberse transferido al Worker. Usar también las estadísticas del loader.
+        const bytes = Math.max(
+          finite(data?.stats?.loaded),
+          finite(data?.frag?.stats?.loaded),
+          finite(data?.payload?.byteLength),
+          finite(data?.stats?.total),
+          finite(data?.frag?.stats?.total),
+        );
+        receivedBytes += bytes;
+        record('segmento_recibido', {
+          cantidad: fragmentCount,
+          bytes: receivedBytes,
+          bytesFragmento: bytes,
+        });
         metrics();
       });
       instance.on(environment.Hls.Events.ERROR, (_, data) => {
         if (signal.aborted) return;
-        const code = Number(data?.response?.code);
+        const code = Number(data?.response?.code || data?.networkDetails?.status);
         const resource = /^frag/.test(data?.details || '')
           ? 'segmento'
           : /^(manifest|level)/.test(data?.details || '')
@@ -297,6 +364,11 @@ export function createSourceLab(dependencies, host = globalThis) {
           fatal: !!data?.fatal,
           recurso: resource,
           http: code >= 100 && code <= 599 ? code : 0,
+          detalle: HLS_DETAILS.has(data?.details) ? data.details : 'otro',
+          tipo: HLS_TYPES.has(data?.type) ? data.type : 'otro',
+          segundoVideo: snapshot().segundoVideo,
+          readyState: finite(video.readyState),
+          codigoVideo: finite(video.error?.code),
         });
         if (data?.fatal) {
           get('status').textContent = 'Falló esta conexión. No se cambia automáticamente a otra.';
