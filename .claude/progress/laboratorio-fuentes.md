@@ -15,4 +15,10 @@ Node 22: check completo correcto, 199 pruebas en 46 archivos, build y validate.
 Cloudflare: base `frangaflix-laboratorio` creada, migraciones 0001–0003 aplicadas y cuenta
 de prueba preparada. Preview separada de la base de producción y habilitada sólo para esta rama.
 
-Pendiente: publicación de rama, validación del despliegue y prueba del navegador.
+Rama publicada con commit funcional `cf95dcc`. Build y despliegue confirmados por Cloudflare:
+https://28b1bceb.frangaflix.pages.dev/laboratorio/ (preview con D1 de prueba).
+Main remoto permanece en `7b22a6b`; no hubo merge ni auto-merge.
+
+Pendiente: prueba de login, layout y reproducción desde el navegador del usuario.
+El proxy del entorno bloquea también el dominio de la preview, por lo que la API de
+Cloudflare acredita el despliegue pero no se hizo una prueba HTTP de la página.
