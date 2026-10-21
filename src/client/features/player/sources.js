@@ -25,9 +25,9 @@ export function createSources(dependencies, host = globalThis) {
   let browserQueryMode = dependencies.browserEnrichment ? 'fallback' : 'recovery';
   const preferred = [
     'miner',
+    'movy',
     'valkyrie',
     'headhunter',
-    'movy',
     'barbarian',
     'electro_wizard',
     'super_pekka',
@@ -437,7 +437,12 @@ export function createSources(dependencies, host = globalThis) {
         name: name || names[id] || id,
         status: status || 'unknown',
         tagline: tagline || '',
-      }));
+      }))
+      .sort((a, b) => {
+        const left = preferred.indexOf(a.id),
+          right = preferred.indexOf(b.id);
+        return (left < 0 ? preferred.length : left) - (right < 0 ? preferred.length : right);
+      });
     const valid = list
       .filter(
         (item) =>

@@ -36,6 +36,7 @@ function harness(playlist, resolver, extraDependencies = {}) {
     }
     static Events = {
       ERROR: 'error',
+      FRAG_LOADED: 'fragLoaded',
       MANIFEST_PARSED: 'manifest',
       AUDIO_TRACKS_UPDATED: 'audio',
       LEVEL_SWITCHED: 'level',
@@ -128,6 +129,7 @@ function harness(playlist, resolver, extraDependencies = {}) {
     messages,
     preferences,
     get,
+    pendingDelays: () => [...timers.values()].map((timer) => timer.ms),
     advance(ms) {
       const until = now + ms;
       for (;;) {
@@ -153,6 +155,144 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
+  it('Movy permite fijar una variante o bajar de calidad sólo en automático', async () => {
+    const variants = [
+      {
+        ...layered('miami-uhd'),
+        provider: 'movy',
+        server: 'Movy · Miami',
+        language: 'en',
+        quality: '2160p',
+      },
+      {
+        ...layered('miami-hd'),
+        provider: 'movy',
+        server: 'Movy · Miami',
+        language: 'en',
+        quality: '1080p',
+      },
+    ];
+    const fixture = harness(variants, async () => ({
+      provider: 'movy',
+      sources: variants,
+      subtitles: [],
+    }));
+    const { player, instances, preferences, get, video } = fixture;
+    await play(player);
+    instances.at(-1).levels = [{ width: 3840, height: 1600 }];
+    instances.at(-1).emit('manifest');
+    assert.equal(get('quality-select').disabled, false);
+    assert.deepEqual(
+      [...get('quality-select').options].map((item) => item.textContent),
+      ['Automática · según conexión', 'Fija · 2160p', 'Fija · 1080p'],
+    );
+    get('quality-select').value = 'source:1';
+    get('quality-select').onchange();
+    assert.equal(preferences.quality, 'movy:1080');
+    assert.equal(get('source-select').value, '1');
+    instances.at(-1).levels = [{ width: 2592, height: 1080 }];
+    instances.at(-1).emit('manifest');
+    video().emit('playing');
+    video().emit('waiting');
+    assert.ok(fixture.pendingDelays().includes(10000));
+    assert.equal(get('source-select').value, '1', 'la calidad fija no se adapta');
+
+    get('quality-select').value = 'source:0';
+    get('quality-select').onchange();
+    instances.at(-1).levels = [{ width: 3840, height: 1600 }];
+    instances.at(-1).emit('manifest');
+    get('quality-select').value = '-1';
+    get('quality-select').onchange();
+    assert.equal(preferences.quality, 'auto');
+    video().paused = false;
+    video().emit('playing');
+    video().currentTime = 42;
+    video().emit('waiting');
+    fixture.expire(4000);
+    assert.equal(get('source-select').value, '1', 'auto baja de resolución ante un atasco');
+    assert.equal(instances.at(-1).config.startPosition, 42);
+    assert.equal(preferences.quality, 'auto');
+  });
+
+  it('Movy reduce calidad antes del corte si dos segmentos tardan casi lo que duran', async () => {
+    const variants = [
+      {
+        ...layered('miami-uhd'),
+        provider: 'movy',
+        server: 'Movy · Miami',
+        language: 'en',
+        quality: '2160p',
+      },
+      {
+        ...layered('miami-hd'),
+        provider: 'movy',
+        server: 'Movy · Miami',
+        language: 'en',
+        quality: '1080p',
+      },
+    ];
+    const { player, instances, video, get } = harness(variants, async () => ({
+      provider: 'movy',
+      sources: variants,
+      subtitles: [],
+    }));
+    await play(player);
+    const instance = instances.at(-1);
+    instance.levels = [{ width: 3840, height: 1600 }];
+    instance.emit('manifest');
+    video().paused = false;
+    video().currentTime = 91;
+    video().emit('playing');
+    instance.emit('fragLoaded', {
+      stats: { loading: { start: 0, end: 900 } },
+      frag: { duration: 6 },
+    });
+    assert.equal(get('source-select').value, '0');
+    instance.emit('fragLoaded', {
+      stats: { loading: { start: 0, end: 5000 } },
+      frag: { duration: 6 },
+    });
+    assert.equal(get('source-select').value, '0');
+    instance.emit('fragLoaded', {
+      stats: { loading: { start: 0, end: 5000 } },
+      frag: { duration: 6 },
+    });
+    assert.equal(get('source-select').value, '1');
+    assert.equal(instances.at(-1).config.startPosition, 91);
+  });
+
+  it('Movy recupera la calidad fija guardada al volver a abrir un título', async () => {
+    const variants = [
+      {
+        ...layered('miami-uhd'),
+        provider: 'movy',
+        server: 'Movy · Miami',
+        language: '',
+        quality: '2160p',
+      },
+      {
+        ...layered('miami-hd'),
+        provider: 'movy',
+        server: 'Movy · Miami',
+        language: '',
+        quality: '1080p',
+      },
+    ];
+    const { player, instances, preferences, get } = harness(variants, async () => ({
+      provider: 'movy',
+      sources: variants,
+      subtitles: [],
+    }));
+    preferences.quality = 'movy:1080';
+    await play(player);
+    assert.equal(get('source-select').value, '1');
+    instances.at(-1).levels = [{ width: 2592, height: 1080 }];
+    instances.at(-1).emit('manifest');
+    assert.equal(get('quality-select').value, 'source:1');
+    player.stop();
+    await play(player);
+    assert.equal(get('source-select').value, '1');
+  });
   it('ARR-H03/S01 carga HLS en el minuto guardado incluso al cambiar de capa', async () => {
     const { player, instances } = harness([layered('uhd')]);
     await player.play(

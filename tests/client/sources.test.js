@@ -62,7 +62,7 @@ describe('sources', () => {
     const result = await context.NativeSources.resolve(
       { id: '969681', type: 'movie', title: 'Test' },
       { season: 1, episode: 1 },
-      '',
+      'miner',
       new AbortController().signal,
       () => {},
     );
@@ -71,6 +71,7 @@ describe('sources', () => {
     assert.equal(result.provider, 'miner');
     assert.equal(result.sources[0].language, 'en');
     assert.equal(result.sources[0].quality, '1080p');
+    assert.deepEqual(context.NativeSources.providerList().slice(0, 2), ['miner', 'movy']);
     assert.deepEqual(querySamples[0], {
       provider: 'miner',
       elapsedMs: result.diagnostics.at(-1).elapsedMs,

@@ -23,8 +23,8 @@ describe('Movy en el reproductor', () => {
       maxLoadTimeMs: 60000,
     });
     expect(uhd).toMatchObject({
-      maxBufferLength: 24,
-      maxBufferSize: 48000000,
+      maxBufferLength: 36,
+      maxBufferSize: 64000000,
       startFragPrefetch: false,
     });
     expect(base.playlistLoadPolicy.default.maxTimeToFirstByteMs).toBe(12000);
@@ -176,8 +176,16 @@ describe('Movy en el reproductor', () => {
       { extractors: { resolve: extractor }, browserEnrichment: true },
       { location: new URL('https://frangaflix.test/'), fetch },
     );
-    expect(sources.providerList()).toContain('movy');
+    expect(sources.providerList().slice(0, 2)).toEqual(['miner', 'movy']);
     expect(sources.providerName('movy')).toBe('Movy');
+    sources.setProviders(
+      ['valkyrie', 'movy', 'miner'].map((id) => ({
+        id,
+        category: 'movie_tv',
+        status: 'available',
+      })),
+    );
+    expect(sources.providerInfo().map((item) => item.id)).toEqual(['miner', 'movy', 'valkyrie']);
     const result = await sources.resolve(
       { id: '603', type: 'movie' },
       { season: 1, episode: 1 },

@@ -21,3 +21,15 @@ extender su plazo y el nivel 1080p avanzó 31 segundos a 1920 × 800. La conexi�
 directa de Atlanta recibe 403 sin las cabeceras de Movy y 200 con ellas; se omite
 en los CDNs firmados conocidos. La lentitud de Atlanta y la entrega desde Pages
 siguen sin estar garantizadas. Detalle: docs/tasks/FGX-033.md.
+
+FGX-034 aumenta el margen UHD a 36–48 segundos y 64 MB. Chromium local reprodujo
+Miami 2160p durante 71 segundos a 3840 × 1600, con 1710 cuadros decodificados,
+37–40 segundos de buffer por delante y ningún corte ni `bufferFullError`.
+El laboratorio registra ahora la duración y descarga de cada segmento para contrastar
+la velocidad de producción. Esta prueba local no demuestra estabilidad en Cloudflare
+ni en la conexión del usuario. Detalle: docs/tasks/FGX-034.md.
+Por pedido posterior, Movy sigue a Miner en los selectores. Las variantes HLS de
+una misma ciudad e idioma ofrecen calidad fija o automática. Auto baja al detectar
+dos segmentos lentos con poco búfer o una pausa de cuatro segundos; fija conserva
+la calidad elegida. No se habilitó subida automática porque una prueba real de
+alternar 2160p y 1080p introdujo una pausa.

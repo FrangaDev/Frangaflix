@@ -87,7 +87,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-033', consulta: identity, prueba: attempt, eventos: events },
+      { version: 'FGX-034', consulta: identity, prueba: attempt, eventos: events },
       null,
       2,
     );
@@ -420,11 +420,20 @@ export function createSourceLab(dependencies, host = globalThis) {
           finite(data?.stats?.total),
           finite(data?.frag?.stats?.total),
         );
+        const loading = data?.frag?.stats?.loading || data?.stats?.loading;
+        const loadMs = Number(loading?.end) - Number(loading?.start);
+        const duration = Number(data?.frag?.duration);
         receivedBytes += bytes;
         record('segmento_recibido', {
           cantidad: fragmentCount,
           bytes: receivedBytes,
           bytesFragmento: bytes,
+          ...(Number.isFinite(loadMs) && loadMs > 0 && loadMs < 120000
+            ? { descargaMs: Math.round(loadMs) }
+            : {}),
+          ...(Number.isFinite(duration) && duration > 0 && duration < 60
+            ? { duracionSegmento: Math.round(duration * 10) / 10 }
+            : {}),
         });
         metrics();
       });

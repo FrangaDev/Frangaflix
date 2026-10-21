@@ -72,6 +72,7 @@ Movy usa el reproductor propio, sin embed. Consulta los 18 servidores publicados
 Nombre y año son pistas opcionales; el laboratorio puede consultar sólo por ID.
 Comparte el descifrador mvm1 con Miner, pero reúne su lista completa independientemente
 de FrameXTV. Las series conservan temporada y episodio, sin sustituir otro título.
+Movy aparece justo después de Miner en los selectores de proveedor y servidor.
 
 La extracción limita la concurrencia a cuatro, cada servidor a siete segundos y el conjunto
 a cuarenta segundos. Un 401 renueva el seed una vez; los fallos parciales conservan las fuentes
@@ -82,6 +83,14 @@ Las fuentes reciben pase de sesión y encabezados de Movy mediante el transporte
 El cliente prioriza esa capa firmada. Para los CDNs HLS conocidos que tienen pase, no ofrece
 la directa porque el origen la rechaza sin los encabezados de Movy. Las fuentes sin pase
 conservan la directa, sin consultar FrameXTV.
+
+Si una ciudad ofrece varias calidades HLS con el mismo idioma, Ajustes ofrece
+Automática y las calidades fijas. Automática comienza con la calidad ordenada de la
+fuente y baja a otra variante de la misma ciudad cuando dos segmentos consecutivos
+se acercan a agotar el búfer o cuando una pausa dura cuatro segundos. La calidad
+fija evita esos cambios automáticos. Cambiar de variante conserva el segundo del
+video, aunque puede producir una pausa breve. La subida automática no está
+habilitada porque la prueba real introdujo una pausa al cambiar entre variantes.
 Si Pages falla y el modo permite respaldo, se ejecuta el mismo extractor mediante CORS desde
 el navegador. Las fuentes HLS de los tres CDNs conocidos reciben firma mediante attach;
 las demás conservan conexión directa. Si Pages funciona, no se duplica la consulta. El modo
@@ -99,6 +108,10 @@ limitó el búfer de fuentes 2160p: Chromium local reprodujo Phoenix a 1920 × 8
 31 segundos y Miami a 3840 × 1600 durante 35 segundos. La entrega real desde Cloudflare
 Pages puede variar; no se acredita reproducción completa, identidad del contenido, audio
 audible ni el funcionamiento de todas las ciudades.
+FGX-034 amplió el margen UHD a 36–48 segundos con umbral de 64 MB. En una prueba local
+de Miami firmada, reprodujo 71 segundos a 3840 × 1600 con 37–40 segundos cargados por
+delante, sin cortes ni errores HLS. El margen sólo absorbe demoras pasajeras; si la
+velocidad media de la conexión es menor que el video, seguirá agotándose.
 
 ## Excepción de Bowler
 

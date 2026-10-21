@@ -106,9 +106,9 @@ describe('Laboratorio experimental de fuentes', () => {
     await query();
     get('play').click();
     expect(instances[0].config).toMatchObject({
-      maxBufferLength: 24,
-      maxMaxBufferLength: 36,
-      maxBufferSize: 48000000,
+      maxBufferLength: 36,
+      maxMaxBufferLength: 48,
+      maxBufferSize: 64000000,
       backBufferLength: 10,
       startFragPrefetch: false,
       fragLoadPolicy: { default: { maxTimeToFirstByteMs: 12000 } },
@@ -158,6 +158,7 @@ describe('Laboratorio experimental de fuentes', () => {
     instances[0].emit('fragment', {
       payload: new ArrayBuffer(0),
       stats: { loaded: 80, total: 80 },
+      frag: { duration: 6.006, stats: { loading: { start: 100, end: 950 } } },
     });
     instances[0].emit('fragment', { stats: { loaded: 0, total: 24 } });
     const events = JSON.parse(get('report').textContent).eventos.filter(
@@ -165,6 +166,8 @@ describe('Laboratorio experimental de fuentes', () => {
     );
     expect(events.map((e) => e.bytesFragmento)).toEqual([64, 80, 24]);
     expect(events.at(-1).bytes).toBe(168);
+    expect(events[1]).toMatchObject({ descargaMs: 850, duracionSegmento: 6 });
+    expect(events[0]).not.toHaveProperty('descargaMs');
   });
 
   it('conserva códecs declarados y búsquedas de tiempo sin exportar campos externos', async () => {
@@ -208,7 +211,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-033');
+    expect(report.version).toBe('FGX-034');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

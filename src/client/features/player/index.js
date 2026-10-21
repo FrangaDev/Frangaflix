@@ -204,6 +204,8 @@ export function createPlayer(dependencies, host = globalThis) {
       el('source-select').append(option);
     }
     dependencies.settings?.refresh?.();
+    const active = sources[Number(el('source-select').value)];
+    if (active?.provider === 'movy' && hls) renderMovyQuality(active, hls);
     upgradeQuality(added, first, token);
     announceSources();
   }
@@ -214,7 +216,7 @@ export function createPlayer(dependencies, host = globalThis) {
     const selected = dependencies.preferences.get('quality');
     if (
       playbackProfile() !== 'quality' ||
-      (selected && selected !== 'auto') ||
+      (selected && selected !== 'auto' && !(provider !== 'movy' && /^movy:\d+$/.test(selected))) ||
       !quality ||
       !languageRank
     )
@@ -222,6 +224,40 @@ export function createPlayer(dependencies, host = globalThis) {
     return [...ordered].sort(
       (a, b) => languageRank(a) - languageRank(b) || quality(b) - quality(a),
     );
+  }
+  function movyVariants(source) {
+    if (source?.provider !== 'movy' || source.type !== 'hls') return [];
+    const quality = dependencies.sources.quality;
+    if (!quality) return [];
+    const seen = new Set();
+    return sources
+      .map((item, index) => ({ item, index, height: quality(item) }))
+      .filter(
+        ({ item, height }) =>
+          item.provider === 'movy' &&
+          item.type === 'hls' &&
+          item.server === source.server &&
+          item.language === source.language &&
+          height > 0 &&
+          !seen.has(height) &&
+          seen.add(height),
+      )
+      .sort((a, b) => b.height - a.height);
+  }
+  function renderMovyQuality(source, instance) {
+    if (instance.levels.length !== 1) return false;
+    const variants = movyVariants(source);
+    if (variants.length < 2) return false;
+    options(el('quality-select'), [
+      ['-1', 'Automática · según conexión'],
+      ...variants.map(({ item, index }) => ['source:' + index, 'Fija · ' + item.quality]),
+    ]);
+    el('quality-select').disabled = false;
+    const wanted = dependencies.preferences.get('quality');
+    const fixed = variants.find(({ height }) => wanted === 'movy:' + height);
+    el('quality-select').value = fixed ? 'source:' + fixed.index : '-1';
+    dependencies.settings?.refresh?.();
+    return true;
   }
   function upgradeQuality(added, first, token) {
     if (
@@ -232,7 +268,12 @@ export function createPlayer(dependencies, host = globalThis) {
       return;
     if (video?.paused && video.readyState >= 2) return;
     const selectedQuality = dependencies.preferences.get('quality');
-    if (selectedQuality && selectedQuality !== 'auto') return;
+    if (
+      selectedQuality &&
+      selectedQuality !== 'auto' &&
+      !(currentProvider !== 'movy' && /^movy:\d+$/.test(selectedQuality))
+    )
+      return;
     const quality = dependencies.sources.quality;
     const languageRank = dependencies.sources.languageRank;
     if (!quality || !languageRank) return;
@@ -847,6 +888,8 @@ export function createPlayer(dependencies, host = globalThis) {
       lastMovementAt = environment.Date.now(),
       lastObservedTime = null,
       connectionRestarted = false;
+    let lowerMovyVariant = () => null,
+      reduceMovyQuality = () => false;
     const metric = {
       mountedAt: environment.Date.now(),
       firstPlayingAt: 0,
@@ -1036,14 +1079,18 @@ export function createPlayer(dependencies, host = globalThis) {
           hls.nextAutoLevel = level - 1;
         const stalledAt = v.currentTime;
         environment.clearTimeout(stallTimer);
-        stallTimer = environment.setTimeout(() => {
-          if (!current() || v.paused || Math.abs(v.currentTime - stalledAt) > 0.25) return;
-          status('Reanudando la conexión sin cambiar de fuente…');
-          hls.startLoad(Number.isFinite(v.currentTime) ? v.currentTime : -1);
-          stallTimer = environment.setTimeout(() => {
-            if (current() && !v.paused && v.readyState < 3) fail();
-          }, 15000);
-        }, 10000);
+        stallTimer = environment.setTimeout(
+          () => {
+            if (!current() || v.paused || Math.abs(v.currentTime - stalledAt) > 0.25) return;
+            if (reduceMovyQuality()) return;
+            status('Reanudando la conexión sin cambiar de fuente…');
+            hls.startLoad(Number.isFinite(v.currentTime) ? v.currentTime : -1);
+            stallTimer = environment.setTimeout(() => {
+              if (current() && !v.paused && v.readyState < 3) fail();
+            }, 15000);
+          },
+          lowerMovyVariant() && metric.firstPlayingAt ? 4000 : 10000,
+        );
         return;
       }
       environment.clearTimeout(stallTimer);
@@ -1133,7 +1180,43 @@ export function createPlayer(dependencies, host = globalThis) {
       });
       hls = instance;
       let mediaRecoveries = 0,
-        networkRecoveries = 0;
+        networkRecoveries = 0,
+        slowMovySegments = 0;
+      lowerMovyVariant = () => {
+        if (
+          source.provider !== 'movy' ||
+          dependencies.preferences.get('quality') !== 'auto' ||
+          el('quality-select').value !== '-1'
+        )
+          return null;
+        const quality = dependencies.sources.quality;
+        const currentHeight = quality?.(source) || 0;
+        return movyVariants(source).find(({ height }) => height < currentHeight) || null;
+      };
+      reduceMovyQuality = () => {
+        const lower = lowerMovyVariant();
+        if (!lower || !current() || !metric.firstPlayingAt || v.paused || v.seeking) return false;
+        const position = Number.isFinite(v.currentTime) ? v.currentTime : start;
+        status('La conexión necesita menos datos. Cambiando a ' + lower.item.quality + '…');
+        mount(lower.index, position, token, onProgress);
+        return true;
+      };
+      if (environment.Hls.Events.FRAG_LOADED)
+        instance.on(environment.Hls.Events.FRAG_LOADED, (_, data) => {
+          if (!current() || !metric.firstPlayingAt || !lowerMovyVariant()) return;
+          const started = Number(data?.stats?.loading?.start),
+            ended = Number(data?.stats?.loading?.end),
+            duration = Number(data?.frag?.duration);
+          if (!(ended > started && duration > 0)) return;
+          let ahead = 0;
+          for (let i = 0; i < v.buffered.length; i++) {
+            if (v.currentTime >= v.buffered.start(i) && v.currentTime <= v.buffered.end(i))
+              ahead = v.buffered.end(i) - v.currentTime;
+          }
+          slowMovySegments =
+            ended - started > duration * 800 && ahead < 12 ? slowMovySegments + 1 : 0;
+          if (slowMovySegments >= 2) reduceMovyQuality();
+        });
       instance.on(environment.Hls.Events.ERROR, (_, data) => {
         if (!current() || failed) return;
         const http = Number(data.response?.code || data.networkDetails?.status || 0);
@@ -1218,36 +1301,41 @@ export function createPlayer(dependencies, host = globalThis) {
         if (!current()) return;
         const levels = instance.levels;
         const fixed = levels.length === 1;
-        options(
-          el('quality-select'),
-          levels.length
-            ? [
-                [
-                  '-1',
-                  fixed ? 'Calidad única · ' + levelLabel(levels[0]) : 'Automática · menos cortes',
-                ],
-                ...(!fixed
-                  ? levels.map((l, i) => [
-                      String(i),
-                      levelLabel(l) +
-                        (levels.filter(
-                          (other) => other.width === l.width && other.height === l.height,
-                        ).length > 1 && l.bitrate
-                          ? ' · ' + Math.round(l.bitrate / 1000) + ' kbps'
-                          : ''),
-                    ])
-                  : []),
-              ]
-            : [['-1', 'Calidad no disponible']],
-        );
-        el('quality-select').disabled = levels.length < 2;
+        if (!renderMovyQuality(source, instance))
+          options(
+            el('quality-select'),
+            levels.length
+              ? [
+                  [
+                    '-1',
+                    fixed
+                      ? 'Calidad única · ' + levelLabel(levels[0])
+                      : 'Automática · menos cortes',
+                  ],
+                  ...(!fixed
+                    ? levels.map((l, i) => [
+                        String(i),
+                        levelLabel(l) +
+                          (levels.filter(
+                            (other) => other.width === l.width && other.height === l.height,
+                          ).length > 1 && l.bitrate
+                            ? ' · ' + Math.round(l.bitrate / 1000) + ' kbps'
+                            : ''),
+                      ])
+                    : []),
+                ]
+              : [['-1', 'Calidad no disponible']],
+          );
+        if (!(source.provider === 'movy' && levels.length === 1 && movyVariants(source).length > 1))
+          el('quality-select').disabled = levels.length < 2;
         const wanted = dependencies.preferences.get('quality');
         const level = levels.findIndex(
           (l) =>
             wanted === String(l.width || 0) + 'x' + String(l.height || 0) ||
             wanted === String(l.height || l.width),
         );
-        applyQuality(!fixed && wanted !== 'auto' && level >= 0 ? level : -1);
+        if (!(source.provider === 'movy' && fixed && movyVariants(source).length > 1))
+          applyQuality(!fixed && wanted !== 'auto' && level >= 0 ? level : -1);
         status('Video encontrado. Preparando reproducción…');
         (dependencies.cast?.isRemote?.(v) ? Promise.resolve() : v.play()).catch(() => {
           if (current()) status('Video listo. Tocá ▶ en el reproductor para empezar.');
@@ -1301,9 +1389,20 @@ export function createPlayer(dependencies, host = globalThis) {
         if (dependencies.cast?.isRemote?.(v)) return;
         if (current() && hls === instance) {
           const raw = el('quality-select').value;
+          if (raw.startsWith('source:') && source.provider === 'movy') {
+            const selectedIndex = Number(raw.slice(7));
+            const variant = movyVariants(source).find(({ index }) => index === selectedIndex);
+            if (!variant) return;
+            dependencies.preferences.set('quality', 'movy:' + variant.height);
+            manualSourceChoice = true;
+            if (selectedIndex !== index) mount(selectedIndex, v.currentTime, token, onProgress);
+            else dependencies.settings?.refresh?.();
+            return;
+          }
           if (!/^-?\d+$/.test(raw)) return;
           const level = Number(raw);
           if (!applyQuality(level)) return;
+          if (source.provider === 'movy' && level === -1) manualSourceChoice = false;
           const selected = instance.levels[level];
           dependencies.preferences.set(
             'quality',
@@ -1352,6 +1451,9 @@ export function createPlayer(dependencies, host = globalThis) {
     };
     el('source-select').onchange = () => {
       manualSourceChoice = true;
+      const selected = sources[Number(el('source-select').value)];
+      if (selected?.provider === 'movy' && dependencies.sources.quality)
+        dependencies.preferences.set('quality', 'movy:' + dependencies.sources.quality(selected));
       const remoteVideo = dependencies.cast?.target?.(v) || v;
       const time =
         Number.isFinite(remoteVideo.currentTime) && remoteVideo.currentTime > 0
@@ -1460,7 +1562,16 @@ export function createPlayer(dependencies, host = globalThis) {
       subtitleOptions();
       el('direct-controls').hidden = false;
       el('subtitle-tools').hidden = false;
-      mount(0, start, token, onProgress);
+      const wantedMovyQuality = /^movy:(\d+)$/.exec(dependencies.preferences.get('quality') || '');
+      const preferredMovySource =
+        currentProvider === 'movy' && wantedMovyQuality && dependencies.sources.quality
+          ? sources.findIndex(
+              (source) =>
+                source.provider === 'movy' &&
+                dependencies.sources.quality(source) === Number(wantedMovyQuality[1]),
+            )
+          : -1;
+      mount(preferredMovySource >= 0 ? preferredMovySource : 0, start, token, onProgress);
       listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
@@ -2191,9 +2302,9 @@ export function createPlayer(dependencies, host = globalThis) {
   (async () => {
     const fallback = [
       'miner',
+      'movy',
       'valkyrie',
       'headhunter',
-      'movy',
       'barbarian',
       'super_barbarian',
       'electro_wizard',

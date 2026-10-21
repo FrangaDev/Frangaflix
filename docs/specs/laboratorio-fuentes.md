@@ -64,6 +64,9 @@ del payload; este puede haberse transferido al Worker. Es una medida de recepci�
 garantía de parseo. Se siguen omitiendo campos o mensajes externos que no estén admitidos.
 FGX-033 identifica la política HLS de Movy en el informe: da más tiempo a sus listas y
 limita el búfer de las fuentes UHD para evitar llenar SourceBuffer.
+FGX-034 informa los milisegundos de descarga y segundos de video declarados para cada
+fragmento cuando HLS dispone de esos datos. Una descarga que tarda repetidamente más
+que la duración de los fragmentos agota el búfer aunque éste sea amplio.
 
 ## Aislamiento y límites
 
