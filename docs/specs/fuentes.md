@@ -82,8 +82,9 @@ El cliente prioriza esa capa firmada y conserva la directa como respaldo; no con
 ni ejecuta extracción externa en el navegador para Movy. El catálogo agrega Movy a la lista
 externa y la lista de respaldo local también lo incluye.
 
-Las pruebas usan fixtures sintéticos. Se inspeccionaron el protocolo y fichas reales, pero
-las fuentes y reproducción real siguen sin comprobarse por el bloqueo de red a la API.
+La suite usa fixtures sintéticos. Una consulta real obtuvo fuentes de Matrix y Chromium las
+mostró en el selector; la reproducción no arrancó porque el proxy del entorno bloqueó los CDNs
+con CONNECT 403. No se verificaron fotogramas decodificados ni resolución efectiva.
 No se afirma que todos los servidores tengan cada título ni que entreguen la resolución declarada.
 
 ## Excepción de Bowler
