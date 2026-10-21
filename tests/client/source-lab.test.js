@@ -191,7 +191,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-031');
+    expect(report.version).toBe('FGX-032');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

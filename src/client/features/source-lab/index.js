@@ -86,7 +86,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-031', consulta: identity, prueba: attempt, eventos: events },
+      { version: 'FGX-032', consulta: identity, prueba: attempt, eventos: events },
       null,
       2,
     );
