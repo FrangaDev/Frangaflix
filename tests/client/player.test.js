@@ -1096,6 +1096,7 @@ describe('player', () => {
     preferences.autoNext = true;
     preferences.autoSubtitles = false;
     let nextClicks = 0;
+    const endedOffers = [];
     get('next').onclick = () => nextClicks++;
     context.FxMetadata = {
       safeImage: (value) => (value?.startsWith('https://image.tmdb.org/') ? value : ''),
@@ -1113,6 +1114,7 @@ describe('player', () => {
         { season: 1, episode: 10 },
         0,
         () => {},
+        { onEpisodeEnded: (next) => endedOffers.push(next) },
       );
       const v = get('player').children[0];
       v.duration = 200;
@@ -1120,6 +1122,7 @@ describe('player', () => {
       return v;
     }
     let ended = await endedEpisode('1001');
+    assert.equal(endedOffers[0].episode, 1, 'ending a series offers the confirmed next episode');
     assert.equal(get('next-episode-title').textContent, 'El regreso');
     assert.equal(get('next-episode-image').hidden, false);
     assert.equal(get('next-episode-countdown').value, 10);

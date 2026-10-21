@@ -15,6 +15,7 @@ export function createPlayer(dependencies, host = globalThis) {
     nextEpisode = null;
   let requestedStart = 0,
     settingsCallback = null,
+    endedCallback = null,
     subtitleChoice = null,
     restoringChoice = false,
     resumeProvider = false;
@@ -527,6 +528,7 @@ export function createPlayer(dependencies, host = globalThis) {
     nextEpisode = null;
     notifySettings();
     settingsCallback = null;
+    endedCallback = null;
     subtitleChoice = null;
     restoringChoice = false;
     resumeProvider = false;
@@ -1364,6 +1366,7 @@ export function createPlayer(dependencies, host = globalThis) {
     activeMedia = media;
     activeEpisode = episode;
     settingsCallback = settings.onSettings || null;
+    endedCallback = settings.onEpisodeEnded || null;
     const saved = dependencies.resume?.sanitize(settings.resume);
     subtitleChoice = saved?.subtitle || null;
     restoringChoice = !!saved?.subtitle;
@@ -1985,7 +1988,7 @@ export function createPlayer(dependencies, host = globalThis) {
   }
   function startNext() {
     if (!nextEpisode || el('next-episode-prompt').hidden) return;
-    const latest = dependencies.getNext?.(),
+    const latest = dependencies.getNext?.(activeEpisode?.season, activeEpisode?.episode),
       matches =
         latest && latest.season === nextEpisode.season && latest.episode === nextEpisode.episode;
     cancelNext();
@@ -2015,7 +2018,8 @@ export function createPlayer(dependencies, host = globalThis) {
     if (activeMedia?.type !== 'tv') return;
     const offer = generation + ':' + activeEpisode.season + ':' + activeEpisode.episode;
     if (nextOffer === offer) return;
-    const next = dependencies.getNext?.();
+    const next = dependencies.getNext?.(activeEpisode.season, activeEpisode.episode);
+    endedCallback?.(next);
     if (!next) {
       status(
         next === null
@@ -2247,6 +2251,7 @@ export function createPlayer(dependencies, host = globalThis) {
     await play(activeMedia, activeEpisode, time, progressCallback, {
       resume: state,
       onSettings: settingsCallback,
+      onEpisodeEnded: endedCallback,
     });
     return true;
   }

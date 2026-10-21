@@ -16,7 +16,16 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     b.className = 'card';
     b.title = m.title;
     const saved = dependencies.store.playbackHistory[dependencies.media.key(m)];
-    b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${saved?.time > 0 ? ' · ' + (m.type === 'tv' ? 'T' + saved.season + ' E' + saved.episode + ' · ' : '') + Math.floor(saved.time / 60) + ' min' : ''}</span>`;
+    const progressLabel =
+      saved?.upNext && m.type === 'tv'
+        ? ` · T${saved.season} E${saved.episode} · Siguiente episodio`
+        : saved?.time > 0
+          ? ' · ' +
+            (m.type === 'tv' ? 'T' + saved.season + ' E' + saved.episode + ' · ' : '') +
+            Math.floor(saved.time / 60) +
+            ' min'
+          : '';
+    b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
     const img = b.querySelector('img');
     if (img) img.addEventListener('error', () => img.remove());
     b.onclick = () =>
@@ -31,7 +40,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     if (container === dependencies.dom.$('resume')) {
       b.setAttribute(
         'aria-label',
-        'Continuar ' +
+        (saved?.upNext ? 'Empezar siguiente episodio de ' : 'Continuar ') +
           m.title +
           (m.type === 'tv' ? ' · T' + saved.season + ' E' + saved.episode : ''),
       );
@@ -59,7 +68,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
         dependencies.catalog.render();
       };
       wrap.append(remove);
-      if (saved?.duration > 0) {
+      if (saved?.duration > 0 && !saved?.upNext) {
         const bar = environment.document.createElement('progress');
         bar.max = saved.duration;
         bar.value = saved.time;
@@ -133,7 +142,10 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     dependencies.dom.$('content').replaceChildren();
     dependencies.dom.$('resume').replaceChildren();
     const recent = Object.values(dependencies.store.playbackHistory)
-      .filter((m) => m.time > 0 && !m.completed && !m.dismissed)
+      .filter(
+        (m) =>
+          !m.completed && !m.dismissed && (m.time > 0 || (m.type === 'tv' && m.upNext === true)),
+      )
       .sort((a, b) => b.updated - a.updated)
       .slice(0, 12);
     dependencies.dom.$('resume-section').hidden =

@@ -173,6 +173,20 @@ describe('account-sync', () => {
       123,
       'resume position syncs between devices',
     );
+    const queued = b.account.read(history);
+    queued['tv:1'] = {
+      ...queued['tv:1'],
+      episode: 4,
+      time: 0,
+      duration: 0,
+      upNext: true,
+      updated: Date.now(),
+    };
+    a.account.save(history, queued);
+    await a.account.flush();
+    await b.account.flush();
+    assert.equal(b.account.read(history)['tv:1'].upNext, true);
+    assert.equal(b.account.read(history)['tv:1'].episode, 4);
     a.account.save(watched, { 'tv:1:2:3': { season: 2, episode: 3, updated: Date.now() } });
     await a.account.flush();
     await b.account.flush();

@@ -57,6 +57,14 @@ El selector **FrameXTV · original** es una preferencia local de cada navegador 
 las cuentas habilitadas pueden usarlo cuando su red permite el acceso directo al embed; retomar una
 película o abrir un episodio conserva la elección. No se sincroniza con D1 ni afecta otras sesiones.
 
+Al terminar un episodio de una serie en el reproductor propio, si la ficha confirma otro episodio
+ya estrenado, **Seguir viendo** muestra esa serie con el siguiente episodio listo para empezar
+desde cero. La tarjeta muestra su número y no una barra de progreso del capítulo anterior. La
+elección se guarda y se sincroniza con la cuenta; al pulsarla se abre directamente ese episodio.
+Si era el último disponible, la serie terminada no aparece como pendiente. Las películas
+terminadas siguen fuera de **Seguir viendo**. Reproducir el episodio siguiente reemplaza el estado
+«listo para empezar» por su progreso habitual; quitar la tarjeta la mantiene oculta.
+
 HLS recibe `startPosition` al crearse, antes de cargar la lista. Reanudar o cambiar de capa/fuente
 no requiere descargar un segmento inicial antes de buscar el minuto guardado. El ajuste posterior
 en `loadedmetadata` se conserva para el reproductor nativo y para acotar la posición a la duración.
