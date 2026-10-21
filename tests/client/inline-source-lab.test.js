@@ -4,13 +4,12 @@ import { browserFixture } from '../helpers/browser.js';
 import { createInlineSourceLab } from '../../src/client/features/player/inline-source-lab.js';
 
 describe('prueba de fuentes bajo el reproductor', () => {
-  it('solo el administrador consulta y prueba una conexión en el reproductor actual', async () => {
+  it('cualquier cuenta despliega el panel y prueba una conexión en el reproductor actual', async () => {
     const { window, document, get } = browserFixture();
     const miner = document.createElement('option');
     miner.value = 'miner';
     miner.textContent = 'Miner XIX';
     get('provider-select').append(miner);
-    const account = { mode: 'account', user: { isAdmin: false }, ready: Promise.resolve() };
     const modes = [],
       queries = [],
       choices = [];
@@ -44,15 +43,14 @@ describe('prueba de fuentes bajo el reproductor', () => {
       },
     };
     createInlineSourceLab(
-      { account, player, sources: { setBrowserQueryMode: (value) => modes.push(value) } },
+      { player, sources: { setBrowserQueryMode: (value) => modes.push(value) } },
       { window, document },
     );
-    expect(get('inline-source-lab').hidden).toBe(true);
-    get('inline-lab-query').click();
-    expect(queries).toEqual([]);
-    account.user.isAdmin = true;
-    window.dispatchEvent(new window.Event('frangaflix:library-updated'));
-    expect(get('inline-source-lab').hidden).toBe(false);
+    const panel = get('inline-source-lab');
+    expect(panel.hidden).toBe(false);
+    expect(panel.open).toBe(false);
+    panel.querySelector('summary').click();
+    expect(panel.open).toBe(true);
     expect(
       get('player-options').compareDocumentPosition(get('inline-source-lab')) &
         window.Node.DOCUMENT_POSITION_FOLLOWING,
@@ -69,9 +67,8 @@ describe('prueba de fuentes bajo el reproductor', () => {
     get('inline-lab-connection').value = 'signed';
     get('inline-lab-play').click();
     expect(choices).toEqual([[0, 'signed']]);
-    account.user.isAdmin = false;
-    window.dispatchEvent(new window.Event('frangaflix:library-updated'));
-    expect(get('inline-source-lab').hidden).toBe(true);
-    expect(modes.at(-1)).toBe('fallback');
+    state.active = false;
+    window.dispatchEvent(new window.Event('frangaflix:player-sources'));
+    expect(panel.hidden).toBe(true);
   });
 });

@@ -18,11 +18,8 @@ export function createInlineSourceLab(dependencies, host = globalThis) {
     status = el('status');
   let lastProvider = null,
     lastMountedIndex = -1,
-    wasAuthorized = false,
     querying = false,
     ticket = 0;
-  const authorized = () =>
-    dependencies.account?.mode === 'account' && dependencies.account.user?.isAdmin === true;
   function option(value, label) {
     const item = environment.document.createElement('option');
     item.value = String(value);
@@ -38,18 +35,8 @@ export function createInlineSourceLab(dependencies, host = globalThis) {
     playButton.disabled = !kinds.length || querying;
   }
   function refresh() {
-    const allowed = authorized();
     const snapshot = dependencies.player.sourceChoices();
-    panel.hidden = !allowed || !snapshot.active;
-    if (!allowed) {
-      if (wasAuthorized) dependencies.sources.setBrowserQueryMode?.('fallback');
-      wasAuthorized = false;
-      ticket++;
-      querying = false;
-      queryButton.disabled = false;
-      return;
-    }
-    wasAuthorized = true;
+    panel.hidden = !snapshot.active;
     if (panel.hidden) return;
     const previousProvider = provider.value;
     const original = environment.document.getElementById('provider-select');
@@ -82,7 +69,7 @@ export function createInlineSourceLab(dependencies, host = globalThis) {
   }
   source.onchange = () => updateConnections(dependencies.player.sourceChoices());
   queryButton.onclick = async () => {
-    if (!authorized()) return;
+    if (!dependencies.player.sourceChoices().active) return;
     const current = ++ticket;
     querying = true;
     queryButton.disabled = true;
@@ -111,15 +98,13 @@ export function createInlineSourceLab(dependencies, host = globalThis) {
     }
   };
   playButton.onclick = () => {
-    if (!authorized()) return;
+    if (!dependencies.player.sourceChoices().active) return;
     const ok = dependencies.player.chooseSourceConnection(Number(source.value), connection.value);
     status.textContent = ok
       ? 'Probando la fuente y conexión elegidas en el reproductor; se conserva el minuto.'
       : 'Esa fuente o conexión ya no está disponible. Consultá nuevamente.';
   };
   environment.window.addEventListener('frangaflix:player-sources', refresh);
-  environment.window.addEventListener('frangaflix:library-updated', refresh);
-  dependencies.account?.ready?.then(refresh);
   refresh();
   return { refresh };
 }

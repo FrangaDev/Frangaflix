@@ -350,7 +350,7 @@ player = createPlayer({
     return timing;
   },
 });
-createInlineSourceLab({ account, player, sources });
+createInlineSourceLab({ player, sources });
 createBackups({
   get account() {
     return account;

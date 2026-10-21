@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 
 /**
  * Crea una instancia aislada de Player.
@@ -477,6 +478,12 @@ export function createPlayer(dependencies, host = globalThis) {
     captionCues = cues;
     if (!captionTrack) captionTrack = v.addTextTrack('subtitles', 'Subtítulos', 'es');
     const offset = Math.max(-600, Math.min(600, Number(el('subtitle-offset').value) || 0));
+    const width =
+      v.getBoundingClientRect().width ||
+      el('player').getBoundingClientRect().width ||
+      environment.window.innerWidth;
+    const size = Number(dependencies.captions?.getAppearance?.()?.size) || 26;
+    const lineLimit = captionLineLimit(width, size);
     for (const cue of cues) {
       const rate = Math.max(0.85, Math.min(1.15, (Number(el('subtitle-rate').value) || 100) / 100));
       const mapped =
@@ -485,7 +492,9 @@ export function createPlayer(dependencies, host = globalThis) {
           ? { start: Math.max(0, cue.start + offset), end: cue.end + offset, text: cue.text }
           : null);
       if (mapped && mapped.end > mapped.start)
-        captionTrack.addCue(new environment.VTTCue(mapped.start, mapped.end, mapped.text));
+        captionTrack.addCue(
+          new environment.VTTCue(mapped.start, mapped.end, wrapCaptionText(mapped.text, lineLimit)),
+        );
     }
     captionTrack.mode = 'showing';
     dependencies.controls?.current?.layoutCaptions();
