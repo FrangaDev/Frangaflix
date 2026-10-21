@@ -208,6 +208,7 @@ catalog = createCatalog({
 });
 extractors = createExtractors();
 sources = createSources({
+  browserEnrichment: true,
   get extractors() {
     return extractors;
   },

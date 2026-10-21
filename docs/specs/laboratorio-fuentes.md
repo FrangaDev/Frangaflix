@@ -16,6 +16,12 @@ historial, progreso o preferencias y no inicializa Cast.
 
 La resolución reutiliza `createSources`: autenticación, firma, normalización, límites,
 cancelación y la excepción de Bowler conservan los contratos de [fuentes](fuentes.md).
+La ruta `/laboratorio/` verifica en Pages una sesión administradora antes de entregar la página.
+El propio frontend vuelve a verificarla antes de montar las pruebas. En los ajustes de una
+cuenta administradora, «Laboratorio de fuentes» aparece inmediatamente debajo de
+«Administrar usuarios» y abre esa ruta.
+Con respaldo del navegador, también se consultan extractores cuando Pages ya devolvió fuentes;
+las opciones nuevas se agregan sin reiniciar una prueba en curso.
 La consulta desde Pages puede recuperar fuentes mediante sus extractores, además de la API.
 Este laboratorio no identifica cuál de esas dos rutas internas respondió primero.
 

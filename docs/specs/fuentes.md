@@ -48,6 +48,14 @@ Las consultas salientes de extracción tienen lista fija de orígenes/rutas, no 
 limitan sus cuerpos a 2 MB y se cancelan con la petición. La extracción completa tiene techo de 18 s.
 No se agregan pedidos de Function ni consultas D1 por segmento de video.
 
+En la rama experimental, la reproducción habitual consulta también el extractor del navegador
+para el proveedor elegido aunque Pages ya haya encontrado fuentes. La lista inicial permite
+empezar a reproducir sin esperar esa segunda consulta; las fuentes nuevas se agregan después,
+con firma cuando el destino es elegible. La opción «Máxima calidad» puede pasar a una fuente
+añadida de mayor resolución declarada; en otros perfiles el usuario puede elegirla en el selector.
+La búsqueda se cancela al cambiar de título o proveedor. Una etiqueta 4K no garantiza que el
+video tenga esa resolución ni que reproduzca.
+
 `/api/frame/stream` agrega `directUrl`, `signedUrl` (con sesión) y `transport.frameProxy` a cada
 respuesta. La sesión también informa `settings.frameProxy`. El navegador nunca contacta dominios
 de FrameXTV. No hay sondeos previos que descarten fuentes: cambiar de capa es el respaldo ante un

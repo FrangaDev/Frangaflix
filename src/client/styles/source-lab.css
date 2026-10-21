@@ -23,6 +23,9 @@ main {
   margin: auto;
   padding: 24px;
 }
+#lab-content[hidden] {
+  display: none;
+}
 header {
   margin-bottom: 32px;
 }
