@@ -79,7 +79,9 @@ obtenidas. No filtra idiomas ni calidades, no comprueba videos antes de reproduc
 duplicados por URL. Las etiquetas se conservan sin atribuir 4K por el nombre de un servidor.
 
 Las fuentes reciben pase de sesión y encabezados de Movy mediante el transporte de Pages.
-El cliente prioriza esa capa firmada y conserva la directa como respaldo, sin consultar FrameXTV.
+El cliente prioriza esa capa firmada. Para los CDNs HLS conocidos que tienen pase, no ofrece
+la directa porque el origen la rechaza sin los encabezados de Movy. Las fuentes sin pase
+conservan la directa, sin consultar FrameXTV.
 Si Pages falla y el modo permite respaldo, se ejecuta el mismo extractor mediante CORS desde
 el navegador. Las fuentes HLS de los tres CDNs conocidos reciben firma mediante attach;
 las demás conservan conexión directa. Si Pages funciona, no se duplica la consulta. El modo
@@ -92,8 +94,11 @@ Una prueba posterior del laboratorio para ID 969681 obtuvo 27 fuentes reales med
 del navegador pese a un 502 provocado en Pages, con firma de las fuentes conocidas.
 No se afirma que todos los servidores tengan cada título ni que entreguen la resolución declarada.
 Una prueba posterior de Phoenix, con conexión firmada, sí decodificó video a 1920 × 800 y
-reanudó desde el segundo 231. Se observaron demoras y buffer escaso; no valida estabilidad
-prolongada, identidad del contenido, audio, UHD ni el funcionamiento de los otros servidores.
+reanudó desde el segundo 231. FGX-033 extendió el plazo para listas grandes de Movy y
+limitó el búfer de fuentes 2160p: Chromium local reprodujo Phoenix a 1920 × 800 durante
+31 segundos y Miami a 3840 × 1600 durante 35 segundos. La entrega real desde Cloudflare
+Pages puede variar; no se acredita reproducción completa, identidad del contenido, audio
+audible ni el funcionamiento de todas las ciudades.
 
 ## Excepción de Bowler
 

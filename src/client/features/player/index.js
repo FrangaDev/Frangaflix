@@ -1,6 +1,7 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
+import { movyHlsConfig } from '../../../shared/movy-hls.js';
 
 /**
  * Crea una instancia aislada de Player.
@@ -927,15 +928,17 @@ export function createPlayer(dependencies, host = globalThis) {
           fail('La fuente no pudo cargar el video a tiempo.');
       }, delay);
     };
+    const signedStartupTimeout =
+      source.provider === 'movy' && !direct ? 45000 : SOURCE_LOAD_TIMEOUT_MS;
     const networkProgress = (event) => {
       if (!current() || failed || metric.firstPlayingAt || !(event.loaded > 0)) return;
       const remaining = MAX_STARTUP_MS - (environment.Date.now() - metric.mountedAt);
       if (remaining <= 0) return;
       armStartupTimeout(
-        Math.min(direct ? DIRECT_LOAD_TIMEOUT_MS : SOURCE_LOAD_TIMEOUT_MS, remaining),
+        Math.min(direct ? DIRECT_LOAD_TIMEOUT_MS : signedStartupTimeout, remaining),
       );
     };
-    armStartupTimeout(direct ? DIRECT_LOAD_TIMEOUT_MS : SOURCE_LOAD_TIMEOUT_MS);
+    armStartupTimeout(direct ? DIRECT_LOAD_TIMEOUT_MS : signedStartupTimeout);
     // Observe playback itself, including freezes without a waiting/error event.
     watchdogTimer = environment.setInterval(() => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
@@ -1115,7 +1118,7 @@ export function createPlayer(dependencies, host = globalThis) {
     const isHLS = dependencies.sources.kind(source) === 'hls';
     if (isHLS && environment.window.Hls?.isSupported()) {
       const instance = new environment.Hls({
-        ...hlsConfig(direct),
+        ...movyHlsConfig(source, hlsConfig(direct)),
         // Evita descargar el inicio antes de buscar el minuto guardado en loadedmetadata.
         startPosition: Math.max(0, Number(start) || 0),
         // Sólo datos recibidos renuevan el plazo; una conexión abierta no prueba avance.
@@ -1146,6 +1149,14 @@ export function createPlayer(dependencies, host = globalThis) {
               ? 'La fuente rechazó el enlace o ya no está disponible (HTTP ' + http + ').'
               : 'La fuente entregó una lista de video inválida o incompatible.',
           );
+          return;
+        }
+        if (
+          source.provider === 'movy' &&
+          !metric.firstPlayingAt &&
+          data.details === 'fragParsingError'
+        ) {
+          fail('El servidor entregó un segmento que el reproductor no puede leer.');
           return;
         }
         if (!data.fatal) return;

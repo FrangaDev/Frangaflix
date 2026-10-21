@@ -62,6 +62,8 @@ Desde FGX-031 se conservan códecs declarados con formato validado, servidor Mov
 y eventos seeking/seeked. Los bytes de fragmento usan estadísticas del evento/loader o tamaño
 del payload; este puede haberse transferido al Worker. Es una medida de recepción, no una
 garantía de parseo. Se siguen omitiendo campos o mensajes externos que no estén admitidos.
+FGX-033 identifica la política HLS de Movy en el informe: da más tiempo a sus listas y
+limita el búfer de las fuentes UHD para evitar llenar SourceBuffer.
 
 ## Aislamiento y límites
 

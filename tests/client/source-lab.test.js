@@ -99,6 +99,23 @@ describe('Laboratorio experimental de fuentes', () => {
     });
   });
 
+  it('protege el búfer UHD de Movy y espera las listas grandes sin cambiar los fragmentos', async () => {
+    resolver.resolve.mockResolvedValue({
+      sources: [{ ...source, provider: 'movy', server: 'Movy · Miami' }],
+    });
+    await query();
+    get('play').click();
+    expect(instances[0].config).toMatchObject({
+      maxBufferLength: 24,
+      maxMaxBufferLength: 36,
+      maxBufferSize: 48000000,
+      backBufferLength: 10,
+      startFragPrefetch: false,
+      fragLoadPolicy: { default: { maxTimeToFirstByteMs: 12000 } },
+      playlistLoadPolicy: { default: { maxTimeToFirstByteMs: 30000, maxLoadTimeMs: 60000 } },
+    });
+  });
+
   it('identifica servidores conocidos de Movy sin exportar etiquetas arbitrarias', async () => {
     resolver.resolve.mockResolvedValue({
       sources: [{ ...source, provider: 'movy', server: 'Movy · Phoenix' }],
@@ -191,7 +208,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-032');
+    expect(report.version).toBe('FGX-033');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

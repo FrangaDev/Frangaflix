@@ -2,10 +2,34 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { createExtractors } from '../../src/client/features/player/extractors.js';
+import { movyHlsConfig } from '../../src/shared/movy-hls.js';
 import { readFileSync } from 'node:fs';
 import { URL as FileURL } from 'node:url';
 
 describe('Movy en el reproductor', () => {
+  it('conserva el perfil normal en 1080p y limita sólo el búfer de Movy 2160p', () => {
+    const base = {
+      maxBufferLength: 120,
+      maxBufferSize: 128000000,
+      playlistLoadPolicy: { default: { maxTimeToFirstByteMs: 12000, maxLoadTimeMs: 30000 } },
+    };
+    const normal = movyHlsConfig({ provider: 'miner', quality: '2160p' }, base);
+    const hd = movyHlsConfig({ provider: 'movy', quality: '1080p' }, base);
+    const uhd = movyHlsConfig({ provider: 'movy', quality: '2160p' }, base);
+    expect(normal).toBe(base);
+    expect(hd.maxBufferLength).toBe(120);
+    expect(hd.playlistLoadPolicy.default).toMatchObject({
+      maxTimeToFirstByteMs: 30000,
+      maxLoadTimeMs: 60000,
+    });
+    expect(uhd).toMatchObject({
+      maxBufferLength: 24,
+      maxBufferSize: 48000000,
+      startFragPrefetch: false,
+    });
+    expect(base.playlistLoadPolicy.default.maxTimeToFirstByteMs).toBe(12000);
+  });
+
   it('el respaldo consulta las 18 ciudades desde el navegador sin cargar HTML ni enviar encabezados prohibidos', async () => {
     const vectors = JSON.parse(
       readFileSync(new FileURL('../fixtures/movy-vectors.json', import.meta.url)),
@@ -56,7 +80,7 @@ describe('Movy en el reproductor', () => {
       new AbortController().signal,
       () => {},
     );
-    expect(result.sources[0].transports.map((s) => s.kind)).toEqual(['signed', 'direct']);
+    expect(result.sources[0].transports.map((s) => s.kind)).toEqual(['signed']);
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(JSON.parse(fetch.mock.calls[1][1].body).provider).toBe('movy');
     expect(fetch.mock.calls.every(([u]) => String(u).startsWith('/api/frame/'))).toBe(true);

@@ -132,9 +132,16 @@ export function createSources(dependencies, host = globalThis) {
    */
   function transports(source, normalized) {
     const frame = normalized.includes('/api/frame/media?') ? normalized : '';
+    const signed = signedURL(source);
+    // Los CDNs HLS conocidos de Movy rechazan el origen del navegador aun cuando
+    // devuelven datos con el pase firmado; evitar un reintento directo inútil.
+    const direct =
+      source.provider === 'movy' && signed && providerMediaTarget(normalized, 'movy')
+        ? ''
+        : directURL({ ...source, url: normalized });
     const layers = [
-      { kind: 'direct', url: directURL({ ...source, url: normalized }) },
-      { kind: 'signed', url: signedURL(source) },
+      { kind: 'direct', url: direct },
+      { kind: 'signed', url: signed },
       { kind: 'frame', url: transportPolicy.frameProxy ? frame : '' },
     ];
     // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
