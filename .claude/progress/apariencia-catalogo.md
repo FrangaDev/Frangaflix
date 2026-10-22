@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-055 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-056 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -9,7 +9,7 @@ FGX-044 a FGX-055 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
 - Chromium: aplicación completa con datos reales interceptados a 320/375/1280 px, sin desbordes.
 - Falta probar en el preview el acceso a los metadatos de otras plataformas y los recursos
   visuales externos: la red del entorno los bloquea. La portada pública de Movy sí respondió.
-- `npm run check`: 298 pruebas en 62 archivos, formato, lint, build y validate correctos.
+- `npm run check`: 300 pruebas en 63 archivos, formato, lint, build y validate correctos.
 
 - FGX-045 usa el orden y las colecciones públicas de Movy, incluidas próximas series y recién
   añadidos. Las recomendaciones personalizadas de cuentas de Movy no se importan.
@@ -64,3 +64,8 @@ FGX-044 a FGX-055 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
 - FGX-055 reduce ligeramente las portadas (aproximadamente 10–12 %) mediante mayor densidad
   de columnas, sin perder formato vertical ni ancho adaptable. Modo TV, Seguir viendo y destacado
   conservan sus tamaños. Comprobación en Chromium 320–2560 px y suite completa sin cambios de lógica.
+
+- FGX-056 reemplaza los botones grandes de plataformas por logos locales compactos junto al
+  título, con selección blanca, nombres accesibles y recuperación a texto. En celular el
+  selector se desliza. Chromium 320/375/800/1920 px verificó los siete PNG reales, teclado,
+  foco y portadas verticales sin cambios; dos regresiones nuevas. Sin integración en main.

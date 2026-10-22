@@ -50,6 +50,13 @@ rojo al estar guardadas. Guardar conserva el desplazamiento de cada carrusel y l
 seleccionada. Las otras vistas siguen mostrando grillas, filtros y resultados de búsqueda.
 Seguir viendo y los avisos agrupados de capítulos mantienen su comportamiento.
 
+El selector de plataformas usa siete botones con logos locales, servidos desde `/platforms/`,
+con título y selector alineados en escritorio y desplazamiento horizontal en celular. La selección
+activa tiene contorno blanco; cada botón conserva nombre accesible, tooltip y `aria-pressed`.
+Si falla un logo se muestra el nombre, sin impedir seleccionar la plataforma. Los controles
+miden al menos 44 px (52 en escritorio, 64 en TV). Conserva consultas por demanda, resultados,
+errores y reintentos; no agrega consultas a terceros para cargar los logos.
+
 Los botones del header indican la sección activa con fondo neutro y texto claro, sin sombra
 ni subrayado rojo. Conservan sus estados de foco y la tipografía.
 

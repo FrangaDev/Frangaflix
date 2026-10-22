@@ -188,3 +188,7 @@ Las recomendaciones usan las mismas tarjetas verticales y los pósters originale
 `catalog/view.js` (FGX-054). El CSS calcula su ancho sobre cada carrusel y mantiene Inicio
 sin máximo de ancho. No existe variante panorámica de tarjeta; los backdrops se usan en el
 destacado. Seguir viendo y las grillas conservan su comportamiento.
+
+FGX-056 sirve logos de identificación locales desde `public/platforms/`, con procedencia y
+licencia del proyecto de origen. El selector de `catalog/discovery.js` conserva los botones
+nativos, nombres accesibles y texto de recuperación; no depende de un CDN de logos.

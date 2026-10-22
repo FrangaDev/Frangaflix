@@ -4,13 +4,13 @@ import { rankForYou } from './for-you.js';
 import { createHeroCarousel } from './hero-carousel.js';
 
 const PLATFORMS = [
-  ['netflix', 'Netflix', '#e50914'],
-  ['primevideo', 'Prime Video', '#54bbef'],
-  ['hbomax', 'HBO Max', '#b79cff'],
-  ['disney', 'Disney+', '#82baff'],
-  ['appletv', 'Apple TV+', '#f4f4f5'],
-  ['paramount', 'Paramount+', '#719fff'],
-  ['hulu', 'Hulu', '#50e99c'],
+  ['netflix', 'Netflix'],
+  ['primevideo', 'Prime Video'],
+  ['hbomax', 'HBO Max'],
+  ['disney', 'Disney+'],
+  ['appletv', 'Apple TV+'],
+  ['paramount', 'Paramount+'],
+  ['hulu', 'Hulu'],
 ];
 
 /**
@@ -218,16 +218,14 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     if (!root) return;
     const saved = rememberInteraction(root);
     root.replaceChildren();
+    const header = node('div', 'platform-header');
     const heading = node('div', 'discovery-titles');
-    heading.append(
-      node('p', 'discovery-kicker', 'TODAS TUS HISTORIAS, UN SOLO LUGAR'),
-      node('h3', '', 'Explorá por plataforma'),
-    );
-    root.append(heading);
+    heading.append(node('h3', '', 'Explorá por plataforma'));
+    header.append(heading);
     const selector = node('div', 'platform-selector');
     selector.setAttribute('role', 'group');
     selector.setAttribute('aria-label', 'Plataformas');
-    PLATFORMS.forEach(([name, label, color]) => {
+    PLATFORMS.forEach(([name, label]) => {
       const tile = button(
         label,
         () => {
@@ -238,11 +236,27 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         'platform-tile',
       );
       tile.dataset.platform = name;
-      tile.style.setProperty('--platform-color', color);
+      tile.setAttribute('aria-label', label);
+      tile.title = label;
+      const logo = document.createElement('img');
+      logo.src = `/platforms/${name}.png`;
+      logo.alt = '';
+      logo.width = 36;
+      logo.height = 36;
+      logo.loading = 'lazy';
+      logo.decoding = 'async';
+      const fallback = node('span', 'platform-fallback', label);
+      fallback.hidden = true;
+      logo.onerror = () => {
+        logo.remove();
+        fallback.hidden = false;
+      };
+      tile.replaceChildren(logo, fallback);
       tile.setAttribute('aria-pressed', String(selectedPlatform === name));
       selector.append(tile);
     });
-    root.append(selector);
+    header.append(selector);
+    root.append(header);
     selector.scrollLeft = saved.selectorScroll;
     const title = PLATFORMS.find(([name]) => name === selectedPlatform)[1];
     const status = node('div', 'platform-status');

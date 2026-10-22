@@ -298,35 +298,71 @@ body > header .private {
   pointer-events: none;
 }
 .discovery-platforms {
-  padding: clamp(20px, 3vw, 36px);
-  border: 1px solid #ffffff0d;
-  border-radius: 18px;
-  background: radial-gradient(ellipse at top, #252b422e, transparent 75%), #101116;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.platform-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-bottom: 24px;
 }
 .platform-selector {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 4px 2px 15px;
-  margin: 22px -2px 8px;
+  padding: 4px;
 }
 .platform-tile {
-  flex: 1 0 120px;
-  min-height: 70px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  min-height: 52px;
+  padding: 8px;
   border-radius: 10px;
-  background: #ffffff03;
-  border: 1px solid #ffffff0c;
-  color: var(--platform-color);
-  font: 700 20px/1.2 var(--font-display);
+  background: #17191f;
+  border: 1px solid #ffffff30;
+  color: white;
+  opacity: 0.7;
   transition:
-    border-color 200ms,
-    background 200ms,
-    transform 200ms;
+    opacity 180ms,
+    border-color 180ms;
+}
+.platform-tile img {
+  width: 100%;
+  height: 34px;
+  object-fit: contain;
+}
+.platform-tile[data-platform='primevideo'] {
+  background: #dbe9f3;
+}
+.platform-tile[data-platform='hulu'] {
+  background: #15392b;
+}
+.platform-tile[data-platform='hbomax'] img,
+.platform-tile[data-platform='appletv'] img {
+  filter: invert(1);
 }
 .platform-tile[aria-pressed='true'] {
-  border-color: var(--platform-color);
-  background: color-mix(in srgb, var(--platform-color) 9%, #101116);
+  opacity: 1;
+  border-color: white;
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.platform-fallback {
+  font: 600 10px/1.15 var(--font-ui);
+  text-align: center;
+}
+.platform-tile[data-platform='primevideo'] .platform-fallback {
+  color: #152333;
 }
 .discovery-platforms .discovery-section {
   margin-bottom: 0;
@@ -360,8 +396,9 @@ body.tv-mode .discovery-track > .card-wrap {
   flex-basis: 260px;
 }
 body.tv-mode .platform-tile {
-  min-height: 90px;
-  font-size: 22px;
+  flex-basis: 64px;
+  width: 64px;
+  min-height: 64px;
 }
 .discovery-track:focus-visible,
 .hero-dot:focus-visible,
@@ -378,8 +415,8 @@ body.tv-mode .platform-tile {
     box-shadow: 0 10px 32px #0007;
   }
   .platform-tile:hover {
-    border-color: var(--platform-color);
-    transform: translateY(-2px);
+    opacity: 1;
+    border-color: white;
   }
   .discovery-arrows button:hover {
     background: #ffffff12;
@@ -450,15 +487,21 @@ body.tv-mode .platform-tile {
     font-size: 8px;
     letter-spacing: 1.5px;
   }
-  .discovery-platforms {
-    margin-inline: -6px;
-    padding: 20px 16px;
-    border-radius: 14px;
+  .platform-header {
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .platform-selector {
+    flex-basis: 100%;
   }
   .platform-tile {
-    flex-basis: 115px;
-    min-height: 64px;
-    font-size: 14px;
+    flex-basis: 44px;
+    width: 44px;
+    min-height: 44px;
+    padding: 6px;
+  }
+  .platform-tile img {
+    height: 30px;
   }
   .discovery-home .toolbar h2 {
     font-size: 30px;
