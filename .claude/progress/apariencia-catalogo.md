@@ -1,15 +1,16 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-056 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-057 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
 - Mi lista nativa, foco, teclado, movimiento reducido y catálogo alternativo.
-- Sin migraciones ni cambios de reproducción; no se integra en main en esta tarea.
+- Sin migraciones ni cambios de reproducción. Integración en main por avance fast-forward
+  tras la revisión FGX-057; experimento horizontal en una rama posterior independiente.
 - Chromium: aplicación completa con datos reales interceptados a 320/375/1280 px, sin desbordes.
 - Falta probar en el preview el acceso a los metadatos de otras plataformas y los recursos
   visuales externos: la red del entorno los bloquea. La portada pública de Movy sí respondió.
-- `npm run check`: 300 pruebas en 63 archivos, formato, lint, build y validate correctos.
+- `npm run check`: 308 pruebas en 65 archivos, formato, lint, build y validate correctos.
 
 - FGX-045 usa el orden y las colecciones públicas de Movy, incluidas próximas series y recién
   añadidos. Las recomendaciones personalizadas de cuentas de Movy no se importan.
@@ -69,3 +70,10 @@ FGX-044 a FGX-056 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   título, con selección blanca, nombres accesibles y recuperación a texto. En celular el
   selector se desliza. Chromium 320/375/800/1920 px verificó los siete PNG reales, teclado,
   foco y portadas verticales sin cambios; dos regresiones nuevas. Sin integración en main.
+
+- FGX-057 cierra la revisión previa a main sin hallazgos pendientes tras corregir dos P2:
+  cierre de cuerpos rechazados y foco del destacado al recibir discovery. Ocho regresiones
+  verificadas en rojo/verde; revisión independiente y Chromium 375/1920 px. La API de PRs
+  devuelve Forbidden; el procedimiento autorizado es promoción fast-forward verificada.
+  La rama posterior `experimental/fgx-058-portadas-horizontales` parte del mismo main validado,
+  sin activar todavía otro formato de tarjetas.

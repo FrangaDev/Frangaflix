@@ -13,11 +13,17 @@ export const DISCOVERY_NETWORKS = {
 
 /** @param {Response} response Respuesta del catálogo. @returns {Promise<string>} Texto limitado a 2 MB. */
 export async function readDiscoveryText(response) {
-  if (!response.ok || Number(response.headers.get('content-length')) > MAX_BODY_BYTES)
+  if (!response.ok || Number(response.headers.get('content-length')) > MAX_BODY_BYTES) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Conservar el diagnóstico original aunque el cuerpo rechace su cierre.
+    }
     throw new DiscoveryError(
       response.ok ? 'DISCOVERY_RESPONSE_SIZE' : 'DISCOVERY_UPSTREAM_HTTP',
       response.status,
     );
+  }
   const reader = response.body?.getReader();
   if (!reader) throw new DiscoveryError('DISCOVERY_FORMAT');
   const decoder = new TextDecoder();

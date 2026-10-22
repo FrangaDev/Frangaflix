@@ -283,6 +283,10 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   }
   function render(items) {
     init();
+    const focused = pagination.contains(document.activeElement) ? document.activeElement : null;
+    const focusedLabel = focused?.getAttribute('aria-label');
+    const focusedDot = dots.indexOf(focused);
+    const focusedKey = focusedDot >= 0 && dependencies.media.key(choices[focusedDot]);
     const selectedKey = choices[index] && dependencies.media.key(choices[index]);
     choices = items;
     if (!choices.length) {
@@ -322,6 +326,19 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     }
     pagination.hidden = choices.length < 2;
     paint();
+    if (focused && !root.hidden) {
+      const dotIndex = focusedKey
+        ? choices.findIndex((item) => dependencies.media.key(item) === focusedKey)
+        : -1;
+      const target = pagination.hidden
+        ? dependencies.dom.$('hero-actions').firstElementChild
+        : focusedDot >= 0
+          ? dots[dotIndex >= 0 ? dotIndex : Math.min(focusedDot, dots.length - 1)]
+          : [...pagination.querySelectorAll('button')].find(
+              (control) => control.getAttribute('aria-label') === focusedLabel,
+            );
+      target?.focus({ preventScroll: true });
+    }
   }
   return { render };
 }

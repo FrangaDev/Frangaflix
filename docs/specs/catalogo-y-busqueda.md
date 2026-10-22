@@ -2,7 +2,7 @@
 
 ## Portada experimental
 
-La rama `experimental/fgx-044-apariencia-catalogo` presenta un destacado seleccionable,
+La portada revisada en `experimental/fgx-044-apariencia-catalogo` presenta un destacado seleccionable,
 «Para ti» antes de las selecciones públicas de Movy, que conservan su orden: Top 10, series actuales y próximas, tendencias
 semanales, plataformas, recién añadidos y mejor valorados. El Top 10 usa los primeros diez
 resultados del destacado; las tendencias alternan películas y series populares, y mejor
@@ -21,7 +21,9 @@ El destacado ocupa todo el ancho disponible, sin el límite anterior de 1600 px.
 recorte proporcional de la imagen (`cover`), con composición diferente en celular. Flechas,
 puntos y swipe realizan un desplazamiento horizontal direccional de 560 ms, con transición
 breve del texto. Una nueva navegación cancela la anterior; solo se conservan dos fondos durante
-la transición y uno al terminar. Los controles conservan sus nodos y foco al cambiar de título. Los cambios manuales se anuncian
+la transición y uno al terminar. Los controles conservan su foco al cambiar de título o al sustituir el catálogo de respaldo
+por descubrimiento. Si se renuevan sus opciones, el foco se restaura por acción o identidad del
+título; si desaparece, se usa un punto cercano, y si queda un único título se lleva a Ver ficha. Los cambios manuales se anuncian
 para lectores de pantalla; los cambios automáticos no generan anuncios repetidos.
 Se precarga únicamente la imagen siguiente mediante la caché normal del navegador.
 
@@ -115,7 +117,8 @@ ni una calidad de reproducción concreta.
 
 Las rutas pasan por la autenticación, método y origen de Frame. Cada fetch del servidor tiene un límite de
 10 segundos combinado con la cancelación del llamador, redirecciones desactivadas y respuesta
-acotada a 2 MB antes de parsear. Las imágenes solo se conservan si remiten a imágenes de TMDB;
+acotada a 2 MB antes de parsear. Un rechazo por HTTP o tamaño anunciado cierra el cuerpo sin
+consumirlo; un fallo al cerrar no sustituye el diagnóstico del rechazo original. Las imágenes solo se conservan si remiten a imágenes de TMDB;
 se desenvuelve el proxy de imágenes de la referencia y se generan URLs directas a TMDB.
 
 Cache API guarda durante 15 minutos solo metadatos públicos normalizados. Las respuestas al
