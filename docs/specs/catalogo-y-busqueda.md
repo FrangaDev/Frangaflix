@@ -38,6 +38,12 @@ la misma proporción y el ranking conserva sus números. Si falta o falla la pan
 se muestra completo dentro de ese marco sin deformarse; un doble fallo retira la imagen.
 Seguir viendo, búsquedas, Mi lista y las demás grillas conservan sus portadas verticales.
 El formato no modifica los datos guardados del título ni agrega consultas de metadatos.
+Inicio utiliza todo el ancho con los márgenes laterales del header. Las tarjetas se calculan
+sobre el ancho de su fila (también en plataformas), descontando los espacios: 3 columnas desde
+761 px, 4 desde 1100, 5 desde 1400, 6 desde 1800 y 7 desde 2400. En celular se muestran una tarjeta
+y parte de la siguiente para facilitar el descubrimiento del desplazamiento. En modo TV se
+usan tres tarjetas grandes por fila de escritorio. Seguir viendo conserva su ancho de tarjeta;
+las otras vistas mantienen el contenedor limitado a 1600 px.
 
 Las tarjetas usan las acciones habituales: abrir ficha y guardar/quitar de Mi lista, con marcador
 rojo al estar guardadas. Guardar conserva el desplazamiento de cada carrusel y la plataforma

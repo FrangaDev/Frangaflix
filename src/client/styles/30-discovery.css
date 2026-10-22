@@ -189,6 +189,7 @@ body > header .private {
   background: var(--discovery-red);
 }
 .discovery-home .catalog {
+  max-width: none;
   padding-top: 0;
   position: relative;
 }
@@ -579,8 +580,16 @@ body.tv-mode .platform-tile {
 }
 
 /* FGX-052 · Recomendaciones panorámicas; Seguir viendo conserva sus portadas. */
-.discovery-track > .card-landscape {
-  flex-basis: clamp(230px, 21vw, 290px);
+.discovery-track {
+  --discovery-columns: 3;
+  --discovery-gap: 18px;
+  gap: var(--discovery-gap);
+}
+.discovery-track > .card-landscape,
+.discovery-ranking .discovery-track > .card-landscape {
+  flex-basis: calc(
+    (100% - (var(--discovery-columns) - 1) * var(--discovery-gap)) / var(--discovery-columns)
+  );
 }
 .discovery-track .card-landscape .poster,
 .discovery-track .card-landscape .card-poster-actions {
@@ -589,17 +598,37 @@ body.tv-mode .platform-tile {
 .discovery-track .card-landscape .portrait-fallback {
   object-fit: contain;
 }
-.discovery-ranking .discovery-track > .card-landscape {
-  flex-basis: clamp(266px, 25vw, 326px);
+@media (min-width: 1100px) {
+  .discovery-track {
+    --discovery-columns: 4;
+  }
 }
-body.tv-mode .discovery-track > .card-landscape {
-  flex-basis: 380px;
+@media (min-width: 1400px) {
+  .discovery-track {
+    --discovery-columns: 5;
+  }
+}
+@media (min-width: 1800px) {
+  .discovery-track {
+    --discovery-columns: 6;
+  }
+}
+@media (min-width: 2400px) {
+  .discovery-track {
+    --discovery-columns: 7;
+  }
+}
+@media (min-width: 761px) {
+  body.tv-mode .discovery-track {
+    --discovery-columns: 3;
+  }
+  body.tv-mode .discovery-track > .card-landscape {
+    flex-basis: calc((100% - 2 * var(--discovery-gap)) / 3);
+  }
 }
 @media (max-width: 760px) {
-  .discovery-track > .card-landscape {
-    flex-basis: min(76vw, 290px);
-  }
-  .discovery-ranking .discovery-track > .card-landscape {
-    flex-basis: min(calc(76vw + 25px), 315px);
+  .discovery-track {
+    --discovery-columns: 1.2;
+    --discovery-gap: 12px;
   }
 }

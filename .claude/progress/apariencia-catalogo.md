@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-052 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-053 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -49,3 +49,8 @@ FGX-044 a FGX-052 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   Tres regresiones y Chromium 320/375/800/1920 px verifican proporciones, marcadores y guardados.
   Imágenes sustituidas por fondo de prueba en la comprobación local; descarga real pendiente
   de preview. Sin integración en main.
+
+- FGX-053 elimina el límite de ancho de Inicio y calcula las tarjetas por el ancho de cada fila:
+  3–7 columnas en escritorio, una tarjeta y parte de otra en celular. Chromium 320–2560 px
+  verificó medidas, marcadores, proporciones y guardados. Seguir viendo conserva sus tarjetas;
+  otras vistas mantienen su contenedor. Sin cambios de lógica ni integración en main.
