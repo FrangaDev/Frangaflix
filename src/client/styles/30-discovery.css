@@ -672,7 +672,7 @@ body.tv-mode .platform-tile {
 /* FGX-058 · Dejar entrar el catálogo en el primer encuadre de escritorio. */
 @media (min-width: 761px) {
   .discovery-home .hero {
-    min-height: clamp(340px, 44svh, 560px);
+    min-height: clamp(380px, 54svh, 680px);
   }
   .discovery-home .hero-content {
     padding-top: 32px;

@@ -18,7 +18,7 @@ sobre botones o enlaces. `touch-action: pan-y pinch-zoom` conserva el desplazami
 y el zoom; puntos y botones mantienen su interacción.
 
 El destacado ocupa todo el ancho disponible, sin el límite anterior de 1600 px. Desde 761 px
-de ancho usa una altura mínima de referencia de 44svh, entre 340 y 560 px, y espacios compactos
+de ancho usa una altura mínima de referencia de 54svh, entre 380 y 680 px, y espacios compactos
 para dejar visible el comienzo del catálogo. El contenido puede ampliar esa altura si lo necesita.
 Título y descripción ocupan hasta dos líneas; en ventanas de hasta 700 px de alto la descripción
 se limita a una. En celular conserva su composición y altura anteriores. Conserva el

@@ -186,6 +186,8 @@ FGX-051 separa el destacado en `catalog/hero-carousel.js`: dos fondos transitori
 Animations API, navegación estable y temporizador único de siete segundos. Observa visibilidad,
 foco y movimiento reducido; no consulta nuevos metadatos ni guarda preferencias de cuenta.
 `discovery.js` conserva sus puertos heredados al componerlo; las imágenes usan la caché habitual.
+En escritorio el destacado toma 54svh como referencia, acotada entre 380 y 680 px;
+el contenido puede ampliarlo. La composición de celular conserva su altura.
 
 Las recomendaciones usan las mismas tarjetas verticales y los pósters originales de
 `catalog/view.js` (FGX-054). El CSS calcula su ancho sobre cada carrusel y mantiene Inicio
