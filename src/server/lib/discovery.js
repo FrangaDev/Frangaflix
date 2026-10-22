@@ -92,6 +92,19 @@ function titles(items, fallbackType = '') {
   });
 }
 
+function interleave(first, second) {
+  const results = [];
+  const seen = new Set();
+  for (let index = 0; index < Math.max(first.length, second.length); index++) {
+    for (const item of [first[index], second[index]]) {
+      if (!item || seen.has(`${item.type}:${item.id}`)) continue;
+      seen.add(`${item.type}:${item.id}`);
+      results.push(item);
+    }
+  }
+  return results.slice(0, 24);
+}
+
 /**
  * Obtiene solo metadatos públicos de descubrimiento, con destinos fijos y caché sin datos de sesión.
  * @param {Request} request Consulta GET previamente autenticada por el router.
@@ -110,7 +123,7 @@ export async function discoveryRoute(request) {
       { status: 400, headers: { 'Cache-Control': 'no-store' } },
     );
   const cache = globalThis.caches?.default;
-  const key = new Request(new URL(`/__discovery-cache/v1/${platform || 'home'}`, incoming.origin));
+  const key = new Request(new URL(`/__discovery-cache/v2/${platform || 'home'}`, incoming.origin));
   try {
     const cached = await cache?.match(key);
     if (cached)
@@ -138,12 +151,19 @@ export async function discoveryRoute(request) {
       if (!props || !Array.isArray(props.trendingSections)) throw Error('Catálogo inválido');
       const section = (items, name) => titles(items?.find((item) => item.name === name)?.movies);
       const trending = section(props.defaultSections, 'trending');
+      const movies = section(props.trendingSections, 'popularMovies');
+      const series = section(props.trendingSections, 'popularShowTV');
+      const ratedMovies = section(props.defaultSections, 'topratedmovie');
+      const ratedSeries = section(props.defaultSections, 'topratedtv');
       data = {
         rails: {
           discovery_trending: { results: trending },
-          discovery_movies: { results: section(props.trendingSections, 'popularMovies') },
-          discovery_tv: { results: section(props.trendingSections, 'popularShowTV') },
-          discovery_rated: { results: section(props.defaultSections, 'topratedmovie') },
+          discovery_movies: { results: movies },
+          discovery_tv: { results: series },
+          discovery_weekly: { results: interleave(movies, series) },
+          discovery_upcoming: { results: titles(props.upcomingTv, 'tv') },
+          discovery_recent: { results: titles(props.recent4k) },
+          discovery_rated: { results: interleave(ratedMovies, ratedSeries) },
         },
         platforms: Object.fromEntries(
           Object.keys(NETWORKS).map((name) => [name, section(props.streamingSections, name)]),

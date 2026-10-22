@@ -160,3 +160,7 @@ las tarjetas y acciones existentes. `server/lib/discovery.js` sirve metadatos p�
 normalizados mediante Frame, con límites de respuesta y caché pública interna. Los datos
 adicionales participan de rutas, filtros y sugerencias. Sin dependencias nuevas, D1 ni cambios
 al transporte multimedia. El CSS de descubrimiento es el último de la cascada.
+
+FGX-045 completa las selecciones públicas de la portada: próximas series, recién añadidos y
+listas alternadas de películas/series para tendencias y mejor valorados. Cuando Movy responde,
+no se mezclan colecciones del respaldo. Se mantienen plataformas bajo demanda y tipografías.

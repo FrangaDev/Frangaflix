@@ -263,22 +263,30 @@ export function createDiscovery(dependencies, state, host = globalThis) {
           eyebrow: 'LO QUE TODOS ESTÁN VIENDO',
         }),
       );
-    const tv = items('discovery_tv', 'popular_tv');
+    const fromMovy = !!state.discoveryRails.discovery_trending?.results?.length;
+    const tv = fromMovy ? items('discovery_upcoming') : items('discovery_tv', 'popular_tv');
     if (tv.length)
-      content.append(rail('Series que dan que hablar', tv, { eyebrow: 'UN EPISODIO MÁS' }));
-    if (trending.length) content.append(rail('Tendencias de la semana', trending));
+      content.append(
+        rail(fromMovy ? 'Series actuales y próximas' : 'Series que dan que hablar', tv),
+      );
+    const weekly = fromMovy ? items('discovery_weekly') : trending;
+    if (weekly.length) content.append(rail('Tendencias de la semana', weekly));
     const platforms = node('section', 'discovery-section discovery-platforms');
     platforms.setAttribute('aria-label', 'Explorar por plataforma');
     content.append(platforms);
     renderPlatforms();
-    const movies = items('discovery_movies', 'popular_movies');
-    if (movies.length) content.append(rail('Una noche de película', movies));
-    for (const [key, title] of [
-      ['new_releases', 'Recién llegadas'],
-      ['action_movies', 'Que suba la adrenalina'],
-      ['scifi_movies', 'Fuera de este mundo'],
-      ['discovery_rated', 'Historias que dejan huella'],
-    ]) {
+    const collections = fromMovy
+      ? [
+          ['discovery_recent', 'Recién añadidos'],
+          ['discovery_rated', 'Mejor valorados'],
+        ]
+      : [
+          ['popular_movies', 'Una noche de película'],
+          ['new_releases', 'Recién llegadas'],
+          ['action_movies', 'Que suba la adrenalina'],
+          ['scifi_movies', 'Fuera de este mundo'],
+        ];
+    for (const [key, title] of collections) {
       const selection = items(key, key);
       if (selection.length) content.append(rail(title, selection));
     }

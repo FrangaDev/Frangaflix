@@ -96,6 +96,34 @@ describe('portada de descubrimiento', () => {
     expect(createAllCatalogItems(deps, state)()).toContainEqual(second);
   });
 
+  it('muestra las mismas selecciones públicas en orden sin mezclarlas con colecciones del respaldo', async () => {
+    const rails = Object.fromEntries(
+      ['trending', 'weekly', 'upcoming', 'recent', 'rated'].map((name, index) => [
+        'discovery_' + name,
+        { results: [{ ...first, id: String(index + 10), title: name }] },
+      ]),
+    );
+    const { discovery, get, state } = fixture(
+      vi.fn(async () => ({ rails, platforms: { netflix: [second] } })),
+    );
+    state.catalog.rails.action_movies = { results: [{ ...first, title: 'Solo respaldo' }] };
+    discovery.render();
+    expect(get('content').textContent).toContain('Solo respaldo');
+    await discovery.load();
+    const headings = [...get('content').querySelectorAll('h3')].map((node) => node.textContent);
+    expect(headings).toEqual([
+      'El Top 10',
+      'Series actuales y próximas',
+      'Tendencias de la semana',
+      'Explorá por plataforma',
+      'Series de Netflix',
+      'Recién añadidos',
+      'Mejor valorados',
+    ]);
+    expect(get('content').textContent).not.toContain('Solo respaldo');
+    expect(get('content').querySelectorAll('[data-platform]')).toHaveLength(7);
+  });
+
   it('mantiene el catálogo local utilizable cuando falla la actualización', async () => {
     const { discovery, get } = fixture(
       vi.fn(async () => {

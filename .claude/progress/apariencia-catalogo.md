@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 y FGX-045 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -9,4 +9,7 @@ FGX-044 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579
 - Chromium: aplicación completa con datos reales interceptados a 320/375/1280 px, sin desbordes.
 - Falta probar en el preview el acceso a los metadatos de otras plataformas y los recursos
   visuales externos: la red del entorno los bloquea. La portada pública de Movy sí respondió.
-- `npm run check`: 258 pruebas en 57 archivos, formato, lint, build y validate correctos.
+- `npm run check`: 260 pruebas en 57 archivos, formato, lint, build y validate correctos.
+
+- FGX-045 usa el orden y las colecciones públicas de Movy, incluidas próximas series y recién
+  añadidos. Las recomendaciones personalizadas de cuentas de Movy no se importan.

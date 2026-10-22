@@ -58,6 +58,39 @@ describe('descubrimiento público normalizado', () => {
     expect(data.platforms.disney).toEqual([]);
   });
 
+  it('reproduce las colecciones públicas y alterna películas y series sin duplicarlas', async () => {
+    const movie = { ...title, id: 11, mediaType: 'movie', title: 'Película popular' };
+    const series = { ...title, id: 22, title: 'Serie popular' };
+    const pageProps = {
+      trendingSections: [
+        { name: 'popularMovies', movies: [movie, { ...movie, id: 33 }] },
+        { name: 'popularShowTV', movies: [series, { ...series, id: 44 }] },
+      ],
+      defaultSections: [
+        { name: 'trending', movies: [title] },
+        { name: 'topratedmovie', movies: [movie] },
+        { name: 'topratedtv', movies: [series] },
+      ],
+      upcomingTv: [series],
+      recent4k: [movie],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            `<script id="__NEXT_DATA__">${JSON.stringify({ props: { pageProps } })}</script>`,
+          ),
+      ),
+    );
+    const { rails } = await (await discoveryRoute(request())).json();
+    expect(rails.discovery_weekly.results.map((item) => item.id)).toEqual(['11', '22', '33', '44']);
+    expect(rails.discovery_rated.results.map((item) => item.type)).toEqual(['movie', 'tv']);
+    expect(rails.discovery_upcoming.results[0].id).toBe('22');
+    expect(rails.discovery_recent.results[0].id).toBe('11');
+    expect(rails.discovery_recent.results[0]).not.toHaveProperty('quality');
+  });
+
   it('selecciona únicamente redes conocidas y convierte resultados de TMDB', async () => {
     const fetch = vi.fn(async () =>
       Response.json({

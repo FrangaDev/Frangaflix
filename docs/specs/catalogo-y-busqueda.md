@@ -3,7 +3,12 @@
 ## Portada experimental
 
 La rama `experimental/fgx-044-apariencia-catalogo` presenta un destacado seleccionable,
-Top 10 de tendencias, series, tendencias semanales, plataformas y colecciones de películas.
+las selecciones públicas de Movy en su orden: Top 10, series actuales y próximas, tendencias
+semanales, plataformas, recién añadidos y mejor valorados. El Top 10 usa los primeros diez
+resultados del destacado; las tendencias alternan películas y series populares, y mejor
+valorados alterna películas y series con mejor puntuación, manteniendo el orden de cada lista
+y quitando duplicados por tipo e ID. Cuando responde Movy, estas selecciones no se mezclan
+con las colecciones del catálogo alternativo.
 Conserva Barlow Condensed para títulos y portadas, Inter para texto y JetBrains Mono para
 etiquetas y metadatos. Los carruseles admiten desplazamiento táctil, botones anterior/siguiente,
 teclado y foco visible. No hay rotación automática del destacado. Las entradas y el hover tienen
@@ -19,7 +24,15 @@ Seguir viendo y los avisos agrupados de capítulos mantienen su comportamiento.
 `GET /api/frame/discovery`, también con el prefijo heredado `/api/frame/api/discovery`, carga
 metadatos públicos desde la portada española de Movy. Solo se interpreta el JSON de
 `__NEXT_DATA__`; no se ejecuta HTML ni JavaScript externo. Se devuelven títulos y selecciones
-normalizados, nunca fuentes de video o cookies del proveedor.
+normalizados, nunca fuentes de video o cookies del proveedor. También se usan `upcomingTv`
+y `recent4k` de esa misma respuesta pública. La segunda se muestra como «Recién añadidos»:
+su etiqueta en Movy no garantiza calidad 4K en las fuentes nativas de Frangaflix.
+
+Se reutilizan las selecciones públicas, no las recomendaciones personalizadas de cuentas de
+Movy. No se intercambian datos de la cuenta, historial o listas con Movy. La consulta de
+plataformas conserva el mismo endpoint y números de red públicos utilizados por la referencia;
+la reproducción sigue usando nuestros proveedores. El catálogo es una selección de la portada,
+no una réplica completa de toda la biblioteca ni una garantía de disponibilidad.
 
 `?platform=netflix|primevideo|hbomax|disney|appletv|paramount|hulu` consulta las series de la red
 correspondiente en la API pública de metadatos `https://db.wecollege.net/3/discover/tv`, utilizada
@@ -35,7 +48,7 @@ se desenvuelve el proxy de imágenes de la referencia y se generan URLs directas
 
 Cache API guarda durante 15 minutos solo metadatos públicos normalizados. Las respuestas al
 navegador son privadas y no se cachean. No hay migraciones, variables nuevas ni cambios en D1.
-Cada plataforma se consulta bajo demanda y se conserva en memoria. Ante una falla muestra un
+La versión de caché v2 evita reutilizar respuestas de la portada anterior. Cada plataforma se consulta bajo demanda y se conserva en memoria. Ante una falla muestra un
 reintento; una selección vacía se informa explícitamente. El catálogo inicial y el catálogo
 habitual siguen disponibles si falla la carga de descubrimiento, que corre en paralelo.
 
