@@ -581,7 +581,7 @@ body.tv-mode .platform-tile {
 
 /* FGX-054 · Pósters verticales con tamaño adaptable al ancho de cada fila. */
 .discovery-track {
-  --discovery-columns: 4;
+  --discovery-columns: 4.5;
   --discovery-gap: 18px;
   gap: var(--discovery-gap);
 }
@@ -593,22 +593,22 @@ body.tv-mode .platform-tile {
 }
 @media (min-width: 1100px) {
   .discovery-track {
-    --discovery-columns: 5;
+    --discovery-columns: 5.6;
   }
 }
 @media (min-width: 1400px) {
   .discovery-track {
-    --discovery-columns: 6;
+    --discovery-columns: 6.7;
   }
 }
 @media (min-width: 1800px) {
   .discovery-track {
-    --discovery-columns: 8;
+    --discovery-columns: 9;
   }
 }
 @media (min-width: 2400px) {
   .discovery-track {
-    --discovery-columns: 10;
+    --discovery-columns: 11.2;
   }
 }
 @media (min-width: 761px) {
@@ -621,7 +621,7 @@ body.tv-mode .platform-tile {
 }
 @media (max-width: 760px) {
   .discovery-track {
-    --discovery-columns: 2.2;
+    --discovery-columns: 2.45;
     --discovery-gap: 12px;
   }
 }

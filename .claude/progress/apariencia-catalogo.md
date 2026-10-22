@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-054 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-055 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -60,3 +60,7 @@ FGX-044 a FGX-054 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   Se retira la variante panorámica y se actualizan sus tres regresiones al comportamiento vigente.
   Chromium 320–2560 px verifica proporciones, cálculos por fila, marcadores y guardados; sin
   cambios al destacado animado ni integración en main.
+
+- FGX-055 reduce ligeramente las portadas (aproximadamente 10–12 %) mediante mayor densidad
+  de columnas, sin perder formato vertical ni ancho adaptable. Modo TV, Seguir viendo y destacado
+  conservan sus tamaños. Comprobación en Chromium 320–2560 px y suite completa sin cambios de lógica.

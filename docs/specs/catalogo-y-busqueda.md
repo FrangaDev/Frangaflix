@@ -39,9 +39,9 @@ Una imagen rota se retira sin reemplazarla por un backdrop; título y acciones s
 El formato no modifica los datos guardados del título ni agrega consultas de metadatos.
 
 Inicio utiliza todo el ancho con los márgenes laterales del header. Las tarjetas se calculan
-sobre el ancho de su fila (también en plataformas), descontando los espacios: 4 columnas desde
-761 px, 5 desde 1100, 6 desde 1400, 8 desde 1800 y 10 desde 2400. En celular se muestran dos
-portadas y parte de otra para indicar que se puede deslizar. En modo TV se usan tres tarjetas
+sobre el ancho de su fila (también en plataformas), descontando los espacios. Se utiliza una
+densidad de 4,5 columnas desde 761 px; 5,6 desde 1100; 6,7 desde 1400; 9 desde 1800 y 11,2 desde 2400. En celular la densidad es 2,45: se muestran dos portadas y parte de otra para indicar que
+se puede deslizar. Son aproximadamente un 10–12 % menores que en la disposición anterior. En modo TV se usan tres tarjetas
 grandes por fila de escritorio. Seguir viendo conserva su ancho de tarjeta; las otras vistas
 mantienen el contenedor limitado a 1600 px.
 
