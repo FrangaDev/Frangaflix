@@ -11,6 +11,7 @@ const title = {
   mediaType: 'tv',
   title: '<Serie>',
   rating: 8.6,
+  genre_ids: [18, 10765],
   release_date: '2025-01-01',
   poster: 'https://wsrv.nl/?url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw342%2Fposter.jpg',
   image: 'https://image.tmdb.org/t/p/original/backdrop.jpg',
@@ -52,6 +53,7 @@ describe('descubrimiento público normalizado', () => {
       id: '123',
       type: 'tv',
       poster: 'https://image.tmdb.org/t/p/w342/poster.jpg',
+      genres: ['Drama', 'Sci-Fi', 'Fantasy'],
     });
     expect(data.rails.discovery_trending.results[1].poster).toBe('');
     expect(data.platforms.netflix[0].title).toBe('<Serie>');

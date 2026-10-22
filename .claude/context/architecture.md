@@ -169,3 +169,12 @@ FGX-046 comparte el protocolo de descubrimiento en `src/shared/discovery-catalog
 `core/api.js` recupera exclusivamente consultas 502 de plataformas conocidas mediante la API
 pública desde el navegador, con CORS y sin credenciales. Cache API es opcional y los fallos de
 ambos transportes conservan códigos seguros para diagnóstico.
+
+FGX-049 agrega `catalog/for-you.js`, un ranking puro de candidatos ya cargados, con señales de
+`core/store` y géneros del catálogo/caché de metadatos. `catalog/discovery.js` lo presenta antes
+del Top 10, reutilizando las tarjetas y controles existentes; no incluye próximas series.
+La biblioteca conserva su persistencia y sincronización habituales: el ranking no hace red ni
+escribe datos nuevos. `catalog/view.js` restituye el foco al retirar una sugerencia guardada.
+El protocolo compartido conserva nombres e IDs conocidos de género TMDB como etiquetas;
+la caché pública interna de descubrimiento usa v4. Las reglas y límites están en
+`docs/specs/catalogo-y-busqueda.md`, sección «Para ti».

@@ -6,6 +6,7 @@ import { createCard } from '../../src/client/features/catalog/view.js';
 import {
   createKnownMedia,
   createAllCatalogItems,
+  createToggleFavorite,
 } from '../../src/client/features/catalog/actions.js';
 
 const first = {
@@ -170,6 +171,7 @@ describe('portada de descubrimiento', () => {
     await discovery.load();
     const headings = [...get('content').querySelectorAll('h3')].map((node) => node.textContent);
     expect(headings).toEqual([
+      'Para ti',
       'El Top 10',
       'Series actuales y próximas',
       'Tendencias de la semana',
@@ -180,6 +182,53 @@ describe('portada de descubrimiento', () => {
     ]);
     expect(get('content').textContent).not.toContain('Solo respaldo');
     expect(get('content').querySelectorAll('[data-platform]')).toHaveLength(7);
+  });
+
+  it('personaliza, respeta filtros y cambia inmediatamente con la biblioteca', () => {
+    const { discovery, get, deps, state } = fixture(vi.fn());
+    deps.store.favorites = { 'movie:99': { ...first, id: '99', genres: ['Drama'] } };
+    state.catalog.rails.trending_movies.results = [
+      { ...first, genres: ['Drama'] },
+      { ...second, genres: ['Comedy'] },
+    ];
+    discovery.render();
+    const section = () => get('content').querySelector('.for-you-section');
+    expect(section().querySelector('.card-title').textContent).toBe('Primera');
+    expect(section().textContent).toContain('Basado en Mi lista');
+    deps.filters.apply = (items) => items.filter((item) => item.genres.includes('Drama'));
+    deps.catalog.render();
+    expect(section().querySelectorAll('.card')).toHaveLength(1);
+    deps.store.favorites = {};
+    deps.store.playbackHistory = {};
+    deps.store.watched = {};
+    deps.catalog.render();
+    expect(section().querySelectorAll('.card')).toHaveLength(0);
+    expect(section().textContent).toContain('Guardá títulos');
+    deps.account = { mode: 'locked' };
+    deps.catalog.render();
+    expect(section()).toBeNull();
+  });
+
+  it('guardar una recomendación la retira y conserva el foco en la siguiente o en el encabezado', () => {
+    const { discovery, get, deps, state, document } = fixture(vi.fn());
+    deps.store.favorites = { 'movie:99': { ...first, id: '99', genres: ['Drama'] } };
+    deps.store.save = vi.fn();
+    deps.catalog.favoriteLabel = () => {};
+    deps.catalog.toggleFavorite = createToggleFavorite(deps);
+    state.catalog.rails.trending_movies.results = [
+      { ...first, genres: ['Drama'] },
+      { ...second, genres: ['Drama'] },
+    ];
+    discovery.render();
+    const buttons = () => [...get('content').querySelectorAll('.for-you-section .card-favorite')];
+    buttons()[0].click();
+    expect(deps.store.favorites['movie:1']).toBeTruthy();
+    expect(buttons()).toHaveLength(1);
+    expect(document.activeElement).toBe(buttons()[0]);
+    buttons()[0].click();
+    expect(buttons()).toHaveLength(0);
+    expect(document.activeElement).toBe(get('content').querySelector('.for-you-section h3'));
+    expect(deps.catalog.openDetail).not.toHaveBeenCalled();
   });
 
   it('mantiene el catálogo local utilizable cuando falla la actualización', async () => {

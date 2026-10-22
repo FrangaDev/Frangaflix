@@ -3,7 +3,7 @@
 ## Portada experimental
 
 La rama `experimental/fgx-044-apariencia-catalogo` presenta un destacado seleccionable,
-las selecciones públicas de Movy en su orden: Top 10, series actuales y próximas, tendencias
+«Para ti» antes de las selecciones públicas de Movy, que conservan su orden: Top 10, series actuales y próximas, tendencias
 semanales, plataformas, recién añadidos y mejor valorados. El Top 10 usa los primeros diez
 resultados del destacado; las tendencias alternan películas y series populares, y mejor
 valorados alterna películas y series con mejor puntuación, manteniendo el orden de cada lista
@@ -25,6 +25,37 @@ Seguir viendo y los avisos agrupados de capítulos mantienen su comportamiento.
 
 Los botones del header indican la sección activa con fondo neutro y texto claro, sin sombra
 ni subrayado rojo. Conservan sus estados de foco y la tipografía.
+
+## Para ti
+
+Inicio muestra un carrusel personalizado antes del Top 10 para la biblioteca local o la cuenta
+activa; se oculta mientras la cuenta carga o está bloqueada. Usa las tarjetas, acciones,
+filtros y controles táctiles/de teclado existentes, con las mismas familias tipográficas.
+El subtítulo indica si se basa en lo visto, en Mi lista o en ambos. Sin actividad invita a
+guardar o reproducir títulos; con señales pero sin candidatos informa que las sugerencias
+se actualizan al cargar más catálogo.
+
+La recomendación se calcula en el navegador sobre títulos ya cargados del catálogo y de
+descubrimiento, excepto la selección de próximas series. Deduplica por tipo e ID y combina
+los géneros conocidos de las apariciones de cada título y de la caché de metadatos sin perder
+etiquetas. Los IDs de género TMDB se convierten a nombres durante la normalización compartida.
+Las colecciones Action, Sci-Fi, Comedy y Thriller del catálogo de respaldo aportan su género.
+No se consultan metadatos adicionales para personalizar.
+
+Las señales usan el mayor peso disponible por título: visto manualmente o reproducción
+completada, 3; progreso de al menos 120 segundos, 2; Mi lista, 1. Se consideran hasta 60 títulos
+ordenados por peso.
+La afinidad suma géneros ponderados y una preferencia menor por película/serie; la puntuación
+pública aporta un desempate pequeño y la identidad estabiliza los empates. Se muestran hasta
+20 títulos únicos. Se excluyen todos los guardados, cualquier título con reproducción mayor
+que cero y los marcados como vistos; marcar un episodio excluye su serie completa, aunque
+un progreso menor a 120 segundos no alcance a formar una señal de afinidad.
+
+La sección se recalcula al actualizar la biblioteca. Guardar una recomendación la retira del
+carrusel y conserva el foco en la siguiente tarjeta, en la última disponible o en el encabezado
+si queda vacío. Vaciar la biblioteca elimina también las señales de personalización. Se usan
+lista, historial y vistos existentes, sin persistencia nueva, solicitudes de personalización
+ni envío de la biblioteca a terceros.
 
 ## Datos de descubrimiento
 
@@ -55,7 +86,7 @@ se desenvuelve el proxy de imágenes de la referencia y se generan URLs directas
 
 Cache API guarda durante 15 minutos solo metadatos públicos normalizados. Las respuestas al
 navegador son privadas y no se cachean. No hay migraciones, variables nuevas ni cambios en D1.
-La versión de caché v3 evita reutilizar respuestas de versiones anteriores. Una falla al leer, interpretar o guardar la caché no descarta una consulta válida. Cada plataforma se consulta bajo demanda y se conserva en memoria. Ante una falla muestra un
+La versión de caché v4 evita reutilizar respuestas de versiones anteriores. Una falla al leer, interpretar o guardar la caché no descarta una consulta válida. Cada plataforma se consulta bajo demanda y se conserva en memoria. Ante una falla muestra un
 reintento; una selección vacía se informa explícitamente. El catálogo inicial y el catálogo
 habitual siguen disponibles si falla la carga de descubrimiento, que corre en paralelo.
 

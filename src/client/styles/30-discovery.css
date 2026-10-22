@@ -510,3 +510,13 @@ body.tv-mode .platform-tile {
   overflow-wrap: anywhere;
   font: 11px/1.6 var(--font-label);
 }
+
+.for-you-description {
+  max-width: 65ch;
+  margin: 8px 0 0;
+  color: #b6b8c3;
+  font: 400 12px/1.7 var(--font-ui);
+}
+.for-you-section > .for-you-description {
+  margin-top: 12px;
+}

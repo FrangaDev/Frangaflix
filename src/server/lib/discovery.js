@@ -40,7 +40,7 @@ export async function discoveryRoute(request) {
       { status: 400, headers: { 'Cache-Control': 'no-store' } },
     );
   const cache = globalThis.caches?.default;
-  const key = new Request(new URL(`/__discovery-cache/v3/${platform || 'home'}`, incoming.origin));
+  const key = new Request(new URL(`/__discovery-cache/v4/${platform || 'home'}`, incoming.origin));
   try {
     try {
       const cached = await cache?.match(key);

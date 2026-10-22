@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-048 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-049 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -9,7 +9,7 @@ FGX-044 a FGX-048 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
 - Chromium: aplicación completa con datos reales interceptados a 320/375/1280 px, sin desbordes.
 - Falta probar en el preview el acceso a los metadatos de otras plataformas y los recursos
   visuales externos: la red del entorno los bloquea. La portada pública de Movy sí respondió.
-- `npm run check`: 270 pruebas en 58 archivos, formato, lint, build y validate correctos.
+- `npm run check`: 279 pruebas en 59 archivos, formato, lint, build y validate correctos.
 
 - FGX-045 usa el orden y las colecciones públicas de Movy, incluidas próximas series y recién
   añadidos. Las recomendaciones personalizadas de cuentas de Movy no se importan.
@@ -22,3 +22,12 @@ FGX-044 a FGX-048 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   del catálogo en celular; conserva scroll vertical, controles y tipografías.
 
 - FGX-048 retira la sombra roja de los botones activos del header; selección con fondo neutro.
+
+- FGX-049 implementa «Para ti» antes del Top 10 con señales locales de vistos, progreso y
+  Mi lista; excluye títulos guardados/reproducidos/vistos y próximas series. Usa géneros ya
+  conocidos, hasta 60 señales y 20 resultados; sin red ni persistencia de personalización.
+  Reutiliza el sistema visual, filtros y acciones y conserva el foco al guardar sugerencias.
+  Revisión independiente: Ship y 23 pruebas dirigidas en tres archivos. Chromium a 1280/375 px
+  verificó actividad, vacíos, guardado/foco y vaciado del perfil con red interceptada; fuentes
+  e imágenes remotas siguen sin verificarse por el bloqueo del entorno. Tarea completada; la
+  disposición Ship corresponde a esta extensión.

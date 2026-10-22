@@ -67,9 +67,27 @@ export function createCard(dependencies, catalogState, host = globalThis) {
             (node) => node.dataset.favoriteKey === key,
           );
         const position = matches().indexOf(favorite);
+        const personalPosition = container.closest('.for-you-section')
+          ? [...container.querySelectorAll('.card-favorite')].indexOf(favorite)
+          : -1;
         if (dependencies.catalog.toggleFavorite(m)) {
           const updated = matches();
-          (updated[position] || updated[0] || dependencies.dom.$('favorites-type'))?.focus({
+          const personal =
+            personalPosition >= 0
+              ? [...environment.document.querySelectorAll('.for-you-section .card-favorite')]
+              : [];
+          const nearby =
+            personal[personalPosition] ||
+            personal.at(-1) ||
+            (personalPosition >= 0
+              ? environment.document.querySelector('.for-you-section h3')
+              : null);
+          (
+            nearby ||
+            updated[position] ||
+            updated[0] ||
+            dependencies.dom.$('favorites-type')
+          )?.focus({
             preventScroll: true,
           });
         }

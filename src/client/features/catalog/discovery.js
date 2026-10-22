@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { rankForYou } from './for-you.js';
 
 const HERO_SWIPE_MIN_PX = 45;
 const HERO_SWIPE_AXIS_RATIO = 1.25;
@@ -306,8 +307,70 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     }
     if (focused) root.querySelector(`[data-platform="${focused}"]`)?.focus({ preventScroll: true });
   }
+  function renderForYou() {
+    if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode))
+      return null;
+    const library = dependencies.store;
+    const categoryGenres = {
+      action_movies: 'Action',
+      scifi_movies: 'Sci-Fi',
+      thriller_movies: 'Thriller',
+      comedy_movies: 'Comedy',
+    };
+    const candidates = Object.entries({ ...state.catalog?.rails, ...state.discoveryRails })
+      .filter(([key]) => key !== 'discovery_upcoming')
+      .flatMap(([key, group]) =>
+        normalized(group?.results).map((item) =>
+          categoryGenres[key]
+            ? { ...item, genres: [...(item.genres || []), categoryGenres[key]] }
+            : item,
+        ),
+      );
+    const profile = rankForYou({
+      favorites: library.favorites,
+      history: library.playbackHistory,
+      watched: library.watched,
+      candidates,
+      metadata: dependencies.metadata,
+    });
+    const section = profile.results.length
+      ? rail('Para ti', profile.results)
+      : node('section', 'discovery-section');
+    section.classList.add('for-you-section');
+    section.setAttribute('aria-label', 'Para ti');
+    if (!profile.results.length) {
+      const heading = node('div', 'discovery-titles');
+      heading.append(node('h3', '', 'Para ti'));
+      section.append(heading);
+    }
+    const heading = section.querySelector('h3');
+    heading.tabIndex = -1;
+    const description =
+      profile.hasFavorites && profile.hasHistory
+        ? 'Basado en lo que viste y en Mi lista.'
+        : profile.hasFavorites
+          ? 'Basado en Mi lista.'
+          : profile.hasHistory
+            ? 'Basado en lo que viste.'
+            : '';
+    if (description) heading.after(node('p', 'for-you-description', description));
+    if (!profile.results.length)
+      section.append(
+        node(
+          'p',
+          'for-you-description',
+          profile.hasFavorites || profile.hasHistory
+            ? 'Todavía no encontramos títulos nuevos para recomendarte. Las sugerencias se actualizan al cargar más catálogo.'
+            : 'Guardá títulos en Mi lista o empezá a ver algo para recibir recomendaciones.',
+        ),
+      );
+    return section;
+  }
+
   function render() {
     const content = el('content');
+    const personalized = renderForYou();
+    if (personalized) content.append(personalized);
     const trending = items('discovery_trending', 'trending_movies');
     if (trending.length)
       content.append(

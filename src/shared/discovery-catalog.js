@@ -52,6 +52,42 @@ function image(value, size) {
     return '';
   }
 }
+const GENRE_NAMES = {
+  28: ['Action'],
+  12: ['Adventure'],
+  16: ['Animation'],
+  35: ['Comedy'],
+  80: ['Crime'],
+  99: ['Documentary'],
+  18: ['Drama'],
+  10751: ['Family'],
+  14: ['Fantasy'],
+  36: ['History'],
+  27: ['Horror'],
+  10402: ['Music'],
+  9648: ['Mystery'],
+  10749: ['Romance'],
+  878: ['Sci-Fi'],
+  53: ['Thriller'],
+  10752: ['War'],
+  37: ['Western'],
+  10759: ['Action', 'Adventure'],
+  10765: ['Sci-Fi', 'Fantasy'],
+};
+function titleGenres(item) {
+  const named = (Array.isArray(item.genres) ? item.genres : [])
+    .map((genre) => (typeof genre === 'string' ? genre : genre?.name))
+    .filter((genre) => typeof genre === 'string')
+    .map((genre) => genre.slice(0, 60));
+  const ids = Array.isArray(item.genre_ids) ? item.genre_ids : [];
+  return [
+    ...new Set([
+      ...named,
+      ...ids.flatMap((id) => (Object.hasOwn(GENRE_NAMES, id) ? GENRE_NAMES[id] : [])),
+    ]),
+  ].slice(0, 15);
+}
+
 /** @param {any} items Títulos externos. @param {string} fallbackType Tipo conocido. @returns {object[]} Metadatos seguros. */
 export function discoveryTitles(items, fallbackType = '') {
   if (!Array.isArray(items)) return [];
@@ -94,6 +130,7 @@ export function discoveryTitles(items, fallbackType = '') {
         ),
         overview: String(item.description || item.overview || '').slice(0, 2000),
         language: String(item.original_language || '').slice(0, 10),
+        genres: titleGenres(item),
       },
     ];
   });
