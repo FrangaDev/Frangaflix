@@ -1,4 +1,13 @@
-# Progreso: laboratorio experimental
+# Progreso: laboratorio de fuentes y acceso a previews
+
+FGX-036: el usuario pidió entrar a las vistas previas con sus cuentas habituales.
+`env.preview` apunta ahora a `frangaflix-users` y conserva los administradores de
+producción. Los próximos despliegues comparten biblioteca, progreso y ajustes;
+los anteriores mantienen su binding histórico. La base de laboratorio se conserva.
+El detalle vigente está en `docs/specs/laboratorio-fuentes.md` y
+`docs/cloudflare-accounts.md`.
+
+## Referencia histórica de FGX-023
 
 FGX-023 en `experimental/continuacion-video`, basada en `7b22a6b` (FGX-022).
 Pedido explícito: no integrar en main ni activar auto-merge.

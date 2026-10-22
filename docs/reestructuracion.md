@@ -411,7 +411,8 @@ La validación debe verificar cada referencia del HTML y abrir la salida compila
   de datos que no pueden cambiar. No borrar casos de prueba vigentes al migrar el runner.
 - Antes de cambiar el router: probar la cadena completa middleware → adaptador → handler, incluida
   una TV sin cookie con pase válido, preflight, HEAD, Range, CORS y pases revocados.
-- Las previews usan D1 de prueba, nunca se presupone que su binding sea distinto de producción.
+- Desde FGX-036, las previews que incorporen el cambio comparten D1 con producción por pedido
+  del usuario. Las pruebas automatizadas y los datos sintéticos usan bases locales de prueba.
   No hacer pruebas de escritura sin comprobarlo.
 - Para cambios solo de código, volver al commit anterior mediante revert y redeploy. Si aparece
   una migración de datos, se exige un plan propio, compatible con la versión anterior.

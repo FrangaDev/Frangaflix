@@ -18,13 +18,13 @@
     "preview": {
       "vars": {
         "ACCOUNTS_ENABLED": "true",
-        "ADMIN_USERNAME": "laboratorio",
+        "ADMIN_USERNAME": "fran,frangallardo,franlopez",
       },
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "frangaflix-laboratorio",
-          "database_id": "603ea28f-3acd-4c5f-ab99-e770de95971b",
+          "database_name": "frangaflix-users",
+          "database_id": "fd3c021a-503e-498b-8fce-ff506948c743",
           "migrations_dir": "migrations",
         },
       ],

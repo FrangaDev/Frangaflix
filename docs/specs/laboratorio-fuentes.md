@@ -75,14 +75,11 @@ ambas contra el manifest y comprueba sus recursos. El laboratorio reutiliza el H
 La página no incrusta FrameXTV ni necesita leer su iframe. No cambia endpoints, esquema D1,
 transportes de producción o proveedores.
 
-La preview usa D1 `frangaflix-laboratorio`, distinta de producción, con las tres migraciones
-vigentes y una cuenta administradora de prueba `laboratorio`. Su contraseña aleatoria no está
-versionada y no coincide con ninguna cuenta de producción. `env.preview` declara ese binding
-y las variables de prueba. No se copiaron cuentas ni datos de la base real.
-
-En Cloudflare se habilitaron previews únicamente para `experimental/continuacion-video`.
-La rama de producción sigue siendo main. Pages comparte configuración entre previews:
-si se habilitan más ramas, también deberán declarar bindings de prueba.
+Por pedido del usuario en FGX-036, `env.preview` usa D1 `frangaflix-users` y los mismos
+administradores que producción. Los nuevos despliegues aceptan las cuentas habituales y
+comparten biblioteca, progreso y ajustes. Cada dominio requiere iniciar sesión por separado.
+Las URLs de despliegues anteriores conservan su configuración; hay que abrir la nueva URL
+o el alias actualizado de la rama. La base histórica `frangaflix-laboratorio` se conserva.
 
 La suite automatizada simula las APIs multimedia y no garantiza la disponibilidad de cada
-proveedor. La preview aislada permite probar cambios sin modificar la D1 de producción.
+proveedor. Las pruebas locales automatizadas siguen usando sus fixtures y D1 de prueba.

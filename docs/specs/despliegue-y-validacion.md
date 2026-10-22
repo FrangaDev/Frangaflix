@@ -22,6 +22,11 @@ anterior. `build` permanece independiente para evitar recursión dentro de `chec
 
 ## GitHub Actions
 
+`wrangler.jsonc` declara `env.preview` con el mismo binding D1 `frangaflix-users` y
+administradores de producción (FGX-036). Los despliegues nuevos de ramas aceptan las
+cuentas habituales. Los cambios de configuración exigen reconstruir la rama; la URL
+de un despliegue previo mantiene su configuración. El alias de rama apunta a la nueva versión.
+
 `.github/workflows/ci.yml` ejecuta npm ci → formato → lint → test:server → test:client → build →
 validate en pasos separados en PRs y pushes a main, con permisos de solo lectura y sin secretos
 de producción. El job se llama `verificar`.

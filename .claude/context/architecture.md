@@ -75,6 +75,10 @@ manual y admite solo inglés/español identificados.
 
 ## Desarrollo y validación
 
+Desde FGX-036, `env.preview` comparte el binding `frangaflix-users` y los
+administradores de producción por pedido del usuario. Sólo afecta a despliegues
+nuevos que incorporen esa configuración; los tests locales conservan sus bases de prueba.
+
 `npm ci` instala las dependencias fijadas. `npm run check` ejecuta formato, lint, tests, build y
 validate; `npm run build:pages` delega en ese mismo comando. Para servir la salida compilada:
 `npx wrangler@4.151.0 pages dev dist`, con D1 local y sus migraciones; no usar D1 de producción

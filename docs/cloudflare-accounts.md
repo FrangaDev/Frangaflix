@@ -5,6 +5,11 @@ No hay registro público ni alta por correo. El alta web requiere una sesión de
 El sitio sigue en `https://frangaflix.pages.dev` y los datos se guardan en D1,
 base `frangaflix-users`, binding `DB`. No necesita Cloudflare Access ni un dominio propio.
 
+Las vistas previas de ramas usan también `frangaflix-users` y los mismos administradores,
+por pedido del usuario en FGX-036. Las cuentas, bibliotecas, progreso y ajustes se comparten
+con producción; la cookie exige iniciar sesión en cada dominio. El cambio se aplica al
+próximo despliegue de cada rama, no a las URLs inmutables de despliegues anteriores.
+
 ## Activación inicial
 
 La configuración actual habilita las cuentas y asigna la administración a `fran`, `frangallardo` y
