@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-047 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-048 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -20,3 +20,5 @@ FGX-044 a FGX-047 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
 
 - FGX-047 agrega swipe táctil del destacado y corrige alineación izquierda del encabezado
   del catálogo en celular; conserva scroll vertical, controles y tipografías.
+
+- FGX-048 retira la sombra roja de los botones activos del header; selección con fondo neutro.

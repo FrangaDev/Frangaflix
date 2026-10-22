@@ -23,6 +23,9 @@ rojo al estar guardadas. Guardar conserva el desplazamiento de cada carrusel y l
 seleccionada. Las otras vistas siguen mostrando grillas, filtros y resultados de búsqueda.
 Seguir viendo y los avisos agrupados de capítulos mantienen su comportamiento.
 
+Los botones del header indican la sección activa con fondo neutro y texto claro, sin sombra
+ni subrayado rojo. Conservan sus estados de foco y la tipografía.
+
 ## Datos de descubrimiento
 
 `GET /api/frame/discovery`, también con el prefijo heredado `/api/frame/api/discovery`, carga
