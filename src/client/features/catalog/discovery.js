@@ -26,7 +26,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   let selectedPlatform = 'netflix';
   let heroIndex = 0;
   let pending = new Set();
-  let failed = new Set();
+  let failed = new Map();
   let generation = 0;
   let loadingHome = true;
   let hasRendered = false;
@@ -189,8 +189,15 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       const data = await dependencies.api('/api/discovery?platform=' + name);
       state.platforms[name] = normalized(data.results);
       state.discoveryRails['platform_' + name] = { results: state.platforms[name] };
-    } catch {
-      failed.add(name);
+    } catch (error) {
+      failed.set(name, {
+        code: error.code || 'DISCOVERY_NETWORK',
+        status: error.status || 0,
+        serverCode: error.serverCode || '',
+        upstreamStatus: error.upstreamStatus || 0,
+        browserCode: error.browserCode || '',
+        browserStatus: error.browserStatus || 0,
+      });
     } finally {
       pending.delete(name);
       renderPlatforms();
@@ -243,6 +250,21 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       status.append(
         node('p', '', `No pudimos cargar la selección de ${title}.`),
         button('Reintentar', () => void loadPlatform(selectedPlatform)),
+        button('Copiar diagnóstico', async () => {
+          const diagnostic = {
+            version: 'FGX-046',
+            platform: selectedPlatform,
+            ...failed.get(selectedPlatform),
+          };
+          try {
+            await environment.navigator.clipboard.writeText(JSON.stringify(diagnostic, null, 2));
+            dependencies.dom.toast?.('Diagnóstico copiado.');
+          } catch {
+            // Si el navegador bloquea el portapapeles, dejar el diagnóstico seleccionable.
+            const text = node('pre', 'discovery-diagnostic', JSON.stringify(diagnostic, null, 2));
+            status.append(text);
+          }
+        }),
       );
       root.append(status);
     } else if (state.platforms[selectedPlatform]?.length) {

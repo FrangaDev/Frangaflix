@@ -137,6 +137,49 @@ describe('descubrimiento público normalizado', () => {
     expect(second.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
+  it('devuelve el catálogo aunque falle la caché de lectura, escritura o JSON', async () => {
+    for (const damaged of [false, true]) {
+      vi.stubGlobal('caches', {
+        default: {
+          match: async () => {
+            if (damaged) return new Response('invalid');
+            throw Error('cache read');
+          },
+          put: async () => {
+            throw Error('cache write');
+          },
+        },
+      });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ results: [{ id: 123, name: 'Serie' }] })),
+      );
+      const response = await discoveryRoute(request('?platform=netflix'));
+      expect(response.status).toBe(200);
+      expect((await response.json()).results[0].title).toBe('Serie');
+    }
+  });
+
+  it('distingue un rechazo del proveedor de errores de formato sin devolver contenido interno', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('secret', { status: 403 })),
+    );
+    const response = await discoveryRoute(request('?platform=netflix'));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      code: 'DISCOVERY_UPSTREAM_HTTP',
+      upstreamStatus: 403,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({})),
+    );
+    expect(await (await discoveryRoute(request('?platform=netflix'))).json()).toMatchObject({
+      code: 'DISCOVERY_FORMAT',
+    });
+  });
+
   it('rechaza errores, cambios de formato y respuestas excesivas sin revelar detalles', async () => {
     for (const body of [
       'upstream secret',

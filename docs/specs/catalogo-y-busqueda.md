@@ -41,16 +41,36 @@ servidor; la ruta no acepta URLs, identificadores de red ni parámetros arbitrar
 Estas selecciones indican la red de la serie; no garantizan exclusividad, disponibilidad por país
 ni una calidad de reproducción concreta.
 
-Las rutas pasan por la autenticación, método y origen de Frame. Cada fetch tiene un límite de
+Las rutas pasan por la autenticación, método y origen de Frame. Cada fetch del servidor tiene un límite de
 10 segundos combinado con la cancelación del llamador, redirecciones desactivadas y respuesta
 acotada a 2 MB antes de parsear. Las imágenes solo se conservan si remiten a imágenes de TMDB;
 se desenvuelve el proxy de imágenes de la referencia y se generan URLs directas a TMDB.
 
 Cache API guarda durante 15 minutos solo metadatos públicos normalizados. Las respuestas al
 navegador son privadas y no se cachean. No hay migraciones, variables nuevas ni cambios en D1.
-La versión de caché v2 evita reutilizar respuestas de la portada anterior. Cada plataforma se consulta bajo demanda y se conserva en memoria. Ante una falla muestra un
+La versión de caché v3 evita reutilizar respuestas de versiones anteriores. Una falla al leer, interpretar o guardar la caché no descarta una consulta válida. Cada plataforma se consulta bajo demanda y se conserva en memoria. Ante una falla muestra un
 reintento; una selección vacía se informa explícitamente. El catálogo inicial y el catálogo
 habitual siguen disponibles si falla la carga de descubrimiento, que corre en paralelo.
+
+## Recuperación de plataformas
+
+Si la ruta propia responde 502 al consultar una plataforma conocida, el cliente intenta la misma
+API pública de metadatos desde el navegador, con un límite independiente de 8 segundos. No se
+activa para rechazos 400/401/403/429, otras rutas o URLs/parámetros arbitrarios. El servidor
+sigue siendo el primer intento y conserva su autenticación. Una respuesta válida del servidor,
+incluso una selección vacía, no produce una consulta duplicada.
+
+El respaldo usa CORS normal, `credentials: omit`, `referrerPolicy: no-referrer`, redirecciones
+desactivadas y solo el encabezado Accept. No se mandan credenciales, historial, listas ni pases
+de reproducción. La tabla de plataformas, normalización, allowlist de imágenes y límite de
+2 MB viven en `src/shared/discovery-catalog.js` y se aplican en ambos transportes. El respaldo
+puede fallar si el proveedor rechaza el origen, CORS o la red del usuario; no se intenta saltar
+esos controles.
+
+Los errores del servidor distinguen formato, tamaño, red y HTTP del proveedor mediante códigos
+fijos, sin detalles internos. Si fallan ambos intentos, «Copiar diagnóstico» entrega plataforma,
+versión y códigos de ambos transportes. No copia URLs de video, cookies, sesión o historial;
+si el portapapeles no funciona se muestra texto seleccionable. «Reintentar» repite ambos intentos.
 
 Los nuevos títulos participan de identificación por ruta, sugerencias de búsqueda y filtros.
 Las consultas y la reproducción continúan usando los contratos actuales del catálogo/reproductor.
@@ -60,7 +80,7 @@ Las consultas y la reproducción continúan usando los contratos actuales del ca
 La extracción de la portada depende del formato público de Movy. Si cambia, se conserva el
 catálogo habitual. No se verificó desde este entorno la API de las otras plataformas: el proxy de
 red responde CONNECT 403 para `db.wecollege.net`. El preview de Cloudflare debe comprobar ese
-acceso; los estados y las carreras se cubrieron con respuestas simuladas.
+acceso; los estados y las carreras se cubrieron con respuestas simuladas. FGX-046 también comprobó en Chromium la recuperación de las siete plataformas ante 502 y el doble fallo con diagnóstico, interceptando las respuestas de red. No constituye verificación del acceso real desde Pages o desde la red del usuario.
 
 En Chromium se comprobó la aplicación completa con metadatos reales previamente obtenidos y
 sesión local simulada. Las imágenes y fuentes externas se bloquearon en esa prueba: se verificó

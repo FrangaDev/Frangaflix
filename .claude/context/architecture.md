@@ -164,3 +164,8 @@ al transporte multimedia. El CSS de descubrimiento es el último de la cascada.
 FGX-045 completa las selecciones públicas de la portada: próximas series, recién añadidos y
 listas alternadas de películas/series para tendencias y mejor valorados. Cuando Movy responde,
 no se mezclan colecciones del respaldo. Se mantienen plataformas bajo demanda y tipografías.
+
+FGX-046 comparte el protocolo de descubrimiento en `src/shared/discovery-catalog.js`.
+`core/api.js` recupera exclusivamente consultas 502 de plataformas conocidas mediante la API
+pública desde el navegador, con CORS y sin credenciales. Cache API es opcional y los fallos de
+ambos transportes conservan códigos seguros para diagnóstico.
