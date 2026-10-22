@@ -122,6 +122,12 @@ export function createGrid(dependencies, catalogState, host = globalThis) {
 export function createRender(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   function render() {
+    const favoriteType = dependencies.dom.$('favorites-type').value;
+    dependencies.dom.$('favorites-type-label').hidden = catalogState.view !== 'favorites';
+    const filterSaved = (items) =>
+      catalogState.view === 'favorites' && ['movie', 'tv'].includes(favoriteType)
+        ? items.filter((item) => item.type === favoriteType)
+        : items;
     dependencies.filters.years(dependencies.catalog.allCatalogItems());
     environment.document.querySelectorAll('[data-view]').forEach((b) => {
       const active = b.dataset.view === catalogState.view;
@@ -155,17 +161,24 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     dependencies.dom.$('more').hidden = true;
     dependencies.catalog.syncNewEpisodes();
     if (catalogState.searchTerm) {
-      dependencies.catalog.grid(catalogState.results);
+      const results = filterSaved(catalogState.results);
+      dependencies.catalog.grid(results);
       dependencies.dom.$('more').hidden =
         catalogState.page >= catalogState.totalPages || catalogState.view === 'favorites';
-      if (!catalogState.results.length)
+      if (!results.length)
         dependencies.dom.$('content').innerHTML =
           '<p class="empty">No encontramos resultados. Probá con otro nombre.</p>';
       return;
     }
     if (catalogState.view === 'favorites') {
       const saved = Object.values(dependencies.store.favorites);
-      if (saved.length) dependencies.catalog.grid(saved);
+      const filtered = filterSaved(saved);
+      if (filtered.length) dependencies.catalog.grid(filtered);
+      else if (saved.length)
+        dependencies.dom.$('content').innerHTML =
+          '<p class="empty">' +
+          (favoriteType === 'tv' ? 'No tenés series guardadas.' : 'No tenés películas guardadas.') +
+          '</p>';
       else
         dependencies.dom.$('content').innerHTML =
           '<p class="empty">Tu lista está esperando una buena historia. Abrí una ficha y tocá “Mi lista”.</p>';

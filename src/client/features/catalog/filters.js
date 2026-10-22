@@ -111,6 +111,7 @@ export function createFilters(dependencies, host = globalThis) {
       'filter-rating',
       'filter-language',
       'filter-sort',
+      'favorites-type',
     ])
       el(id).onchange = () => {
         redraw();
@@ -118,7 +119,13 @@ export function createFilters(dependencies, host = globalThis) {
       };
     el('enrich-catalog').onclick = enrich;
     el('filter-reset').onclick = () => {
-      for (const id of ['filter-genre', 'filter-year', 'filter-rating', 'filter-language'])
+      for (const id of [
+        'filter-genre',
+        'filter-year',
+        'filter-rating',
+        'filter-language',
+        'favorites-type',
+      ])
         el(id).value = '';
       el('filter-sort').value = 'default';
       redraw();

@@ -1,5 +1,8 @@
 # Progreso: fichas y avisos de series
 
+FGX-038 agrega el selector Todos/Películas/Series en Mi lista, compatible con la
+búsqueda y filtros existentes. No modifica guardados ni filtra otras secciones.
+
 FGX-037 convierte los capítulos recientes de Inicio/Mi lista en un desplegable
 con contador, descarte individual y restauración de avisos. Los descartes persisten
 localmente por usuario sin modificar vistos ni historial. Chromium local verificó

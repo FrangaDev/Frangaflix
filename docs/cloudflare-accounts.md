@@ -66,6 +66,11 @@ existe no tiene efecto hasta crear esa cuenta con `scripts/manage-users.mjs` o d
 
 ## Panel de cuenta
 
+En **Mi lista**, el selector «Tipo de título» permite mostrar Todos, Películas o
+Series. Se combina con la búsqueda de la lista y los filtros generales; «Limpiar
+filtros» restaura Todos. Sólo afecta la vista, no los títulos guardados. Se conserva
+durante la navegación de la página y vuelve a Todos al recargar.
+
 El ícono de usuario del encabezado abre el panel: nombre, rol, cantidad de títulos en Mi lista,
 Seguir viendo y Vistos, estado de sincronización y acciones de la cuenta. Los administradores ven
 además el interruptor **Usar FrameXTV como respaldo de video**, que aplica a todas las cuentas y

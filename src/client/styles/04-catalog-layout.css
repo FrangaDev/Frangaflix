@@ -154,6 +154,18 @@ h1 {
   margin: 0 auto;
   padding: 38px 24px 70px;
 }
+.favorites-type-filter {
+  display: grid;
+  gap: 6px;
+  min-width: 180px;
+  margin-bottom: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.favorites-type-filter select {
+  min-height: 44px;
+  width: 100%;
+}
 .toolbar h2 {
   margin: 10px 0 12px;
   font-size: 30px;
