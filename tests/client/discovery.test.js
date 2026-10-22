@@ -59,6 +59,64 @@ describe('portada de descubrimiento', () => {
     expect(deps.catalog.toggleFavorite).toHaveBeenLastCalledWith(first);
   });
 
+  it('permite recorrer y volver por los destacados deslizando con el dedo', () => {
+    const { discovery, get, window } = fixture(vi.fn());
+    discovery.render();
+    const root = get('hero');
+    const title = () => root.querySelector('h1').textContent;
+    const touch = (type, x, y, target = root) =>
+      target.dispatchEvent(
+        new window.PointerEvent(type, {
+          bubbles: true,
+          pointerType: 'touch',
+          pointerId: 1,
+          isPrimary: true,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    touch('pointerdown', 250, 150);
+    touch('pointerup', 100, 160);
+    expect(title()).toBe('<Segunda>');
+    touch('pointerdown', 100, 150);
+    touch('pointerup', 250, 150);
+    expect(title()).toBe('Primera');
+    touch('pointerdown', 100, 150);
+    touch('pointerup', 250, 150);
+    expect(title()).toBe('<Segunda>');
+  });
+
+  it('ignora el desplazamiento vertical, toques cortos, gestos cancelados y controles', () => {
+    const { discovery, get, window, deps } = fixture(vi.fn());
+    discovery.render();
+    const root = get('hero');
+    const touch = (type, x, y, target = root) =>
+      target.dispatchEvent(
+        new window.PointerEvent(type, {
+          bubbles: true,
+          pointerType: 'touch',
+          pointerId: 1,
+          isPrimary: true,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    touch('pointerdown', 200, 100);
+    touch('pointerup', 190, 250);
+    touch('pointerdown', 200, 100);
+    touch('pointerup', 180, 100);
+    touch('pointerdown', 200, 100);
+    touch('pointercancel', 180, 100);
+    touch('pointerup', 50, 100);
+    touch('pointerdown', 200, 100, get('hero-actions').firstElementChild);
+    touch('pointerup', 50, 100);
+    expect(root.querySelector('h1').textContent).toBe('Primera');
+    get('hero-actions').firstElementChild.click();
+    expect(deps.catalog.openDetail).toHaveBeenCalledExactlyOnceWith(first);
+    get('hero-actions').lastElementChild.click();
+    expect(deps.catalog.toggleFavorite).toHaveBeenCalledExactlyOnceWith(first);
+  });
+
   it('carga plataformas bajo demanda, resuelve carreras, cachea y permite reintentar', async () => {
     let resolveDisney;
     const api = vi.fn((path) => {

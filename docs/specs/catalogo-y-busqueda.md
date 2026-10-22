@@ -9,9 +9,13 @@ resultados del destacado; las tendencias alternan películas y series populares,
 valorados alterna películas y series con mejor puntuación, manteniendo el orden de cada lista
 y quitando duplicados por tipo e ID. Cuando responde Movy, estas selecciones no se mezclan
 con las colecciones del catálogo alternativo.
-Conserva Barlow Condensed para títulos y portadas, Inter para texto y JetBrains Mono para
+El encabezado del catálogo se estira en su contenedor para mantener el margen izquierdo también
+cuando la barra pasa a una columna en celular. Conserva Barlow Condensed para títulos y portadas, Inter para texto y JetBrains Mono para
 etiquetas y metadatos. Los carruseles admiten desplazamiento táctil, botones anterior/siguiente,
-teclado y foco visible. No hay rotación automática del destacado. Las entradas y el hover tienen
+teclado y foco visible. El destacado admite deslizar horizontalmente con el dedo o lápiz en ambos sentidos, con
+recorrido circular. Se ignoran movimientos cortos, verticales, cancelados y los que empiezan
+sobre botones o enlaces. `touch-action: pan-y pinch-zoom` conserva el desplazamiento vertical
+y el zoom; puntos y botones mantienen su interacción. No hay rotación automática del destacado. Las entradas y el hover tienen
 transiciones; `prefers-reduced-motion` las desactiva.
 
 Las tarjetas usan las acciones habituales: abrir ficha y guardar/quitar de Mi lista, con marcador

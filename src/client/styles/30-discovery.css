@@ -76,6 +76,7 @@ body > header .private {
   color: var(--discovery-muted);
 }
 .discovery-home .hero {
+  touch-action: pan-y pinch-zoom;
   width: 100%;
   max-width: 1600px;
   min-height: min(690px, 66vw);
@@ -192,7 +193,8 @@ body > header .private {
   position: relative;
 }
 .discovery-home .toolbar {
-  align-items: end;
+  align-items: stretch;
+  text-align: start;
   padding-bottom: 8px;
 }
 .discovery-home .toolbar .eyebrow {

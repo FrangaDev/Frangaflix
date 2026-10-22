@@ -1,6 +1,9 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 
+const HERO_SWIPE_MIN_PX = 45;
+const HERO_SWIPE_AXIS_RATIO = 1.25;
+
 const PLATFORMS = [
   ['netflix', 'Netflix', '#e50914'],
   ['primevideo', 'Prime Video', '#54bbef'],
@@ -62,6 +65,34 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     heroIndex %= choices.length;
     const item = choices[heroIndex];
     const root = el('hero');
+    let gesture = null;
+    root.onpointerdown = (event) => {
+      if (
+        !['touch', 'pen'].includes(event.pointerType) ||
+        event.isPrimary === false ||
+        event.target.closest('button, a, input, select, textarea')
+      )
+        return;
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      root.setPointerCapture?.(event.pointerId);
+    };
+    root.onpointercancel = () => {
+      gesture = null;
+    };
+    root.onpointerup = (event) => {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      gesture = null;
+      if (
+        choices.length < 2 ||
+        Math.abs(dx) < HERO_SWIPE_MIN_PX ||
+        Math.abs(dx) <= Math.abs(dy) * HERO_SWIPE_AXIS_RATIO
+      )
+        return;
+      heroIndex = (heroIndex + (dx < 0 ? 1 : -1) + choices.length) % choices.length;
+      hero(fallback);
+    };
     root.style.backgroundImage = item.backdrop ? `url("${item.backdrop}")` : '';
     root.querySelector('h1').textContent = item.title;
     root.querySelector('.eyebrow').textContent = 'EN EL FOCO';
