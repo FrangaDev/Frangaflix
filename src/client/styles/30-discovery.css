@@ -577,3 +577,29 @@ body.tv-mode .platform-tile {
   height: 18px;
   flex: none;
 }
+
+/* FGX-052 · Recomendaciones panorámicas; Seguir viendo conserva sus portadas. */
+.discovery-track > .card-landscape {
+  flex-basis: clamp(230px, 21vw, 290px);
+}
+.discovery-track .card-landscape .poster,
+.discovery-track .card-landscape .card-poster-actions {
+  aspect-ratio: 16 / 9;
+}
+.discovery-track .card-landscape .portrait-fallback {
+  object-fit: contain;
+}
+.discovery-ranking .discovery-track > .card-landscape {
+  flex-basis: clamp(266px, 25vw, 326px);
+}
+body.tv-mode .discovery-track > .card-landscape {
+  flex-basis: 380px;
+}
+@media (max-width: 760px) {
+  .discovery-track > .card-landscape {
+    flex-basis: min(76vw, 290px);
+  }
+  .discovery-ranking .discovery-track > .card-landscape {
+    flex-basis: min(calc(76vw + 25px), 315px);
+  }
+}

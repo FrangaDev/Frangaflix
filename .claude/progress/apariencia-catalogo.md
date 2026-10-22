@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-051 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-052 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -9,7 +9,7 @@ FGX-044 a FGX-051 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
 - Chromium: aplicación completa con datos reales interceptados a 320/375/1280 px, sin desbordes.
 - Falta probar en el preview el acceso a los metadatos de otras plataformas y los recursos
   visuales externos: la red del entorno los bloquea. La portada pública de Movy sí respondió.
-- `npm run check`: 295 pruebas en 61 archivos, formato, lint, build y validate correctos.
+- `npm run check`: 298 pruebas en 62 archivos, formato, lint, build y validate correctos.
 
 - FGX-045 usa el orden y las colecciones públicas de Movy, incluidas próximas series y recién
   añadidos. Las recomendaciones personalizadas de cuentas de Movy no se importan.
@@ -43,3 +43,9 @@ FGX-044 a FGX-051 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   fuera de pantalla, por foco/hover y movimiento reducido. Nueve pruebas nuevas y Chromium
   320–2560 px verifican controles, limpieza de capas y ausencia de desbordes. Imágenes/fuentes
   externas siguen pendientes de verificación en preview. Sin integración en main.
+
+- FGX-052 presenta las recomendaciones de Inicio en 16:9 con backdrop, conservando ranking y
+  acciones. Seguir viendo y grillas siguen verticales; el póster de respaldo no se deforma.
+  Tres regresiones y Chromium 320/375/800/1920 px verifican proporciones, marcadores y guardados.
+  Imágenes sustituidas por fondo de prueba en la comprobación local; descarga real pendiente
+  de preview. Sin integración en main.

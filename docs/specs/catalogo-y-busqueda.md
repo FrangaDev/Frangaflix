@@ -32,6 +32,13 @@ acumular cambios atrasados. Una selección de un solo título no presenta contro
 `prefers-reduced-motion` desactiva el avance automático y el desplazamiento animado, manteniendo
 la navegación manual. La pausa es de la sesión de página y no se escribe en la cuenta.
 
+Las recomendaciones de Inicio (Para ti, Top 10, tendencias, series, plataformas y colecciones)
+usan portadas horizontales 16:9 con la imagen panorámica disponible. La capa del marcador tiene
+la misma proporción y el ranking conserva sus números. Si falta o falla la panorámica, el póster
+se muestra completo dentro de ese marco sin deformarse; un doble fallo retira la imagen.
+Seguir viendo, búsquedas, Mi lista y las demás grillas conservan sus portadas verticales.
+El formato no modifica los datos guardados del título ni agrega consultas de metadatos.
+
 Las tarjetas usan las acciones habituales: abrir ficha y guardar/quitar de Mi lista, con marcador
 rojo al estar guardadas. Guardar conserva el desplazamiento de cada carrusel y la plataforma
 seleccionada. Las otras vistas siguen mostrando grillas, filtros y resultados de búsqueda.

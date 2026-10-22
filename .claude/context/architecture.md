@@ -183,3 +183,7 @@ FGX-051 separa el destacado en `catalog/hero-carousel.js`: dos fondos transitori
 Animations API, navegación estable y temporizador único de siete segundos. Observa visibilidad,
 foco y movimiento reducido; no consulta nuevos metadatos ni guarda preferencias de cuenta.
 `discovery.js` conserva sus puertos heredados al componerlo; las imágenes usan la caché habitual.
+
+FGX-052 agrega una opción de presentación `landscape` a `catalog/view.js`, solicitada únicamente
+por los carruseles de descubrimiento. Reutiliza backdrop con recuperación a póster proporcional;
+no modifica los objetos del catálogo ni el comportamiento de Seguir viendo y las grillas.

@@ -17,7 +17,7 @@ function favoriteState(button, selected) {
  */
 export function createCard(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
-  function card(m, container) {
+  function card(m, container, options = {}) {
     if (!/^\d+$/.test(m.id)) return;
     const b = environment.document.createElement('button');
     b.className = 'card';
@@ -32,9 +32,19 @@ export function createCard(dependencies, catalogState, host = globalThis) {
             Math.floor(saved.time / 60) +
             ' min'
           : '';
-    b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
+    const landscape = options.landscape && container !== dependencies.dom.$('resume');
+    const image = landscape ? m.backdrop || m.poster : m.poster;
+    b.innerHTML = `<span class="poster">${image ? `<img src="${dependencies.dom.esc(image)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
     const img = b.querySelector('img');
-    if (img) img.addEventListener('error', () => img.remove());
+    if (img) {
+      if (landscape && !m.backdrop) img.classList.add('portrait-fallback');
+      img.addEventListener('error', () => {
+        if (landscape && m.poster && img.getAttribute('src') !== m.poster) {
+          img.classList.add('portrait-fallback');
+          img.src = m.poster;
+        } else img.remove();
+      });
+    }
     b.onclick = () =>
       m.type === 'anime'
         ? dependencies.catalog.openAnime(m)
@@ -42,7 +52,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
           ? dependencies.catalog.resumeWatching(m)
           : dependencies.catalog.openDetail(m);
     const wrap = environment.document.createElement('div');
-    wrap.className = 'card-wrap';
+    wrap.className = 'card-wrap' + (landscape ? ' card-landscape' : '');
     wrap.append(b);
     if (['movie', 'tv'].includes(m.type)) {
       // Hermano de la tarjeta: el marcador no abre la ficha ni anida botones.
