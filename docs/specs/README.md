@@ -15,6 +15,7 @@ Ver `.claude/practices/spec-driven-development.md`.
 | [reproduccion.md](reproduccion.md)                       | Consulta, carga y recuperación de fuentes del reproductor   |
 | [despliegue-y-validacion.md](despliegue-y-validacion.md) | Check local, bloqueo de Pages y configuración externa de CI |
 | [laboratorio-fuentes.md](laboratorio-fuentes.md)         | Prueba de fuentes, conexiones y evidencia de reproducción   |
+| [series-y-fichas.md](series-y-fichas.md)                 | Identidad, carga de episodios y presentación progresiva     |
 
 ## Documentación existente que funciona como spec
 
@@ -30,6 +31,6 @@ Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vi
 
 ## Sin documentar
 
-Catálogo y búsqueda, series y temporadas, biblioteca sincronizada y modo TV.
+Catálogo y búsqueda, biblioteca sincronizada y modo TV.
 
 - [Descargas sin conexión](descargas.md): MP4/HLS, guardado local, límites y subtítulos separados.

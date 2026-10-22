@@ -229,20 +229,19 @@ export function createSeries(dependencies, host = globalThis) {
     let imdb = media.imdb || cached(media),
       meta = null,
       show = null,
-      candidates = [];
+      candidates = [],
+      lookupAttempted = false;
     if (/^tt\d+$/.test(imdb)) {
-      try {
-        meta = await dependencies.metadata.byIMDb(imdb, 'tv', parent);
-      } catch {
-        // Continuar con la búsqueda de episodios mediante las otras fuentes.
-      }
+      lookupAttempted = true;
+      const initial = await Promise.allSettled([
+        dependencies.metadata.byIMDb(imdb, 'tv', parent),
+        maze('/lookup/shows?' + new environment.URLSearchParams({ imdb }), parent),
+      ]);
+      if (parent.aborted) throw parent.reason;
+      meta = initial[0].status === 'fulfilled' ? initial[0].value : null;
+      show = initial[1].status === 'fulfilled' ? initial[1].value : null;
       if (meta?.moviedb_id && String(meta.moviedb_id) !== String(media.id))
         throw Error('El identificador de esta ficha no coincide con la serie.');
-      try {
-        show = await maze('/lookup/shows?' + new environment.URLSearchParams({ imdb }), parent);
-      } catch {
-        // Continuar con los datos de Cinemeta si TVmaze no responde.
-      }
     } else {
       const results = await Promise.allSettled([
         dependencies.openSubtitles.identify(
@@ -269,26 +268,34 @@ export function createSeries(dependencies, host = globalThis) {
         ].slice(0, 8),
         inspected = new Map();
       for (let i = 0; i < ids.length && !meta; i += 4) {
-        const found = await Promise.allSettled(
-          ids.slice(i, i + 4).map(async (id) => ({
-            id,
-            meta: await dependencies.metadata.byIMDb(
-              id,
-              'tv',
-              environment.AbortSignal.any([parent, environment.AbortSignal.timeout(10000)]),
-            ),
-          })),
-        );
-        if (parent.aborted) throw parent.reason;
-        for (const result of found)
-          if (result.status === 'fulfilled') {
-            inspected.set(result.value.id, result.value.meta);
-            if (String(result.value.meta.moviedb_id) === String(media.id)) {
-              imdb = result.value.id;
-              meta = result.value.meta;
-              break;
-            }
-          }
+        const batch = new environment.AbortController();
+        try {
+          // Una coincidencia por ID confirma la serie sin esperar candidatos ajenos lentos.
+          const confirmed = await Promise.any(
+            ids.slice(i, i + 4).map(async (id) => {
+              const detail = await dependencies.metadata.byIMDb(
+                id,
+                'tv',
+                environment.AbortSignal.any([
+                  parent,
+                  batch.signal,
+                  environment.AbortSignal.timeout(10000),
+                ]),
+              );
+              inspected.set(id, detail);
+              if (String(detail.moviedb_id) !== String(media.id))
+                throw Error('Otra ficha candidata');
+              return { id, meta: detail };
+            }),
+          );
+          imdb = confirmed.id;
+          meta = confirmed.meta;
+        } catch {
+          // Si ningún ID coincide, conservar las fichas inspeccionadas para la elección segura.
+          if (parent.aborted) throw parent.reason;
+        } finally {
+          batch.abort();
+        }
       }
       if (meta) show = shows.find((s) => s.externals?.imdb === imdb) || null;
       if (!imdb) {
@@ -321,7 +328,7 @@ export function createSeries(dependencies, host = globalThis) {
       ].filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i);
     }
     if (parent.aborted) throw parent.reason;
-    if (!show && imdb) {
+    if (!show && imdb && !lookupAttempted) {
       try {
         show = await maze('/lookup/shows?' + new environment.URLSearchParams({ imdb }), parent);
       } catch {

@@ -52,6 +52,11 @@ ambos servicios, selección, sincronización y apariencia. Cast mantiene el SDK 
 contrato de pases firmados. El HLS vendorizado se carga antes de componer las features; el callback
 público requerido por Google Cast delega en su instancia privada.
 
+Las fichas muestran reparto y sugerencias sin esperar episodios. Series consulta
+Cinemeta y TVmaze en paralelo con IMDb conocido; la identificación por candidatas
+continúa al confirmar el ID TMDB y cancela las restantes. La identificación de
+subtítulos comparte esa salida temprana. Ver `docs/specs/series-y-fichas.md`.
+
 CSS separado en secciones por funcionalidad, con orden explícito en `styles/index.css`. Se verificó
 que selectores, declaraciones y valores conservan la misma secuencia que antes del traslado.
 

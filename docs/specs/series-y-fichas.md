@@ -1,0 +1,40 @@
+# Fichas de series
+
+La tarjeta del catálogo abre inmediatamente la ficha con título, portada y sinopsis
+disponibles. El listado confirmado de temporadas y episodios se carga aparte y
+mantiene Reproducir bloqueado hasta tener una selección válida. Una URL de un título
+que todavía no está en el catálogo local requiere primero buscar su identidad.
+
+## Identidad y carga
+
+Con un IMDb conocido o recordado, se consultan Cinemeta y el lookup de TVmaze en
+paralelo. Un ID TMDB contradictorio rechaza la ficha. Si TVmaze falla, se usan los
+episodios de Cinemeta sin repetir inmediatamente el mismo lookup.
+
+Sin IMDb, se buscan identidades y fichas de TVmaze, y se inspeccionan hasta ocho
+candidatas con cuatro consultas simultáneas por lote. La identificación compartida
+con subtítulos usa el mismo límite. Una coincidencia exacta por ID TMDB permite
+continuar y cancelar las candidatas restantes. Si no hay coincidencia por ID,
+se conservan las comprobaciones de título/año y la selección manual ante ambigüedad.
+
+TVmaze entrega episodios y temporadas en paralelo. Sólo se muestran episodios
+numerados reales, sin inventarlos a partir de cantidades anunciadas. Las fuentes
+que agrupan temporadas por años consultan las temporadas del proveedor para
+conservar la numeración reproducible y mapear enlaces antiguos por episodios
+identificados. Ver [cuentas y continuidad](../cloudflare-accounts.md).
+
+## Presentación y cancelación
+
+Reparto y sugerencias se consultan en paralelo al listado y se muestran en cuanto
+llegan. Su fallo no impide cargar episodios. Si no hay sugerencias remotas, se
+intentan las del catálogo local y luego las relacionadas por género.
+
+Cerrar o cambiar de título cancela la carga anterior. Las respuestas tardías se
+descartan antes de modificar la ficha. Las fichas completas se reutilizan en la
+caché en memoria de Metadata; las identidades confirmadas se recuerdan localmente.
+
+## Huecos conocidos
+
+La primera consulta sigue dependiendo de la red y de servicios externos. En las
+series con temporadas por año hay que confirmar todas las listas del proveedor.
+Abrir una ficha no confirma la disponibilidad de video ni acelera su servidor.

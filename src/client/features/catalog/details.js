@@ -199,6 +199,20 @@ export function createDetails(dependencies, host = globalThis) {
     el('cast-count').textContent =
       members.length + (members.length === 1 ? ' integrante' : ' integrantes');
   }
+  function renderRelated(media, items) {
+    const related = items
+      .filter(
+        (m, i, a) =>
+          dependencies.media.key(m) !== dependencies.media.key(media) &&
+          a.findIndex((n) => dependencies.media.key(n) === dependencies.media.key(m)) === i,
+      )
+      .slice(0, 12);
+    el('related-titles').replaceChildren();
+    for (const m of related) dependencies.catalog.card(m, el('related-titles'));
+    el('related-section').hidden = !related.length;
+    el('related-count').textContent =
+      related.length + (related.length === 1 ? ' título' : ' títulos');
+  }
   async function loadDetail(media, onReady) {
     controller?.abort();
     controller = new environment.AbortController();
@@ -228,9 +242,17 @@ export function createDetails(dependencies, host = globalThis) {
     el('related-count').textContent = '';
     el('cast-count').textContent = '';
     dependencies.catalog.updatePlayAction?.();
-    const extraPromise = dependencies.metadata.extras
-      ? dependencies.metadata.extras(media, signal).catch(() => null)
-      : Promise.resolve(null);
+    const extraPromise = (
+      dependencies.metadata.extras
+        ? dependencies.metadata.extras(media, signal).catch(() => null)
+        : Promise.resolve(null)
+    ).then((extra) => {
+      if (signal.aborted || current !== media) return null;
+      // La información ya recibida no espera a identificar todas las temporadas.
+      if (extra?.cast?.length) renderCast(extra.cast);
+      if (extra?.suggestions?.length) renderRelated(media, extra.suggestions);
+      return extra;
+    });
     try {
       const data = await dependencies.metadata.load(media, signal);
       if (signal.aborted || current !== media) return;
@@ -355,8 +377,9 @@ export function createDetails(dependencies, host = globalThis) {
     dependencies.catalog.updatePlayAction?.();
     const extra = await extraPromise;
     if (signal.aborted || current !== media) return;
-    renderCast(extra?.cast?.length ? extra.cast : details?.cast || []);
-    let related = extra?.suggestions || [];
+    if (!extra?.cast?.length) renderCast(details?.cast || []);
+    if (extra?.suggestions?.length) return;
+    let related = [];
     if (!related.length && details) {
       const local = dependencies.catalog
         .allCatalogItems()
@@ -379,18 +402,7 @@ export function createDetails(dependencies, host = globalThis) {
       }
     }
     if (signal.aborted || current !== media) return;
-    related = related
-      .filter(
-        (m, i, a) =>
-          dependencies.media.key(m) !== dependencies.media.key(media) &&
-          a.findIndex((n) => dependencies.media.key(n) === dependencies.media.key(m)) === i,
-      )
-      .slice(0, 12);
-    el('related-titles').replaceChildren();
-    for (const m of related) dependencies.catalog.card(m, el('related-titles'));
-    el('related-section').hidden = !related.length;
-    el('related-count').textContent =
-      related.length + (related.length === 1 ? ' título' : ' títulos');
+    renderRelated(media, related);
   }
   function retryDetail() {
     if (!detailFailed || !current) return false;

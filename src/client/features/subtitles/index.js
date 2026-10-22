@@ -89,30 +89,35 @@ export function createOpenSubtitles(host = globalThis) {
       mismatches = new Set();
     for (let start = 0; start < pool.length; start += 4) {
       parent?.throwIfAborted();
-      const batch = await Promise.allSettled(
-        pool.slice(start, start + 4).map(async (candidate) => {
-          const data = await json(
-            '/api/opensubtitles/meta/' + type + '/' + candidate.id + '.json',
-            parent,
-          );
-          return { candidate, meta: data.meta };
-        }),
-      );
-      parent?.throwIfAborted();
-      for (const result of batch) {
-        if (result.status !== 'fulfilled') continue;
-        const { candidate, meta } = result.value;
-        if (!meta?.moviedb_id) continue;
-        if (String(meta.moviedb_id) === String(media.id)) {
-          const match = {
-            ...candidate,
-            title: meta.name || candidate.title,
-            year: String(meta.releaseInfo || candidate.year).slice(0, 4),
-          };
-          identities.set(cacheKey, match);
-          return { match, candidates: [] };
-        }
-        mismatches.add(candidate.id);
+      const batch = new environment.AbortController();
+      try {
+        const match = await Promise.any(
+          pool.slice(start, start + 4).map(async (candidate) => {
+            const data = await json(
+                '/api/opensubtitles/meta/' + type + '/' + candidate.id + '.json',
+                environment.AbortSignal.any([parent, batch.signal]),
+              ),
+              meta = data.meta;
+            if (!meta?.moviedb_id) throw Error('Sin identidad confirmada');
+            if (String(meta.moviedb_id) !== String(media.id)) {
+              mismatches.add(candidate.id);
+              throw Error('Otra identidad');
+            }
+            return {
+              ...candidate,
+              title: meta.name || candidate.title,
+              year: String(meta.releaseInfo || candidate.year).slice(0, 4),
+            };
+          }),
+        );
+        parent?.throwIfAborted();
+        identities.set(cacheKey, match);
+        return { match, candidates: [] };
+      } catch {
+        // Sin coincidencia por ID, seguir con el siguiente lote y conservar la ambigüedad.
+        parent?.throwIfAborted();
+      } finally {
+        batch.abort();
       }
     }
     const candidates = found.candidates.filter((candidate) => !mismatches.has(candidate.id));
