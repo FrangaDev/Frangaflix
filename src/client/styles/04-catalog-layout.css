@@ -214,13 +214,13 @@ h1 {
   border: 1px solid #424247;
   border-radius: 50%;
   color: #f5f5f7;
-  background: #09090ddd;
+  background: #111113;
   pointer-events: auto;
 }
 .card-favorite svg {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 2.2;
   stroke-linejoin: round;
 }
 .card-favorite[aria-pressed='true'] {
@@ -582,8 +582,8 @@ body.route-watch #related-section {
     height: 32px;
   }
   .card-favorite svg {
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
   }
   .card-favorite::after {
     content: '';

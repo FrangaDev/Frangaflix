@@ -1,7 +1,8 @@
 # Progreso: catálogo y Mi lista
 
-FGX-042 reduce el marcador sólo hasta 560 px: círculo de 32 px, icono de 16 px y
-área táctil transparente de 44 px. El escritorio conserva el tamaño anterior.
+FGX-043 refuerza el marcador: fondo oscuro opaco, silueta más ancha y trazo más
+grueso. En móvil conserva el círculo de 32 px con icono de 18 px y área táctil de
+44 px; escritorio conserva círculo de 44 px e icono de 20 px.
 
 FGX-041 agrega marcadores sobre las portadas de películas y series. El estado
 guardado es rojo con icono blanco relleno; Inicio, búsquedas y otras tarjetas del

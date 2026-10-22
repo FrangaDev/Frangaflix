@@ -76,8 +76,9 @@ derecha para agregar o quitar el título de Mi lista sin abrir su ficha. Los tí
 ya guardados muestran el botón rojo con el marcador blanco relleno. Comparte la
 biblioteca de la cuenta y actualiza todas las portadas del mismo título; no se
 guardan identificadores de anime que todavía no estén resueltos a una ficha TMDB.
-En celular (hasta 560 px), el círculo mide 32 px con icono de 16 px y área de toque
+En celular (hasta 560 px), el círculo mide 32 px con icono de 18 px y área de toque
 de 44 px; en escritorio conserva círculo de 44 px e icono de 20 px.
+El marcador tiene fondo oscuro opaco y una silueta más ancha con trazo reforzado.
 
 El ícono de usuario del encabezado abre el panel: nombre, rol, cantidad de títulos en Mi lista,
 Seguir viendo y Vistos, estado de sincronización y acciones de la cuenta. Los administradores ven

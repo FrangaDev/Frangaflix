@@ -59,7 +59,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
       favorite.disabled =
         !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
       favorite.innerHTML =
-        '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg>';
+        '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1Z"/></svg>';
       favorite.onclick = (event) => {
         event.stopPropagation();
         const matches = () =>
