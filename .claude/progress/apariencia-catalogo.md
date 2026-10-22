@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-050 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-051 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -9,7 +9,7 @@ FGX-044 a FGX-050 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
 - Chromium: aplicación completa con datos reales interceptados a 320/375/1280 px, sin desbordes.
 - Falta probar en el preview el acceso a los metadatos de otras plataformas y los recursos
   visuales externos: la red del entorno los bloquea. La portada pública de Movy sí respondió.
-- `npm run check`: 286 pruebas en 60 archivos, formato, lint, build y validate correctos.
+- `npm run check`: 295 pruebas en 61 archivos, formato, lint, build y validate correctos.
 
 - FGX-045 usa el orden y las colecciones públicas de Movy, incluidas próximas series y recién
   añadidos. Las recomendaciones personalizadas de cuentas de Movy no se importan.
@@ -37,3 +37,9 @@ FGX-044 a FGX-050 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   Para ti desactualizado. Siete regresiones verifican ambos órdenes de carga, filtros y scroll.
   Chromium a 375/1280 px con red interceptada comprueba la actualización por sección y conserva
   el nodo de Netflix al terminar Disney. Sin cambios visuales ni integración en main.
+
+- FGX-051 amplía el destacado a todo el ancho y agrega transiciones direccionales, flechas y
+  autoplay cada siete segundos con pausa manual. Conserva foco, swipe y tipografías; se detiene
+  fuera de pantalla, por foco/hover y movimiento reducido. Nueve pruebas nuevas y Chromium
+  320–2560 px verifican controles, limpieza de capas y ausencia de desbordes. Imágenes/fuentes
+  externas siguen pendientes de verificación en preview. Sin integración en main.

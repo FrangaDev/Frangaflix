@@ -178,3 +178,8 @@ escribe datos nuevos. `catalog/view.js` restituye el foco al retirar una sugeren
 El protocolo compartido conserva nombres e IDs conocidos de género TMDB como etiquetas;
 la caché pública interna de descubrimiento usa v4. Las reglas y límites están en
 `docs/specs/catalogo-y-busqueda.md`, sección «Para ti».
+
+FGX-051 separa el destacado en `catalog/hero-carousel.js`: dos fondos transitorios con Web
+Animations API, navegación estable y temporizador único de siete segundos. Observa visibilidad,
+foco y movimiento reducido; no consulta nuevos metadatos ni guarda preferencias de cuenta.
+`discovery.js` conserva sus puertos heredados al componerlo; las imágenes usan la caché habitual.

@@ -15,8 +15,22 @@ etiquetas y metadatos. Los carruseles admiten desplazamiento táctil, botones an
 teclado y foco visible. El destacado admite deslizar horizontalmente con el dedo o lápiz en ambos sentidos, con
 recorrido circular. Se ignoran movimientos cortos, verticales, cancelados y los que empiezan
 sobre botones o enlaces. `touch-action: pan-y pinch-zoom` conserva el desplazamiento vertical
-y el zoom; puntos y botones mantienen su interacción. No hay rotación automática del destacado. Las entradas y el hover tienen
-transiciones; `prefers-reduced-motion` las desactiva.
+y el zoom; puntos y botones mantienen su interacción.
+
+El destacado ocupa todo el ancho disponible, sin el límite anterior de 1600 px. Conserva el
+recorte proporcional de la imagen (`cover`), con composición diferente en celular. Flechas,
+puntos y swipe realizan un desplazamiento horizontal direccional de 560 ms, con transición
+breve del texto. Una nueva navegación cancela la anterior; solo se conservan dos fondos durante
+la transición y uno al terminar. Los controles conservan sus nodos y foco al cambiar de título. Los cambios manuales se anuncian
+para lectores de pantalla; los cambios automáticos no generan anuncios repetidos.
+Se precarga únicamente la imagen siguiente mediante la caché normal del navegador.
+
+El avance automático ocurre cada siete segundos, con pausa/reanudación manual. Se detiene
+con mouse sobre el destacado, foco en sus controles, fuera de pantalla, pestaña oculta o fuera
+de Inicio. Una ficha abierta impide avanzar. Al retomar empieza un intervalo completo, sin
+acumular cambios atrasados. Una selección de un solo título no presenta controles de carrusel.
+`prefers-reduced-motion` desactiva el avance automático y el desplazamiento animado, manteniendo
+la navegación manual. La pausa es de la sesión de página y no se escribe en la cuenta.
 
 Las tarjetas usan las acciones habituales: abrir ficha y guardar/quitar de Mi lista, con marcador
 rojo al estar guardadas. Guardar conserva el desplazamiento de cada carrusel y la plataforma

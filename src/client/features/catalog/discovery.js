@@ -1,9 +1,7 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import { rankForYou } from './for-you.js';
-
-const HERO_SWIPE_MIN_PX = 45;
-const HERO_SWIPE_AXIS_RATIO = 1.25;
+import { createHeroCarousel } from './hero-carousel.js';
 
 const PLATFORMS = [
   ['netflix', 'Netflix', '#e50914'],
@@ -28,7 +26,6 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   const el = dependencies.dom.$;
   const scrollPositions = new Map();
   let selectedPlatform = 'netflix';
-  let heroIndex = 0;
   let pending = new Set();
   let failed = new Map();
   let generation = 0;
@@ -57,101 +54,18 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       state.discoveryRails[key]?.results || state.catalog?.rails?.[fallback]?.results,
     );
   }
+  const heroCarousel = createHeroCarousel(
+    Object.create(dependencies, {
+      isHome: { value: () => state.view === 'home' && !state.searchTerm },
+    }),
+    host,
+  );
   function hero(fallback) {
     const choices = items('discovery_trending', 'trending_movies')
       .filter((item) => item.backdrop)
       .slice(0, 5);
     if (!choices.length && fallback) choices.push(dependencies.media.normalize(fallback));
-    if (!choices.length) return;
-    heroIndex %= choices.length;
-    const item = choices[heroIndex];
-    const root = el('hero');
-    let gesture = null;
-    root.onpointerdown = (event) => {
-      if (
-        !['touch', 'pen'].includes(event.pointerType) ||
-        event.isPrimary === false ||
-        event.target.closest('button, a, input, select, textarea')
-      )
-        return;
-      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
-      root.setPointerCapture?.(event.pointerId);
-    };
-    root.onpointercancel = () => {
-      gesture = null;
-    };
-    root.onpointerup = (event) => {
-      if (!gesture || event.pointerId !== gesture.id) return;
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
-      gesture = null;
-      if (
-        choices.length < 2 ||
-        Math.abs(dx) < HERO_SWIPE_MIN_PX ||
-        Math.abs(dx) <= Math.abs(dy) * HERO_SWIPE_AXIS_RATIO
-      )
-        return;
-      heroIndex = (heroIndex + (dx < 0 ? 1 : -1) + choices.length) % choices.length;
-      hero(fallback);
-    };
-    root.style.backgroundImage = item.backdrop ? `url("${item.backdrop}")` : '';
-    root.querySelector('h1').textContent = item.title;
-    root.querySelector('.eyebrow').textContent = 'EN EL FOCO';
-    el('hero-description').textContent =
-      item.overview || 'Encontrá tu próxima historia entre las tendencias de la semana.';
-    let meta = root.querySelector('.hero-meta');
-    if (!meta) {
-      meta = node('p', 'hero-meta');
-      el('hero-description').before(meta);
-    }
-    meta.textContent = [
-      item.type === 'tv' ? 'Serie' : 'Película',
-      item.year,
-      item.rating ? `★ ${item.rating}` : '',
-    ]
-      .filter(Boolean)
-      .join('  ·  ');
-    el('hero-actions').replaceChildren(
-      button('▶︎ Ver ficha', () => dependencies.catalog.openDetail(item), 'primary'),
-      button(
-        '＋ Mi lista',
-        () => {
-          if (dependencies.catalog.toggleFavorite(item)) {
-            hero(fallback);
-            el('hero-actions').lastElementChild?.focus({ preventScroll: true });
-          }
-        },
-        'hero-save',
-      ),
-    );
-    const saved = !!dependencies.store.favorites?.[dependencies.media.key(item)];
-    const save = el('hero-actions').lastElementChild;
-    save.textContent = saved ? '✓ En mi lista' : '＋ Mi lista';
-    save.setAttribute('aria-pressed', String(saved));
-    save.disabled =
-      !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
-    let pagination = root.querySelector('.hero-pagination');
-    if (!pagination) {
-      pagination = node('div', 'hero-pagination');
-      pagination.setAttribute('role', 'group');
-      pagination.setAttribute('aria-label', 'Títulos destacados');
-      root.append(pagination);
-    }
-    pagination.replaceChildren();
-    choices.forEach((choice, index) => {
-      const dot = button(
-        '',
-        () => {
-          heroIndex = index;
-          hero(fallback);
-          pagination.children[index]?.focus({ preventScroll: true });
-        },
-        'hero-dot',
-      );
-      dot.setAttribute('aria-label', `Destacado ${index + 1}: ${choice.title}`);
-      dot.setAttribute('aria-pressed', String(index === heroIndex));
-      pagination.append(dot);
-    });
+    heroCarousel.render(choices);
   }
 
   function rail(title, selection, options = {}) {

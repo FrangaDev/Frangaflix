@@ -78,8 +78,9 @@ body > header .private {
 .discovery-home .hero {
   touch-action: pan-y pinch-zoom;
   width: 100%;
-  max-width: 1600px;
-  min-height: min(690px, 66vw);
+  max-width: none;
+  min-height: clamp(500px, 50vw, 860px);
+  overflow: clip;
   position: relative;
   background-position: center 30%;
   background-size: cover;
@@ -95,8 +96,7 @@ body > header .private {
 }
 .discovery-home .hero-content {
   width: min(660px, 66%);
-  padding: 100px 0 95px var(--discovery-gutter);
-  animation: discovery-arrive 550ms ease both;
+  padding: 100px 0 112px var(--discovery-gutter);
 }
 .discovery-home .hero .eyebrow {
   color: #fff;
@@ -401,7 +401,7 @@ body.tv-mode .platform-tile {
   }
   .discovery-home .hero-content {
     width: 100%;
-    padding: 220px var(--discovery-gutter) 65px;
+    padding: 220px var(--discovery-gutter) 80px;
   }
   .discovery-home .hero h1 {
     max-width: 520px;
@@ -519,4 +519,61 @@ body.tv-mode .platform-tile {
 }
 .for-you-section > .for-you-description {
   margin-top: 12px;
+}
+
+/* FGX-051 · Dos fondos acotados al destacado durante el desplazamiento. */
+.hero-artwork {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-size: cover;
+  background-position: center 30%;
+  pointer-events: none;
+}
+.hero-control {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid #ffffff38;
+  border-radius: 50%;
+  background: #08090ca6;
+  color: white;
+}
+.hero-control svg {
+  width: 20px;
+  height: 20px;
+}
+.hero-control:hover {
+  background: #ffffff20;
+}
+.hero-control:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .hero-artwork {
+    background-position: 65% top;
+  }
+  .hero-pagination {
+    left: var(--discovery-gutter);
+    gap: 2px;
+  }
+  .hero-dot {
+    min-width: 24px;
+    padding-inline: 5px;
+  }
+}
+
+.discovery-home #hero-actions .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.discovery-home #hero-actions .primary svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
