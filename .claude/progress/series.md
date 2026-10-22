@@ -1,5 +1,9 @@
 # Progreso: fichas y avisos de series
 
+FGX-039 retira el aviso «Guardada en este navegador» de Mi lista y unifica las cajas
+de filtros/capítulos. Ambas usan el mismo estilo y la tipografía de la etiqueta del
+catálogo. Verificado con Chromium a 320, 375 y 1280 px.
+
 FGX-038 agrega el selector Todos/Películas/Series en Mi lista, compatible con la
 búsqueda y filtros existentes. No modifica guardados ni filtra otras secciones.
 

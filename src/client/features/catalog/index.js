@@ -95,9 +95,7 @@ export function createCatalog(dependencies, host = globalThis) {
         dependencies.router.routeClasses('home');
         controller.render();
         dependencies.dom.notice(
-          state.view === 'favorites'
-            ? 'Guardada en este navegador.'
-            : 'La disponibilidad se comprueba al reproducir.',
+          state.view === 'favorites' ? '' : 'La disponibilidad se comprueba al reproducir.',
         );
       }),
   );

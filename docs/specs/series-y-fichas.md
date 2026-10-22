@@ -39,6 +39,8 @@ Inicio y Mi lista muestran un desplegable inicialmente cerrado con estrenos de
 las series guardadas durante los últimos 30 días. Sólo cuentan episodios no vistos
 con fecha válida ya estrenada; se excluyen fechas futuras y duplicados. Se consultan
 dos series a la vez y se reutilizan los resultados durante una hora.
+La caja comparte tamaño, fondo, borde y espaciado con «Filtros y ordenamiento»;
+los encabezados de ambas usan la tipografía de «ELEGÍ QUÉ VER».
 
 Cada aviso se puede borrar sin marcar el episodio como visto ni modificar su
 progreso. Los descartes viven en localStorage separados por usuario, serie,

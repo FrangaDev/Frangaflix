@@ -110,7 +110,7 @@
             </select>
           </label>
         </div>
-        <details class="catalog-filters">
+        <details class="catalog-filters catalog-disclosure">
           <summary>Filtros y ordenamiento</summary>
           <div class="filter-grid">
             <label
@@ -173,7 +173,12 @@
           <h3>Seguir viendo</h3>
           <div id="resume" class="rail"></div>
         </section>
-        <details id="new-episodes-section" hidden aria-labelledby="new-episodes-heading">
+        <details
+          id="new-episodes-section"
+          class="catalog-disclosure"
+          hidden
+          aria-labelledby="new-episodes-heading"
+        >
           <summary class="new-episodes-toggle">
             <h3 id="new-episodes-heading">Nuevos capítulos de tu lista</h3>
             <span id="new-episodes-count">0 pendientes</span>
