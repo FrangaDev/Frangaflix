@@ -1,0 +1,111 @@
+// @ts-check
+import { describe, expect, it, vi } from 'vitest';
+import { browserFixture } from '../helpers/browser.js';
+import { createDiscovery } from '../../src/client/features/catalog/discovery.js';
+import { createCard } from '../../src/client/features/catalog/view.js';
+import {
+  createKnownMedia,
+  createAllCatalogItems,
+} from '../../src/client/features/catalog/actions.js';
+
+const first = {
+  id: '1',
+  type: 'movie',
+  title: 'Primera',
+  year: '2025',
+  backdrop: 'https://image.tmdb.org/t/p/w1280/a.jpg',
+};
+const second = { ...first, id: '2', title: '<Segunda>' };
+function fixture(api) {
+  const { document, window, get } = browserFixture();
+  const state = {
+    view: 'home',
+    catalog: { rails: { trending_movies: { results: [first, second] } } },
+  };
+  const deps = {
+    api,
+    dom: { $: get, esc: (text) => String(text).replaceAll('<', '&lt;').replaceAll('>', '&gt;') },
+    media: { normalize: (item) => item, key: (item) => item.type + ':' + item.id },
+    store: { favorites: {}, playbackHistory: {} },
+    filters: { apply: (items) => items },
+    catalog: { openDetail: vi.fn(), toggleFavorite: vi.fn(() => true), routeMedia: () => ({}) },
+  };
+  const discovery = createDiscovery(deps, state, { document, window });
+  deps.catalog.card = createCard(deps, state, { document, window });
+  deps.catalog.render = () => {
+    get('content').replaceChildren();
+    discovery.render();
+  };
+  return { document, window, get, state, deps, discovery };
+}
+const settle = async () => {
+  for (let count = 0; count < 8; count++) await Promise.resolve();
+};
+
+describe('portada de descubrimiento', () => {
+  it('conserva las fichas y Mi lista y permite elegir el destacado sin HTML externo', () => {
+    const { get, discovery, deps } = fixture(vi.fn());
+    discovery.render();
+    expect(get('content').textContent).toContain('El Top 10');
+    get('hero-actions').firstElementChild.click();
+    expect(deps.catalog.openDetail).toHaveBeenCalledWith(first);
+    get('hero-actions').lastElementChild.click();
+    expect(deps.catalog.toggleFavorite).toHaveBeenCalledWith(first);
+    expect(get('hero-actions').lastElementChild).toBe(get('hero').ownerDocument.activeElement);
+    get('hero').querySelectorAll('.hero-dot')[1].click();
+    expect(get('hero').querySelector('h1').textContent).toBe('<Segunda>');
+    expect(get('hero').querySelector('h1').children).toHaveLength(0);
+    get('content').querySelector('.card-favorite').click();
+    expect(deps.catalog.toggleFavorite).toHaveBeenLastCalledWith(first);
+  });
+
+  it('carga plataformas bajo demanda, resuelve carreras, cachea y permite reintentar', async () => {
+    let resolveDisney;
+    const api = vi.fn((path) => {
+      if (path === '/api/discovery')
+        return Promise.resolve({ rails: {}, platforms: { netflix: [first] } });
+      if (path.endsWith('disney'))
+        return new Promise((resolve) => {
+          resolveDisney = resolve;
+        });
+      return Promise.reject(Error('Offline'));
+    });
+    const { document, discovery, get, state, deps } = fixture(api);
+    discovery.render();
+    await discovery.load();
+    const platform = (name) => document.querySelector(`[data-platform="${name}"]`);
+    platform('disney').click();
+    expect(get('content').textContent).toContain('Buscando series de Disney+');
+    platform('netflix').click();
+    resolveDisney({ results: [second] });
+    await settle();
+    expect(platform('netflix').getAttribute('aria-pressed')).toBe('true');
+    expect(get('content').textContent).toContain('Series de Netflix');
+    platform('disney').click();
+    expect(get('content').textContent).toContain('Series de Disney+');
+    expect(api.mock.calls.filter(([path]) => path.endsWith('disney'))).toHaveLength(1);
+    platform('hulu').click();
+    await settle();
+    expect(get('content').textContent).toContain('No pudimos cargar');
+    [...get('content').querySelectorAll('button')]
+      .find((button) => button.textContent === 'Reintentar')
+      .click();
+    await settle();
+    expect(api.mock.calls.filter(([path]) => path.endsWith('hulu'))).toHaveLength(2);
+    expect(createKnownMedia(deps, state)('movie', '2')).toEqual(second);
+    expect(createAllCatalogItems(deps, state)()).toContainEqual(second);
+  });
+
+  it('mantiene el catálogo local utilizable cuando falla la actualización', async () => {
+    const { discovery, get } = fixture(
+      vi.fn(async () => {
+        throw Error('Offline');
+      }),
+    );
+    discovery.render();
+    await discovery.load();
+    await settle();
+    expect(get('content').querySelectorAll('.card').length).toBeGreaterThan(0);
+    expect(get('content').textContent).toContain('No pudimos cargar la selección de Netflix');
+  });
+});

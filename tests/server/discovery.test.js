@@ -1,0 +1,144 @@
+// @ts-check
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { discoveryRoute } from '../../src/server/lib/discovery.js';
+import { frameRoute } from '../../src/server/routes/frame.js';
+import app from '../../src/server/index.js';
+
+const request = (query = '') =>
+  new Request('https://frangaflix.test/api/frame/api/discovery' + query);
+const title = {
+  id: 123,
+  mediaType: 'tv',
+  title: '<Serie>',
+  rating: 8.6,
+  release_date: '2025-01-01',
+  poster: 'https://wsrv.nl/?url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw342%2Fposter.jpg',
+  image: 'https://image.tmdb.org/t/p/original/backdrop.jpg',
+};
+afterEach(() => vi.unstubAllGlobals());
+
+describe('descubrimiento público normalizado', () => {
+  it('extrae selecciones reales sin propagar HTML, proxies ni URLs arbitrarias', async () => {
+    const pageProps = {
+      trendingSections: [{ name: 'popularShowTV', movies: [title] }],
+      defaultSections: [
+        {
+          name: 'trending',
+          movies: [
+            title,
+            title,
+            { ...title, id: 'bad' },
+            { ...title, id: 124, poster: 'https://evil.test/p.jpg' },
+          ],
+        },
+      ],
+      streamingSections: [{ name: 'netflix', movies: [title] }],
+    };
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps } })}</script>`,
+        ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const response = await frameRoute(request());
+    const data = await response.json();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(fetch.mock.calls[0][0]).toBe('https://www.movy.sx/es');
+    expect(fetch.mock.calls[0][1].redirect).toBe('error');
+    expect(data.rails.discovery_trending.results).toHaveLength(2);
+    expect(data.rails.discovery_trending.results[0]).toMatchObject({
+      id: '123',
+      type: 'tv',
+      poster: 'https://image.tmdb.org/t/p/w342/poster.jpg',
+    });
+    expect(data.rails.discovery_trending.results[1].poster).toBe('');
+    expect(data.platforms.netflix[0].title).toBe('<Serie>');
+    expect(data.platforms.disney).toEqual([]);
+  });
+
+  it('selecciona únicamente redes conocidas y convierte resultados de TMDB', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        results: [
+          { id: 55, name: 'Serie de Disney', poster_path: '/poster.jpg', vote_average: 9.125 },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const data = await (await discoveryRoute(request('?platform=disney'))).json();
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get('with_networks')).toBe('2739');
+    expect(data.results[0]).toMatchObject({
+      id: '55',
+      type: 'tv',
+      title: 'Serie de Disney',
+      rating: 9.1,
+    });
+    for (const query of [
+      '?platform=evil',
+      '?url=https://evil.test',
+      '?platform=netflix&platform=disney',
+    ]) {
+      expect((await discoveryRoute(request(query))).status).toBe(400);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('comparte solo metadatos públicos en caché y evita una segunda consulta al proveedor', async () => {
+    const entries = new Map();
+    const cache = {
+      match: vi.fn(async (key) => entries.get(key.url)?.clone()),
+      put: vi.fn(async (key, response) => entries.set(key.url, response)),
+    };
+    vi.stubGlobal('caches', { default: cache });
+    const fetch = vi.fn(async () => Response.json({ results: [{ id: 55, name: 'Serie' }] }));
+    vi.stubGlobal('fetch', fetch);
+    const first = await discoveryRoute(request('?platform=netflix'));
+    const second = await discoveryRoute(request('?platform=netflix'));
+    expect(await second.json()).toEqual(await first.json());
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [key, response] = cache.put.mock.calls[0];
+    expect(key.headers.has('Cookie')).toBe(false);
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=900');
+    expect(second.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('rechaza errores, cambios de formato y respuestas excesivas sin revelar detalles', async () => {
+    for (const body of [
+      'upstream secret',
+      '<script id="__NEXT_DATA__">{}</script>',
+      'x'.repeat(2000001),
+    ]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(body)),
+      );
+      const response = await discoveryRoute(request());
+      expect(response.status).toBe(502);
+      expect(JSON.stringify(await response.json())).not.toContain('secret');
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 302 })),
+    );
+    expect((await discoveryRoute(request())).status).toBe(502);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({})),
+    );
+    expect((await discoveryRoute(request('?platform=netflix'))).status).toBe(502);
+  });
+
+  it('mantiene sesión obligatoria, origen y método del proxy', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const response = await app.fetch(request(), { ACCOUNTS_ENABLED: 'true', DB: {} });
+    expect(response.status).toBe(401);
+    expect((await frameRoute(new Request(request().url, { method: 'POST' }))).status).toBe(405);
+    expect(
+      (await frameRoute(new Request(request().url, { headers: { Origin: 'https://evil.test' } })))
+        .status,
+    ).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

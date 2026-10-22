@@ -20,6 +20,10 @@ Los futuros routers conservan métodos, códigos, formatos y encabezados; un tra
 | `/api/cast/media`, `/api/cast/subtitle`               | GET, HEAD  | Pase firmado vigente; no cookie del receptor                             |
 | `/api/cast/media`, `/api/cast/subtitle`               | OPTIONS    | Preflight público: 204 y encabezados CORS                                |
 
+`/api/frame/discovery` y su alias heredado `/api/frame/api/discovery` pertenecen a la misma
+familia protegida. Solo GET, origen propio y plataforma en lista blanca; ver
+[catálogo y búsqueda](catalogo-y-busqueda.md).
+
 Los handlers conservan sus chequeos de origen y método: no se eliminan al incorporar Hono.
 La verificación de cookies no se aplica globalmente a `/api/*`: bloquearía login y Cast.
 

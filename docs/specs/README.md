@@ -17,6 +17,8 @@ Ver `.claude/practices/spec-driven-development.md`.
 | [laboratorio-fuentes.md](laboratorio-fuentes.md)         | Prueba de fuentes, conexiones y evidencia de reproducción   |
 | [series-y-fichas.md](series-y-fichas.md)                 | Identidad, carga de episodios y presentación progresiva     |
 
+| [catalogo-y-busqueda.md](catalogo-y-busqueda.md) | Portada, plataformas, carruseles y fuentes de metadatos |
+
 ## Documentación existente que funciona como spec
 
 Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vigente:
@@ -31,6 +33,6 @@ Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vi
 
 ## Sin documentar
 
-Catálogo y búsqueda, biblioteca sincronizada y modo TV.
+Biblioteca sincronizada y modo TV.
 
 - [Descargas sin conexión](descargas.md): MP4/HLS, guardado local, límites y subtítulos separados.

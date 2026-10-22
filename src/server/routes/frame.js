@@ -4,6 +4,7 @@ import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
 import { readSettings } from '../lib/settings.js';
 import { resolveServerStream } from '../lib/stream-recovery.js';
 import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
+import { discoveryRoute } from '../lib/discovery.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -210,6 +211,7 @@ export async function frameRoute(request, env = {}) {
   if (request.headers.get('Origin') && request.headers.get('Origin') !== incoming.origin)
     return json({ success: false, error: 'Origen no permitido' }, 403);
   if (route === 'direct') return directRoute(request, incoming);
+  if (route === 'discovery') return discoveryRoute(request);
   try {
     let target;
     if (route === 'media') {

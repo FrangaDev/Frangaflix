@@ -152,3 +152,11 @@ ciudades tardías pasan por el mismo mecanismo; un error conserva todas las fuen
 
 passSigner comparte la promesa de HMAC pendiente al reescribir listas largas en paralelo,
 con caché sólo dentro del request y separada por origen, encabezados y vencimiento.
+
+## Portada experimental
+
+FGX-044 compone `catalog/discovery.js` dentro del catálogo: destacados y carruseles reutilizan
+las tarjetas y acciones existentes. `server/lib/discovery.js` sirve metadatos públicos
+normalizados mediante Frame, con límites de respuesta y caché pública interna. Los datos
+adicionales participan de rutas, filtros y sugerencias. Sin dependencias nuevas, D1 ni cambios
+al transporte multimedia. El CSS de descubrimiento es el último de la cascada.

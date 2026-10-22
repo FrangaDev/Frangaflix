@@ -162,6 +162,10 @@ export function createGrid(dependencies, catalogState, host = globalThis) {
 export function createRender(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   function render() {
+    environment.document.body.classList.toggle(
+      'discovery-home',
+      catalogState.view === 'home' && !catalogState.searchTerm,
+    );
     const favoriteType = dependencies.dom.$('favorites-type').value;
     dependencies.dom.$('favorites-type-label').hidden = catalogState.view !== 'favorites';
     const filterSaved = (items) =>
@@ -225,6 +229,10 @@ export function createRender(dependencies, catalogState, host = globalThis) {
       return;
     }
     if (!catalogState.catalog) return;
+    if (catalogState.view === 'home' && dependencies.catalog.discovery) {
+      dependencies.catalog.discovery.render();
+      return;
+    }
     const sections =
       catalogState.view === 'anime'
         ? [
@@ -261,6 +269,7 @@ export function createRender(dependencies, catalogState, host = globalThis) {
 export function createSetHero(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   function setHero(m) {
+    if (dependencies.catalog.discovery) return dependencies.catalog.discovery.hero(m);
     m = dependencies.media.normalize(m);
     dependencies.dom.$('hero').style.backgroundImage = m.backdrop ? `url("${m.backdrop}")` : '';
     dependencies.dom.$('hero').querySelector('h1').textContent = m.title;

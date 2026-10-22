@@ -1,0 +1,314 @@
+// @ts-check
+import { browserEnvironment } from '../../core/environment.js';
+
+const PLATFORMS = [
+  ['netflix', 'Netflix', '#e50914'],
+  ['primevideo', 'Prime Video', '#54bbef'],
+  ['hbomax', 'HBO Max', '#b79cff'],
+  ['disney', 'Disney+', '#82baff'],
+  ['appletv', 'Apple TV+', '#f4f4f5'],
+  ['paramount', 'Paramount+', '#719fff'],
+  ['hulu', 'Hulu', '#50e99c'],
+];
+
+/**
+ * Portada y selecciones de descubrimiento; conserva las acciones nativas de las tarjetas.
+ * @param {object} dependencies Contratos del catálogo.
+ * @param {object} state Estado privado de navegación.
+ * @param {object} host APIs del navegador.
+ * @returns {object} Carga y presentación de la portada experimental.
+ */
+export function createDiscovery(dependencies, state, host = globalThis) {
+  const environment = browserEnvironment(host);
+  const document = environment.document;
+  const el = dependencies.dom.$;
+  const scrollPositions = new Map();
+  let selectedPlatform = 'netflix';
+  let heroIndex = 0;
+  let pending = new Set();
+  let failed = new Set();
+  let generation = 0;
+  let loadingHome = true;
+  let hasRendered = false;
+  state.discoveryRails = {};
+  state.platforms = {};
+
+  function node(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+  function button(label, action, className = '') {
+    const element = node('button', className, label);
+    element.type = 'button';
+    element.onclick = action;
+    return element;
+  }
+  function normalized(items) {
+    return (items || []).map(dependencies.media.normalize);
+  }
+  function items(key, fallback) {
+    return normalized(
+      state.discoveryRails[key]?.results || state.catalog?.rails?.[fallback]?.results,
+    );
+  }
+  function hero(fallback) {
+    const choices = items('discovery_trending', 'trending_movies')
+      .filter((item) => item.backdrop)
+      .slice(0, 5);
+    if (!choices.length && fallback) choices.push(dependencies.media.normalize(fallback));
+    if (!choices.length) return;
+    heroIndex %= choices.length;
+    const item = choices[heroIndex];
+    const root = el('hero');
+    root.style.backgroundImage = item.backdrop ? `url("${item.backdrop}")` : '';
+    root.querySelector('h1').textContent = item.title;
+    root.querySelector('.eyebrow').textContent = 'EN EL FOCO';
+    el('hero-description').textContent =
+      item.overview || 'Encontrá tu próxima historia entre las tendencias de la semana.';
+    let meta = root.querySelector('.hero-meta');
+    if (!meta) {
+      meta = node('p', 'hero-meta');
+      el('hero-description').before(meta);
+    }
+    meta.textContent = [
+      item.type === 'tv' ? 'Serie' : 'Película',
+      item.year,
+      item.rating ? `★ ${item.rating}` : '',
+    ]
+      .filter(Boolean)
+      .join('  ·  ');
+    el('hero-actions').replaceChildren(
+      button('▶︎ Ver ficha', () => dependencies.catalog.openDetail(item), 'primary'),
+      button(
+        '＋ Mi lista',
+        () => {
+          if (dependencies.catalog.toggleFavorite(item)) {
+            hero(fallback);
+            el('hero-actions').lastElementChild?.focus({ preventScroll: true });
+          }
+        },
+        'hero-save',
+      ),
+    );
+    const saved = !!dependencies.store.favorites?.[dependencies.media.key(item)];
+    const save = el('hero-actions').lastElementChild;
+    save.textContent = saved ? '✓ En mi lista' : '＋ Mi lista';
+    save.setAttribute('aria-pressed', String(saved));
+    save.disabled =
+      !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
+    let pagination = root.querySelector('.hero-pagination');
+    if (!pagination) {
+      pagination = node('div', 'hero-pagination');
+      pagination.setAttribute('role', 'group');
+      pagination.setAttribute('aria-label', 'Títulos destacados');
+      root.append(pagination);
+    }
+    pagination.replaceChildren();
+    choices.forEach((choice, index) => {
+      const dot = button(
+        '',
+        () => {
+          heroIndex = index;
+          hero(fallback);
+          pagination.children[index]?.focus({ preventScroll: true });
+        },
+        'hero-dot',
+      );
+      dot.setAttribute('aria-label', `Destacado ${index + 1}: ${choice.title}`);
+      dot.setAttribute('aria-pressed', String(index === heroIndex));
+      pagination.append(dot);
+    });
+  }
+
+  function rail(title, selection, options = {}) {
+    const section = node(
+      'section',
+      `discovery-section${options.ranking ? ' discovery-ranking' : ''}`,
+    );
+    section.setAttribute('aria-label', title);
+    if (hasRendered) section.style.animation = 'none';
+    const head = node('div', 'discovery-heading');
+    const titles = node('div', 'discovery-titles');
+    if (options.eyebrow) titles.append(node('p', 'discovery-kicker', options.eyebrow));
+    titles.append(node('h3', '', title));
+    head.append(titles);
+    const track = node('div', 'discovery-track');
+    track.tabIndex = 0;
+    track.setAttribute('role', 'region');
+    track.setAttribute('aria-label', title);
+    const move = (direction) =>
+      track.scrollBy({
+        left: direction * track.clientWidth * 0.85,
+        behavior: environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+      });
+    const arrows = node('div', 'discovery-arrows');
+    for (const [symbol, direction, label] of [
+      ['‹', -1, 'Anterior'],
+      ['›', 1, 'Siguiente'],
+    ]) {
+      const arrow = button(symbol, () => move(direction));
+      arrow.setAttribute('aria-label', `${label}: ${title}`);
+      arrows.append(arrow);
+    }
+    head.append(arrows);
+    const filtered = dependencies.filters.apply(selection);
+    filtered.forEach((item, index) => {
+      dependencies.catalog.card(item, track);
+      if (options.ranking) {
+        const rank = node('span', 'discovery-rank', String(index + 1));
+        rank.setAttribute('aria-hidden', 'true');
+        track.lastElementChild?.prepend(rank);
+      }
+    });
+    if (!filtered.length) track.append(node('p', 'empty', 'No hay títulos para estos filtros.'));
+    track.onscroll = () => scrollPositions.set(title, track.scrollLeft);
+    track.onkeydown = (event) => {
+      if (event.target !== track || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      move(event.key === 'ArrowLeft' ? -1 : 1);
+    };
+    section.append(head, track);
+    track.scrollLeft = scrollPositions.get(title) || 0;
+    // Restaurar tras insertar en el documento para conservar el desplazamiento al guardar.
+    environment.queueMicrotask(() => {
+      if (track.isConnected) track.scrollLeft = scrollPositions.get(title) || 0;
+    });
+    return section;
+  }
+
+  async function loadPlatform(name) {
+    if (pending.has(name)) return;
+    pending.add(name);
+    failed.delete(name);
+    renderPlatforms();
+    try {
+      const data = await dependencies.api('/api/discovery?platform=' + name);
+      state.platforms[name] = normalized(data.results);
+      state.discoveryRails['platform_' + name] = { results: state.platforms[name] };
+    } catch {
+      failed.add(name);
+    } finally {
+      pending.delete(name);
+      renderPlatforms();
+    }
+  }
+  function renderPlatforms() {
+    const root = el('content').querySelector('.discovery-platforms');
+    if (!root) return;
+    const focused = root.querySelector('button:focus')?.dataset.platform;
+    const selectorScroll = root.querySelector('.platform-selector')?.scrollLeft || 0;
+    root.replaceChildren();
+    const heading = node('div', 'discovery-titles');
+    heading.append(
+      node('p', 'discovery-kicker', 'TODAS TUS HISTORIAS, UN SOLO LUGAR'),
+      node('h3', '', 'Explorá por plataforma'),
+    );
+    root.append(heading);
+    const selector = node('div', 'platform-selector');
+    selector.setAttribute('role', 'group');
+    selector.setAttribute('aria-label', 'Plataformas');
+    PLATFORMS.forEach(([name, label, color]) => {
+      const tile = button(
+        label,
+        () => {
+          selectedPlatform = name;
+          renderPlatforms();
+          if (!state.platforms[name]) void loadPlatform(name);
+        },
+        'platform-tile',
+      );
+      tile.dataset.platform = name;
+      tile.style.setProperty('--platform-color', color);
+      tile.setAttribute('aria-pressed', String(selectedPlatform === name));
+      selector.append(tile);
+    });
+    root.append(selector);
+    selector.scrollLeft = selectorScroll;
+    const title = PLATFORMS.find(([name]) => name === selectedPlatform)[1];
+    const status = node('div', 'platform-status');
+    status.setAttribute('role', 'status');
+    if (loadingHome && !state.platforms[selectedPlatform]) {
+      status.textContent = 'Preparando las selecciones de plataformas…';
+      status.classList.add('discovery-loading');
+      root.append(status);
+    } else if (pending.has(selectedPlatform)) {
+      status.textContent = `Buscando series de ${title}…`;
+      status.classList.add('discovery-loading');
+      root.append(status);
+    } else if (failed.has(selectedPlatform)) {
+      status.append(
+        node('p', '', `No pudimos cargar la selección de ${title}.`),
+        button('Reintentar', () => void loadPlatform(selectedPlatform)),
+      );
+      root.append(status);
+    } else if (state.platforms[selectedPlatform]?.length) {
+      root.append(rail(`Series de ${title}`, state.platforms[selectedPlatform]));
+    } else {
+      status.textContent = 'No hay títulos disponibles en esta selección.';
+      root.append(status);
+    }
+    if (focused) root.querySelector(`[data-platform="${focused}"]`)?.focus({ preventScroll: true });
+  }
+  function render() {
+    const content = el('content');
+    const trending = items('discovery_trending', 'trending_movies');
+    if (trending.length)
+      content.append(
+        rail('El Top 10', trending.slice(0, 10), {
+          ranking: true,
+          eyebrow: 'LO QUE TODOS ESTÁN VIENDO',
+        }),
+      );
+    const tv = items('discovery_tv', 'popular_tv');
+    if (tv.length)
+      content.append(rail('Series que dan que hablar', tv, { eyebrow: 'UN EPISODIO MÁS' }));
+    if (trending.length) content.append(rail('Tendencias de la semana', trending));
+    const platforms = node('section', 'discovery-section discovery-platforms');
+    platforms.setAttribute('aria-label', 'Explorar por plataforma');
+    content.append(platforms);
+    renderPlatforms();
+    const movies = items('discovery_movies', 'popular_movies');
+    if (movies.length) content.append(rail('Una noche de película', movies));
+    for (const [key, title] of [
+      ['new_releases', 'Recién llegadas'],
+      ['action_movies', 'Que suba la adrenalina'],
+      ['scifi_movies', 'Fuera de este mundo'],
+      ['discovery_rated', 'Historias que dejan huella'],
+    ]) {
+      const selection = items(key, key);
+      if (selection.length) content.append(rail(title, selection));
+    }
+    hero(state.catalog?.hero);
+    hasRendered = true;
+  }
+  async function load() {
+    const ticket = ++generation;
+    try {
+      const data = await dependencies.api('/api/discovery');
+      if (ticket !== generation) return;
+      state.discoveryRails = { ...state.discoveryRails, ...data.rails };
+      for (const [name, selection] of Object.entries(data.platforms || {})) {
+        if (selection.length) {
+          state.platforms[name] = normalized(selection);
+          state.discoveryRails['platform_' + name] = { results: state.platforms[name] };
+        }
+      }
+      if (state.view === 'home' && !state.searchTerm) {
+        dependencies.catalog.render();
+        dependencies.dom.notice?.(
+          'Catálogo actualizado · La disponibilidad se comprueba al reproducir.',
+        );
+      }
+    } catch {
+      // El catálogo habitual sigue disponible si cambia o falla la portada externa.
+    }
+    loadingHome = false;
+    renderPlatforms();
+    if (!state.platforms[selectedPlatform]) void loadPlatform(selectedPlatform);
+  }
+  return { load, render, hero };
+}

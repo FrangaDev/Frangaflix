@@ -67,7 +67,10 @@ export function createKnownMedia(dependencies, catalogState) {
         ...Object.values(dependencies.catalog.routeMedia()),
         ...Object.values(dependencies.store.favorites),
         ...Object.values(dependencies.store.playbackHistory),
-        ...Object.values(catalogState.catalog?.rails || {}).flatMap((rail) => rail.results || []),
+        ...Object.values({
+          ...catalogState.catalog?.rails,
+          ...catalogState.discoveryRails,
+        }).flatMap((rail) => rail.results || []),
         catalogState.catalog?.hero,
       ]
         .filter(Boolean)
@@ -203,7 +206,7 @@ export function createSearchCandidates(dependencies, catalogState) {
       catalogState.view === 'favorites'
         ? Object.values(dependencies.store.favorites)
         : [
-            ...Object.values(catalogState.catalog?.rails || {})
+            ...Object.values({ ...catalogState.catalog?.rails, ...catalogState.discoveryRails })
               .flatMap((r) => r.results || [])
               .map(dependencies.media.normalize),
             ...Object.values(dependencies.store.favorites),
@@ -236,8 +239,8 @@ export function createAllCatalogItems(dependencies, catalogState) {
       ? catalogState.results
       : catalogState.view === 'favorites'
         ? Object.values(dependencies.store.favorites)
-        : Object.values(catalogState.catalog?.rails || {}).flatMap((r) =>
-            (r.results || []).map(dependencies.media.normalize),
+        : Object.values({ ...catalogState.catalog?.rails, ...catalogState.discoveryRails }).flatMap(
+            (r) => (r.results || []).map(dependencies.media.normalize),
           );
     return [...new Map(source.map((m) => [dependencies.media.key(m), m])).values()];
   }
@@ -264,6 +267,7 @@ export function createInit(dependencies, catalogState, host = globalThis) {
     } catch {
       // Continuar con el catálogo remoto si el respaldo local no está disponible.
     }
+    void dependencies.catalog.discovery?.load();
     try {
       catalogState.catalog = await dependencies.api('/api/home');
       dependencies.catalog.setHero(catalogState.catalog.hero);
@@ -272,11 +276,14 @@ export function createInit(dependencies, catalogState, host = globalThis) {
         'Catálogo actualizado · La disponibilidad se comprueba al reproducir.',
       );
     } catch {
+      const discovered = !!catalogState.discoveryRails?.discovery_trending?.results?.length;
       dependencies.dom.notice(
-        fallback
-          ? 'Mostrando el catálogo de la prueba. No pudimos actualizarlo; podés intentar reproducir o buscar.'
-          : 'No pudimos cargar el catálogo. Recargá la página para reintentar.',
-        true,
+        discovered
+          ? 'Catálogo actualizado · La disponibilidad se comprueba al reproducir.'
+          : fallback
+            ? 'No pudimos actualizar el catálogo. Podés seguir explorando o buscar un título.'
+            : 'No pudimos cargar el catálogo. Recargá la página para reintentar.',
+        !discovered,
       );
     } finally {
       dependencies.catalog.applyRoute(true);

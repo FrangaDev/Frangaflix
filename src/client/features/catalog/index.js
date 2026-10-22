@@ -2,6 +2,7 @@
 import { browserEnvironment } from '../../core/environment.js';
 import { EMBED_ORIGIN } from '../../core/config.js';
 import { createCatalogState } from './state.js';
+import { createDiscovery } from './discovery.js';
 import {
   createRouteMedia,
   createRememberMedia,
@@ -48,6 +49,7 @@ export function createCatalog(dependencies, host = globalThis) {
   state.libraryMode = dependencies.account?.mode;
   const controller = {};
   const ports = Object.create(dependencies, { catalog: { get: () => controller } });
+  controller.discovery = createDiscovery(ports, state, host);
   controller.routeMedia = createRouteMedia(ports, state, host);
   controller.rememberMedia = createRememberMedia(ports, state, host);
   controller.knownMedia = createKnownMedia(ports, state, host);
