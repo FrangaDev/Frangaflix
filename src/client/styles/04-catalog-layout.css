@@ -576,6 +576,21 @@ body.route-watch #related-section {
   }
 }
 @media (max-width: 560px) {
+  .card-favorite {
+    position: relative;
+    width: 32px;
+    height: 32px;
+  }
+  .card-favorite svg {
+    width: 16px;
+    height: 16px;
+  }
+  .card-favorite::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
   header form {
     order: 4;
     flex-basis: 100%;
