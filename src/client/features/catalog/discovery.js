@@ -103,7 +103,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     head.append(arrows);
     const filtered = dependencies.filters.apply(selection);
     filtered.forEach((item, index) => {
-      dependencies.catalog.card(item, track, { landscape: true });
+      dependencies.catalog.card(item, track);
       if (options.ranking) {
         const rank = node('span', 'discovery-rank', String(index + 1));
         rank.setAttribute('aria-hidden', 'true');

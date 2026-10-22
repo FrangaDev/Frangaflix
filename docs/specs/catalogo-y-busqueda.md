@@ -33,17 +33,17 @@ acumular cambios atrasados. Una selección de un solo título no presenta contro
 la navegación manual. La pausa es de la sesión de página y no se escribe en la cuenta.
 
 Las recomendaciones de Inicio (Para ti, Top 10, tendencias, series, plataformas y colecciones)
-usan portadas horizontales 16:9 con la imagen panorámica disponible. La capa del marcador tiene
-la misma proporción y el ranking conserva sus números. Si falta o falla la panorámica, el póster
-se muestra completo dentro de ese marco sin deformarse; un doble fallo retira la imagen.
-Seguir viendo, búsquedas, Mi lista y las demás grillas conservan sus portadas verticales.
+usan los pósters originales en formato vertical 2:3, igual que búsquedas, Mi lista y Seguir viendo.
+El ranking conserva sus números y la capa del marcador mantiene la proporción del póster.
+Una imagen rota se retira sin reemplazarla por un backdrop; título y acciones siguen disponibles.
 El formato no modifica los datos guardados del título ni agrega consultas de metadatos.
+
 Inicio utiliza todo el ancho con los márgenes laterales del header. Las tarjetas se calculan
-sobre el ancho de su fila (también en plataformas), descontando los espacios: 3 columnas desde
-761 px, 4 desde 1100, 5 desde 1400, 6 desde 1800 y 7 desde 2400. En celular se muestran una tarjeta
-y parte de la siguiente para facilitar el descubrimiento del desplazamiento. En modo TV se
-usan tres tarjetas grandes por fila de escritorio. Seguir viendo conserva su ancho de tarjeta;
-las otras vistas mantienen el contenedor limitado a 1600 px.
+sobre el ancho de su fila (también en plataformas), descontando los espacios: 4 columnas desde
+761 px, 5 desde 1100, 6 desde 1400, 8 desde 1800 y 10 desde 2400. En celular se muestran dos
+portadas y parte de otra para indicar que se puede deslizar. En modo TV se usan tres tarjetas
+grandes por fila de escritorio. Seguir viendo conserva su ancho de tarjeta; las otras vistas
+mantienen el contenedor limitado a 1600 px.
 
 Las tarjetas usan las acciones habituales: abrir ficha y guardar/quitar de Mi lista, con marcador
 rojo al estar guardadas. Guardar conserva el desplazamiento de cada carrusel y la plataforma

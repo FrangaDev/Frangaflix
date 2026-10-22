@@ -184,6 +184,7 @@ Animations API, navegación estable y temporizador único de siete segundos. Obs
 foco y movimiento reducido; no consulta nuevos metadatos ni guarda preferencias de cuenta.
 `discovery.js` conserva sus puertos heredados al componerlo; las imágenes usan la caché habitual.
 
-FGX-052 agrega una opción de presentación `landscape` a `catalog/view.js`, solicitada únicamente
-por los carruseles de descubrimiento. Reutiliza backdrop con recuperación a póster proporcional;
-no modifica los objetos del catálogo ni el comportamiento de Seguir viendo y las grillas.
+Las recomendaciones usan las mismas tarjetas verticales y los pósters originales de
+`catalog/view.js` (FGX-054). El CSS calcula su ancho sobre cada carrusel y mantiene Inicio
+sin máximo de ancho. No existe variante panorámica de tarjeta; los backdrops se usan en el
+destacado. Seguir viendo y las grillas conservan su comportamiento.

@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-053 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-054 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -54,3 +54,9 @@ FGX-044 a FGX-053 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   3–7 columnas en escritorio, una tarjeta y parte de otra en celular. Chromium 320–2560 px
   verificó medidas, marcadores, proporciones y guardados. Seguir viendo conserva sus tarjetas;
   otras vistas mantienen su contenedor. Sin cambios de lógica ni integración en main.
+
+- FGX-054 restaura los pósters verticales originales a pedido del usuario, conservando Inicio
+  a todo el ancho y tarjetas fluidas: 4–10 columnas en escritorio, dos y parte de otra en celular.
+  Se retira la variante panorámica y se actualizan sus tres regresiones al comportamiento vigente.
+  Chromium 320–2560 px verifica proporciones, cálculos por fila, marcadores y guardados; sin
+  cambios al destacado animado ni integración en main.

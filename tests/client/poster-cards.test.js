@@ -25,16 +25,16 @@ function fixture() {
   deps.catalog.card = createCard(deps, state, { document, window });
   return { document, window, get, deps, state };
 }
-describe('portadas horizontales de Inicio', () => {
-  it('usa panorámicas en las recomendaciones y conserva las acciones con los datos originales', async () => {
+describe('pósters verticales de Inicio', () => {
+  it('usa los pósters originales en recomendaciones y conserva las acciones', async () => {
     const f = fixture();
     const discovery = createDiscovery(f.deps, f.state, { document: f.document, window: f.window });
     f.state.platforms.netflix = [movie];
     discovery.render();
     const cards = [...f.get('content').querySelectorAll('.card-wrap')];
     expect(cards.length).toBeGreaterThan(1);
-    expect(cards.every((card) => card.classList.contains('card-landscape'))).toBe(true);
-    expect(cards.every((card) => card.querySelector('img').src === movie.backdrop)).toBe(true);
+    expect(cards.some((card) => card.classList.contains('card-landscape'))).toBe(false);
+    expect(cards.every((card) => card.querySelector('img').src === movie.poster)).toBe(true);
     cards[0].querySelector('.card').click();
     cards[0].querySelector('.card-favorite').click();
     expect(f.deps.catalog.openDetail).toHaveBeenCalledWith(movie);
@@ -42,10 +42,10 @@ describe('portadas horizontales de Inicio', () => {
     expect(movie.poster).toContain('/w500/poster.jpg');
     await f.window.happyDOM.close();
   });
-  it('conserva el póster en las grillas y en Seguir viendo aunque se solicite formato horizontal', async () => {
+  it('conserva el póster y la acción de continuar en Seguir viendo y las grillas', async () => {
     const f = fixture();
     f.deps.catalog.card(movie, f.get('content'));
-    f.deps.catalog.card(movie, f.get('resume'), { landscape: true });
+    f.deps.catalog.card(movie, f.get('resume'));
     for (const container of [f.get('content'), f.get('resume')]) {
       expect(container.querySelector('.card-landscape')).toBeNull();
       expect(container.querySelector('img').src).toBe(movie.poster);
@@ -54,19 +54,14 @@ describe('portadas horizontales de Inicio', () => {
     expect(f.deps.catalog.resumeWatching).toHaveBeenCalledWith(movie);
     await f.window.happyDOM.close();
   });
-  it('recupera el póster si falla la panorámica y no repite indefinidamente una imagen rota', async () => {
+  it('una imagen rota se retira sin sustituir el póster por una panorámica', async () => {
     const f = fixture();
-    f.deps.catalog.card(movie, f.get('content'), { landscape: true });
+    f.deps.catalog.card(movie, f.get('content'));
     const img = f.get('content').querySelector('img');
-    img.dispatchEvent(new f.window.Event('error'));
     expect(img.src).toBe(movie.poster);
-    expect(img.classList.contains('portrait-fallback')).toBe(true);
     img.dispatchEvent(new f.window.Event('error'));
     expect(f.get('content').querySelector('img')).toBeNull();
-    f.deps.catalog.card({ ...movie, backdrop: '' }, f.get('content'), { landscape: true });
-    expect(f.get('content').querySelector('img').classList.contains('portrait-fallback')).toBe(
-      true,
-    );
+    expect(f.get('content').querySelector('.card-title').textContent).toBe(movie.title);
     await f.window.happyDOM.close();
   });
 });

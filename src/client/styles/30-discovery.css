@@ -579,56 +579,49 @@ body.tv-mode .platform-tile {
   flex: none;
 }
 
-/* FGX-052 · Recomendaciones panorámicas; Seguir viendo conserva sus portadas. */
+/* FGX-054 · Pósters verticales con tamaño adaptable al ancho de cada fila. */
 .discovery-track {
-  --discovery-columns: 3;
+  --discovery-columns: 4;
   --discovery-gap: 18px;
   gap: var(--discovery-gap);
 }
-.discovery-track > .card-landscape,
-.discovery-ranking .discovery-track > .card-landscape {
+.discovery-track > .card-wrap,
+.discovery-ranking .discovery-track > .card-wrap {
   flex-basis: calc(
     (100% - (var(--discovery-columns) - 1) * var(--discovery-gap)) / var(--discovery-columns)
   );
 }
-.discovery-track .card-landscape .poster,
-.discovery-track .card-landscape .card-poster-actions {
-  aspect-ratio: 16 / 9;
-}
-.discovery-track .card-landscape .portrait-fallback {
-  object-fit: contain;
-}
 @media (min-width: 1100px) {
-  .discovery-track {
-    --discovery-columns: 4;
-  }
-}
-@media (min-width: 1400px) {
   .discovery-track {
     --discovery-columns: 5;
   }
 }
-@media (min-width: 1800px) {
+@media (min-width: 1400px) {
   .discovery-track {
     --discovery-columns: 6;
   }
 }
+@media (min-width: 1800px) {
+  .discovery-track {
+    --discovery-columns: 8;
+  }
+}
 @media (min-width: 2400px) {
   .discovery-track {
-    --discovery-columns: 7;
+    --discovery-columns: 10;
   }
 }
 @media (min-width: 761px) {
   body.tv-mode .discovery-track {
     --discovery-columns: 3;
   }
-  body.tv-mode .discovery-track > .card-landscape {
+  body.tv-mode .discovery-track > .card-wrap {
     flex-basis: calc((100% - 2 * var(--discovery-gap)) / 3);
   }
 }
 @media (max-width: 760px) {
   .discovery-track {
-    --discovery-columns: 1.2;
+    --discovery-columns: 2.2;
     --discovery-gap: 12px;
   }
 }
