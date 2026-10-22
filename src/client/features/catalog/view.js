@@ -246,11 +246,11 @@ export function createRender(dependencies, catalogState, host = globalThis) {
           '<p class="empty">Tu lista está esperando una buena historia. Abrí una ficha y tocá “Mi lista”.</p>';
       return;
     }
-    if (!catalogState.catalog) return;
     if (catalogState.view === 'home' && dependencies.catalog.discovery) {
       dependencies.catalog.discovery.render();
       return;
     }
+    if (!catalogState.catalog) return;
     const sections =
       catalogState.view === 'anime'
         ? [

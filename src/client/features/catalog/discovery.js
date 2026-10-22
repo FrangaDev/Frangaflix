@@ -212,34 +212,97 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     return section;
   }
 
+  function rememberInteraction(root) {
+    const focused = document.activeElement;
+    const inside = root.contains(focused);
+    const key = inside
+      ? focused.dataset.favoriteKey ||
+        focused.closest('.card-wrap')?.querySelector('.card-favorite')?.dataset.favoriteKey
+      : null;
+    for (const track of root.querySelectorAll('.discovery-track')) {
+      scrollPositions.set(track.getAttribute('aria-label'), track.scrollLeft);
+    }
+    return {
+      inside,
+      key,
+      rail: inside && focused.closest('.discovery-track')?.getAttribute('aria-label'),
+      favorite: inside && focused.classList.contains('card-favorite'),
+      platform: inside && focused.dataset.platform,
+      label: inside && focused.getAttribute('aria-label'),
+      selectorScroll: root.querySelector('.platform-selector')?.scrollLeft || 0,
+    };
+  }
+  function restoreInteraction(root, saved) {
+    const selector = root.querySelector('.platform-selector');
+    if (selector) selector.scrollLeft = saved.selectorScroll;
+    if (!saved.inside) return;
+    let target;
+    if (saved.key) {
+      const scope = saved.rail
+        ? [...root.querySelectorAll('.discovery-track')].find(
+            (track) => track.getAttribute('aria-label') === saved.rail,
+          )
+        : root;
+      const favorite = [...(scope?.querySelectorAll('.card-favorite') || [])].find(
+        (element) => element.dataset.favoriteKey === saved.key,
+      );
+      target = saved.favorite ? favorite : favorite?.closest('.card-wrap')?.querySelector('.card');
+    } else if (saved.platform) {
+      target = [...root.querySelectorAll('[data-platform]')].find(
+        (element) => element.dataset.platform === saved.platform,
+      );
+    } else if (saved.label) {
+      target = [...root.querySelectorAll('button, [tabindex]')].find(
+        (element) => element.getAttribute('aria-label') === saved.label,
+      );
+    }
+    (target || root.querySelector('h3[tabindex]'))?.focus({ preventScroll: true });
+  }
+  function refreshForYou() {
+    const previous = el('content').querySelector('.for-you-section');
+    if (!previous) return;
+    const saved = rememberInteraction(previous);
+    const next = renderForYou();
+    if (next) {
+      previous.replaceWith(next);
+      restoreInteraction(next, saved);
+    } else previous.remove();
+  }
   async function loadPlatform(name) {
     if (pending.has(name)) return;
     pending.add(name);
     failed.delete(name);
-    renderPlatforms();
+    if (name === selectedPlatform) renderPlatforms();
+    let updated = false;
     try {
       const data = await dependencies.api('/api/discovery?platform=' + name);
       state.platforms[name] = normalized(data.results);
       state.discoveryRails['platform_' + name] = { results: state.platforms[name] };
+      failed.delete(name);
+      updated = true;
     } catch (error) {
-      failed.set(name, {
-        code: error.code || 'DISCOVERY_NETWORK',
-        status: error.status || 0,
-        serverCode: error.serverCode || '',
-        upstreamStatus: error.upstreamStatus || 0,
-        browserCode: error.browserCode || '',
-        browserStatus: error.browserStatus || 0,
-      });
+      if (!state.platforms[name]?.length)
+        failed.set(name, {
+          code: error.code || 'DISCOVERY_NETWORK',
+          status: error.status || 0,
+          serverCode: error.serverCode || '',
+          upstreamStatus: error.upstreamStatus || 0,
+          browserCode: error.browserCode || '',
+          browserStatus: error.browserStatus || 0,
+        });
     } finally {
       pending.delete(name);
-      renderPlatforms();
+      if (updated && state.view === 'home' && !state.searchTerm) {
+        dependencies.filters.years?.(dependencies.catalog.allCatalogItems?.() || []);
+        refreshForYou();
+      }
+      if (name === selectedPlatform) renderPlatforms();
     }
   }
   function renderPlatforms() {
     const root = el('content').querySelector('.discovery-platforms');
     if (!root) return;
-    const focused = root.querySelector('button:focus')?.dataset.platform;
-    const selectorScroll = root.querySelector('.platform-selector')?.scrollLeft || 0;
+    const saved = rememberInteraction(root);
     root.replaceChildren();
     const heading = node('div', 'discovery-titles');
     heading.append(
@@ -266,11 +329,13 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       selector.append(tile);
     });
     root.append(selector);
-    selector.scrollLeft = selectorScroll;
+    selector.scrollLeft = saved.selectorScroll;
     const title = PLATFORMS.find(([name]) => name === selectedPlatform)[1];
     const status = node('div', 'platform-status');
     status.setAttribute('role', 'status');
-    if (loadingHome && !state.platforms[selectedPlatform]) {
+    if (state.platforms[selectedPlatform]?.length) {
+      root.append(rail(`Series de ${title}`, state.platforms[selectedPlatform]));
+    } else if (loadingHome && !state.platforms[selectedPlatform]) {
       status.textContent = 'Preparando las selecciones de plataformas…';
       status.classList.add('discovery-loading');
       root.append(status);
@@ -299,13 +364,11 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         }),
       );
       root.append(status);
-    } else if (state.platforms[selectedPlatform]?.length) {
-      root.append(rail(`Series de ${title}`, state.platforms[selectedPlatform]));
     } else {
       status.textContent = 'No hay títulos disponibles en esta selección.';
       root.append(status);
     }
-    if (focused) root.querySelector(`[data-platform="${focused}"]`)?.focus({ preventScroll: true });
+    restoreInteraction(root, saved);
   }
   function renderForYou() {
     if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode))
@@ -417,12 +480,16 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       state.discoveryRails = { ...state.discoveryRails, ...data.rails };
       for (const [name, selection] of Object.entries(data.platforms || {})) {
         if (selection.length) {
+          failed.delete(name);
           state.platforms[name] = normalized(selection);
           state.discoveryRails['platform_' + name] = { results: state.platforms[name] };
         }
       }
       if (state.view === 'home' && !state.searchTerm) {
+        const content = el('content');
+        const saved = rememberInteraction(content);
         dependencies.catalog.render();
+        restoreInteraction(content, saved);
         dependencies.dom.notice?.(
           'Catálogo actualizado · La disponibilidad se comprueba al reproducir.',
         );

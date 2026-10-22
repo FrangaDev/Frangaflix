@@ -1,0 +1,173 @@
+// @ts-check
+import { describe, expect, it, vi } from 'vitest';
+import { browserFixture } from '../helpers/browser.js';
+import { createDiscovery } from '../../src/client/features/catalog/discovery.js';
+import { createCard, createRender } from '../../src/client/features/catalog/view.js';
+import { createAllCatalogItems } from '../../src/client/features/catalog/actions.js';
+import { createFilters } from '../../src/client/features/catalog/filters.js';
+
+const movie = { id: '1', type: 'movie', title: 'Película', year: '2025', genres: [] };
+const series = { id: '2', type: 'tv', title: 'Serie', year: '2025', genres: [] };
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((ok, fail) => {
+    resolve = ok;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+const settle = async () => {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+};
+function fixture(api) {
+  const { document, window, get } = browserFixture();
+  const state = {
+    view: 'home',
+    searchTerm: '',
+    catalog: { rails: { trending_movies: { results: [movie] } } },
+  };
+  const metadata = { get: () => null };
+  const deps = {
+    api,
+    metadata,
+    dom: { $: get, esc: String },
+    store: { favorites: {}, playbackHistory: {}, watched: {} },
+    media: { normalize: (item) => item, key: (item) => `${item.type}:${item.id}` },
+    catalog: { openDetail: vi.fn(), syncNewEpisodes() {} },
+  };
+  deps.filters = createFilters({ metadata }, { document, window });
+  const discovery = createDiscovery(deps, state, { document, window });
+  deps.catalog.discovery = discovery;
+  deps.catalog.card = createCard(deps, state, { document, window });
+  deps.catalog.allCatalogItems = createAllCatalogItems(deps, state);
+  deps.catalog.render = createRender(deps, state, { document, window });
+  const platform = (name) => document.querySelector(`[data-platform="${name}"]`);
+  return { state, deps, discovery, document, window, get, platform };
+}
+
+describe('regresiones del PR review: cargas concurrentes del catálogo', () => {
+  it('renderiza resultados de descubrimiento sin catálogo habitual', () => {
+    const f = fixture(vi.fn());
+    f.state.catalog = null;
+    f.state.discoveryRails.discovery_trending = { results: [movie] };
+    f.deps.catalog.render();
+    expect(f.get('content').querySelectorAll('.card')).toHaveLength(1);
+    expect(f.get('content').textContent).toContain('Película');
+  });
+
+  it('una portada válida elimina el error anterior de Netflix', async () => {
+    const home = deferred();
+    const f = fixture((path) =>
+      path === '/api/discovery' ? home.promise : Promise.reject(Error('No disponible')),
+    );
+    f.deps.catalog.render();
+    const loading = f.discovery.load();
+    f.platform('netflix').click();
+    await settle();
+    home.resolve({ rails: {}, platforms: { netflix: [series] } });
+    await loading;
+    await settle();
+    const section = f.document.querySelector('.discovery-platforms');
+    expect(section.textContent).not.toContain('No pudimos cargar');
+    expect(section.querySelectorAll('.card')).toHaveLength(1);
+  });
+
+  it('un error tardío no tapa datos válidos recibidos desde la portada', async () => {
+    const home = deferred(),
+      platform = deferred();
+    const f = fixture((path) => (path === '/api/discovery' ? home.promise : platform.promise));
+    f.deps.catalog.render();
+    const loading = f.discovery.load();
+    f.platform('netflix').click();
+    home.resolve({ rails: {}, platforms: { netflix: [series] } });
+    await loading;
+    expect(f.document.querySelectorAll('.discovery-platforms .card')).toHaveLength(1);
+    platform.reject(Error('Falló después'));
+    await settle();
+    expect(f.document.querySelectorAll('.discovery-platforms .card')).toHaveLength(1);
+    expect(f.document.querySelector('.discovery-platforms').textContent).not.toContain(
+      'No pudimos cargar',
+    );
+  });
+
+  it('terminar Disney no reemplaza la tarjeta enfocada de Netflix ni mueve su carrusel', async () => {
+    const disney = deferred();
+    const f = fixture((path) =>
+      path === '/api/discovery'
+        ? Promise.resolve({ rails: {}, platforms: { netflix: [series] } })
+        : disney.promise,
+    );
+    f.deps.catalog.render();
+    await f.discovery.load();
+    f.platform('disney').click();
+    f.platform('netflix').click();
+    await settle();
+    const card = f.document.querySelector('.discovery-platforms .card');
+    const track = f.document.querySelector('.discovery-platforms .discovery-track');
+    track.scrollLeft = 80;
+    card.focus();
+    disney.resolve({ results: [{ ...series, id: '3' }] });
+    await settle();
+    expect(f.document.activeElement).toBe(card);
+    expect(f.document.querySelector('.discovery-platforms .discovery-track')).toBe(track);
+    expect(track.scrollLeft).toBe(80);
+  });
+
+  it('Para ti incorpora una plataforma recién cargada sin otro render manual', async () => {
+    const netflix = deferred();
+    const f = fixture((path) =>
+      path === '/api/discovery' ? Promise.resolve({ rails: {}, platforms: {} }) : netflix.promise,
+    );
+    f.deps.store.favorites = { 'tv:99': { ...series, id: '99' } };
+    f.deps.catalog.render();
+    await f.discovery.load();
+    expect(f.document.querySelectorAll('.for-you-section .card')).toHaveLength(0);
+    netflix.resolve({ results: [{ ...series, year: '1999' }] });
+    await settle();
+    expect(f.document.querySelectorAll('.for-you-section .card')).toHaveLength(1);
+    expect([...f.get('filter-year').options].map((option) => option.value)).toContain('1999');
+  });
+
+  it('actualizar Para ti conserva el foco, el desplazamiento y el filtro de año', async () => {
+    const disney = deferred();
+    const f = fixture((path) =>
+      path === '/api/discovery'
+        ? Promise.resolve({ rails: {}, platforms: { netflix: [series] } })
+        : disney.promise,
+    );
+    f.deps.store.favorites = { 'tv:99': { ...series, id: '99' } };
+    f.deps.catalog.render();
+    await f.discovery.load();
+    f.platform('disney').click();
+    f.platform('netflix').click();
+    await settle();
+    const favorite = f.document.querySelector('.for-you-section .card-favorite');
+    const track = f.document.querySelector('.for-you-section .discovery-track');
+    track.scrollLeft = 90;
+    favorite.focus();
+    f.get('filter-year').value = '2025';
+    disney.resolve({ results: [{ ...series, id: '3', year: '1999' }] });
+    await settle();
+    expect(f.document.activeElement.dataset.favoriteKey).toBe('tv:2');
+    expect(f.document.querySelector('.for-you-section .discovery-track').scrollLeft).toBe(90);
+    expect(f.get('filter-year').value).toBe('2025');
+    expect([...f.get('filter-year').options].map((option) => option.value)).toContain('1999');
+    expect(f.document.querySelectorAll('.for-you-section .card')).toHaveLength(1);
+  });
+
+  it('una actualización de portada conserva el foco en la misma sección aunque se repita el título', async () => {
+    const home = deferred();
+    const f = fixture(() => home.promise);
+    f.deps.store.favorites = { 'tv:99': { ...series, id: '99' } };
+    f.state.platforms.netflix = [series];
+    f.state.discoveryRails.platform_netflix = { results: [series] };
+    f.deps.catalog.render();
+    await settle();
+    f.document.querySelector('.discovery-platforms .card').focus();
+    const loading = f.discovery.load();
+    home.resolve({ rails: {}, platforms: { netflix: [series] } });
+    await loading;
+    await settle();
+    expect(f.document.activeElement).toBe(f.document.querySelector('.discovery-platforms .card'));
+  });
+});

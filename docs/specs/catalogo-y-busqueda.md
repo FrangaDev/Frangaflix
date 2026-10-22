@@ -123,3 +123,16 @@ acceso; los estados y las carreras se cubrieron con respuestas simuladas. FGX-04
 En Chromium se comprobó la aplicación completa con metadatos reales previamente obtenidos y
 sesión local simulada. Las imágenes y fuentes externas se bloquearon en esa prueba: se verificó
 la familia CSS y la distribución, no la descarga visual de esos recursos desde producción.
+
+## Respuestas concurrentes de descubrimiento
+
+Inicio puede mostrar descubrimiento aunque el catálogo habitual no esté disponible. Los datos
+válidos de una plataforma recibidos en la portada limpian errores anteriores y se muestran
+incluso si queda una consulta individual pendiente; un fallo tardío no oculta esos datos.
+
+Terminar una plataforma distinta de la seleccionada no reconstruye el carrusel actual.
+Los nuevos títulos actualizan Para ti y los años disponibles sin requerir navegación manual.
+La actualización conserva el año seleccionado, el foco por título/acción y el desplazamiento
+horizontal de las secciones reemplazadas. Si una sugerencia deja de pertenecer al resultado,
+el foco vuelve al encabezado de Para ti. Las verificaciones de estas carreras usan respuestas
+controladas, sin depender de disponibilidad de proveedores externos.

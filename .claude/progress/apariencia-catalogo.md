@@ -1,6 +1,6 @@
 # Progreso: apariencia experimental
 
-FGX-044 a FGX-049 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
+FGX-044 a FGX-050 en `experimental/fgx-044-apariencia-catalogo`, a partir de main `ad38579`.
 
 - Destacado manual, ranking, carruseles, tendencias y selector de siete plataformas.
 - Tipografía anterior conservada por pedido expreso del usuario.
@@ -9,7 +9,7 @@ FGX-044 a FGX-049 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
 - Chromium: aplicación completa con datos reales interceptados a 320/375/1280 px, sin desbordes.
 - Falta probar en el preview el acceso a los metadatos de otras plataformas y los recursos
   visuales externos: la red del entorno los bloquea. La portada pública de Movy sí respondió.
-- `npm run check`: 279 pruebas en 59 archivos, formato, lint, build y validate correctos.
+- `npm run check`: 286 pruebas en 60 archivos, formato, lint, build y validate correctos.
 
 - FGX-045 usa el orden y las colecciones públicas de Movy, incluidas próximas series y recién
   añadidos. Las recomendaciones personalizadas de cuentas de Movy no se importan.
@@ -31,3 +31,9 @@ FGX-044 a FGX-049 en `experimental/fgx-044-apariencia-catalogo`, a partir de mai
   verificó actividad, vacíos, guardado/foco y vaciado del perfil con red interceptada; fuentes
   e imágenes remotas siguen sin verificarse por el bloqueo del entorno. Tarea completada; la
   disposición Ship corresponde a esta extensión.
+
+- FGX-050 corrige los cuatro hallazgos del PR review: descubrimiento independiente del catálogo
+  habitual, errores de plataforma obsoletos, foco perdido por respuestas de otra plataforma y
+  Para ti desactualizado. Siete regresiones verifican ambos órdenes de carga, filtros y scroll.
+  Chromium a 375/1280 px con red interceptada comprueba la actualización por sección y conserva
+  el nodo de Netflix al terminar Disney. Sin cambios visuales ni integración en main.
