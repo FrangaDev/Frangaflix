@@ -398,10 +398,35 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
  */
 export function createOpenDetail(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
+  function updateBackdrop(media, watch) {
+    const root = dependencies.dom.$('detail-backdrop');
+    const detail = dependencies.dom.$('detail');
+    root.replaceChildren();
+    root.hidden = true;
+    detail.classList.remove('has-backdrop');
+    if (watch || !media.backdrop) return;
+    const image = environment.document.createElement('img');
+    image.alt = '';
+    image.decoding = 'async';
+    image.onload = () => {
+      if (catalogState.selected !== media || root.firstElementChild !== image) return;
+      root.hidden = false;
+      detail.classList.add('has-backdrop');
+    };
+    image.onerror = () => {
+      if (catalogState.selected !== media || root.firstElementChild !== image) return;
+      root.replaceChildren();
+      root.hidden = true;
+      detail.classList.remove('has-backdrop');
+    };
+    root.append(image);
+    image.src = media.backdrop;
+  }
   function openDetail(input, options = {}) {
     dependencies.catalog.stop();
     const m = dependencies.catalog.rememberMedia(input);
     catalogState.selected = m;
+    updateBackdrop(m, options.watch);
     const old = dependencies.store.playbackHistory[dependencies.media.key(m)];
     dependencies.dom.$('detail-tag').textContent = m.type === 'tv' ? 'SERIE' : 'PELÍCULA';
     dependencies.dom.$('detail-info').innerHTML =

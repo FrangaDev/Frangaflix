@@ -56,6 +56,9 @@ Las portadas de películas y series comparten con la ficha la acción de Mi list
 sus marcadores reflejan la biblioteca en todas las tarjetas del mismo título y
 respetan el estado de la sesión, usando la sincronización existente.
 
+Las fichas añaden un panorama decorativo con degradado desde `media.backdrop`, sin
+consultas nuevas de metadatos y conservando el póster vertical. Fallar o carecer de
+imagen mantiene la presentación habitual; no se muestra durante la reproducción.
 Las fichas muestran reparto y sugerencias sin esperar episodios. Series consulta
 Cinemeta y TVmaze en paralelo con IMDb conocido; la identificación por candidatas
 continúa al confirmar el ID TMDB y cancela las restantes. La identificación de

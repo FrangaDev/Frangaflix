@@ -25,6 +25,13 @@ identificados. Ver [cuentas y continuidad](../cloudflare-accounts.md).
 
 ## Presentación y cancelación
 
+La ficha de película o serie aprovecha la imagen panorámica ya disponible en el
+catálogo como franja decorativa a todo el ancho, con degradado inferior hacia el
+fondo oscuro. Conserva el póster vertical, la información y las acciones existentes.
+No agrega consultas de metadatos para buscar imágenes. Si falta o falla la imagen,
+se conserva la composición habitual; una carga tardía de otro título se descarta.
+El panorama se omite al abrir directamente la reproducción y se oculta en modo cine.
+
 Reparto y sugerencias se consultan en paralelo al listado y se muestran en cuanto
 llegan. Su fallo no impide cargar episodios. Si no hay sugerencias remotas, se
 intentan las del catálogo local y luego las relacionadas por género.

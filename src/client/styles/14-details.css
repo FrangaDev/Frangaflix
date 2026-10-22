@@ -148,3 +148,57 @@ body.route-watch #detail-overview,
     font-size: 11px;
   }
 }
+
+/* FGX-059 · Panorama decorativo; el póster y las acciones mantienen su disposición. */
+dialog#detail {
+  --detail-backdrop-gutter: max(20px, calc((100vw - 1120px) / 2));
+}
+#detail-backdrop {
+  position: relative;
+  height: clamp(220px, 30vw, 440px);
+  margin: -22px calc(-1 * var(--detail-backdrop-gutter)) 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+#detail-backdrop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+}
+#detail-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #03030308 25%, #03030370 58%, #030303ed 82%, #030303 100%);
+}
+#detail.has-backdrop #detail-summary {
+  position: relative;
+  margin-top: -88px;
+}
+body.route-watch #detail-backdrop,
+#detail.cinema #detail-backdrop {
+  display: none !important;
+}
+@media (max-width: 800px) {
+  dialog#detail {
+    --detail-backdrop-gutter: 18px;
+  }
+}
+@media (max-width: 560px) {
+  dialog#detail {
+    --detail-backdrop-gutter: 14px;
+  }
+  #detail-backdrop {
+    height: 240px;
+  }
+  #detail.has-backdrop #detail-summary {
+    margin-top: -48px;
+  }
+}
+@media (min-width: 1101px) {
+  body.tv-mode dialog#detail {
+    --detail-backdrop-gutter: max(40px, calc((100vw - 1400px) / 2));
+  }
+}
