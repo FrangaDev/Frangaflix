@@ -71,6 +71,12 @@ Series. Se combina con la búsqueda de la lista y los filtros generales; «Limpi
 filtros» restaura Todos. Sólo afecta la vista, no los títulos guardados. Se conserva
 durante la navegación de la página y vuelve a Todos al recargar.
 
+Las portadas de películas y series ofrecen un marcador en su esquina inferior
+derecha para agregar o quitar el título de Mi lista sin abrir su ficha. Los títulos
+ya guardados muestran el botón rojo con el marcador blanco relleno. Comparte la
+biblioteca de la cuenta y actualiza todas las portadas del mismo título; no se
+guardan identificadores de anime que todavía no estén resueltos a una ficha TMDB.
+
 El ícono de usuario del encabezado abre el panel: nombre, rol, cantidad de títulos en Mi lista,
 Seguir viendo y Vistos, estado de sincronización y acciones de la cuenta. Los administradores ven
 además el interruptor **Usar FrameXTV como respaldo de video**, que aplica a todas las cuentas y

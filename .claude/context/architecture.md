@@ -52,6 +52,10 @@ ambos servicios, selección, sincronización y apariencia. Cast mantiene el SDK 
 contrato de pases firmados. El HLS vendorizado se carga antes de componer las features; el callback
 público requerido por Google Cast delega en su instancia privada.
 
+Las portadas de películas y series comparten con la ficha la acción de Mi lista;
+sus marcadores reflejan la biblioteca en todas las tarjetas del mismo título y
+respetan el estado de la sesión, usando la sincronización existente.
+
 Las fichas muestran reparto y sugerencias sin esperar episodios. Series consulta
 Cinemeta y TVmaze en paralelo con IMDb conocido; la identificación por candidatas
 continúa al confirmar el ID TMDB y cancela las restantes. La identificación de

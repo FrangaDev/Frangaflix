@@ -22,6 +22,7 @@ import {
   createRecordProgress,
   createQueueNextEpisode,
   createToggleWatched,
+  createToggleFavorite,
   createPlay,
   createRefreshLibrary,
 } from './actions.js';
@@ -63,6 +64,7 @@ export function createCatalog(dependencies, host = globalThis) {
   controller.init = createInit(ports, state, host);
   controller.search = createSearch(ports, state, host);
   controller.favoriteLabel = createFavoriteLabel(ports, state, host);
+  controller.toggleFavorite = createToggleFavorite(ports);
   controller.openDetail = createOpenDetail(ports, state, host);
   controller.applyRoute = createApplyRoute(ports, state, host);
   controller.stop = createStop(ports, state, host);
@@ -139,13 +141,7 @@ export function createCatalog(dependencies, host = globalThis) {
     controller.play();
   };
   dependencies.dom.$('favorite').onclick = () => {
-    if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode)) return;
-    const k = dependencies.media.key(state.selected);
-    if (dependencies.store.favorites[k]) delete dependencies.store.favorites[k];
-    else dependencies.store.favorites[k] = state.selected;
-    dependencies.store.save('fran-cinema-favorites', dependencies.store.favorites);
-    controller.favoriteLabel();
-    controller.render();
+    controller.toggleFavorite(state.selected);
   };
   dependencies.dom.$('close').onclick = () => {
     dependencies.router.setRoute('/');

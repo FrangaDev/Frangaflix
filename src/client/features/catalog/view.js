@@ -1,6 +1,13 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 
+function favoriteState(button, selected) {
+  button.setAttribute('aria-pressed', String(selected));
+  button.title =
+    (selected ? 'Quitar de Mi lista: ' : 'Agregar a Mi lista: ') + button.dataset.favoriteTitle;
+  button.setAttribute('aria-label', button.title);
+}
+
 /**
  * Construye la acción card con estado y contratos explícitos.
  * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
@@ -37,6 +44,39 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     const wrap = environment.document.createElement('div');
     wrap.className = 'card-wrap';
     wrap.append(b);
+    if (['movie', 'tv'].includes(m.type)) {
+      // Hermano de la tarjeta: el marcador no abre la ficha ni anida botones.
+      const actions = environment.document.createElement('div');
+      actions.className = 'card-poster-actions';
+      const favorite = environment.document.createElement('button');
+      const key = dependencies.media.key(m);
+      const selected = !!dependencies.store.favorites?.[key];
+      favorite.type = 'button';
+      favorite.className = 'card-favorite';
+      favorite.dataset.favoriteKey = key;
+      favorite.dataset.favoriteTitle = m.title;
+      favoriteState(favorite, selected);
+      favorite.disabled =
+        !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
+      favorite.innerHTML =
+        '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg>';
+      favorite.onclick = (event) => {
+        event.stopPropagation();
+        const matches = () =>
+          [...environment.document.querySelectorAll('.card-favorite')].filter(
+            (node) => node.dataset.favoriteKey === key,
+          );
+        const position = matches().indexOf(favorite);
+        if (dependencies.catalog.toggleFavorite(m)) {
+          const updated = matches();
+          (updated[position] || updated[0] || dependencies.dom.$('favorites-type'))?.focus({
+            preventScroll: true,
+          });
+        }
+      };
+      actions.append(favorite);
+      wrap.append(actions);
+    }
     if (container === dependencies.dom.$('resume')) {
       b.setAttribute(
         'aria-label',
@@ -243,13 +283,20 @@ export function createSetHero(dependencies, catalogState, host = globalThis) {
  * @param {object} host APIs del navegador.
  * @returns {Function} Acción de la funcionalidad.
  */
-export function createFavoriteLabel(dependencies, catalogState) {
+export function createFavoriteLabel(dependencies, catalogState, host = globalThis) {
+  const environment = browserEnvironment(host);
   function favoriteLabel() {
-    dependencies.dom.$('favorite').textContent = dependencies.store.favorites[
-      dependencies.media.key(catalogState.selected)
-    ]
-      ? '✓ En mi lista'
-      : '＋ Mi lista';
+    if (catalogState.selected)
+      dependencies.dom.$('favorite').textContent = dependencies.store.favorites[
+        dependencies.media.key(catalogState.selected)
+      ]
+        ? '✓ En mi lista'
+        : '＋ Mi lista';
+    environment.document
+      .querySelectorAll('.card-favorite')
+      .forEach((button) =>
+        favoriteState(button, !!dependencies.store.favorites[button.dataset.favoriteKey]),
+      );
   }
   return favoriteLabel;
 }

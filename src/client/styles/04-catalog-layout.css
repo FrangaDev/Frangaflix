@@ -195,6 +195,45 @@ h1 {
   border-color: #252529;
   background: #111113;
 }
+.card-poster-actions {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 2 / 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 7px;
+  pointer-events: none;
+}
+.card-favorite {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #424247;
+  border-radius: 50%;
+  color: #f5f5f7;
+  background: #09090ddd;
+  pointer-events: auto;
+}
+.card-favorite svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.card-favorite[aria-pressed='true'] {
+  background: #e50914;
+  border-color: #e50914;
+  color: #fff;
+}
+.card-favorite[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.card-favorite:hover {
+  border-color: #fff;
+}
 .card:hover .poster {
   border-color: #5a5a60;
 }

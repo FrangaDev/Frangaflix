@@ -3,6 +3,23 @@ import { browserEnvironment } from '../../core/environment.js';
 import { EMBED_ORIGIN } from '../../core/config.js';
 const ROUTE_MEDIA_KEY = 'frangaflix-route-media';
 
+/** Alterna el guardado desde la ficha o desde una portada usando la misma biblioteca. */
+export function createToggleFavorite(dependencies) {
+  return (media) => {
+    if (!media || !['movie', 'tv'].includes(media.type) || !/^\d+$/.test(String(media.id)))
+      return false;
+    if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode))
+      return false;
+    const key = dependencies.media.key(media);
+    if (dependencies.store.favorites[key]) delete dependencies.store.favorites[key];
+    else dependencies.store.favorites[key] = media;
+    dependencies.store.save('fran-cinema-favorites', dependencies.store.favorites);
+    dependencies.catalog.render();
+    dependencies.catalog.favoriteLabel();
+    return true;
+  };
+}
+
 /**
  * Construye la acción routeMedia con estado y contratos explícitos.
  * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
