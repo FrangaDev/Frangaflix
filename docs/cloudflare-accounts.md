@@ -172,11 +172,13 @@ sin una migración adicional de D1. Las consultas se hacen con dos series a la
 vez y se reutilizan durante una hora; «Actualizar» permite forzar una revisión.
 Una fecha de estreno no confirma que los proveedores ya tengan el video.
 
-La sección comienza plegada y muestra un contador de avisos. Se puede desplegar
-para abrir un episodio o borrar su notificación con el botón ×. El descarte no
+La sección comienza plegada y muestra cantidades de avisos y capítulos. Cada aviso
+agrupa una serie y temporada e indica los capítulos nuevos por rangos o números.
+Se puede abrir desde el primero pendiente o borrar el grupo con el botón ×. El descarte no
 modifica vistos ni progreso; «Restaurar avisos borrados» lo revierte. Se recuerda
 por usuario y episodio en ese navegador y dominio, durante 30 días. No se sincroniza
-entre dispositivos. El contador de Mi lista excluye los avisos descartados.
+entre dispositivos. Un estreno posterior vuelve a generar un aviso. El contador
+de Mi lista cuenta grupos y excluye los descartados.
 
 Las series cuya fuente de metadatos agrupa temporadas por año (por ejemplo Naruto
 y One Piece) consultan las listas reales de `/api/frame/season`. Se conserva la

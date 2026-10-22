@@ -42,8 +42,15 @@ dos series a la vez y se reutilizan los resultados durante una hora.
 La caja comparte tamaño, fondo, borde y espaciado con «Filtros y ordenamiento»;
 los encabezados de ambas usan la tipografía de «ELEGÍ QUÉ VER».
 
-Cada aviso se puede borrar sin marcar el episodio como visto ni modificar su
-progreso. Los descartes viven en localStorage separados por usuario, serie,
+Hay un aviso por serie y temporada con la cantidad de capítulos y sus números,
+comprimiendo consecutivos en rangos (E5–E8) y conservando los huecos (E5, E7 y E9).
+La acción abre el primer capítulo pendiente por numeración. Cada grupo muestra la
+fecha del último estreno y se ordena por esa fecha. El contador del desplegable
+separa avisos y capítulos; el de Mi lista cuenta avisos agrupados.
+
+Cada aviso se puede borrar sin marcar los episodios como vistos ni modificar su
+progreso. El borrado descarta sólo los capítulos incluidos, por lo que un estreno
+posterior genera un aviso nuevo. Los descartes viven en localStorage separados por usuario, serie,
 temporada y episodio. Se conservan al recargar o actualizar las fichas y se pueden
 restaurar desde el mismo desplegable. Caducan a los 30 días y se mantienen sólo en
 memoria si falla localStorage. Los contadores omiten avisos descartados. Cambiar de

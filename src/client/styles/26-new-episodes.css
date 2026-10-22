@@ -142,6 +142,12 @@
   font: 10px var(--font-ui);
   color: #9797a5;
 }
+.new-episode-info > .new-episode-numbers {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  overflow-wrap: anywhere;
+}
 .new-episode-action {
   font: 600 10px var(--font-ui);
   color: #eeeef3;

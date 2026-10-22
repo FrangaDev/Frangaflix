@@ -90,36 +90,57 @@ export function createNewEpisodes(dependencies, host = globalThis) {
     }
   }
   const series = () => Object.values(state.favorites).filter((m) => m.type === 'tv');
+  function episodeNumbers(episodes) {
+    const ranges = [];
+    let first = episodes[0].episode,
+      last = first;
+    for (const episode of episodes.slice(1)) {
+      if (episode.episode === last + 1) last = episode.episode;
+      else {
+        ranges.push(first === last ? 'E' + first : 'E' + first + '–E' + last);
+        first = last = episode.episode;
+      }
+    }
+    ranges.push(first === last ? 'E' + first : 'E' + first + '–E' + last);
+    return new Intl.ListFormat('es', { type: 'conjunction' }).format(ranges);
+  }
   function render() {
     const groups = series().map((media) => ({ media, record: cache.get(media.id) })),
       cards = groups
-        .flatMap(({ media, record }) =>
-          unseen(media, record?.episodes, state.watched, state.history)
-            .filter((episode) => !dismissed[episodeKey(media, episode)])
-            .map((episode) => ({
-              media,
-              episode,
-            })),
-        )
+        .flatMap(({ media, record }) => {
+          const seasons = new Map();
+          for (const episode of unseen(media, record?.episodes, state.watched, state.history)) {
+            if (dismissed[episodeKey(media, episode)]) continue;
+            if (!seasons.has(episode.season)) seasons.set(episode.season, []);
+            seasons.get(episode.season).push(episode);
+          }
+          return [...seasons.values()].map((episodes) => ({
+            media,
+            episodes,
+            released: episodes.reduce(
+              (latest, episode) => Math.max(latest, environment.Date.parse(episode.released)),
+              0,
+            ),
+          }));
+        })
         .sort(
           (a, b) =>
-            environment.Date.parse(b.episode.released) -
-              environment.Date.parse(a.episode.released) ||
+            b.released - a.released ||
             a.media.title.localeCompare(b.media.title, 'es') ||
-            a.episode.season - b.episode.season ||
-            a.episode.episode - b.episode.episode,
+            a.episodes[0].season - b.episodes[0].season,
         );
+    const episodeCount = cards.reduce((total, card) => total + card.episodes.length, 0);
+    const totals =
+      cards.length +
+      (cards.length === 1 ? ' aviso' : ' avisos') +
+      ' · ' +
+      episodeCount +
+      (episodeCount === 1 ? ' capítulo' : ' capítulos');
     badge.hidden = !cards.length;
-    count.textContent = cards.length + (cards.length === 1 ? ' pendiente' : ' pendientes');
+    count.textContent = totals;
     restore.hidden = !Object.keys(dismissed).length;
     badge.textContent = cards.length > 99 ? '99+' : String(cards.length);
-    badge.title =
-      cards.length +
-      (cards.length === 1
-        ? ' capítulo estrenado en los últimos '
-        : ' capítulos estrenados en los últimos ') +
-      DAYS +
-      ' días con avisos pendientes';
+    badge.title = totals + ' · Estrenos de los últimos ' + DAYS + ' días';
     root.hidden = !state.visible || !groups.length;
     if (!groups.length) {
       list.replaceChildren();
@@ -140,20 +161,21 @@ export function createNewEpisodes(dependencies, host = globalThis) {
         : missing
           ? 'Todavía no comprobamos todas tus series.'
           : cards.length
-            ? cards.length +
-              (cards.length === 1
-                ? ' aviso pendiente · Estrenos de los últimos '
-                : ' avisos pendientes · Estrenos de los últimos ') +
-              DAYS +
-              ' días.'
+            ? totals + ' · Estrenos de los últimos ' + DAYS + ' días.'
             : 'No hay avisos pendientes de los últimos ' + DAYS + ' días.';
     more.hidden = cards.length <= limit;
     const nextSignature = JSON.stringify(cards.slice(0, limit));
     if (nextSignature === signature) return;
     signature = nextSignature;
     list.replaceChildren();
-    for (const { media, episode } of cards.slice(0, limit)) {
+    for (const { media, episodes, released } of cards.slice(0, limit)) {
       const owner = state.owner;
+      const episode = episodes[0];
+      const numbers = episodeNumbers(episodes);
+      const description =
+        episodes.length === 1
+          ? 'Nuevo capítulo · ' + numbers
+          : episodes.length + ' capítulos nuevos · ' + numbers;
       const row = environment.document.createElement('div');
       row.className = 'new-episode-notification';
       const button = environment.document.createElement('button');
@@ -165,14 +187,19 @@ export function createNewEpisodes(dependencies, host = globalThis) {
           media.title +
           ' · Temporada ' +
           episode.season +
-          ', episodio ' +
-          episode.episode +
-          ': ' +
-          (episode.title || ''),
+          ' · ' +
+          description +
+          '. Empezar por episodio ' +
+          episode.episode,
       );
       const thumb = environment.document.createElement('span');
       thumb.className = 'new-episode-thumb';
-      thumb.textContent = 'T' + episode.season + ' · E' + episode.episode;
+      thumb.textContent =
+        'T' +
+        episode.season +
+        ' · ' +
+        episodes.length +
+        (episodes.length === 1 ? ' nuevo' : ' nuevos');
       const url = dependencies.metadata?.safeImage?.(
         episode.image || media.backdrop || media.poster,
       );
@@ -187,26 +214,22 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       const info = environment.document.createElement('span');
       info.className = 'new-episode-info';
       const name = environment.document.createElement('strong');
-      name.textContent = media.title;
+      name.textContent = media.title + ' · Temporada ' + episode.season;
       const number = environment.document.createElement('span');
-      number.textContent =
-        'T' +
-        episode.season +
-        ' · E' +
-        episode.episode +
-        ' — ' +
-        (episode.title || 'Episodio ' + episode.episode);
+      number.className = 'new-episode-numbers';
+      number.textContent = description;
       const date = environment.document.createElement('small');
       date.textContent =
-        'Estreno: ' +
+        (episodes.length === 1 ? 'Estreno: ' : 'Último estreno: ') +
         new Intl.DateTimeFormat('es-AR', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
-        }).format(environment.Date.parse(episode.released));
+        }).format(released);
       const action = environment.document.createElement('span');
       action.className = 'new-episode-action';
-      action.textContent = 'Ver episodio →';
+      action.textContent =
+        (episodes.length === 1 ? 'Ver E' : 'Ver desde E') + episode.episode + ' →';
       info.append(name, number, date, action);
       button.append(thumb, info);
       button.onclick = () => {
@@ -220,12 +243,18 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       dismiss.title = 'Borrar notificación';
       dismiss.setAttribute(
         'aria-label',
-        'Borrar notificación de ' + media.title + ' · T' + episode.season + ' E' + episode.episode,
+        'Borrar notificación de ' +
+          media.title +
+          ' · Temporada ' +
+          episode.season +
+          ' · ' +
+          description,
       );
       dismiss.onclick = () => {
         if (state.owner !== owner || !state.favorites['tv:' + media.id]) return;
         const position = [...list.children].indexOf(row);
-        dismissed[episodeKey(media, episode)] = environment.Date.now();
+        const stamp = environment.Date.now();
+        for (const item of episodes) dismissed[episodeKey(media, item)] = stamp;
         saveDismissed();
         render();
         const next = list.children[Math.min(position, list.children.length - 1)];

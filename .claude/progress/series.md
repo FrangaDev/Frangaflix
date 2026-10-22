@@ -1,5 +1,10 @@
 # Progreso: fichas y avisos de series
 
+FGX-040 agrupa avisos por serie y temporada: cantidad, rangos o números separados,
+último estreno y apertura desde el primer pendiente. Borrar descarta los capítulos
+del grupo, permitiendo avisar estrenos posteriores. El desplegable cuenta avisos
+y capítulos; Mi lista cuenta grupos. Se conservan los descartes previos.
+
 FGX-039 retira el aviso «Guardada en este navegador» de Mi lista y unifica las cajas
 de filtros/capítulos. Ambas usan el mismo estilo y la tipografía de la etiqueta del
 catálogo. Verificado con Chromium a 320, 375 y 1280 px.

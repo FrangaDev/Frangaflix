@@ -56,8 +56,8 @@ Las fichas muestran reparto y sugerencias sin esperar episodios. Series consulta
 Cinemeta y TVmaze en paralelo con IMDb conocido; la identificación por candidatas
 continúa al confirmar el ID TMDB y cancela las restantes. La identificación de
 subtítulos comparte esa salida temprana. Ver `docs/specs/series-y-fichas.md`.
-Los avisos recientes se presentan en un desplegable con contador y descartes
-individuales en localStorage por usuario/episodio; no cambian vistos ni progreso
+Los avisos recientes se agrupan por serie y temporada en un desplegable con contador
+de avisos/capítulos y descartes en localStorage por usuario/episodio; no cambian vistos ni progreso
 y se pueden restaurar desde la misma sección.
 
 CSS separado en secciones por funcionalidad, con orden explícito en `styles/index.css`. Se verificó

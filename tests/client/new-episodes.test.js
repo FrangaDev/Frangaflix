@@ -46,32 +46,82 @@ function notifications(storage = new Map()) {
       queueMicrotask() {},
     },
   );
-  return { api, get, state, watchEpisode, storage };
+  return { api, get, state, watchEpisode, storage, episodes };
 }
 
 describe('new-episodes', () => {
+  it('separa series y temporadas, muestra huecos reales y abre el primero no visto', async () => {
+    const { api, get, state, episodes, watchEpisode } = notifications();
+    const rows = [
+      [1, 5],
+      [1, 7],
+      [1, 9],
+      [2, 1],
+      [2, 3],
+    ].map(([season, episode]) => ({
+      season,
+      episode,
+      released: '2026-10-21T12:00:00Z',
+    }));
+    episodes.splice(0, episodes.length, ...rows);
+    const current = state('ana');
+    current.favorites['tv:124'] = { id: '124', type: 'tv', title: 'Otra serie' };
+    current.watched = { 'tv:123:1:7': { season: 1, episode: 7 } };
+    api.sync(current);
+    await tick();
+    expect(get('new-episodes-count').textContent).toBe('4 avisos · 9 capítulos');
+    const cards = [...get('new-episodes-list').querySelectorAll('.new-episode-card')];
+    expect(cards).toHaveLength(4);
+    expect(cards[0].textContent).toContain('Mi serie · Temporada 1');
+    expect(cards[0].textContent).toContain('2 capítulos nuevos · E5 y E9');
+    expect(cards[1].textContent).toContain('Mi serie · Temporada 2');
+    expect(cards[2].textContent).toContain('3 capítulos nuevos · E5, E7 y E9');
+    cards[0].click();
+    expect(watchEpisode).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '123' }),
+      expect.objectContaining({ season: 1, episode: 5 }),
+    );
+    get('new-episodes-list').querySelector('.new-episode-dismiss').click();
+    expect(get('new-episodes-count').textContent).toBe('3 avisos · 7 capítulos');
+    expect(get('new-episodes-list').textContent).toContain('Mi serie · Temporada 2');
+    expect(get('new-episodes-list').textContent).toContain('Otra serie · Temporada 1');
+    expect(Object.keys(current.watched)).toEqual(['tv:123:1:7']);
+  });
+
   it('ofrece un desplegable y borrar un aviso actualiza el contador sin iniciar video', async () => {
-    const { api, get, state, watchEpisode } = notifications();
+    const { api, get, state, watchEpisode, episodes } = notifications();
     const current = state('ana');
     api.sync(current);
     await tick();
     expect(get('new-episodes-section').tagName).toBe('DETAILS');
     expect(get('new-episodes-section').open).toBe(false);
-    expect(get('new-episodes-count').textContent).toBe('2 pendientes');
+    expect(get('new-episodes-count').textContent).toBe('1 aviso · 2 capítulos');
+    expect(get('new-episodes-list').children).toHaveLength(1);
+    expect(get('new-episodes-list').textContent).toContain('2 capítulos nuevos · E1–E2');
     get('new-episodes-section').open = true;
+    get('new-episodes-list').querySelector('.new-episode-card').click();
+    expect(watchEpisode).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '123' }),
+      expect.objectContaining({ episode: 1 }),
+    );
+    watchEpisode.mockClear();
     get('new-episodes-list').querySelector('.new-episode-dismiss').click();
     expect(watchEpisode).not.toHaveBeenCalled();
     expect(current.watched).toEqual({});
     expect(current.history).toEqual({});
-    expect(get('new-episodes-list').children).toHaveLength(1);
-    expect(get('new-episodes-count').textContent).toBe('1 pendiente');
+    expect(get('new-episodes-list').children).toHaveLength(0);
+    expect(get('new-episodes-count').textContent).toBe('0 avisos · 0 capítulos');
     expect(get('new-episodes-section').open).toBe(true);
     await api.refresh(true);
-    expect(get('new-episodes-list').children).toHaveLength(1);
+    expect(get('new-episodes-list').children).toHaveLength(0);
+    episodes.push({ season: 1, episode: 3, title: 'Capítulo 3', released: '2026-10-22T10:00:00Z' });
+    await api.refresh(true);
+    expect(get('new-episodes-count').textContent).toBe('1 aviso · 1 capítulo');
+    expect(get('new-episodes-list').textContent).toContain('Nuevo capítulo · E3');
     get('new-episodes-list').querySelector('.new-episode-card').click();
     expect(watchEpisode).toHaveBeenCalledWith(
       expect.objectContaining({ id: '123' }),
-      expect.objectContaining({ episode: 2 }),
+      expect.objectContaining({ episode: 3 }),
     );
   });
 
@@ -84,21 +134,20 @@ describe('new-episodes', () => {
     const reloaded = notifications(first.storage);
     reloaded.api.sync(reloaded.state('ana'));
     await tick();
-    expect(reloaded.get('new-episodes-list').children).toHaveLength(1);
+    expect(reloaded.get('new-episodes-list').children).toHaveLength(0);
     first.api.sync(first.state('bruno'));
     await tick();
-    expect(first.get('new-episodes-list').children).toHaveLength(2);
+    expect(first.get('new-episodes-list').children).toHaveLength(1);
     oldDismiss.click();
-    expect(first.get('new-episodes-list').children).toHaveLength(2);
-    reloaded.get('new-episodes-list').querySelector('.new-episode-dismiss').click();
-    expect(reloaded.get('new-episodes-count').textContent).toBe('0 pendientes');
+    expect(first.get('new-episodes-list').children).toHaveLength(1);
+    expect(reloaded.get('new-episodes-count').textContent).toBe('0 avisos · 0 capítulos');
     expect(reloaded.get('new-episodes-restore').hidden).toBe(false);
     reloaded.get('new-episodes-restore').click();
-    expect(reloaded.get('new-episodes-list').children).toHaveLength(2);
+    expect(reloaded.get('new-episodes-list').children).toHaveLength(1);
     const restored = notifications(first.storage);
     restored.api.sync(restored.state('ana'));
     await tick();
-    expect(restored.get('new-episodes-list').children).toHaveLength(2);
+    expect(restored.get('new-episodes-list').children).toHaveLength(1);
   });
 
   it('tolera almacenamiento bloqueado y mantiene los descartes durante la sesión', async () => {
@@ -115,7 +164,7 @@ describe('new-episodes', () => {
     await tick();
     get('new-episodes-list').querySelector('.new-episode-dismiss').click();
     await api.refresh(true);
-    expect(get('new-episodes-list').children).toHaveLength(1);
+    expect(get('new-episodes-list').children).toHaveLength(0);
   });
 
   it('conserva los casos de regresión existentes', async () => {
