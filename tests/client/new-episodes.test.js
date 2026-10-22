@@ -1,12 +1,123 @@
 // @ts-check
-import { describe, it } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { createNewEpisodes } from '../../src/client/features/series/index.js';
 import { createWatchEpisode } from '../../src/client/features/catalog/actions.js';
 import { createMetadata } from '../../src/client/features/catalog/metadata.js';
 import { browserFixture } from '../helpers/browser.js';
 
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+function notifications(storage = new Map()) {
+  const { document, window, get } = browserFixture();
+  const watchEpisode = vi.fn();
+  const media = { id: '123', type: 'tv', title: 'Mi serie' };
+  const episodes = [1, 2].map((episode) => ({
+    season: 1,
+    episode,
+    title: 'Capítulo ' + episode,
+    released: '2026-10-21T12:00:00Z',
+  }));
+  const state = (owner) => ({
+    owner,
+    visible: true,
+    favorites: { 'tv:123': media },
+    watched: Object.freeze({}),
+    history: Object.freeze({}),
+  });
+  const api = createNewEpisodes(
+    {
+      metadata: { load: async () => ({ episodes }), safeImage: () => '' },
+      catalog: { watchEpisode },
+    },
+    {
+      document,
+      window,
+      AbortController,
+      Date: class extends Date {
+        static now() {
+          return Date.parse('2026-10-22T12:00:00Z');
+        }
+      },
+      localStorage: {
+        getItem: (key) => storage.get(key) || null,
+        setItem: (key, value) => storage.set(key, value),
+      },
+      setInterval: () => 0,
+      queueMicrotask() {},
+    },
+  );
+  return { api, get, state, watchEpisode, storage };
+}
+
 describe('new-episodes', () => {
+  it('ofrece un desplegable y borrar un aviso actualiza el contador sin iniciar video', async () => {
+    const { api, get, state, watchEpisode } = notifications();
+    const current = state('ana');
+    api.sync(current);
+    await tick();
+    expect(get('new-episodes-section').tagName).toBe('DETAILS');
+    expect(get('new-episodes-section').open).toBe(false);
+    expect(get('new-episodes-count').textContent).toBe('2 pendientes');
+    get('new-episodes-section').open = true;
+    get('new-episodes-list').querySelector('.new-episode-dismiss').click();
+    expect(watchEpisode).not.toHaveBeenCalled();
+    expect(current.watched).toEqual({});
+    expect(current.history).toEqual({});
+    expect(get('new-episodes-list').children).toHaveLength(1);
+    expect(get('new-episodes-count').textContent).toBe('1 pendiente');
+    expect(get('new-episodes-section').open).toBe(true);
+    await api.refresh(true);
+    expect(get('new-episodes-list').children).toHaveLength(1);
+    get('new-episodes-list').querySelector('.new-episode-card').click();
+    expect(watchEpisode).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '123' }),
+      expect.objectContaining({ episode: 2 }),
+    );
+  });
+
+  it('conserva los avisos borrados al recargar, separa usuarios y permite restaurarlos', async () => {
+    const first = notifications();
+    first.api.sync(first.state('ana'));
+    await tick();
+    const oldDismiss = first.get('new-episodes-list').querySelector('.new-episode-dismiss');
+    oldDismiss.click();
+    const reloaded = notifications(first.storage);
+    reloaded.api.sync(reloaded.state('ana'));
+    await tick();
+    expect(reloaded.get('new-episodes-list').children).toHaveLength(1);
+    first.api.sync(first.state('bruno'));
+    await tick();
+    expect(first.get('new-episodes-list').children).toHaveLength(2);
+    oldDismiss.click();
+    expect(first.get('new-episodes-list').children).toHaveLength(2);
+    reloaded.get('new-episodes-list').querySelector('.new-episode-dismiss').click();
+    expect(reloaded.get('new-episodes-count').textContent).toBe('0 pendientes');
+    expect(reloaded.get('new-episodes-restore').hidden).toBe(false);
+    reloaded.get('new-episodes-restore').click();
+    expect(reloaded.get('new-episodes-list').children).toHaveLength(2);
+    const restored = notifications(first.storage);
+    restored.api.sync(restored.state('ana'));
+    await tick();
+    expect(restored.get('new-episodes-list').children).toHaveLength(2);
+  });
+
+  it('tolera almacenamiento bloqueado y mantiene los descartes durante la sesión', async () => {
+    const blocked = {
+      get() {
+        throw Error('Bloqueado');
+      },
+      set() {
+        throw Error('Bloqueado');
+      },
+    };
+    const { api, get, state } = notifications(blocked);
+    api.sync(state('ana'));
+    await tick();
+    get('new-episodes-list').querySelector('.new-episode-dismiss').click();
+    await api.refresh(true);
+    expect(get('new-episodes-list').children).toHaveLength(1);
+  });
+
   it('conserva los casos de regresión existentes', async () => {
     const { document, create } = browserFixture();
     document.getElementById('new-episodes-section').remove();

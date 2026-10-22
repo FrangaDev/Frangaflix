@@ -33,6 +33,20 @@ Cerrar o cambiar de título cancela la carga anterior. Las respuestas tardías s
 descartan antes de modificar la ficha. Las fichas completas se reutilizan en la
 caché en memoria de Metadata; las identidades confirmadas se recuerdan localmente.
 
+## Avisos de capítulos recientes
+
+Inicio y Mi lista muestran un desplegable inicialmente cerrado con estrenos de
+las series guardadas durante los últimos 30 días. Sólo cuentan episodios no vistos
+con fecha válida ya estrenada; se excluyen fechas futuras y duplicados. Se consultan
+dos series a la vez y se reutilizan los resultados durante una hora.
+
+Cada aviso se puede borrar sin marcar el episodio como visto ni modificar su
+progreso. Los descartes viven en localStorage separados por usuario, serie,
+temporada y episodio. Se conservan al recargar o actualizar las fichas y se pueden
+restaurar desde el mismo desplegable. Caducan a los 30 días y se mantienen sólo en
+memoria si falla localStorage. Los contadores omiten avisos descartados. Cambiar de
+cuenta limpia el estado visible y carga los descartes de su propietario.
+
 ## Huecos conocidos
 
 La primera consulta sigue dependiendo de la red y de servicios externos. En las

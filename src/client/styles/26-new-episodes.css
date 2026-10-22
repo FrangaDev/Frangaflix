@@ -1,19 +1,49 @@
 /* Estrenos recientes de las series guardadas. */
 #new-episodes-section {
   margin: 28px 0 36px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #10121b;
+}
+.new-episodes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.new-episodes-toggle::-webkit-details-marker {
+  display: none;
+}
+.new-episodes-toggle::after {
+  content: '⌄';
+  margin-left: auto;
+  font-size: 22px;
+}
+#new-episodes-section[open] > .new-episodes-toggle::after {
+  transform: rotate(180deg);
+}
+.new-episodes-toggle h3 {
+  margin: 0;
+  font-size: 18px;
+}
+#new-episodes-count {
+  color: var(--muted);
+  font: 11px var(--font-ui);
+  white-space: nowrap;
 }
 .new-episodes-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
-}
-.new-episodes-head h3 {
-  margin: 0;
+  margin-top: 12px;
 }
 .new-episodes-head button,
 #new-episodes-more {
-  min-height: 32px;
+  min-height: 44px;
   padding: 6px 10px;
   font: 500 11px var(--font-ui);
   background: #111115;
@@ -31,10 +61,32 @@
   gap: 12px;
   padding: 10px;
   text-align: left;
-  background: #0f0f13;
-  border: 1px solid #282830;
+  flex: 1;
+  background: transparent;
+  border: 0;
   border-radius: 9px;
   min-width: 0;
+}
+.new-episode-notification {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  border: 1px solid #282830;
+  border-radius: 9px;
+  background: #0f0f13;
+}
+.new-episode-dismiss {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 24px;
+}
+.new-episode-dismiss:hover {
+  color: #fff;
+  background: #242431;
 }
 .new-episode-thumb {
   position: relative;
@@ -101,8 +153,11 @@
   .new-episode-thumb {
     flex-basis: 90px;
   }
-  .new-episodes-head h3 {
-    font-size: 17px;
+  .new-episodes-toggle h3 {
+    font-size: 16px;
+  }
+  #new-episodes-section {
+    padding: 10px;
   }
   header nav:has(.nav-count:not([hidden])) button {
     padding-left: 4px;

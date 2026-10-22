@@ -44,11 +44,13 @@ export function createNewEpisodes(dependencies, host = globalThis) {
   const list = environment.document.getElementById('new-episodes-list'),
     status = environment.document.getElementById('new-episodes-status'),
     retry = environment.document.getElementById('new-episodes-refresh'),
+    restore = environment.document.getElementById('new-episodes-restore'),
+    count = environment.document.getElementById('new-episodes-count'),
     more = environment.document.getElementById('new-episodes-more'),
     badge = environment.document.createElement('span');
   badge.className = 'nav-count';
   badge.hidden = true;
-  badge.setAttribute('aria-label', 'Capítulos nuevos pendientes');
+  badge.setAttribute('aria-label', 'Avisos de capítulos nuevos pendientes');
   environment.document.querySelector('[data-view="favorites"]')?.append(badge);
   let state = { favorites: {}, watched: {}, history: {}, visible: false, owner: '' },
     cache = new Map(),
@@ -57,15 +59,47 @@ export function createNewEpisodes(dependencies, host = globalThis) {
     limit = 12,
     epoch = 0,
     signature = '';
+  let dismissed = {};
+  const dismissalKey = (owner) => 'frangaflix-new-episode-dismissals:' + encodeURIComponent(owner);
+  const episodeKey = (media, episode) =>
+    media.type + ':' + media.id + ':' + episode.season + ':' + episode.episode;
+  function readDismissed(owner) {
+    if (!owner) return {};
+    try {
+      const data = JSON.parse(environment.localStorage.getItem(dismissalKey(owner)) || '{}');
+      return Object.fromEntries(
+        Object.entries(data || {}).filter(
+          ([key, stamp]) =>
+            /^tv:\d+:\d+:\d+$/.test(key) &&
+            Number.isFinite(stamp) &&
+            stamp <= environment.Date.now() &&
+            stamp >= environment.Date.now() - DAYS * 86400000,
+        ),
+      );
+    } catch {
+      // Los avisos siguen funcionando si el almacenamiento local está bloqueado.
+      return {};
+    }
+  }
+  function saveDismissed() {
+    if (!state.owner) return;
+    try {
+      environment.localStorage.setItem(dismissalKey(state.owner), JSON.stringify(dismissed));
+    } catch {
+      // Conservar los descartes en memoria durante esta sesión si no se pueden guardar.
+    }
+  }
   const series = () => Object.values(state.favorites).filter((m) => m.type === 'tv');
   function render() {
     const groups = series().map((media) => ({ media, record: cache.get(media.id) })),
       cards = groups
         .flatMap(({ media, record }) =>
-          unseen(media, record?.episodes, state.watched, state.history).map((episode) => ({
-            media,
-            episode,
-          })),
+          unseen(media, record?.episodes, state.watched, state.history)
+            .filter((episode) => !dismissed[episodeKey(media, episode)])
+            .map((episode) => ({
+              media,
+              episode,
+            })),
         )
         .sort(
           (a, b) =>
@@ -76,6 +110,8 @@ export function createNewEpisodes(dependencies, host = globalThis) {
             a.episode.episode - b.episode.episode,
         );
     badge.hidden = !cards.length;
+    count.textContent = cards.length + (cards.length === 1 ? ' pendiente' : ' pendientes');
+    restore.hidden = !Object.keys(dismissed).length;
     badge.textContent = cards.length > 99 ? '99+' : String(cards.length);
     badge.title =
       cards.length +
@@ -83,7 +119,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
         ? ' capítulo estrenado en los últimos '
         : ' capítulos estrenados en los últimos ') +
       DAYS +
-      ' días pendientes de ver';
+      ' días con avisos pendientes';
     root.hidden = !state.visible || !groups.length;
     if (!groups.length) {
       list.replaceChildren();
@@ -106,17 +142,20 @@ export function createNewEpisodes(dependencies, host = globalThis) {
           : cards.length
             ? cards.length +
               (cards.length === 1
-                ? ' capítulo pendiente · Estrenos de los últimos '
-                : ' capítulos pendientes · Estrenos de los últimos ') +
+                ? ' aviso pendiente · Estrenos de los últimos '
+                : ' avisos pendientes · Estrenos de los últimos ') +
               DAYS +
               ' días.'
-            : 'No hay capítulos nuevos pendientes de los últimos ' + DAYS + ' días.';
+            : 'No hay avisos pendientes de los últimos ' + DAYS + ' días.';
     more.hidden = cards.length <= limit;
     const nextSignature = JSON.stringify(cards.slice(0, limit));
     if (nextSignature === signature) return;
     signature = nextSignature;
     list.replaceChildren();
     for (const { media, episode } of cards.slice(0, limit)) {
+      const owner = state.owner;
+      const row = environment.document.createElement('div');
+      row.className = 'new-episode-notification';
       const button = environment.document.createElement('button');
       button.type = 'button';
       button.className = 'new-episode-card';
@@ -171,9 +210,29 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       info.append(name, number, date, action);
       button.append(thumb, info);
       button.onclick = () => {
-        if (state.favorites['tv:' + media.id]) dependencies.catalog.watchEpisode(media, episode);
+        if (state.owner === owner && state.favorites['tv:' + media.id])
+          dependencies.catalog.watchEpisode(media, episode);
       };
-      list.append(button);
+      const dismiss = environment.document.createElement('button');
+      dismiss.type = 'button';
+      dismiss.className = 'new-episode-dismiss';
+      dismiss.textContent = '×';
+      dismiss.title = 'Borrar notificación';
+      dismiss.setAttribute(
+        'aria-label',
+        'Borrar notificación de ' + media.title + ' · T' + episode.season + ' E' + episode.episode,
+      );
+      dismiss.onclick = () => {
+        if (state.owner !== owner || !state.favorites['tv:' + media.id]) return;
+        const position = [...list.children].indexOf(row);
+        dismissed[episodeKey(media, episode)] = environment.Date.now();
+        saveDismissed();
+        render();
+        const next = list.children[Math.min(position, list.children.length - 1)];
+        (next?.querySelector('.new-episode-dismiss') || restore).focus();
+      };
+      row.append(button, dismiss);
+      list.append(row);
     }
     more.hidden = cards.length <= limit;
   }
@@ -231,6 +290,8 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       limit = 12;
       signature = '';
       list.replaceChildren();
+      dismissed = readDismissed(next.owner);
+      root.open = false;
     }
     state = next;
     const ids = new Set(series().map((m) => m.id));
@@ -244,6 +305,12 @@ export function createNewEpisodes(dependencies, host = globalThis) {
     if (state.visible) refresh();
   }
   retry.onclick = () => refresh(true);
+  restore.onclick = () => {
+    dismissed = {};
+    saveDismissed();
+    render();
+    root.querySelector('summary').focus();
+  };
   more.onclick = () => {
     limit += 12;
     render();

@@ -1,4 +1,10 @@
-# Progreso: fichas de series
+# Progreso: fichas y avisos de series
+
+FGX-037 convierte los capítulos recientes de Inicio/Mi lista en un desplegable
+con contador, descarte individual y restauración de avisos. Los descartes persisten
+localmente por usuario sin modificar vistos ni historial. Chromium local verificó
+teclado y presentación a 320, 375 y 1280 px. No hay sincronización de descartes
+entre dispositivos ni dominios.
 
 FGX-035 elimina esperas de candidatas ajenas una vez confirmado el ID TMDB,
 paraleliza Cinemeta/TVmaze para IMDb conocido y evita repetir un lookup fallido.

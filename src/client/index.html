@@ -165,10 +165,16 @@
           <h3>Seguir viendo</h3>
           <div id="resume" class="rail"></div>
         </section>
-        <section id="new-episodes-section" hidden aria-labelledby="new-episodes-heading">
-          <div class="new-episodes-head">
+        <details id="new-episodes-section" hidden aria-labelledby="new-episodes-heading">
+          <summary class="new-episodes-toggle">
             <h3 id="new-episodes-heading">Nuevos capítulos de tu lista</h3>
+            <span id="new-episodes-count">0 pendientes</span>
+          </summary>
+          <div class="new-episodes-head">
             <button id="new-episodes-refresh" type="button">Actualizar</button>
+            <button id="new-episodes-restore" type="button" hidden>
+              Restaurar avisos borrados
+            </button>
           </div>
           <p id="new-episodes-status" class="fine" role="status" aria-live="polite"></p>
           <div id="new-episodes-list" class="new-episodes-list"></div>
@@ -176,7 +182,7 @@
           <p class="fine">
             La fecha de estreno no garantiza que una fuente ya tenga el video disponible.
           </p>
-        </section>
+        </details>
         <div id="content"></div>
         <div class="more"><button id="more" hidden>Cargar más resultados</button></div>
       </section>
