@@ -250,6 +250,10 @@ export function createRender(dependencies, catalogState, host = globalThis) {
       dependencies.catalog.discovery.render();
       return;
     }
+    if (catalogState.view === 'anime' && dependencies.catalog.anime) {
+      dependencies.catalog.anime.render();
+      return;
+    }
     if (!catalogState.catalog) return;
     const sections =
       catalogState.view === 'anime'

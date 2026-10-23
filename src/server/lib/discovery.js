@@ -6,6 +6,8 @@ import {
   discoveryTitles,
   discoveryPlatformUrl,
   discoveryPlatformData,
+  discoveryAnimeUrl,
+  discoveryAnimeData,
 } from '../../shared/discovery-catalog.js';
 const SITE = 'https://www.movy.sx/es';
 const CACHE_SECONDS = 900;
@@ -30,9 +32,12 @@ function interleave(first, second) {
 export async function discoveryRoute(request) {
   const incoming = new URL(request.url);
   const platform = incoming.searchParams.get('platform');
+  const category = incoming.searchParams.get('category');
   if (
-    [...incoming.searchParams.keys()].some((key) => key !== 'platform') ||
+    [...incoming.searchParams.keys()].some((key) => !['platform', 'category'].includes(key)) ||
     incoming.searchParams.getAll('platform').length > 1 ||
+    incoming.searchParams.getAll('category').length > 1 ||
+    (category !== null && (category !== 'anime' || platform !== null)) ||
     (platform !== null && !Object.hasOwn(DISCOVERY_NETWORKS, platform))
   )
     return Response.json(
@@ -40,7 +45,9 @@ export async function discoveryRoute(request) {
       { status: 400, headers: { 'Cache-Control': 'no-store' } },
     );
   const cache = globalThis.caches?.default;
-  const key = new Request(new URL(`/__discovery-cache/v4/${platform || 'home'}`, incoming.origin));
+  const key = new Request(
+    new URL(`/__discovery-cache/v4/${category || platform || 'home'}`, incoming.origin),
+  );
   try {
     try {
       const cached = await cache?.match(key);
@@ -51,47 +58,58 @@ export async function discoveryRoute(request) {
     } catch {
       // Una caché no disponible o dañada no impide consultar los metadatos públicos.
     }
-    const target = platform ? discoveryPlatformUrl(platform) : SITE;
-    const response = await fetch(target, {
-      redirect: 'error',
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]),
-      headers: { Accept: platform ? 'application/json' : 'text/html' },
-    });
-    const text = await readDiscoveryText(response);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10000)]);
+    const read = async (target, accept) =>
+      readDiscoveryText(
+        await fetch(target, { redirect: 'error', signal, headers: { Accept: accept } }),
+      );
     let data;
-    if (platform) {
-      data = discoveryPlatformData(text, platform);
+    if (category) {
+      const texts = await Promise.all(
+        ['tv', 'movie'].map((type) => read(discoveryAnimeUrl(type), 'application/json')),
+      );
+      data = discoveryAnimeData(...texts);
     } else {
-      const match = text.match(/<script\b(?=[^>]*\bid="__NEXT_DATA__")[^>]*>([\s\S]*?)<\/script>/);
-      if (!match) throw new DiscoveryError('DISCOVERY_FORMAT');
-      const props = JSON.parse(match[1])?.props?.pageProps;
-      if (!props || !Array.isArray(props.trendingSections))
-        throw new DiscoveryError('DISCOVERY_FORMAT');
-      const section = (items, name) =>
-        discoveryTitles(items?.find((item) => item.name === name)?.movies);
-      const trending = section(props.defaultSections, 'trending');
-      const movies = section(props.trendingSections, 'popularMovies');
-      const series = section(props.trendingSections, 'popularShowTV');
-      const ratedMovies = section(props.defaultSections, 'topratedmovie');
-      const ratedSeries = section(props.defaultSections, 'topratedtv');
-      data = {
-        rails: {
-          discovery_trending: { results: trending },
-          discovery_movies: { results: movies },
-          discovery_tv: { results: series },
-          discovery_weekly: { results: interleave(movies, series) },
-          discovery_upcoming: { results: discoveryTitles(props.upcomingTv, 'tv') },
-          discovery_recent: { results: discoveryTitles(props.recent4k) },
-          discovery_rated: { results: interleave(ratedMovies, ratedSeries) },
-        },
-        platforms: Object.fromEntries(
-          Object.keys(DISCOVERY_NETWORKS).map((name) => [
-            name,
-            section(props.streamingSections, name),
-          ]),
-        ),
-      };
-      if (!trending.length) throw new DiscoveryError('DISCOVERY_EMPTY');
+      const text = await read(
+        platform ? discoveryPlatformUrl(platform) : SITE,
+        platform ? 'application/json' : 'text/html',
+      );
+      if (platform) {
+        data = discoveryPlatformData(text, platform);
+      } else {
+        const match = text.match(
+          /<script\b(?=[^>]*\bid="__NEXT_DATA__")[^>]*>([\s\S]*?)<\/script>/,
+        );
+        if (!match) throw new DiscoveryError('DISCOVERY_FORMAT');
+        const props = JSON.parse(match[1])?.props?.pageProps;
+        if (!props || !Array.isArray(props.trendingSections))
+          throw new DiscoveryError('DISCOVERY_FORMAT');
+        const section = (items, name) =>
+          discoveryTitles(items?.find((item) => item.name === name)?.movies);
+        const trending = section(props.defaultSections, 'trending');
+        const movies = section(props.trendingSections, 'popularMovies');
+        const series = section(props.trendingSections, 'popularShowTV');
+        const ratedMovies = section(props.defaultSections, 'topratedmovie');
+        const ratedSeries = section(props.defaultSections, 'topratedtv');
+        data = {
+          rails: {
+            discovery_trending: { results: trending },
+            discovery_movies: { results: movies },
+            discovery_tv: { results: series },
+            discovery_weekly: { results: interleave(movies, series) },
+            discovery_upcoming: { results: discoveryTitles(props.upcomingTv, 'tv') },
+            discovery_recent: { results: discoveryTitles(props.recent4k) },
+            discovery_rated: { results: interleave(ratedMovies, ratedSeries) },
+          },
+          platforms: Object.fromEntries(
+            Object.keys(DISCOVERY_NETWORKS).map((name) => [
+              name,
+              section(props.streamingSections, name),
+            ]),
+          ),
+        };
+        if (!trending.length) throw new DiscoveryError('DISCOVERY_EMPTY');
+      }
     }
     // Solo se guarda el catálogo público normalizado; nunca cookies, HTML ni fuentes de video.
     try {

@@ -214,3 +214,8 @@ destacado. Seguir viendo y las grillas conservan su comportamiento.
 FGX-056 sirve logos de identificación locales desde `public/platforms/`, con procedencia y
 licencia del proyecto de origen. El selector de `catalog/discovery.js` conserva los botones
 nativos, nombres accesibles y texto de recuperación; no depende de un CDN de logos.
+
+La sección Anime se compone mediante `catalog/anime.js`: carga bajo demanda independiente
+de home y estados de carga/error/reintento. Usa `discovery?category=anime` para series y películas
+de animación japonesa con IDs TMDB nativos; `shared/discovery-catalog.js` fija las dos URLs y
+normaliza sus metadatos. Comparte caché, autenticación y respaldo público de plataformas.

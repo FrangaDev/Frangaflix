@@ -5,6 +5,8 @@ import {
   discoveryPlatformUrl,
   discoveryPlatformData,
   readDiscoveryText,
+  discoveryAnimeUrl,
+  discoveryAnimeData,
 } from '../../shared/discovery-catalog.js';
 
 const API_TIMEOUT_MS = 18000;
@@ -17,18 +19,26 @@ const DISCOVERY_BROWSER_TIMEOUT_MS = 8000;
 export function createApi(host = globalThis) {
   const environment = browserEnvironment(host);
   const API = '/api/frame';
-  async function browserDiscovery(platform, serverError) {
+  async function browserDiscovery(platform, serverError, anime = false) {
     try {
-      const response = await environment.fetch(discoveryPlatformUrl(platform), {
-        signal: environment.AbortSignal.timeout(DISCOVERY_BROWSER_TIMEOUT_MS),
-        credentials: 'omit',
-        mode: 'cors',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-        headers: { Accept: 'application/json' },
-      });
-      const text = await readDiscoveryText(response);
-      return discoveryPlatformData(text, platform);
+      const read = async (url) =>
+        readDiscoveryText(
+          await environment.fetch(url, {
+            signal: environment.AbortSignal.timeout(DISCOVERY_BROWSER_TIMEOUT_MS),
+            credentials: 'omit',
+            mode: 'cors',
+            redirect: 'error',
+            referrerPolicy: 'no-referrer',
+            headers: { Accept: 'application/json' },
+          }),
+        );
+      if (anime) {
+        const texts = await Promise.all(
+          ['tv', 'movie'].map((type) => read(discoveryAnimeUrl(type))),
+        );
+        return discoveryAnimeData(...texts);
+      }
+      return discoveryPlatformData(await read(discoveryPlatformUrl(platform)), platform);
     } catch (error) {
       throw Object.assign(Error('No pudimos conectar con el catálogo de esta plataforma.'), {
         code: 'DISCOVERY_BROWSER_FAILED',
@@ -62,6 +72,8 @@ export function createApi(host = globalThis) {
       // Solo metadatos públicos, tras una respuesta del servidor; nunca ante un rechazo de sesión.
       if (response.status === 502 && Object.hasOwn(DISCOVERY_NETWORKS, platform || ''))
         return browserDiscovery(platform, error);
+      if (response.status === 502 && path === '/api/discovery?category=anime')
+        return browserDiscovery('', error, true);
       throw error;
     }
     const data = await response.json();

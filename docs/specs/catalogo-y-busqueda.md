@@ -169,6 +169,26 @@ La versión de caché v4 evita reutilizar respuestas de versiones anteriores. Un
 reintento; una selección vacía se informa explícitamente. El catálogo inicial y el catálogo
 habitual siguen disponibles si falla la carga de descubrimiento, que corre en paralelo.
 
+## Anime
+
+Anime carga su propia selección al entrar, sin depender de `popular_anime`/`airing_anime`
+del catálogo habitual. Presenta series y películas por separado con las tarjetas nativas,
+filtros y acciones de biblioteca existentes. Conserva los resultados en memoria durante la página.
+Mientras espera muestra carga; ante fallo o respuesta vacía ofrece Reintentar. Una respuesta
+que llega después de cambiar de sección, buscar o abrir una ficha no reemplaza esa vista.
+
+`/api/frame/api/discovery?category=anime` consulta dos destinos fijos en el mismo proveedor
+público de plataformas: `discover/tv` y `discover/movie`, con género 16, idioma original `ja`,
+idioma de metadatos `es-ES`, popularidad descendente y página 1. Es una selección de animación
+japonesa; no incluye necesariamente todos los países/títulos del catálogo de anime de Movy.
+Solo devuelve IDs numéricos TMDB con tipo `tv`/`movie`, compatibles con las fichas y proveedores
+nativos. No convierte IDs de AniList ni slugs de anime en IDs TMDB.
+
+Aplica autenticación, origen, timeout, límites de tamaño y caché pública de 15 minutos del
+descubrimiento, con clave separada. La categoría no se combina con plataforma ni admite otros
+valores o parámetros. Ante 502 el navegador puede recuperar las dos selecciones públicas con
+las mismas restricciones del respaldo de plataformas; nunca ante rechazo de sesión.
+
 ## Recuperación de plataformas
 
 Si la ruta propia responde 502 al consultar una plataforma conocida, el cliente intenta la misma

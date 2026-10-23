@@ -157,8 +157,7 @@ export function discoveryPlatformUrl(platform) {
   return `${DATABASE}/discover/tv?with_networks=${DISCOVERY_NETWORKS[platform]}&language=es-ES&page=1`;
 }
 
-/** @returns {object} Selección de series validada y normalizada. */
-export function discoveryPlatformData(text, platform) {
+function jsonTitles(text, type) {
   let payload;
   try {
     payload = JSON.parse(text);
@@ -166,5 +165,32 @@ export function discoveryPlatformData(text, platform) {
     throw new DiscoveryError('DISCOVERY_FORMAT');
   }
   if (!Array.isArray(payload?.results)) throw new DiscoveryError('DISCOVERY_FORMAT');
-  return { platform, results: discoveryTitles(payload.results, 'tv') };
+  return discoveryTitles(payload.results, type);
+}
+
+/** @returns {object} Selección de series validada y normalizada. */
+export function discoveryPlatformData(text, platform) {
+  return { platform, results: jsonTitles(text, 'tv') };
+}
+
+/** @returns {string} Consulta fija de animación japonesa con identidad TMDB. */
+export function discoveryAnimeUrl(type) {
+  if (!['tv', 'movie'].includes(type)) throw new DiscoveryError('DISCOVERY_CATEGORY');
+  return `${DATABASE}/discover/${type}?with_genres=16&with_original_language=ja&language=es-ES&sort_by=popularity.desc&page=1`;
+}
+
+/** @returns {object} Series y películas de anime compatibles con las fichas nativas. */
+export function discoveryAnimeData(series, movies) {
+  const results = (text, type) =>
+    jsonTitles(text, type).map((item) => ({
+      ...item,
+      type,
+    }));
+  const rails = {
+    anime_tv: { results: results(series, 'tv') },
+    anime_movies: { results: results(movies, 'movie') },
+  };
+  if (!rails.anime_tv.results.length && !rails.anime_movies.results.length)
+    throw new DiscoveryError('DISCOVERY_EMPTY');
+  return { rails };
 }

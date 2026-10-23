@@ -208,6 +208,56 @@ describe('descubrimiento público normalizado', () => {
     expect((await discoveryRoute(request('?platform=netflix'))).status).toBe(502);
   });
 
+  it('carga anime con destinos fijos, idioma japonés e identidades de series y películas', async () => {
+    const fetch = vi.fn(async (url) => {
+      const target = new URL(url);
+      expect(target.origin).toBe('https://db.wecollege.net');
+      expect(target.searchParams.get('with_genres')).toBe('16');
+      expect(target.searchParams.get('with_original_language')).toBe('ja');
+      return Response.json({
+        results: [
+          { id: 55, name: 'Anime', title: 'Anime', poster_path: '/poster.jpg' },
+          { id: 'slug-invalido', title: 'Otra' },
+        ],
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const response = await discoveryRoute(request('?category=anime'));
+    expect(response.status).toBe(200);
+    const { rails } = await response.json();
+    expect(rails.anime_tv.results).toHaveLength(1);
+    expect(rails.anime_tv.results[0]).toMatchObject({ id: '55', type: 'tv' });
+    expect(rails.anime_movies.results[0]).toMatchObject({ id: '55', type: 'movie' });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('rechaza categorías arbitrarias, combinaciones y duplicados sin contactar otro destino', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    for (const query of [
+      '?category=otro',
+      '?category=anime&platform=netflix',
+      '?category=anime&category=anime',
+      '?category=anime&url=https://evil.test',
+    ])
+      expect((await discoveryRoute(request(query))).status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(
+      (await app.fetch(request('?category=anime'), { ACCOUNTS_ENABLED: 'true', DB: {} })).status,
+    ).toBe(401);
+  });
+
+  it('no presenta anime vacío o malformado como una carga válida', async () => {
+    for (const body of ['{}', '{"results":[]}', '<html>secret</html>']) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => new Response(body)),
+      );
+      const response = await discoveryRoute(request('?category=anime'));
+      expect(response.status).toBe(502);
+      expect(JSON.stringify(await response.json())).not.toContain('secret');
+    }
+  });
+
   it('mantiene sesión obligatoria, origen y método del proxy', async () => {
     vi.stubGlobal('fetch', vi.fn());
     const response = await app.fetch(request(), { ACCOUNTS_ENABLED: 'true', DB: {} });

@@ -54,6 +54,33 @@ describe('recuperación del catálogo público de plataformas', () => {
     expect(fetch).toHaveBeenCalledTimes(14);
   });
 
+  it('recupera anime ante 502 con metadatos públicos y conserva los dos tipos nativos', async () => {
+    const fetch = vi.fn(async (url, options) => {
+      if (url.startsWith('/api/frame/')) return failedServer();
+      expect(options.credentials).toBe('omit');
+      expect(options.redirect).toBe('error');
+      const target = new URL(url);
+      expect(target.searchParams.get('with_original_language')).toBe('ja');
+      return Response.json({ results: [{ id: 42, name: 'Anime', title: 'Anime' }] });
+    });
+    const { rails } = await apiFor(fetch)('/api/discovery?category=anime');
+    expect(rails.anime_tv.results[0].type).toBe('tv');
+    expect(rails.anime_movies.results[0].type).toBe('movie');
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('anime nunca activa respaldo ante rechazo de sesión o parámetros ajenos', async () => {
+    for (const [status, path] of [
+      [401, '/api/discovery?category=anime'],
+      [403, '/api/discovery?category=anime'],
+      [502, '/api/discovery?category=anime&url=https://evil.test'],
+    ]) {
+      const fetch = vi.fn(async () => new Response('{}', { status }));
+      await expect(apiFor(fetch)(path)).rejects.toMatchObject({ status });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('no activa respaldo si la sesión o los parámetros fueron rechazados', async () => {
     for (const status of [400, 401, 403, 429]) {
       const fetch = vi.fn(async () => Response.json({ error: 'Rechazado' }, { status }));
