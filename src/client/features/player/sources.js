@@ -379,8 +379,15 @@ export function createSources(dependencies, host = globalThis) {
           // El respaldo consulta la API de Movy desde el navegador si Pages no consigue fuentes.
           try {
             return pack(await queryDirect());
-          } catch {
-            throw error;
+          } catch (fallbackError) {
+            if (parent.aborted) throw parent.reason;
+            if (Object.hasOwn(MOVY_ERRORS, fallbackError?.code || '')) {
+              const failure = new Error(MOVY_ERRORS[fallbackError.code]);
+              failure.code = fallbackError.code;
+              failure.upstreamStatus = movyHttpStatus(fallbackError.upstreamStatus);
+              throw failure;
+            }
+            throw new Error('El respaldo de Movy no pudo obtener fuentes. Probá otro proveedor.');
           }
         }
       }

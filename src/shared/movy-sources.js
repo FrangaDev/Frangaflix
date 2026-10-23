@@ -1,5 +1,6 @@
 // @ts-check
 import { decryptMovy } from './movy-codec.js';
+import { requestSeed } from './seed-request.js';
 import { MOVY_ERRORS, movyHttpStatus } from './movy-status.js';
 
 const SITE = 'https://www.movy.sx';
@@ -101,8 +102,9 @@ export async function resolveMovySources(
   environment = globalThis,
   headers = { Accept: '*/*', Origin: SITE, Referer: SITE + '/' },
 ) {
-  const read = async (url, signal, maximum = 2_000_000) => {
-    const response = await environment.fetch(url, { redirect: 'manual', signal, headers });
+  const read = async (url, signal, maximum = 2_000_000, isSeed = false) => {
+    const request = () => environment.fetch(url, { redirect: 'manual', signal, headers });
+    const response = isSeed ? await requestSeed(request, signal, environment) : await request();
     if (!response.ok) {
       await response.body?.cancel();
       const error = new Error('Movy no respondió');
@@ -151,10 +153,13 @@ export async function resolveMovySources(
     seedPromise ??= (async () => {
       let text;
       try {
-        text = await read(API + '/seed?mediaId=' + id, signal);
+        text = await read(API + '/seed?mediaId=' + id, signal, 2_000_000, true);
       } catch (error) {
         parent.throwIfAborted();
-        throw new MovySourceError('MOVY_SEED_FAILED', error.status);
+        throw new MovySourceError(
+          error.status === 429 ? 'MOVY_RATE_LIMITED' : 'MOVY_SEED_FAILED',
+          error.status,
+        );
       }
       try {
         const value = JSON.parse(text).seed;

@@ -135,6 +135,30 @@ describe('Movy en el reproductor', () => {
     });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  it('LIM-S02 muestra el error controlado del respaldo en vez del error anterior de Pages', async () => {
+    const fetch = vi.fn(async () => Response.json(
+      { code: 'MOVY_SEED_FAILED', upstreamStatus: 429 }, { status: 502 },
+    ));
+    const resolve = vi.fn(async () => {
+      const error = new Error('https://secret.example/?token=private');
+      error.code = 'MOVY_SOURCES_FAILED';
+      error.upstreamStatus = 403;
+      throw error;
+    });
+    const sources = createSources(
+      { extractors: { resolve }, browserEnrichment: true },
+      { location: new URL('https://frangaflix.test/'), fetch },
+    );
+    await expect(sources.resolve(
+      { id: '603', type: 'movie' }, { season: 1, episode: 1 }, 'movy',
+      new AbortController().signal, () => {},
+    )).rejects.toMatchObject({
+      code: 'MOVY_SOURCES_FAILED', upstreamStatus: 403,
+      message: 'Falló la consulta a los servidores de Movy.',
+    });
+    expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
   it('expone Movy por defecto y reproduce con pase firmado sin consultas externas ni embed', async () => {
     const fetch = vi.fn(async () =>
       Response.json({
