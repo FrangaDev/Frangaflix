@@ -43,7 +43,10 @@ Rama `experimental/fgx-058-portadas-horizontales`, basada en main `13c21c9`.
   Chromium 320–1920 px y TV: scroll contenido, carga de más, búsqueda global, vistos y ruta de
   reproducción del capítulo correcto. `npm run check`: 322 pruebas en 68 archivos, formato,
   lint, build y validate en verde.
-- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061, FGX-062, FGX-063, FGX-064 y FGX-065 quedan solo en esta rama.
+- FGX-066 reinicia inmediatamente el scroll al tocar cualquiera de las cinco secciones,
+  también al repetir la activa o salir de una ficha. Chromium 375/1920 px con CSS suave
+  y `npm run check` (322 pruebas, formato, lint, build y validate) en verde.
+- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061, FGX-062, FGX-063, FGX-064, FGX-065 y FGX-066 quedan solo en esta rama.
 - Pendiente: evaluar la selección adicional de imágenes horizontales con título observada en
   Movy (`getCardBackdrop`, galería de imágenes con preferencia de idioma). Las recomendaciones
   de esta rama siguen usando los pósters verticales actuales; no se implementó ese experimento.

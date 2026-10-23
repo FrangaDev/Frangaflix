@@ -2,6 +2,10 @@
 
 ## Navegación flotante
 
+Seleccionar Inicio, Películas, Series, Anime o Mi lista abre la sección desde arriba,
+incluso al volver a tocar la sección activa o al salir de una ficha. El desplazamiento
+se reinicia de inmediato después de renderizar la vista, en celular y escritorio.
+
 Todas las vistas de la aplicación comparten marca y controles fijos separados del fondo:
 Inicio, Películas, Series, Anime, Mi lista, búsqueda y cuenta. La barra no dibuja una franja
 opaca de ancho completo. En Inicio la imagen del destacado llega al borde superior; las otras

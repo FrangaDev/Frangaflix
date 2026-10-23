@@ -101,6 +101,7 @@ export function createCatalog(dependencies, host = globalThis) {
         dependencies.dom.notice(
           state.view === 'favorites' ? '' : 'La disponibilidad se comprueba al reproducir.',
         );
+        environment.window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       }),
   );
   dependencies.dom.$('search-form').onsubmit = (e) => {
