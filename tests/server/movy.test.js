@@ -358,12 +358,17 @@ describe('Movy sin embed', () => {
   });
 
   it('LIM-N04 distingue el límite de claves temporales sin reintentar antes de Retry-After', async () => {
-    const fetch = vi.fn(async () => new Response('private', {
-      status: 429, headers: { 'Retry-After': '60' },
-    }));
+    const fetch = vi.fn(
+      async () =>
+        new Response('private', {
+          status: 429,
+          headers: { 'Retry-After': '60' },
+        }),
+    );
     vi.stubGlobal('fetch', fetch);
     await expect(resolveMovySources(query(), new AbortController().signal)).rejects.toMatchObject({
-      code: 'MOVY_RATE_LIMITED', upstreamStatus: 429,
+      code: 'MOVY_RATE_LIMITED',
+      upstreamStatus: 429,
     });
     expect(fetch).toHaveBeenCalledTimes(1);
   });

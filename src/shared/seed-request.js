@@ -20,10 +20,13 @@ export async function requestSeed(request, signal, environment = globalThis) {
       environment.clearTimeout(timer);
       reject(signal.reason);
     };
-    const timer = environment.setTimeout(() => {
-      signal.removeEventListener('abort', abort);
-      resolve(undefined);
-    }, Math.max(1000, wait));
+    const timer = environment.setTimeout(
+      () => {
+        signal.removeEventListener('abort', abort);
+        resolve(undefined);
+      },
+      Math.max(1000, wait),
+    );
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
   });

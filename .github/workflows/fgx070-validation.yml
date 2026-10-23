@@ -19,12 +19,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Comprobar formato y mostrar correcciones
+      - name: Preparar decodificador de video
         run: |
-          npx prettier --write src/shared/seed-request.js src/shared/movy-sources.js src/shared/movy-status.js src/shared/provider-extractors.js src/server/lib/extracted-sources.js src/client/features/player/sources.js tests/server/seed-request.test.js tests/server/movy.test.js tests/client/movy.test.js docs/tasks/FGX-070.md docs/test-specs/limite-proveedores.md docs/specs/fuentes.md .claude/progress/limite-proveedores.md
-          git diff
-      - name: Ejecutar comprobación completa
-        run: npm run check
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
       - name: Consultar Movy real y decodificar video
         continue-on-error: true
         run: |
@@ -35,10 +35,10 @@ jobs:
             const data = await resolveMovySources(new URLSearchParams({id:'1083381',type:'movie'}), AbortSignal.timeout(45000));
             console.log(JSON.stringify({fuentes:data.sources.length,parcial:data.partial}));
             let decoded = false;
-            for (const source of data.sources.slice(0,3)) {
+            for (const source of [...new Map(data.sources.map(source => [source.server, source])).values()].slice(0,3)) {
               const result = spawnSync('ffmpeg', ['-v','error','-headers','Referer: https://www.movy.sx/\r\nOrigin: https://www.movy.sx\r\n','-i',source.url,'-t','3','-an','-f','null','-'], {timeout:45000,maxBuffer:1000000,stdio:['ignore','ignore','pipe']});
               const ok = result.status === 0;
-              console.log(JSON.stringify({servidor:source.server,videoDecodificado:ok,timeout:result.error?.code === 'ETIMEDOUT'}));
+              console.log(JSON.stringify({servidor:source.server,videoDecodificado:ok,timeout:result.error?.code === 'ETIMEDOUT',ejecutor:result.error?.code === 'ENOENT' ? 'FFMPEG_AUSENTE' : 'disponible'}));
               if (ok) { decoded = true; break; }
             }
             if (!decoded) process.exitCode = 1;

@@ -14,7 +14,8 @@ const clock = (delays) => ({
 describe('clave temporal limitada', () => {
   it('LIM-P01 respeta Retry-After y recupera la clave', async () => {
     const delays = [];
-    const request = vi.fn()
+    const request = vi
+      .fn()
       .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '2' } }))
       .mockResolvedValueOnce(Response.json({ seed: 'fixture-seed' }));
     const response = await requestSeed(request, new AbortController().signal, clock(delays));
@@ -35,10 +36,16 @@ describe('clave temporal limitada', () => {
   it('LIM-N02 no anticipa una espera larga ni reintenta una cabecera inválida', async () => {
     for (const retry of ['6', '120', 'invalid']) {
       const delays = [];
-      const request = vi.fn(async () => new Response(null, {
-        status: 429, headers: { 'Retry-After': retry },
-      }));
-      expect((await requestSeed(request, new AbortController().signal, clock(delays))).status).toBe(429);
+      const request = vi.fn(
+        async () =>
+          new Response(null, {
+            status: 429,
+            headers: { 'Retry-After': retry },
+          }),
+      );
+      expect((await requestSeed(request, new AbortController().signal, clock(delays))).status).toBe(
+        429,
+      );
       expect(delays).toEqual([]);
       expect(request).toHaveBeenCalledTimes(1);
     }
@@ -48,8 +55,17 @@ describe('clave temporal limitada', () => {
     const controller = new AbortController();
     const request = vi.fn(async () => new Response(null, { status: 429 }));
     let begin;
-    const started = new Promise((resolve) => { begin = resolve; });
-    const environment = { Date, clearTimeout, setTimeout: () => { begin(); return 0; } };
+    const started = new Promise((resolve) => {
+      begin = resolve;
+    });
+    const environment = {
+      Date,
+      clearTimeout,
+      setTimeout: () => {
+        begin();
+        return 0;
+      },
+    };
     const pending = requestSeed(request, controller.signal, environment);
     await started;
     controller.abort();
@@ -66,13 +82,21 @@ describe('clave temporal limitada', () => {
   it('LIM-P02 interpreta Retry-After como fecha HTTP', async () => {
     const delays = [];
     const now = Date.UTC(2026, 9, 23);
-    const request = vi.fn()
-      .mockResolvedValueOnce(new Response(null, { status: 429, headers: {
-        'Retry-After': new Date(now + 3000).toUTCString(),
-      } }))
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 429,
+          headers: {
+            'Retry-After': new Date(now + 3000).toUTCString(),
+          },
+        }),
+      )
       .mockResolvedValueOnce(new Response('ok'));
     const environment = { ...clock(delays), Date: { now: () => now } };
-    expect((await requestSeed(request, new AbortController().signal, environment)).status).toBe(200);
+    expect((await requestSeed(request, new AbortController().signal, environment)).status).toBe(
+      200,
+    );
     expect(delays).toEqual([3000]);
   });
 });
