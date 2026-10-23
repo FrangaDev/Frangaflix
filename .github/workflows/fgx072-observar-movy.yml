@@ -19,10 +19,15 @@ jobs:
         with:
           node-version: '24'
           check-latest: true
-      - name: Preparar observación aislada
+      - name: Preparar Chromium
+        timeout-minutes: 3
         run: |
-          npm install --prefix /tmp/fgx072-tools --no-audit --no-fund playwright@1.58.2 rea-agents@6.7.0
+          npm install --prefix /tmp/fgx072-tools --no-audit --no-fund --fetch-retries=0 --fetch-timeout=20000 playwright@1.58.2
           /tmp/fgx072-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Preparar REA sin bloquear la observación
+        timeout-minutes: 1
+        continue-on-error: true
+        run: npm install --prefix /tmp/fgx072-tools --no-audit --no-fund --fetch-retries=0 --fetch-timeout=15000 rea-agents@6.7.0
       - name: Observar página y analizar scripts públicos
         run: |
           node --input-type=module <<'JS'
