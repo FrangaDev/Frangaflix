@@ -1,5 +1,22 @@
 # Cambios
 
+## 1.7.0 · 2026-10-23
+
+- Movy nativo después de Miner, selección de servidores y calidad fija/automática, mejor arranque
+  HLS, búfer UHD acotado y diagnóstico de conexiones.
+- Inicio con selecciones públicas de Movy, tendencias, plataformas con logos y recomendaciones
+  Para ti según vistos y Mi lista. Pósters verticales compactos y adaptables.
+- Destacado de ancho completo con carrusel automático, gestos y pausa; altura ajustada en escritorio.
+- Header flotante con búsqueda animada y barra inferior en celular. Navegar a una sección vuelve arriba.
+- Fichas con panorama/degradado, póster conservado y carga paralela de información de series.
+- Explorador de episodios con scroll propio, lista/tarjetas horizontales, orden y búsqueda global.
+- Mi lista con filtro de tipo, avisos agrupados y descartables, y marcadores rojos en las portadas.
+- Anime con carga independiente, IDs nativos y reintento. Previews nuevas con cuentas habituales.
+- Validación local: 330 pruebas, formato, lint, build y validate. La disponibilidad de proveedores
+  y el acceso real/CORS de Anime siguen sujetos a verificación desde el despliegue.
+
+Notas completas: [v1.7.0](docs/releases/v1.7.0.md).
+
 ## 1.6.0 · 2026-10-20
 
 Esta versión reúne los cambios posteriores a v1.5.0 y deja una etiqueta verificable del código

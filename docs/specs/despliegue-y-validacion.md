@@ -30,7 +30,11 @@ de un despliegue previo mantiene su configuración. El alias de rama apunta a la
 `.github/workflows/ci.yml` ejecuta npm ci → formato → lint → test:server → test:client → build →
 validate en pasos separados en PRs y pushes a main, con permisos de solo lectura y sin secretos
 de producción. El job se llama `verificar`.
-La release usa la misma línea de Node y `check` antes de publicar una etiqueta.
+El workflow de release se activa al subir una etiqueta `v*` o por ejecución manual con una
+etiqueta existente. Comprueba que la versión de package.json coincida, exige
+`docs/releases/<etiqueta>.md`, ejecuta `npm run check` con Node 22 y publica la release
+con esas notas. Si la release ya existe, la conserva. Subir la etiqueta activa el workflow;
+no acredita por sí solo que haya terminado ni que la release esté publicada.
 
 Actions y Pages corren independientemente. Subir un YAML no configura protección de ramas ni
 obliga a Pages a esperar a Actions. No describir una ejecución remota como comprobada sin verla.
