@@ -145,18 +145,24 @@ describe('Movy mediante navegador remoto', () => {
   });
 
   it('distingue configuración, permisos y fallos de red sin publicar excepciones', async () => {
-    await expect(resolveMovyBrowser(params(), new AbortController().signal, {})).rejects.toMatchObject({
+    await expect(
+      resolveMovyBrowser(params(), new AbortController().signal, {}),
+    ).rejects.toMatchObject({
       code: 'MOVY_BROWSER_CONFIG',
     });
     vi.stubGlobal('fetch', async () => new Response(null, { status: 403 }));
-    await expect(resolveMovyBrowser(params(), new AbortController().signal, env)).rejects.toMatchObject({
+    await expect(
+      resolveMovyBrowser(params(), new AbortController().signal, env),
+    ).rejects.toMatchObject({
       code: 'MOVY_BROWSER_AUTH',
       upstreamStatus: 403,
     });
     vi.stubGlobal('fetch', async () => {
       throw new Error('https://secret.example/?token=private');
     });
-    await expect(resolveMovyBrowser(params(), new AbortController().signal, env)).rejects.toMatchObject({
+    await expect(
+      resolveMovyBrowser(params(), new AbortController().signal, env),
+    ).rejects.toMatchObject({
       code: 'MOVY_BROWSER_FAILED',
       upstreamStatus: 0,
       message: 'No se pudieron recuperar las fuentes de Movy con el navegador remoto.',

@@ -396,7 +396,10 @@ export function createSources(dependencies, host = globalThis) {
               failure.code = code;
               failure.upstreamStatus = movyHttpStatus(primary.upstreamStatus);
             }
-            failure.attempts = [movyAttempt('pages', error), movyAttempt('navegador', fallbackError)];
+            failure.attempts = [
+              movyAttempt('pages', error),
+              movyAttempt('navegador', fallbackError),
+            ];
             throw failure;
           }
         }
