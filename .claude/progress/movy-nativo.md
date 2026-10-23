@@ -12,5 +12,7 @@ No integrar ni publicar main sin un nuevo pedido explícito del usuario.
 - 344 pruebas/71 archivos, formato, lint, build y validate correctos en 40030016729.
 - Player real con paquete recién obtenido, proxy firmado y CDN reales: 3840 × 2080,
   73 cuadros y 3,003 segundos. Sesión sintética local; no es login de producción.
-- Pendiente confirmar la preview final y la reproducción del usuario. Cuota gratuita
-  de navegador limitada; no se habilitó ningún plan pago.
+- Preview confirmada por Cloudflare en PR #64: https://c46c8030.frangaflix.pages.dev/,
+  commit 0753c9d, CI 40034374602 correcta. Main sigue en 1ab9161.
+- Falta la prueba del usuario en su red. Cuota gratuita de navegador limitada y
+  credencial temporal; no se habilitó ningún plan pago.
