@@ -1,0 +1,74 @@
+name: Observar Movy para el reproductor nativo
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: observar-movy-${{ github.head_ref }}
+  cancel-in-progress: true
+jobs:
+  observar:
+    if: github.head_ref == 'experimental/fgx-072-movy-nativo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          check-latest: true
+      - name: Preparar observación aislada
+        run: |
+          npm install --prefix /tmp/fgx072-tools --no-audit --no-fund playwright@1.58.2 rea-agents@6.7.0
+          /tmp/fgx072-tools/node_modules/.bin/playwright install --with-deps chromium
+      - name: Observar página y analizar scripts públicos
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from '/tmp/fgx072-tools/node_modules/playwright/index.mjs';
+          import { spawn, spawnSync } from 'node:child_process';
+          import { writeFileSync } from 'node:fs';
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const safeURL = raw => { try { const u = new URL(raw); return {origen:u.origin,ruta:u.pathname,parametros:[...new Set(u.searchParams.keys())]}; } catch { return {origen:'desconocido'}; } };
+          const processBrowser = spawn(chromium.executablePath(), ['--headless=new','--no-sandbox','--remote-debugging-port=9222','--user-data-dir=/tmp/fgx072-browser','about:blank'], {stdio:'ignore'});
+          let browser;
+          try {
+            for (let attempt=0;attempt<20;attempt++) {
+              try { const r = await fetch('http://127.0.0.1:9222/json/version'); if(r.ok) break; } catch { /* Esperar el arranque acotado del navegador. */ }
+              await wait(500);
+            }
+            browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
+            const context = browser.contexts()[0];
+            const page = await context.newPage();
+            const network = [], failures = [], scripts = [], pending = [];
+            page.on('response', response => {
+              const request = response.request();
+              const address = safeURL(response.url());
+              if (/movy|wecollege|videasy|wing/.test(address.origen)) {
+                network.push({...address,metodo:request.method(),http:response.status(),tipo:request.resourceType()});
+              }
+              if (request.resourceType() === 'script' && address.origen === 'https://www.movy.sx') {
+                pending.push(response.text().then(code => {
+                  scripts.push({archivo:address.ruta,bytes:code.length,origenes:[...new Set(code.match(/https:\/\/[a-z0-9.-]+/gi)||[])].slice(0,40),usaSeed:code.includes('/seed'),usaSources:code.includes('/sources')});
+                }).catch(() => {}));
+              }
+            });
+            page.on('requestfailed', request => { const u=safeURL(request.url()); if (/movy|wecollege|videasy/.test(u.origen)) failures.push({...u,fallo:request.failure()?.errorText}); });
+            const response = await page.goto('https://www.movy.sx/movie/1083381?play=true',{waitUntil:'domcontentloaded',timeout:30000});
+            await wait(10000);
+            await Promise.allSettled(pending);
+            console.log(JSON.stringify({etapa:'pagina',http:response?.status(),titulo:await page.title(),texto:(await page.locator('body').innerText()).slice(0,700),botones:(await page.getByRole('button').allTextContents()).slice(0,20),frames:page.frames().map(f=>safeURL(f.url()))}));
+            console.log(JSON.stringify({etapa:'red',solicitudes:network.slice(0,60),fallos:failures.slice(0,30)}));
+            console.log(JSON.stringify({etapa:'scripts',scripts}));
+            const targets = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+            const target = targets.find(t=>t.type==='page' && t.url.startsWith('https://www.movy.sx/'));
+            if(target) {
+              const rea = spawnSync('/tmp/fgx072-tools/node_modules/.bin/rea',['analyze-web-bundle','http://127.0.0.1:9222',target.id,'--json'],{encoding:'utf8',timeout:45000,maxBuffer:32000000});
+              if(rea.stdout) writeFileSync('/tmp/fgx072-rea.json',rea.stdout);
+              let parsed;try {parsed=JSON.parse(rea.stdout||'null');} catch {parsed=null;}
+              console.log(JSON.stringify({etapa:'rea',salida:rea.status,claves:parsed && typeof parsed==='object'?Object.keys(parsed):[],resultado:parsed?.status||parsed?.error?.code||null}));
+            }
+          } catch(error) { console.log(JSON.stringify({etapa:'observacion',fallo:error.name})); process.exitCode=1; }
+          finally { if(browser) await browser.close(); processBrowser.kill(); }
+          JS
