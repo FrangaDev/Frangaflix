@@ -398,10 +398,14 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
  */
 export function createOpenDetail(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
+  let backdropObserver;
   function updateBackdrop(media, watch) {
+    backdropObserver?.disconnect();
+    backdropObserver = undefined;
     const root = dependencies.dom.$('detail-backdrop');
     const detail = dependencies.dom.$('detail');
     root.replaceChildren();
+    root.style.removeProperty('--detail-backdrop-height');
     root.hidden = true;
     detail.classList.remove('has-backdrop');
     if (watch || !media.backdrop) return;
@@ -412,6 +416,17 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
       if (catalogState.selected !== media || root.firstElementChild !== image) return;
       root.hidden = false;
       detail.classList.add('has-backdrop');
+      const resize = () => {
+        if (catalogState.selected !== media || root.firstElementChild !== image) return;
+        const bottom = dependencies.dom.$('favorite').getBoundingClientRect().bottom;
+        const height = Math.max(root.offsetHeight, bottom - root.getBoundingClientRect().top + 24);
+        root.style.setProperty('--detail-backdrop-height', Math.ceil(height) + 'px');
+      };
+      resize();
+      if (environment.ResizeObserver) {
+        backdropObserver = new environment.ResizeObserver(resize);
+        backdropObserver.observe(dependencies.dom.$('detail-summary'));
+      }
     };
     image.onerror = () => {
       if (catalogState.selected !== media || root.firstElementChild !== image) return;
@@ -428,9 +443,8 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
     catalogState.selected = m;
     updateBackdrop(m, options.watch);
     const old = dependencies.store.playbackHistory[dependencies.media.key(m)];
-    dependencies.dom.$('detail-tag').textContent = m.type === 'tv' ? 'SERIE' : 'PELÍCULA';
     dependencies.dom.$('detail-info').innerHTML =
-      `${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="">` : ''}<div><h2>${dependencies.dom.esc(m.title)}</h2><p>${dependencies.dom.esc(m.year)}${m.rating ? ' · ★ ' + dependencies.dom.esc(m.rating) : ''}</p></div>`;
+      `${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="">` : ''}<div><h2>${dependencies.dom.esc(m.title)}</h2><p>${dependencies.dom.esc(m.year)}${m.rating ? ' · ★ ' + dependencies.dom.esc(m.rating) : ''} · <span id="detail-tag">${m.type === 'tv' ? 'Serie' : 'Película'}</span></p></div>`;
     dependencies.dom.$('detail-summary').classList.toggle('has-poster', !!m.poster);
     dependencies.dom.$('detail-overview').textContent = m.overview || 'Sin descripción disponible.';
     dependencies.dom.$('selected-episode-summary').hidden = m.type !== 'tv';
@@ -450,7 +464,6 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
       environment.window.scrollTo(0, 0);
     }
     dependencies.router.routeClasses(options.watch ? 'watch' : 'detail');
-    dependencies.dom.$('close').textContent = '← Volver';
     const waitsForEpisodes = options.watch && m.type === 'tv' && !!dependencies.details?.loadDetail;
     dependencies.details?.loadDetail(
       m,

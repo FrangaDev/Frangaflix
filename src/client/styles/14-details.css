@@ -157,21 +157,25 @@ dialog#detail {
   position: relative;
   height: clamp(220px, 30vw, 440px);
   margin: -22px calc(-1 * var(--detail-backdrop-gutter)) 0;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
 }
 #detail-backdrop img {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   width: 100%;
-  height: 100%;
+  height: var(--detail-backdrop-height, 100%);
   object-fit: cover;
   object-position: center 32%;
 }
 #detail-backdrop::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #03030308 25%, #03030370 58%, #030303ed 82%, #030303 100%);
+  inset: 0 0 auto;
+  height: var(--detail-backdrop-height, 100%);
+  background: linear-gradient(180deg, #03030308 20%, #030303b3 52%, #030303e6 85%, #030303 100%);
 }
 #detail.has-backdrop #detail-summary {
   position: relative;

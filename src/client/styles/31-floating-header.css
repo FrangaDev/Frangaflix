@@ -158,11 +158,31 @@ body.route-detail #detail.has-backdrop > .modal-head {
 body.route-detail #detail.has-backdrop #detail-backdrop {
   margin-top: calc(-1 * var(--floating-header-space));
 }
-body.route-detail #detail-tag {
-  background: var(--floating-header-panel);
+body.route-detail #detail > .modal-head {
+  justify-content: flex-start;
 }
-body.route-detail #close {
-  background: var(--floating-header-panel);
+body.route-detail #detail .modal-head #close {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #ffffff26;
+  border-radius: 50%;
+  background: #101511d9;
+  color: white;
+}
+body.route-detail #close svg {
+  width: 22px;
+  height: 22px;
+}
+body.route-detail #close:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+body.route-detail #close:hover {
+  background: #252a26;
 }
 @media (max-width: 1000px) {
   :root {
@@ -263,4 +283,10 @@ body.route-detail #close {
     min-width: 48px;
     height: 48px;
   }
+}
+body.tv-mode.route-detail #detail .modal-head #close {
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
 }

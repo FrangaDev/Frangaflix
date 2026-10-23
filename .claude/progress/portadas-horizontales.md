@@ -20,7 +20,12 @@ Rama `experimental/fgx-058-portadas-horizontales`, basada en main `13c21c9`.
   Chromium 320–1920 px, modo TV también en 320/1024/1920; búsqueda por teclado, menú de cuenta,
   fichas con/sin imagen, navegación a /watch y regreso. Sin comprobar video real.
   `npm run check`: 314 pruebas en 67 archivos, formato, lint, build y validate en verde.
-- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060 y FGX-061 quedan solo en esta rama.
+- FGX-062 elimina el tipo flotante y el Volver rectangular de la ficha: tipo junto a año/puntuación
+  y flecha circular accesible. Panorama extendido hasta Mi lista mediante observación del resumen,
+  sin desplazar póster ni acciones y con degradado más oscuro para conservar legibilidad.
+  Chromium 320–1920 px y modo TV: altura dinámica, sinopsis larga, controles y /watch.
+  `npm run check`: 315 pruebas en 67 archivos, formato, lint, build y validate en verde.
+- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061 y FGX-062 quedan solo en esta rama.
 - Pendiente: evaluar la selección adicional de imágenes horizontales con título observada en
   Movy (`getCardBackdrop`, galería de imágenes con preferencia de idioma). Las recomendaciones
   de esta rama siguen usando los pósters verticales actuales; no se implementó ese experimento.

@@ -26,13 +26,17 @@ identificados. Ver [cuentas y continuidad](../cloudflare-accounts.md).
 ## Presentación y cancelación
 
 La ficha de película o serie aprovecha la imagen panorámica ya disponible en el
-catálogo como franja decorativa a todo el ancho, con degradado inferior hacia el
+catálogo como fondo decorativo a todo el ancho, con degradado inferior hacia el
 fondo oscuro. Conserva el póster vertical, la información y las acciones existentes.
 No agrega consultas de metadatos para buscar imágenes. Si falta o falla la imagen,
 se conserva la composición habitual; una carga tardía de otro título se descarta.
 El panorama se omite al abrir directamente la reproducción y se oculta en modo cine.
 El panorama llega al borde superior detrás del [header flotante](catalogo-y-busqueda.md#navegación-flotante).
-El botón Volver y la etiqueta del tipo flotan debajo de la navegación, sin otra franja opaca.
+El regreso usa una flecha circular con nombre accesible Volver, debajo de la navegación.
+El tipo (Película/Serie) se muestra junto al año y la puntuación, sin una etiqueta flotante.
+La imagen se extiende hasta la zona de Mi lista con un pequeño margen para terminar el
+fundido. Se recalcula al cargar y al cambiar el tamaño del resumen, sin desplazar póster,
+título ni acciones; cambiar de ficha desconecta la observación anterior.
 Las fichas sin imagen conservan espacio superior para el header; reproducción reserva ese
 espacio para evitar superponer la navegación y el reproductor.
 

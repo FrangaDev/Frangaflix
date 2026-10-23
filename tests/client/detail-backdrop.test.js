@@ -72,6 +72,38 @@ describe('panorama de la ficha', () => {
     expect(f.get('detail-info').querySelector('img').src).toBe(movie.poster);
     expect(f.get('play').disabled).toBe(false);
   });
+  it('extiende el fondo hasta Mi lista y vuelve a medir sin mezclar fichas', () => {
+    const f = fixture();
+    let resize;
+    const disconnect = vi.fn();
+    f.window.ResizeObserver = class {
+      constructor(callback) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {
+        disconnect();
+      }
+    };
+    f.open({ ...movie, rating: 7.5 }, { route: false });
+    const root = f.get('detail-backdrop');
+    root.getBoundingClientRect = () => ({ top: 30 });
+    let bottom = 600;
+    f.get('favorite').getBoundingClientRect = () => ({ bottom });
+    root.firstElementChild.dispatchEvent(new f.window.Event('load'));
+    expect(root.style.getPropertyValue('--detail-backdrop-height')).toBe('594px');
+    bottom = 800;
+    resize();
+    expect(root.style.getPropertyValue('--detail-backdrop-height')).toBe('794px');
+    expect(f.get('detail-tag').closest('p').textContent).toContain('★ 7.5 · Película');
+    expect(f.get('detail').querySelector('.modal-head #detail-tag')).toBeNull();
+    expect(f.get('close').getAttribute('aria-label')).toBe('Volver');
+    expect(f.get('close').querySelector('svg')).not.toBeNull();
+    f.open({ ...movie, id: '2', backdrop: '' }, { route: false });
+    resize();
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(root.style.getPropertyValue('--detail-backdrop-height')).toBe('');
+  });
   it('abrir directamente la reproducción no solicita el panorama y conserva el inicio de video', () => {
     const f = fixture();
     f.open(movie, { route: false, watch: true });

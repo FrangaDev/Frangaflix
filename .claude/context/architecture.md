@@ -57,7 +57,9 @@ sus marcadores reflejan la biblioteca en todas las tarjetas del mismo título y
 respetan el estado de la sesión, usando la sincronización existente.
 
 Las fichas añaden un panorama decorativo con degradado desde `media.backdrop`, sin
-consultas nuevas de metadatos y conservando el póster vertical. Fallar o carecer de
+consultas nuevas de metadatos y conservando el póster vertical. Un ResizeObserver del resumen
+extiende su fondo hasta Mi lista sin cambiar el espacio de la cabecera. El tipo acompaña la
+puntuación y el regreso usa una flecha circular con etiqueta accesible. Fallar o carecer de
 imagen mantiene la presentación habitual; no se muestra durante la reproducción.
 Las fichas muestran reparto y sugerencias sin esperar episodios. Series consulta
 Cinemeta y TVmaze en paralelo con IMDb conocido; la identificación por candidatas
