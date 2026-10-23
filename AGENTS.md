@@ -14,7 +14,7 @@
 - Por pedido del usuario (17/10/2026), commits y PRs sin firma de IA: sin `Co-Authored-By`, sin "Generated with Claude Code" ni menciones a herramientas de IA.
 - Reglas, prácticas, skills y el flujo de Spec-Driven Development están en `.claude/` (índice en `CLAUDE.md`). Cada cambio se registra en `docs/tasks/FGX-nnn.md` y el comportamiento vigente en `docs/specs/`.
 
-- El plan canónico es `docs/reestructuracion.md`. Construir cambios en ramas FGX; la publicación en `main` sigue autorizada tras validar, sin crear commits directamente sobre esa rama. Usar PR cuando el acceso a GitHub lo permita; si no, registrar la limitación y publicar únicamente un avance fast-forward verificado.
+- El plan canónico es `docs/reestructuracion.md`. Por pedido del usuario del 23/10/2026, todos los cambios y pruebas van siempre en ramas `experimental/`. No integrar, avanzar ni publicar `main` sin un pedido explícito nuevo del usuario, aunque pasen la CI y las pruebas. Esta regla reemplaza la autorización anterior de publicación tras validar.
 - `npm run build:pages` ejecuta `npm run check` (formato → lint → tests → build → validate). Mantener este bloqueo durante la reestructuración.
 - Bowler es una excepción al orden general por idioma: en selección manual solo admite fuentes identificadas como inglés o español; los demás proveedores no descartan fuentes por idioma.
 - El 20/10/2026 el usuario confirmó que la rama `experimental/continuacion-video` funciona y autorizó integrarla en `main` y publicar una release de las novedades. Conservar la rama y la etiqueta de la release como referencias verificables.
