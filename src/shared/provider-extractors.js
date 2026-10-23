@@ -1,5 +1,6 @@
 // @ts-check
 import { decryptMovy } from './movy-codec.js';
+import { requestSeed } from './seed-request.js';
 import { resolveMovySources } from './movy-sources.js';
 
 /**
@@ -40,9 +41,11 @@ export function createProviderExtractors(environment = globalThis) {
       old = seeds.get(key),
       now = environment.Date.now();
     if (old && old.until > now) return old.value;
-    const response = await environment.fetch(API + '/seed?mediaId=' + encodeURIComponent(id), {
+    const response = await requestSeed(
+      () => environment.fetch(API + '/seed?mediaId=' + encodeURIComponent(id), { signal }),
       signal,
-    });
+      environment,
+    );
     if (!response.ok) throw Error('La clave temporal no respondió (' + response.status + ')');
     const data = await response.json();
     if (!data.seed) throw Error('La clave temporal es inválida');

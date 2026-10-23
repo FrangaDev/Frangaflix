@@ -74,6 +74,16 @@ Comparte el descifrador mvm1 con Miner, pero reúne su lista completa independie
 de FrameXTV. Las series conservan temporada y episodio, sin sustituir otro título.
 Movy aparece justo después de Miner en los selectores de proveedor y servidor.
 
+La consulta de clave temporal permite un único reintento ante HTTP 429, compartiendo la
+misma regla con los extractores de Miner/Valkyrie. Respeta `Retry-After` en segundos o fecha
+HTTP cuando exige hasta cinco segundos; sin cabecera espera un segundo. Una espera mayor
+o inválida conserva el rechazo sin reintentar anticipadamente. Cancelar interrumpe la espera.
+No se reintentan otros rechazos mediante esta regla ni se agregan solicitudes por segmento.
+Un límite persistente de la clave devuelve `MOVY_RATE_LIMITED` con HTTP de proveedor 429.
+Si falla el respaldo de Movy, el cliente conserva su diagnóstico controlado, en lugar de
+mostrar el fallo previo de Pages. Un error no reconocido usa un mensaje genérico sin
+reenviar textos internos del proveedor.
+
 La extracción limita la concurrencia a cuatro, cada servidor a siete segundos y el conjunto
 a cuarenta segundos. Un 401 renueva el seed una vez; los fallos parciales conservan las fuentes
 obtenidas. No filtra idiomas ni calidades, no comprueba videos antes de reproducirlos y unifica

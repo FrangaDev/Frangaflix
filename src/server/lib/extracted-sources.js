@@ -83,6 +83,8 @@ export async function recoverExtractedSources(params, parent) {
     URLSearchParams,
     AbortSignal,
     Date,
+    setTimeout,
+    clearTimeout,
     crypto,
     TextDecoder,
     TextEncoder,

@@ -1,6 +1,8 @@
 // @ts-check
 // Mensajes controlados: nunca reenviar excepciones ni respuestas originales del proveedor.
 export const MOVY_ERRORS = Object.freeze({
+  MOVY_RATE_LIMITED:
+    'Movy limita temporalmente las consultas. Probá otro proveedor o reintentá más tarde.',
   MOVY_SEED_FAILED: 'Movy no pudo iniciar la consulta de fuentes.',
   MOVY_SEED_INVALID: 'Movy devolvió una respuesta inicial no válida.',
   MOVY_SOURCES_FAILED: 'Falló la consulta a los servidores de Movy.',

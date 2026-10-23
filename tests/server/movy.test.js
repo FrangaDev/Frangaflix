@@ -357,6 +357,22 @@ describe('Movy sin embed', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('LIM-N04 distingue el límite de claves temporales sin reintentar antes de Retry-After', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response('private', {
+          status: 429,
+          headers: { 'Retry-After': '60' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    await expect(resolveMovySources(query(), new AbortController().signal)).rejects.toMatchObject({
+      code: 'MOVY_RATE_LIMITED',
+      upstreamStatus: 429,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('distingue servidores rechazados de una consulta válida sin fuentes', async () => {
     vi.stubGlobal('fetch', async (value) =>
       new URL(value).pathname === '/seed'
