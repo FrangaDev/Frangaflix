@@ -7,6 +7,7 @@ import {
   createPlayAction,
   createSearchMatch,
   createSuggestions,
+  createHeader,
   createDetails,
   createSagas,
 } from './features/catalog/index.js';
@@ -59,6 +60,7 @@ let catalog,
   playAction,
   searchMatch,
   suggestions,
+  header,
   details,
   sagas,
   newEpisodes,
@@ -417,6 +419,7 @@ newEpisodes = createNewEpisodes({
   },
 });
 suggestions = createSuggestions({
+  onChoose: () => header?.close(),
   get account() {
     return account;
   },
@@ -430,6 +433,7 @@ suggestions = createSuggestions({
     return searchMatch;
   },
 });
+header = createHeader({ suggestions });
 createTVMode({
   get cast() {
     return cast;

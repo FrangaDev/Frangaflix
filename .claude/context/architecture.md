@@ -186,6 +186,11 @@ FGX-051 separa el destacado en `catalog/hero-carousel.js`: dos fondos transitori
 Animations API, navegación estable y temporizador único de siete segundos. Observa visibilidad,
 foco y movimiento reducido; no consulta nuevos metadatos ni guarda preferencias de cuenta.
 `discovery.js` conserva sus puertos heredados al componerlo; las imágenes usan la caché habitual.
+`catalog/header.js` controla el desplegable del formulario existente desde la lupa. Recibe
+Suggestions como puerto y se compone en main; Suggestions notifica la elección de un título
+para cerrar el formulario. `31-floating-header.css` fija marca/navegación sin franja opaca,
+reserva espacio en vistas normales y deja los panoramas de Inicio/ficha detrás del header.
+Cuenta monta su botón dentro de `.header-controls`, conservando su propio menú y permisos.
 En escritorio el destacado toma 54svh como referencia, acotada entre 380 y 680 px;
 el contenido puede ampliarlo. La composición de celular conserva su altura.
 

@@ -1,0 +1,266 @@
+/* Navegación compartida: solo los controles tienen fondo, las portadas siguen visibles. */
+:root {
+  --floating-header-top: max(16px, env(safe-area-inset-top));
+  --floating-header-space: calc(var(--floating-header-top) + 76px);
+  --floating-header-panel: #18181bf5;
+}
+body {
+  padding-top: var(--floating-header-space);
+}
+body > header {
+  position: fixed;
+  inset: var(--floating-header-top) var(--discovery-gutter) auto;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  gap: 20px;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  z-index: 100;
+  pointer-events: none;
+}
+body.tv-mode > header {
+  padding: 0;
+  gap: 20px;
+}
+body > header > .brand,
+.header-controls,
+body > header #search-form {
+  pointer-events: auto;
+}
+body > header > .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  text-shadow: 0 2px 8px #000b;
+}
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--floating-header-panel);
+  border: 1px solid #ffffff1f;
+  border-radius: 12px;
+}
+body > header nav {
+  display: flex;
+  width: auto;
+  order: 0;
+  gap: 2px;
+  overflow: visible;
+}
+body > header nav button {
+  min-height: 40px;
+  padding: 8px 10px;
+}
+body > header #search-toggle,
+body > header #account-button,
+body > header #search-close {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #d0d0d7;
+}
+body > header #search-toggle {
+  border-left: 1px solid #ffffff1f;
+  border-radius: 0 8px 8px 0;
+}
+body > header #search-toggle:hover,
+body > header #search-close:hover,
+body > header #account-button:hover,
+body > header #search-toggle[aria-expanded='true'],
+body > header #account-button[aria-expanded='true'] {
+  background: #ffffff12;
+  color: white;
+}
+body > header #account-button.signed-in {
+  color: var(--discovery-red);
+}
+#search-toggle svg,
+#search-close svg {
+  width: 20px;
+  height: 20px;
+}
+body > header #search-form {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  width: min(440px, calc(100vw - 24px));
+  margin: 0;
+  padding: 6px;
+  gap: 4px;
+  background: var(--floating-header-panel);
+  border: 1px solid #ffffff1f;
+  border-radius: 12px;
+}
+body > header #query {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  flex: 1;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+}
+body > header #search-form .primary {
+  min-height: 40px;
+}
+body > header #search-form[hidden] {
+  display: none;
+}
+body > header :focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+/* El fondo del destacado llega al borde superior, detrás de la barra. */
+body.discovery-home:not(.route-detail):not(.route-watch) #hero {
+  margin-top: calc(-1 * var(--floating-header-space));
+}
+@media (min-width: 761px) {
+  .discovery-home .hero-content {
+    padding-top: calc(var(--floating-header-space) + 32px);
+  }
+}
+body.route-detail,
+body.route-watch {
+  --route-header-height: var(--floating-header-space);
+}
+body.route-detail #detail > .modal-head {
+  top: auto;
+  position: relative;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+body.route-detail #detail.has-backdrop > .modal-head {
+  position: absolute;
+  inset: calc(var(--floating-header-space) + 16px) var(--detail-backdrop-gutter) auto;
+  z-index: 2;
+}
+body.route-detail #detail.has-backdrop #detail-backdrop {
+  margin-top: calc(-1 * var(--floating-header-space));
+}
+body.route-detail #detail-tag {
+  background: var(--floating-header-panel);
+}
+body.route-detail #close {
+  background: var(--floating-header-panel);
+}
+@media (max-width: 1000px) {
+  :root {
+    --floating-header-top: max(12px, env(safe-area-inset-top));
+    --floating-header-space: calc(var(--floating-header-top) + 118px);
+  }
+  body > header {
+    inset-inline: 12px;
+    gap: 0;
+  }
+  body > header > .brand {
+    position: absolute;
+    top: 0;
+    left: 4px;
+    min-height: 44px;
+    font-size: 22px;
+  }
+  .header-controls {
+    display: grid;
+    grid-template-columns: 1fr 44px 44px;
+    gap: 6px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  body > header nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+    padding: 4px;
+    border: 1px solid #ffffff1f;
+    border-radius: 12px;
+    background: var(--floating-header-panel);
+    min-width: 0;
+  }
+  body > header nav button {
+    min-height: 44px;
+    flex: 1;
+    gap: 5px;
+    padding: 8px 6px;
+  }
+  body > header #search-toggle,
+  body > header #account-button {
+    width: 44px;
+    height: 44px;
+    background: var(--floating-header-panel);
+    border: 1px solid #ffffff1f;
+    border-radius: 10px;
+  }
+  body > header #search-toggle {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  body > header #account-button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+@media (max-width: 1000px) {
+  body.tv-mode > header {
+    padding: 0;
+    gap: 0;
+  }
+  body.tv-mode > header > .brand {
+    font-size: 22px;
+  }
+  body.tv-mode > header nav button {
+    font-size: clamp(11px, 2vw, 18px);
+    padding: 8px 4px;
+    min-height: 44px;
+  }
+  body.tv-mode > header .nav-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+@media (max-width: 360px) {
+  body > header nav .nav-icon {
+    display: none;
+  }
+  body > header nav button {
+    font-size: 11px;
+  }
+}
+@media (min-width: 1101px) {
+  body.tv-mode {
+    --floating-header-space: calc(var(--floating-header-top) + 96px);
+  }
+  body.tv-mode > header nav button {
+    padding: 12px;
+    min-height: 48px;
+  }
+  body.tv-mode > header #search-toggle,
+  body.tv-mode > header #account-button,
+  body.tv-mode > header #search-close {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+  }
+}

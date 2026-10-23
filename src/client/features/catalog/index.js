@@ -231,3 +231,5 @@ export { createSearchMatch } from './search-match.js';
 export { createSuggestions } from './suggestions.js';
 export { createDetails } from './details.js';
 export { createSagas } from './sagas.js';
+
+export { createHeader } from './header.js';

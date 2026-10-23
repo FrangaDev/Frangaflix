@@ -3,7 +3,7 @@ import { browserEnvironment } from '../../core/environment.js';
 
 /**
  * Crea una instancia aislada de Suggestions.
- * @param {{account: any, catalog: any, media: any, searchMatch: any}} dependencies Contratos suministrados desde main.
+ * @param {{account: any, catalog: any, media: any, searchMatch: any, onChoose?: Function}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -145,6 +145,7 @@ export function createSuggestions(dependencies, host = globalThis) {
       remember(input.value);
       close();
       input.blur();
+      dependencies.onChoose?.();
       if (row.item.type === 'anime') dependencies.catalog.openAnime(row.item);
       else dependencies.catalog.openDetail(row.item);
     } else {

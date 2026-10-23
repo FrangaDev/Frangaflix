@@ -1,5 +1,21 @@
 # Catálogo y búsqueda
 
+## Navegación flotante
+
+Todas las vistas de la aplicación comparten marca y controles fijos separados del fondo:
+Inicio, Películas, Series, Anime, Mi lista, búsqueda y cuenta. La barra no dibuja una franja
+opaca de ancho completo. En Inicio la imagen del destacado llega al borde superior; las otras
+vistas reservan espacio para evitar que sus primeros controles queden detrás del header.
+En celular y tablet los botones se organizan en dos filas; modo TV conserva objetivos y foco
+para control remoto. La tipografía y las opciones de cuenta existentes se mantienen.
+
+La lupa despliega el mismo formulario de búsqueda y enfoca la consulta. Reutiliza sugerencias
+y búsquedas recientes, sin agregar otro servicio. Enviar, elegir una sugerencia, navegar,
+abrir cuenta, salir con el foco o tocar fuera cierra el desplegable. Escape/Atrás del remoto
+cierra primero la búsqueda y devuelve el foco a la lupa sin salir de la página. El botón de
+cierre hace lo mismo; cerrar no borra la consulta. El menú de cuenta conserva su posición
+junto al botón y sus funciones actuales, sin registro público.
+
 ## Portada experimental
 
 La portada revisada en `experimental/fgx-044-apariencia-catalogo` presenta un destacado seleccionable,

@@ -17,71 +17,104 @@
   <body>
     <header>
       <a href="/" class="brand"><span class="brand-icon">fX</span> FRANGA<span>FLIX</span></a>
-      <nav aria-label="Secciones">
-        <button data-view="home" class="active" aria-current="page">
+      <div class="header-controls">
+        <nav aria-label="Secciones">
+          <button data-view="home" class="active" aria-current="page">
+            <svg
+              class="nav-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" /></svg
+            ><span>Inicio</span></button
+          ><button data-view="movie">
+            <svg
+              class="nav-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4" /></svg
+            ><span>Películas</span></button
+          ><button data-view="tv">
+            <svg
+              class="nav-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="7" width="18" height="14" rx="2" />
+              <path d="m8 3 4 4 4-4" /></svg
+            ><span>Series</span></button
+          ><button data-view="anime">
+            <span class="nav-icon nav-kanji" aria-hidden="true">漫</span><span>Anime</span></button
+          ><button data-view="favorites">
+            <svg
+              class="nav-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 3h12v18l-6-4-6 4Z" /></svg
+            ><span>Mi lista</span>
+          </button>
+        </nav>
+        <button
+          id="search-toggle"
+          type="button"
+          aria-label="Abrir búsqueda"
+          aria-expanded="false"
+          aria-controls="search-form"
+        >
           <svg
-            class="nav-icon"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.7"
+            stroke-width="1.8"
             stroke-linecap="round"
-            stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" /></svg
-          ><span>Inicio</span></button
-        ><button data-view="movie">
-          <svg
-            class="nav-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4" /></svg
-          ><span>Películas</span></button
-        ><button data-view="tv">
-          <svg
-            class="nav-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="7" width="18" height="14" rx="2" />
-            <path d="m8 3 4 4 4-4" /></svg
-          ><span>Series</span></button
-        ><button data-view="anime">
-          <span class="nav-icon nav-kanji" aria-hidden="true">漫</span><span>Anime</span></button
-        ><button data-view="favorites">
-          <svg
-            class="nav-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M6 3h12v18l-6-4-6 4Z" /></svg
-          ><span>Mi lista</span>
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
         </button>
-      </nav>
-      <form id="search-form" role="search">
+      </div>
+      <form id="search-form" role="search" hidden>
         <label class="sr-only" for="query">Buscar películas o series</label
         ><input id="query" placeholder="Buscar" type="search" autocomplete="off" /><button
           class="primary"
         >
           Buscar
+        </button>
+        <button id="search-close" type="button" aria-label="Cerrar búsqueda">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </form>
       <span class="private">● Tu sala de cine</span>

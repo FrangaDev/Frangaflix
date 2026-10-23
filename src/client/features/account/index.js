@@ -334,7 +334,10 @@ export function createAccount(dependencies, host = globalThis) {
     button.className = 'account-icon-button';
     button.innerHTML = USER_ICON;
     button.setAttribute('aria-label', 'Cuenta');
-    environment.document.querySelector('header').append(button);
+    (
+      environment.document.querySelector('.header-controls') ||
+      environment.document.querySelector('header')
+    ).append(button);
     dialog = environment.document.createElement('dialog');
     dialog.id = 'account-dialog';
     dialog.innerHTML =

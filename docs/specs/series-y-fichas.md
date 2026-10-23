@@ -31,6 +31,10 @@ fondo oscuro. Conserva el póster vertical, la información y las acciones exist
 No agrega consultas de metadatos para buscar imágenes. Si falta o falla la imagen,
 se conserva la composición habitual; una carga tardía de otro título se descarta.
 El panorama se omite al abrir directamente la reproducción y se oculta en modo cine.
+El panorama llega al borde superior detrás del [header flotante](catalogo-y-busqueda.md#navegación-flotante).
+El botón Volver y la etiqueta del tipo flotan debajo de la navegación, sin otra franja opaca.
+Las fichas sin imagen conservan espacio superior para el header; reproducción reserva ese
+espacio para evitar superponer la navegación y el reproductor.
 
 Reparto y sugerencias se consultan en paralelo al listado y se muestran en cuanto
 llegan. Su fallo no impide cargar episodios. Si no hay sugerencias remotas, se

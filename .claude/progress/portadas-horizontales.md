@@ -13,7 +13,14 @@ Rama `experimental/fgx-058-portadas-horizontales`, basada en main `13c21c9`.
 - Chromium 320–1920 px: ancho completo sin desbordamiento, póster conservado, Mi lista y cine.
   Tres pruebas nuevas cubren carga, error/cambio de ficha y reproducción directa.
   `npm run check` con Node 22: 311 pruebas en 66 archivos, formato, lint, build y validate en verde.
-- Main conserva FGX-057; los ajustes FGX-058, FGX-059 y FGX-060 quedan solo en esta rama.
+- FGX-061 aplica header flotante compartido con marca, cinco secciones, lupa y cuenta.
+  Búsqueda despliega el formulario/sugerencias existentes; Escape/Atrás cierra sin navegar.
+  Inicio y fichas con panorama muestran la imagen detrás; otras vistas reservan espacio.
+  Adaptación de dos filas en celular/tablet y objetivos/foco para modo TV.
+  Chromium 320–1920 px, modo TV también en 320/1024/1920; búsqueda por teclado, menú de cuenta,
+  fichas con/sin imagen, navegación a /watch y regreso. Sin comprobar video real.
+  `npm run check`: 314 pruebas en 67 archivos, formato, lint, build y validate en verde.
+- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060 y FGX-061 quedan solo en esta rama.
 - Pendiente: evaluar la selección adicional de imágenes horizontales con título observada en
   Movy (`getCardBackdrop`, galería de imágenes con preferencia de idioma). Las recomendaciones
   de esta rama siguen usando los pósters verticales actuales; no se implementó ese experimento.
