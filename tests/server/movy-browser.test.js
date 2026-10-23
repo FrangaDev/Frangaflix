@@ -1,7 +1,12 @@
 // @ts-check
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { describe, it, expect, vi } from 'vitest';
-import { decodeBrowserSources, resolveMovyBrowser } from '../../src/server/lib/movy-browser.js';
+import {
+  decodeBrowserSources,
+  resolveMovyBrowser,
+  MOVY_BROWSER_SCRIPT,
+} from '../../src/server/lib/movy-browser.js';
 import { frameRoute } from '../../src/server/routes/frame.js';
 import { SESSION_COOKIE } from '../../src/server/lib/auth.js';
 
@@ -54,7 +59,11 @@ describe('Movy mediante navegador remoto', () => {
       expect(options.headers.Authorization).toBe('Bearer fixture-browser-secret');
       const request = JSON.parse(options.body);
       expect(request.url).toBe('https://www.movy.sx/movie/603?play=true');
-      expect(request.waitForTimeout).toBe(10000);
+      expect(request.waitForTimeout).toBeUndefined();
+      expect(request.waitForSelector).toEqual({
+        selector: 'meta[name="fgx-movy-source"][data-ready="true"]',
+        timeout: 22000,
+      });
       return Response.json({ success: true, result: html() });
     });
     const response = await frameRoute(
@@ -105,5 +114,52 @@ describe('Movy mediante navegador remoto', () => {
       name: 'AbortError',
     });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('espera una consulta de Movy que aparece después del antiguo límite de siete segundos', async () => {
+    vi.useFakeTimers();
+    try {
+      const meta = { dataset: {}, content: '' };
+      let polls = 0;
+      runInNewContext(MOVY_BROWSER_SCRIPT, {
+        document: { createElement: () => meta, head: { appendChild() {} } },
+        performance: {
+          getEntriesByType: () =>
+            ++polls > 40
+              ? [{ name: 'https://api.wecollege.net/miami/sources?tmdbId=603&seed=fixture-seed' }]
+              : [],
+        },
+        URL,
+        AbortSignal,
+        setTimeout,
+        fetch: async () => new Response(vectors.movie),
+      });
+      await vi.advanceTimersByTimeAsync(7800);
+      expect(meta.dataset.ready).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(meta.dataset.ready).toBe('true');
+      expect(JSON.parse(decodeURIComponent(meta.content)).id).toBe('603');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('distingue configuración, permisos y fallos de red sin publicar excepciones', async () => {
+    await expect(resolveMovyBrowser(params(), new AbortController().signal, {})).rejects.toMatchObject({
+      code: 'MOVY_BROWSER_CONFIG',
+    });
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 403 }));
+    await expect(resolveMovyBrowser(params(), new AbortController().signal, env)).rejects.toMatchObject({
+      code: 'MOVY_BROWSER_AUTH',
+      upstreamStatus: 403,
+    });
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('https://secret.example/?token=private');
+    });
+    await expect(resolveMovyBrowser(params(), new AbortController().signal, env)).rejects.toMatchObject({
+      code: 'MOVY_BROWSER_FAILED',
+      upstreamStatus: 0,
+      message: 'No se pudieron recuperar las fuentes de Movy con el navegador remoto.',
+    });
   });
 });

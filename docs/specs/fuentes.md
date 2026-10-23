@@ -133,9 +133,15 @@ Las series y los entornos sin esa variable conservan el extractor anterior.
 
 La configuración requiere un account y un token limitado a Browser Run guardado como
 secreto del servidor. Esta rama los configura sólo para previews; producción conserva
-su configuración. Cada consulta tiene techo de 35 s y no reintenta límites del navegador.
+su configuración. Cada consulta tiene techo de 35 s y no reintenta límites del navegador. La captura
+espera la marca de respuesta del script, con hasta quince segundos para observar la
+consulta y cinco para leerla, en lugar de una pausa fija.
 No guarda fuentes en D1 ni modifica requests por segmento. El plan gratuito tiene diez
 minutos diarios de navegador; alcanzar ese límite no activa un plan pago.
+
+Si también falla el respaldo, el diagnóstico conserva el error de Pages y los dos
+intentos con códigos permitidos y estados HTTP; no incluye mensajes externos ni URLs.
+Un rechazo de sesión no inicia respaldo.
 
 La implementación experimental devuelve las variantes disponibles de Miami y marca el
 resultado parcial; no acredita otras ciudades ni identidad visual del contenido. La

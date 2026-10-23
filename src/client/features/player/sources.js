@@ -1,7 +1,7 @@
 // @ts-check
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
-import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
+import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
 
 /**
  * Crea una instancia aislada de Sources.
@@ -375,19 +375,29 @@ export function createSources(dependencies, host = globalThis) {
         try {
           return pack(await api);
         } catch (error) {
-          if (parent.aborted || !dependencies.extractors?.resolve) throw error;
+          if (
+            parent.aborted ||
+            !dependencies.extractors?.resolve ||
+            [401, 403].includes(error.status)
+          )
+            throw error;
           // El respaldo consulta la API de Movy desde el navegador si Pages no consigue fuentes.
           try {
             return pack(await queryDirect());
           } catch (fallbackError) {
             if (parent.aborted) throw parent.reason;
-            if (Object.hasOwn(MOVY_ERRORS, fallbackError?.code || '')) {
-              const failure = new Error(MOVY_ERRORS[fallbackError.code]);
-              failure.code = fallbackError.code;
-              failure.upstreamStatus = movyHttpStatus(fallbackError.upstreamStatus);
-              throw failure;
+            const primary = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error : fallbackError;
+            const code = Object.hasOwn(MOVY_ERRORS, primary?.code || '') ? primary.code : '';
+            const failure = new Error(
+              MOVY_ERRORS[code] || 'No se pudieron obtener fuentes de Movy por ninguna vía.',
+            );
+            failure.status = movyHttpStatus(error?.status);
+            if (code) {
+              failure.code = code;
+              failure.upstreamStatus = movyHttpStatus(primary.upstreamStatus);
             }
-            throw new Error('El respaldo de Movy no pudo obtener fuentes. Probá otro proveedor.');
+            failure.attempts = [movyAttempt('pages', error), movyAttempt('navegador', fallbackError)];
+            throw failure;
           }
         }
       }
@@ -651,6 +661,7 @@ export function createSources(dependencies, host = globalThis) {
           : 'No encontramos fuentes en los servidores disponibles',
       );
       failure.status = movyHttpStatus(error?.status);
+      if (error?.attempts) failure.attempts = error.attempts;
       if (Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
         failure.code = error.code;
         failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);

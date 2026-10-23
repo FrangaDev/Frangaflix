@@ -14,5 +14,8 @@ No integrar ni publicar main sin un nuevo pedido explícito del usuario.
   73 cuadros y 3,003 segundos. Sesión sintética local; no es login de producción.
 - Preview confirmada por Cloudflare en PR #64: https://c46c8030.frangaflix.pages.dev/,
   commit 0753c9d, CI 40034374602 correcta. Main sigue en 1ab9161.
-- Falta la prueba del usuario en su red. Cuota gratuita de navegador limitada y
-  credencial temporal; no se habilitó ningún plan pago.
+- El usuario informó que c46c8030 no encuentra fuentes. FGX-073 conserva el error de
+  Pages que el respaldo ocultaba y reemplaza la pausa fija por una marca de respuesta.
+- Worker aislado con credencial equivalente obtuvo cuatro fuentes reales; una ejecución
+  anterior no recuperó el paquete. Falta validar la corrección completa.
+- Cuota gratuita limitada y credencial temporal; no se habilitó ningún plan pago.

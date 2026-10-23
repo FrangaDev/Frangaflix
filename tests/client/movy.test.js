@@ -135,7 +135,7 @@ describe('Movy en el reproductor', () => {
     });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it('LIM-S02 muestra el error controlado del respaldo en vez del error anterior de Pages', async () => {
+  it('conserva el error de Pages y el del respaldo sin copiar mensajes externos', async () => {
     const fetch = vi.fn(async () =>
       Response.json({ code: 'MOVY_SEED_FAILED', upstreamStatus: 429 }, { status: 502 }),
     );
@@ -158,11 +158,38 @@ describe('Movy en el reproductor', () => {
         () => {},
       ),
     ).rejects.toMatchObject({
-      code: 'MOVY_SOURCES_FAILED',
-      upstreamStatus: 403,
-      message: 'Falló la consulta a los servidores de Movy.',
+      status: 502,
+      code: 'MOVY_SEED_FAILED',
+      upstreamStatus: 429,
+      message: 'Movy no pudo iniciar la consulta de fuentes.',
+      attempts: [
+        { via: 'pages', http: 502, codigo: 'MOVY_SEED_FAILED', httpProveedor: 429 },
+        { via: 'navegador', http: 0, codigo: 'MOVY_SOURCES_FAILED', httpProveedor: 403 },
+      ],
     });
     expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('un respaldo sin respuesta HTTP no oculta el límite del navegador remoto', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({ code: 'MOVY_BROWSER_LIMITED', upstreamStatus: 429 }, { status: 502 }),
+    );
+    const resolve = vi.fn(async () => {
+      throw Object.assign(new Error('mensaje externo'), { code: 'MOVY_SEED_FAILED' });
+    });
+    const sources = createSources(
+      { extractors: { resolve }, browserEnrichment: true },
+      { location: new URL('https://frangaflix.test/'), fetch },
+    );
+    await expect(
+      sources.resolve(
+        { id: '603', type: 'movie' },
+        { season: 1, episode: 1 },
+        'movy',
+        new AbortController().signal,
+        () => {},
+      ),
+    ).rejects.toMatchObject({ status: 502, code: 'MOVY_BROWSER_LIMITED', upstreamStatus: 429 });
   });
 
   it('expone Movy por defecto y reproduce con pase firmado sin consultas externas ni embed', async () => {
