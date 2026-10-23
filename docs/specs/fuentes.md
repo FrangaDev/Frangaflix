@@ -123,6 +123,25 @@ de Miami firmada, reprodujo 71 segundos a 3840 × 1600 con 37–40 segundos carg
 delante, sin cortes ni errores HLS. El margen sólo absorbe demoras pasajeras; si la
 velocidad media de la conexión es menor que el video, seguirá agotándose.
 
+## Recuperación experimental de Movy con navegador remoto
+
+Si `MOVY_BROWSER_ENABLED=true`, las películas usan Browser Run para recuperar el
+paquete de Miami de la página original; no se incrusta su reproductor. El paquete
+se descifra con el protocolo compartido y las fuentes pasan por la firma y el proxy
+habituales de Frangaflix. El navegador del usuario no contacta la API de claves.
+Las series y los entornos sin esa variable conservan el extractor anterior.
+
+La configuración requiere un account y un token limitado a Browser Run guardado como
+secreto del servidor. Esta rama los configura sólo para previews; producción conserva
+su configuración. Cada consulta tiene techo de 35 s y no reintenta límites del navegador.
+No guarda fuentes en D1 ni modifica requests por segmento. El plan gratuito tiene diez
+minutos diarios de navegador; alcanzar ese límite no activa un plan pago.
+
+La implementación experimental devuelve las variantes disponibles de Miami y marca el
+resultado parcial; no acredita otras ciudades ni identidad visual del contenido. La
+prueba de integración usa el Player y HLS reales con una sesión sintética local: no
+valida credenciales de cuentas reales ni reproducción completa en la red del usuario.
+
 ## Excepción de Bowler
 
 Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar

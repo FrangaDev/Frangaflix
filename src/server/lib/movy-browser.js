@@ -41,9 +41,13 @@ export function decodeBrowserSources(html, id) {
     if (packet.http === 429) throw new MovySourceError('MOVY_RATE_LIMITED', 429);
     if (
       packet.id !== id ||
-      typeof packet.seed !== 'string' || !packet.seed || packet.seed.length > 4096 ||
-      typeof packet.body !== 'string' || packet.body.length > 1000000
-    ) throw new MovySourceError('MOVY_BROWSER_FAILED');
+      typeof packet.seed !== 'string' ||
+      !packet.seed ||
+      packet.seed.length > 4096 ||
+      typeof packet.body !== 'string' ||
+      packet.body.length > 1000000
+    )
+      throw new MovySourceError('MOVY_BROWSER_FAILED');
     const data = JSON.parse(decryptMovy(packet.body, packet.seed, id));
     const normalized = normalizeMovyData(data, 'miami', '');
     if (!normalized.sources.length) throw new MovySourceError('MOVY_NO_SOURCES');
@@ -63,11 +67,17 @@ export async function resolveMovyBrowser(params, parent, env) {
     throw new MovySourceError('MOVY_BROWSER_FAILED');
   parent.throwIfAborted();
   const response = await fetch(
-    'https://api.cloudflare.com/client/v4/accounts/' + env.MOVY_BROWSER_ACCOUNT + '/browser-rendering/content',
+    'https://api.cloudflare.com/client/v4/accounts/' +
+      env.MOVY_BROWSER_ACCOUNT +
+      '/browser-rendering/content',
     {
-      method: 'POST', redirect: 'manual',
+      method: 'POST',
+      redirect: 'manual',
       signal: AbortSignal.any([parent, AbortSignal.timeout(35000)]),
-      headers: { Authorization: 'Bearer ' + env.MOVY_BROWSER_TOKEN, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: 'Bearer ' + env.MOVY_BROWSER_TOKEN,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({
         url: 'https://www.movy.sx/movie/' + id + '?play=true',
         gotoOptions: { waitUntil: 'domcontentloaded', timeout: 20000 },
@@ -78,7 +88,10 @@ export async function resolveMovyBrowser(params, parent, env) {
   );
   if (!response.ok) {
     await response.body?.cancel();
-    throw new MovySourceError(response.status === 429 ? 'MOVY_BROWSER_LIMITED' : 'MOVY_BROWSER_FAILED', response.status);
+    throw new MovySourceError(
+      response.status === 429 ? 'MOVY_BROWSER_LIMITED' : 'MOVY_BROWSER_FAILED',
+      response.status,
+    );
   }
   const result = JSON.parse(await extractionText(response, 2_000_000));
   parent.throwIfAborted();

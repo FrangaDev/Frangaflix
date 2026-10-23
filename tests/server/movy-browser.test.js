@@ -12,17 +12,25 @@ const env = {
   MOVY_BROWSER_TOKEN: 'fixture-browser-secret',
 };
 const params = () => new URLSearchParams({ id: '603', type: 'movie', provider: 'movy' });
-const html = (extra = {}) => '<meta name="fgx-movy-source" content="' + encodeURIComponent(JSON.stringify({
-  id: '603', seed: 'fixture-seed', body: vectors.movie, ...extra,
-})) + '">';
+const html = (extra = {}) =>
+  '<meta name="fgx-movy-source" content="' +
+  encodeURIComponent(
+    JSON.stringify({
+      id: '603',
+      seed: 'fixture-seed',
+      body: vectors.movie,
+      ...extra,
+    }),
+  ) +
+  '">';
 
 describe('Movy mediante navegador remoto', () => {
   it('MB-P01 conserva calidades sin publicar la clave temporal', () => {
     const data = decodeBrowserSources(html(), '603');
     expect(data.success).toBe(true);
     expect(data.partial).toBe(true);
-    expect(data.sources.map(source => source.quality)).toEqual(['2160p', '1080p']);
-    expect(data.sources.every(source => source.server === 'Movy · Miami')).toBe(true);
+    expect(data.sources.map((source) => source.quality)).toEqual(['2160p', '1080p']);
+    expect(data.sources.every((source) => source.server === 'Movy · Miami')).toBe(true);
     expect(JSON.stringify(data)).not.toContain('fixture-seed');
   });
 
@@ -37,7 +45,11 @@ describe('Movy mediante navegador remoto', () => {
     const calls = [];
     vi.stubGlobal('fetch', async (url, options) => {
       calls.push({ url: String(url), options });
-      expect(String(url)).toBe('https://api.cloudflare.com/client/v4/accounts/' + env.MOVY_BROWSER_ACCOUNT + '/browser-rendering/content');
+      expect(String(url)).toBe(
+        'https://api.cloudflare.com/client/v4/accounts/' +
+          env.MOVY_BROWSER_ACCOUNT +
+          '/browser-rendering/content',
+      );
       expect(options.redirect).toBe('manual');
       expect(options.headers.Authorization).toBe('Bearer fixture-browser-secret');
       const request = JSON.parse(options.body);
@@ -45,13 +57,18 @@ describe('Movy mediante navegador remoto', () => {
       expect(request.waitForTimeout).toBe(10000);
       return Response.json({ success: true, result: html() });
     });
-    const response = await frameRoute(new Request('https://frangaflix.test/api/frame/stream?' + params(), {
-      headers: { Cookie: SESSION_COOKIE + '=' + 'b'.repeat(64) },
-    }), env);
+    const response = await frameRoute(
+      new Request('https://frangaflix.test/api/frame/stream?' + params(), {
+        headers: { Cookie: SESSION_COOKIE + '=' + 'b'.repeat(64) },
+      }),
+      env,
+    );
     expect(response.status).toBe(200);
     const data = await response.json();
     expect(data.sources).toHaveLength(2);
-    expect(data.sources.every(source => source.signedUrl.startsWith('/api/frame/direct?'))).toBe(true);
+    expect(data.sources.every((source) => source.signedUrl.startsWith('/api/frame/direct?'))).toBe(
+      true,
+    );
     expect(calls).toHaveLength(1);
     expect(JSON.stringify(data)).not.toContain('fixture-browser-secret');
   });
@@ -59,7 +76,9 @@ describe('Movy mediante navegador remoto', () => {
   it('MB-N02 el límite del navegador no provoca reintentos', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 429 }));
     vi.stubGlobal('fetch', fetch);
-    await expect(resolveMovyBrowser(params(), new AbortController().signal, env)).rejects.toMatchObject({ code: 'MOVY_BROWSER_LIMITED', upstreamStatus: 429 });
+    await expect(
+      resolveMovyBrowser(params(), new AbortController().signal, env),
+    ).rejects.toMatchObject({ code: 'MOVY_BROWSER_LIMITED', upstreamStatus: 429 });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -67,7 +86,13 @@ describe('Movy mediante navegador remoto', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
     await expect(resolveMovyBrowser(params(), new AbortController().signal, {})).rejects.toThrow();
-    await expect(resolveMovyBrowser(new URLSearchParams({ id: '../other', type: 'movie' }), new AbortController().signal, env)).rejects.toThrow();
+    await expect(
+      resolveMovyBrowser(
+        new URLSearchParams({ id: '../other', type: 'movie' }),
+        new AbortController().signal,
+        env,
+      ),
+    ).rejects.toThrow();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -76,7 +101,9 @@ describe('Movy mediante navegador remoto', () => {
     vi.stubGlobal('fetch', fetch);
     const controller = new AbortController();
     controller.abort();
-    await expect(resolveMovyBrowser(params(), controller.signal, env)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(resolveMovyBrowser(params(), controller.signal, env)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

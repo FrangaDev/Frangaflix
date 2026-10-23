@@ -10,5 +10,5 @@ el reproductor nativo. No modifica cuentas, D1 ni solicitudes por segmento.
 - MB-N03: configuración ausente o id inválido sin solicitudes externas.
 - MB-S01: cancelación previa sin solicitudes externas.
 
-Implementados en `tests/server/movy-browser.test.js`; ejecución completa pendiente.
+Implementados en `tests/server/movy-browser.test.js`; ejecución completa correcta en 40030016729 (344 pruebas).
 La reproducción real requiere además una pasada con Chromium y CDN del proveedor.
