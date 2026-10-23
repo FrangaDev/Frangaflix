@@ -19,5 +19,6 @@ No integrar ni publicar main sin un nuevo pedido explícito del usuario.
 - Worker aislado con credencial equivalente obtuvo cuatro fuentes reales; una ejecución
   anterior no recuperó el paquete. El adaptador corregido también recuperó cuatro fuentes
   reales en Cloudflare. La suite pasa: 347 pruebas, formato, lint, build y validate.
-- Pendiente confirmar despliegue y prueba con la sesión del usuario.
+- Preview corregida confirmada por Cloudflare: https://c5c4293c.frangaflix.pages.dev/,
+  commit 3a42bb1. Pendiente prueba con la sesión del usuario.
 - Cuota gratuita limitada y credencial temporal; no se habilitó ningún plan pago.
