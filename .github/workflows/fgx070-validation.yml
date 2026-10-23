@@ -1,13 +1,11 @@
 name: Validar recuperación de proveedores
 on:
-  push:
-    branches: [fgx-070-validacion-proveedores]
   pull_request:
 permissions:
   contents: read
 jobs:
   verificar:
-    if: github.head_ref == 'fgx-070-validacion-proveedores' || github.ref_name == 'fgx-070-validacion-proveedores'
+    if: github.head_ref == 'fgx-070-validacion-proveedores'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
