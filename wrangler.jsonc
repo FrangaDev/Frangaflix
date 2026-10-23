@@ -17,6 +17,8 @@
   "env": {
     "preview": {
       "vars": {
+        "MOVY_BROWSER_ENABLED": "true",
+        "MOVY_BROWSER_ACCOUNT": "a1d401163e2445518eb86cd271db3b7e",
         "ACCOUNTS_ENABLED": "true",
         "ADMIN_USERNAME": "fran,frangallardo,franlopez",
       },

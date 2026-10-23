@@ -1,6 +1,8 @@
 // @ts-check
 // Mensajes controlados: nunca reenviar excepciones ni respuestas originales del proveedor.
 export const MOVY_ERRORS = Object.freeze({
+  MOVY_BROWSER_FAILED: 'No se pudieron recuperar las fuentes de Movy con el navegador remoto.',
+  MOVY_BROWSER_LIMITED: 'El navegador remoto alcanzó su límite temporal. Reintentá más tarde.',
   MOVY_RATE_LIMITED:
     'Movy limita temporalmente las consultas. Probá otro proveedor o reintentá más tarde.',
   MOVY_SEED_FAILED: 'Movy no pudo iniciar la consulta de fuentes.',

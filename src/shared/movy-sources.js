@@ -60,7 +60,7 @@ function validMedia(value) {
   }
 }
 
-function normalize(data, city, language) {
+export function normalizeMovyData(data, city, language) {
   const sources = (Array.isArray(data.sources) ? data.sources : [])
     .filter((item) => item && typeof item === 'object')
     .map((item) => {
@@ -199,7 +199,7 @@ export async function resolveMovySources(
       query.set('seed', currentSeed);
       try {
         const text = await read(API + '/' + city + '/sources?' + query, citySignal);
-        return normalize(JSON.parse(decryptMovy(text, currentSeed, id)), city, language);
+        return normalizeMovyData(JSON.parse(decryptMovy(text, currentSeed, id)), city, language);
       } catch (error) {
         if (attempt || error.status !== 401) throw error;
         // Un seed vencido se renueva una vez y se comparte entre consultas concurrentes.

@@ -1,0 +1,88 @@
+// @ts-check
+import { decryptMovy } from '../../shared/movy-codec.js';
+import { normalizeMovyData, MovySourceError } from '../../shared/movy-sources.js';
+import { extractionText } from './extracted-sources.js';
+
+// Script fijo: observa únicamente la consulta de Miami realizada por la página original.
+export const MOVY_BROWSER_SCRIPT = `(() => {
+  const meta = document.createElement('meta');
+  meta.name = 'fgx-movy-source';
+  meta.content = encodeURIComponent(JSON.stringify({ state: 'pending' }));
+  document.head.appendChild(meta);
+  const put = value => { meta.content = encodeURIComponent(JSON.stringify(value)); };
+  (async () => {
+    for (let attempt = 0; attempt < 35; attempt++) {
+      const entry = performance.getEntriesByType('resource').find(item => {
+        try {
+          const url = new URL(item.name);
+          return url.origin === 'https://api.wecollege.net' && url.pathname === '/miami/sources';
+        } catch { return false; }
+      });
+      if (entry) {
+        const url = new URL(entry.name);
+        const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) { put({ http: response.status }); return; }
+        const body = await response.text();
+        if (body.length > 1000000) { put({ state: 'oversize' }); return; }
+        put({ body, seed: url.searchParams.get('seed'), id: url.searchParams.get('tmdbId') });
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    put({ state: 'missing' });
+  })().catch(() => put({ state: 'failed' }));
+})();`;
+
+export function decodeBrowserSources(html, id) {
+  const match = html.match(/name="fgx-movy-source" content="([^"]*)"/);
+  if (!match) throw new MovySourceError('MOVY_BROWSER_FAILED');
+  try {
+    const packet = JSON.parse(decodeURIComponent(match[1]));
+    if (packet.http === 429) throw new MovySourceError('MOVY_RATE_LIMITED', 429);
+    if (
+      packet.id !== id ||
+      typeof packet.seed !== 'string' || !packet.seed || packet.seed.length > 4096 ||
+      typeof packet.body !== 'string' || packet.body.length > 1000000
+    ) throw new MovySourceError('MOVY_BROWSER_FAILED');
+    const data = JSON.parse(decryptMovy(packet.body, packet.seed, id));
+    const normalized = normalizeMovyData(data, 'miami', '');
+    if (!normalized.sources.length) throw new MovySourceError('MOVY_NO_SOURCES');
+    return { success: true, provider: 'movy', ...normalized, partial: true };
+  } catch (error) {
+    if (error instanceof MovySourceError) throw error;
+    throw new MovySourceError('MOVY_BROWSER_FAILED');
+  }
+}
+
+/** Recuperación experimental de películas: navegador remoto, sin iframe ni URLs del cliente. */
+export async function resolveMovyBrowser(params, parent, env) {
+  const id = params.get('id') || '';
+  if (!/^\d{1,12}$/.test(id) || params.get('type') !== 'movie')
+    throw new MovySourceError('MOVY_BROWSER_FAILED');
+  if (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !env.MOVY_BROWSER_TOKEN)
+    throw new MovySourceError('MOVY_BROWSER_FAILED');
+  parent.throwIfAborted();
+  const response = await fetch(
+    'https://api.cloudflare.com/client/v4/accounts/' + env.MOVY_BROWSER_ACCOUNT + '/browser-rendering/content',
+    {
+      method: 'POST', redirect: 'manual',
+      signal: AbortSignal.any([parent, AbortSignal.timeout(35000)]),
+      headers: { Authorization: 'Bearer ' + env.MOVY_BROWSER_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: 'https://www.movy.sx/movie/' + id + '?play=true',
+        gotoOptions: { waitUntil: 'domcontentloaded', timeout: 20000 },
+        addScriptTag: [{ content: MOVY_BROWSER_SCRIPT }],
+        waitForTimeout: 10000,
+      }),
+    },
+  );
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new MovySourceError(response.status === 429 ? 'MOVY_BROWSER_LIMITED' : 'MOVY_BROWSER_FAILED', response.status);
+  }
+  const result = JSON.parse(await extractionText(response, 2_000_000));
+  parent.throwIfAborted();
+  if (!result.success || typeof result.result !== 'string')
+    throw new MovySourceError('MOVY_BROWSER_FAILED');
+  return decodeBrowserSources(result.result, id);
+}
