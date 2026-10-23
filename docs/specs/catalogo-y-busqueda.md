@@ -9,7 +9,15 @@ vistas reservan espacio para evitar que sus primeros controles queden detrás de
 En celular y tablet los botones se organizan en dos filas; modo TV conserva objetivos y foco
 para control remoto. La tipografía y las opciones de cuenta existentes se mantienen.
 
-La lupa despliega el mismo formulario de búsqueda y enfoca la consulta. Reutiliza sugerencias
+La lupa transforma la propia barra flotante en el formulario de búsqueda y enfoca la consulta.
+El campo ocupa el espacio de las opciones de navegación; en celular reemplaza su segunda fila,
+manteniendo la marca en la primera. La lupa se desplaza a la izquierda y aparece la X de cierre.
+La apertura usa revelado de 580 ms con desaceleración, y el cierre dura 160 ms. Las transiciones
+se cancelan al interrumpir, redimensionar o cambiar la preferencia de movimiento. Sin Web
+Animations o con movimiento reducido, el cambio es inmediato y conserva foco y funcionamiento.
+Mientras la búsqueda está abierta, navegación/cuenta subyacentes son inertes; al cerrar se
+restauran. El panel de sugerencias se alinea con el campo y respeta el ancho visible.
+Reutiliza sugerencias
 y búsquedas recientes, sin agregar otro servicio. Enviar, elegir una sugerencia, navegar,
 abrir cuenta, salir con el foco o tocar fuera cierra el desplegable. Escape/Atrás del remoto
 cierra primero la búsqueda y devuelve el foco a la lupa sin salir de la página. El botón de

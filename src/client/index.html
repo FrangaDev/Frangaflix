@@ -96,27 +96,40 @@
             <path d="m16 16 4 4" />
           </svg>
         </button>
+        <form id="search-form" role="search" hidden>
+          <label class="sr-only" for="query">Buscar películas, series o anime</label
+          ><input
+            id="query"
+            placeholder="Buscar películas, series o anime"
+            type="search"
+            autocomplete="off"
+          /><button class="search-submit" aria-label="Buscar">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m16 16 4 4" />
+            </svg>
+          </button>
+          <button id="search-close" type="button" aria-label="Cerrar búsqueda">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </form>
       </div>
-      <form id="search-form" role="search" hidden>
-        <label class="sr-only" for="query">Buscar películas o series</label
-        ><input id="query" placeholder="Buscar" type="search" autocomplete="off" /><button
-          class="primary"
-        >
-          Buscar
-        </button>
-        <button id="search-close" type="button" aria-label="Cerrar búsqueda">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
-        </button>
-      </form>
       <span class="private">● Tu sala de cine</span>
     </header>
     <main>

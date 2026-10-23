@@ -1,6 +1,10 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 
+const OPEN_DURATION = 580,
+  CLOSE_DURATION = 160;
+const OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
 /**
  * Búsqueda desplegable del header; conserva el formulario y las sugerencias existentes.
  * @param {{suggestions?: {close: Function}}} dependencies Puerto de sugerencias.
@@ -13,20 +17,115 @@ export function createHeader(dependencies = {}, host = globalThis) {
     form = document.getElementById('search-form'),
     toggle = document.getElementById('search-toggle'),
     input = document.getElementById('query'),
-    dismiss = document.getElementById('search-close');
-  function close(restoreFocus = false) {
-    if (form.hidden) return;
-    dependencies.suggestions?.close();
-    form.hidden = true;
-    toggle.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) toggle.focus({ preventScroll: true });
+    dismiss = document.getElementById('search-close'),
+    controls = document.querySelector('.header-controls'),
+    submit = form.querySelector('.search-submit'),
+    inactive = [
+      controls.querySelector('nav'),
+      toggle,
+      document.getElementById('account-button'),
+    ].filter(Boolean),
+    motionPreference = environment.window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let opened = false,
+    generation = 0,
+    animations = [];
+  function cancelMotion() {
+    for (const animation of animations) animation.cancel();
+    animations = [];
   }
-  toggle.addEventListener('click', () => {
-    if (!form.hidden) return close(true);
+  function animate(node, keyframes, options) {
+    const animation = node.animate(keyframes, { ...options, fill: 'both' });
+    // La cancelación por otra apertura/cierre forma parte del funcionamiento normal.
+    animation.finished.catch(() => undefined);
+    animations.push(animation);
+    return animation;
+  }
+  async function complete(animation, ticket, callback) {
+    try {
+      await animation.finished;
+    } catch {
+      // Una interacción nueva canceló esta transición.
+      return;
+    }
+    if (ticket !== generation) return;
+    cancelMotion();
+    callback?.();
+  }
+  function canAnimate() {
+    return !motionPreference?.matches && typeof form.animate === 'function';
+  }
+  function open() {
+    const origin = toggle.getBoundingClientRect(),
+      ticket = ++generation;
+    cancelMotion();
+    opened = true;
     form.hidden = false;
+    form.removeAttribute('inert');
+    controls.classList.add('search-open');
     toggle.setAttribute('aria-expanded', 'true');
     input.focus({ preventScroll: true });
-  });
+    inactive.forEach((node) => node.setAttribute('inert', ''));
+    if (!canAnimate()) return;
+    const rect = form.getBoundingClientRect(),
+      target = submit.querySelector('svg').getBoundingClientRect(),
+      start = Math.max(0, Math.min(rect.width - 44, origin.left - rect.left));
+    const expansion = animate(
+      form,
+      [
+        { clipPath: `inset(0 0 0 ${start}px round 12px)` },
+        { clipPath: 'inset(0 0 0 0 round 12px)' },
+      ],
+      { duration: OPEN_DURATION, easing: OPEN_EASING },
+    );
+    animate(
+      submit.querySelector('svg'),
+      [
+        {
+          transform: `translateX(${origin.left + origin.width / 2 - target.left - target.width / 2}px)`,
+        },
+        { transform: 'translateX(0)' },
+      ],
+      { duration: OPEN_DURATION, easing: OPEN_EASING },
+    );
+    animate(input, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 100 });
+    animate(
+      dismiss.querySelector('svg'),
+      [
+        { opacity: 0, transform: 'rotate(-90deg) scale(0.6)' },
+        { opacity: 1, transform: 'rotate(0) scale(1)' },
+      ],
+      { duration: 300, easing: OPEN_EASING },
+    );
+    complete(expansion, ticket);
+  }
+  function close(restoreFocus = false) {
+    if (!opened) return;
+    const ticket = ++generation;
+    cancelMotion();
+    opened = false;
+    dependencies.suggestions?.close();
+    controls.classList.remove('search-open');
+    inactive.forEach((node) => node.removeAttribute('inert'));
+    form.setAttribute('inert', '');
+    toggle.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) toggle.focus({ preventScroll: true });
+    if (!canAnimate()) {
+      form.hidden = true;
+      return;
+    }
+    const contraction = animate(
+      form,
+      [
+        { opacity: 1, clipPath: 'inset(0 0 0 0 round 12px)' },
+        { opacity: 0, clipPath: `inset(0 0 0 ${Math.max(0, form.offsetWidth - 44)}px round 12px)` },
+      ],
+      { duration: CLOSE_DURATION, easing: 'cubic-bezier(0.4, 0, 1, 1)' },
+    );
+    complete(contraction, ticket, () => {
+      form.hidden = true;
+    });
+  }
+  toggle.addEventListener('click', () => (opened ? close(true) : open()));
   dismiss.addEventListener('click', () => close(true));
   form.addEventListener('submit', () => close(true));
   document.addEventListener('pointerdown', (event) => {
@@ -48,7 +147,7 @@ export function createHeader(dependencies = {}, host = globalThis) {
   document.addEventListener(
     'keydown',
     (event) => {
-      if (event.defaultPrevented || form.hidden) return;
+      if (event.defaultPrevented || event.isComposing || !opened) return;
       if (
         ['Escape', 'BrowserBack', 'Back'].includes(event.key) ||
         [4, 166, 461, 10009].includes(event.keyCode)
@@ -65,5 +164,12 @@ export function createHeader(dependencies = {}, host = globalThis) {
     .forEach((button) => button.addEventListener('click', () => close()));
   environment.window.addEventListener('popstate', () => close());
   environment.window.addEventListener('frangaflix:account-opened', () => close());
+  function finishMotion() {
+    generation++;
+    cancelMotion();
+    if (!opened) form.hidden = true;
+  }
+  environment.window.addEventListener('resize', finishMotion);
+  motionPreference?.addEventListener('change', finishMotion);
   return { close };
 }

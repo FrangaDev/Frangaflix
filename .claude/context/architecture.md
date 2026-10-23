@@ -188,7 +188,9 @@ FGX-051 separa el destacado en `catalog/hero-carousel.js`: dos fondos transitori
 Animations API, navegación estable y temporizador único de siete segundos. Observa visibilidad,
 foco y movimiento reducido; no consulta nuevos metadatos ni guarda preferencias de cuenta.
 `discovery.js` conserva sus puertos heredados al componerlo; las imágenes usan la caché habitual.
-`catalog/header.js` controla el desplegable del formulario existente desde la lupa. Recibe
+`catalog/header.js` transforma la navegación flotante en el formulario existente desde la lupa,
+con Web Animations API, cancelación por generación y fallback sin movimiento. Inhabilita los
+controles tapados con inert y los restaura al cerrar; Suggestions alinea su panel con el campo. Recibe
 Suggestions como puerto y se compone en main; Suggestions notifica la elección de un título
 para cerrar el formulario. `31-floating-header.css` fija marca/navegación sin franja opaca,
 reserva espacio en vistas normales y deja los panoramas de Inicio/ficha detrás del header.

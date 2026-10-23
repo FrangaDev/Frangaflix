@@ -39,6 +39,7 @@ body > header > .brand {
   text-shadow: 0 2px 8px #000b;
 }
 .header-controls {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -53,6 +54,14 @@ body > header nav {
   order: 0;
   gap: 2px;
   overflow: visible;
+  margin: 0;
+  transition: opacity 180ms ease;
+}
+.header-controls.search-open nav,
+.header-controls.search-open #search-toggle,
+.header-controls.search-open #account-button {
+  opacity: 0;
+  pointer-events: none;
 }
 body > header nav button {
   min-height: 40px;
@@ -97,13 +106,15 @@ body > header #account-button.signed-in {
 }
 body > header #search-form {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  inset: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
-  width: min(440px, calc(100vw - 24px));
+  width: 100%;
+  max-width: none;
+  height: 100%;
   margin: 0;
-  padding: 6px;
+  padding: 4px;
   gap: 4px;
   background: var(--floating-header-panel);
   border: 1px solid #ffffff1f;
@@ -118,8 +129,33 @@ body > header #query {
   border: 0;
   font-size: 13px;
 }
-body > header #search-form .primary {
+body > header #search-form .search-submit {
+  display: inline-grid;
+  place-items: center;
+  order: -1;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #d0d0d7;
+}
+body > header #search-form .search-submit:hover {
+  background: #ffffff12;
+  color: white;
+}
+#search-form .search-submit svg {
+  width: 20px;
+  height: 20px;
+}
+body > header #query:focus-visible {
+  outline: none;
+}
+body > header #search-form:focus-within {
+  border-color: #ffffff66;
 }
 body > header #search-form[hidden] {
   display: none;
@@ -233,6 +269,10 @@ body.route-detail #close:hover {
     border: 1px solid #ffffff1f;
     border-radius: 10px;
   }
+  body > header #search-form {
+    top: 50px;
+    height: calc(100% - 50px);
+  }
   body > header #search-toggle {
     grid-column: 2;
     grid-row: 1;
@@ -289,4 +329,15 @@ body.tv-mode.route-detail #detail .modal-head #close {
   min-width: 48px;
   height: 48px;
   min-height: 48px;
+}
+
+body.tv-mode > header #search-form .search-submit {
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+}
+@media (prefers-reduced-motion: reduce) {
+  body > header nav {
+    transition-duration: 0ms;
+  }
 }

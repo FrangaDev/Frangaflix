@@ -5,12 +5,30 @@ import { createHeader } from '../../src/client/features/catalog/header.js';
 
 const windows = [];
 afterEach(async () => Promise.all(windows.splice(0).map((window) => window.happyDOM.close())));
-function fixture() {
+function fixture({ reduced = true, motion = false } = {}) {
   const f = browserFixture();
   windows.push(f.window);
+  const animations = [];
+  f.window.matchMedia = () => ({ matches: reduced, addEventListener: vi.fn() });
+  if (motion)
+    f.window.Element.prototype.animate = function (keyframes, options) {
+      let finish;
+      const animation = {
+        node: this,
+        keyframes,
+        options,
+        finished: new Promise((resolve) => {
+          finish = resolve;
+        }),
+        cancel: vi.fn(),
+        finish: () => finish(),
+      };
+      animations.push(animation);
+      return animation;
+    };
   const suggestions = { close: vi.fn() };
   const header = createHeader({ suggestions }, f.window);
-  return { ...f, header, suggestions };
+  return { ...f, header, suggestions, animations };
 }
 describe('header flotante', () => {
   it('abre la búsqueda con foco y cierra con Escape antes de activar acciones de la página', () => {
@@ -69,5 +87,36 @@ describe('header flotante', () => {
     f.get('query').dispatchEvent(back);
     expect(back.defaultPrevented).toBe(true);
     expect(f.get('search-form').hidden).toBe(true);
+  });
+  it('una finalización tardía del cierre no oculta una búsqueda reabierta', async () => {
+    const f = fixture({ reduced: false, motion: true });
+    f.get('search-toggle').click();
+    expect(f.document.querySelector('header nav').hasAttribute('inert')).toBe(true);
+    expect(f.animations[0].options.duration).toBe(580);
+    f.header.close(true);
+    const closing = f.animations.at(-1);
+    expect(f.get('search-form').hasAttribute('inert')).toBe(true);
+    expect(f.document.querySelector('header nav').hasAttribute('inert')).toBe(false);
+    f.get('search-toggle').click();
+    closing.finish();
+    await Promise.resolve();
+    expect(f.get('search-form').hidden).toBe(false);
+    expect(f.get('search-form').hasAttribute('inert')).toBe(false);
+    expect(f.get('search-toggle').getAttribute('aria-expanded')).toBe('true');
+    f.header.close(true);
+    f.animations.at(-1).finish();
+    await Promise.resolve();
+    expect(f.get('search-form').hidden).toBe(true);
+    expect(f.document.activeElement).toBe(f.get('search-toggle'));
+  });
+  it('movimiento reducido cambia el estado y conserva el foco sin desplazamientos', () => {
+    const f = fixture({ reduced: true, motion: true });
+    f.get('search-toggle').click();
+    expect(f.animations).toHaveLength(0);
+    expect(f.document.activeElement).toBe(f.get('query'));
+    f.header.close(true);
+    expect(f.get('search-form').hidden).toBe(true);
+    expect(f.document.activeElement).toBe(f.get('search-toggle'));
+    expect(f.document.querySelector('header nav').hasAttribute('inert')).toBe(false);
   });
 });

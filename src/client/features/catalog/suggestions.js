@@ -104,7 +104,7 @@ export function createSuggestions(dependencies, host = globalThis) {
   function place() {
     if (popup.hidden) return;
     const r = form.getBoundingClientRect(),
-      width = Math.min(440, environment.innerWidth - 24),
+      width = Math.min(Math.max(320, r.width), environment.innerWidth - 24),
       viewport = environment.window.visualViewport,
       bottom = Math.min(
         environment.innerHeight,
