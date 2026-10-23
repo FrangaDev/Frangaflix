@@ -61,6 +61,10 @@ consultas nuevas de metadatos y conservando el póster vertical. Un ResizeObserv
 extiende su fondo hasta Mi lista sin cambiar el espacio de la cabecera. El tipo acompaña la
 puntuación y el regreso usa una flecha circular con etiqueta accesible. Fallar o carecer de
 imagen mantiene la presentación habitual; no se muestra durante la reproducción.
+`catalog/episode-browser.js` presenta los episodios confirmados que conserva Details, con caja
+vertical o tarjetas horizontales y estado de vista/búsqueda/orden de la página. `episode-query.js`
+filtra todas las temporadas y ordena una copia por fecha; nunca cambia los datos de Metadata
+que determinan la siguiente reproducción. Conserva paginado de 24, selección, vistos y futuros.
 Las fichas muestran reparto y sugerencias sin esperar episodios. Series consulta
 Cinemeta y TVmaze en paralelo con IMDb conocido; la identificación por candidatas
 continúa al confirmar el ID TMDB y cancela las restantes. La identificación de

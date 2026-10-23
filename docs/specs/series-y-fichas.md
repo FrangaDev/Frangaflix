@@ -48,6 +48,35 @@ Cerrar o cambiar de título cancela la carga anterior. Las respuestas tardías s
 descartan antes de modificar la ficha. Las fichas completas se reutilizan en la
 caché en memoria de Metadata; las identidades confirmadas se recuerdan localmente.
 
+## Explorador de episodios
+
+La ficha presenta un selector de temporada y controles de búsqueda, orden y vista. La lista
+usa filas de fondo #181818 dentro de una caja con scroll vertical propio y contención de
+overscroll. Su altura máxima es min(32rem, 58dvh), 40rem desde 1100 px y 42dvh hasta 560 px
+para dejar espacio a los controles y a la barra inferior del celular. La lista no alarga la página al
+cargar más episodios. La vista de cuadrícula presenta tarjetas en una fila horizontal, con
+scroll táctil, flechas, teclado y títulos/descripciones de hasta dos líneas.
+
+La búsqueda filtra localmente los episodios confirmados de todas las temporadas. Acepta
+palabras del título sin distinguir mayúsculas o tildes, un número de episodio entre temporadas,
+o un código exacto como T2 E3, S2E3 o 2x03. Los resultados muestran temporada y episodio.
+Cerrar/borrar la búsqueda o elegir otra temporada vuelve al listado de esa temporada.
+Escape/Atrás desde el campo cierra primero la búsqueda, sin navegar ni controlar el video.
+
+El orden puede alternarse entre fechas más antiguas o más recientes; empates usan temporada
+y número. Fechas ausentes o inválidas quedan al final, ordenadas por esos números. El filtro
+y el orden se aplican sobre una copia: no modifican los datos, el episodio seleccionado,
+la siguiente reproducción ni los contadores de temporadas. Cambiar el tipo de vista tampoco
+consulta fuentes de video o metadatos adicionales.
+
+Se muestran inicialmente hasta 24 resultados y «Mostrar más» agrega otros 24 dentro de la
+misma caja. Cambiar consulta, orden o temporada reinicia el lote y el scroll. Actualizar vistos
+conserva foco y posición. La preferencia de vista vive durante la página; cargar otra ficha
+limpia búsqueda/orden. Mientras no hay datos confirmados, los controles nuevos se deshabilitan
+y se conservan la carga, error y reintento existentes. Los episodios futuros permanecen
+visibles pero no permiten reproducir ni marcar vistos; los clics en resultados de cualquier
+temporada usan sus números reales. Las miniaturas fallidas mantienen su número de episodio.
+
 ## Avisos de capítulos recientes
 
 Inicio y Mi lista muestran un desplegable inicialmente cerrado con estrenos de

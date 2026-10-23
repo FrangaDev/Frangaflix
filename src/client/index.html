@@ -332,14 +332,104 @@
           ><select id="series-match" aria-label="Confirmar la serie" hidden></select
           ><button id="series-match-confirm" hidden>Esta es la serie</button>
         </div>
-        <label id="season-picker-label"
-          >Temporada
-          <select id="season-picker"></select
-        ></label>
-        <p id="episode-browser-status" class="fine"></p>
-        <div id="episode-list"></div>
-        <button id="episode-more" hidden>Mostrar más episodios</button
-        ><a
+        <div class="episode-toolbar">
+          <label id="season-picker-label"
+            ><span class="sr-only">Temporada</span
+            ><select id="season-picker"></select
+          ></label>
+          <div class="episode-tools" role="group" aria-label="Explorar episodios">
+            <button
+              id="episode-search-toggle"
+              type="button"
+              aria-label="Buscar episodios en todas las temporadas"
+              aria-expanded="false"
+              aria-controls="episode-search-panel"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 4 4" />
+              </svg>
+            </button>
+            <button
+              id="episode-order"
+              type="button"
+              aria-label="Mostrar más recientes primero"
+              aria-pressed="false"
+              title="Más antiguos primero"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 4v16m-3-3 3 3 3-3M11 6h10M11 12h7M11 18h4" /></svg
+              ><span id="episode-order-label">Antiguos primero</span>
+            </button>
+            <div class="episode-views" role="group" aria-label="Vista de episodios">
+              <button
+                id="episode-view-list"
+                type="button"
+                aria-label="Vista de lista"
+                aria-pressed="true"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1" />
+                </svg>
+              </button>
+              <button
+                id="episode-view-grid"
+                type="button"
+                aria-label="Vista de cuadrícula"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+              </button>
+            </div>
+            <div id="episode-scroll-controls" class="episode-scroll-controls" hidden>
+              <button id="episode-scroll-back" type="button" aria-label="Episodios anteriores">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
+              </button>
+              <button id="episode-scroll-next" type="button" aria-label="Más episodios">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" /></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="episode-search-panel" hidden>
+          <label class="sr-only" for="episode-query"
+            >Buscar por título, número o T2 E3 en todas las temporadas</label
+          >
+          <input
+            id="episode-query"
+            type="search"
+            maxlength="120"
+            placeholder="Buscar en todas las temporadas…"
+            autocomplete="off"
+          />
+          <button
+            id="episode-search-close"
+            type="button"
+            aria-label="Cerrar y borrar búsqueda de episodios"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+        <p id="episode-browser-status" class="fine" role="status"></p>
+        <div class="episode-box">
+          <div
+            id="episode-viewport"
+            data-layout="list"
+            role="region"
+            aria-label="Episodios de la serie"
+            tabindex="0"
+          >
+            <div id="episode-list"></div>
+            <p id="episode-empty" hidden>No encontramos episodios con esa búsqueda.</p>
+          </div>
+          <button id="episode-more" hidden>Mostrar más episodios</button>
+        </div>
+        <a
           id="series-attribution"
           class="fine"
           target="_blank"

@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { createEpisodeBrowser } from './episode-browser.js';
 
 /**
  * Crea una instancia aislada de Details.
@@ -14,152 +15,30 @@ export function createDetails(dependencies, host = globalThis) {
   let current = null,
     details = null,
     controller = null,
-    displayLimit = 24,
-    displaySeason = null,
     detailFailed = false;
-  function renderSeasonTabs(seasons) {
-    const root = el('season-tabs');
-    if (!root) return;
-    const selectedSeason = Number(el('season').value);
-    root.replaceChildren();
-    for (const season of seasons || []) {
-      const button = environment.document.createElement('button');
-      button.type = 'button';
-      button.className = 'season-tab' + (season.number === selectedSeason ? ' active' : '');
-      button.textContent = 'Temporada ' + season.number + ' (' + season.listed + ')';
-      button.setAttribute('aria-pressed', String(season.number === selectedSeason));
-      button.onclick = () => {
-        el('season').value = season.number;
-        const first = details?.episodes.find((episode) => episode.season === season.number);
-        if (first) el('episode').value = first.episode;
-        renderEpisodes();
-        dependencies.catalog.renderEpisodes();
-      };
-      root.append(button);
-    }
-  }
-  function renderEpisodes() {
-    if (!current || current.type !== 'tv' || !details) return;
-    const season = Number(el('season').value),
-      episode = Number(el('episode').value);
-    if (displaySeason !== season) {
-      displaySeason = season;
-      displayLimit = 24;
-    }
-    el('season-picker').value = String(season);
-    renderSeasonTabs(details.seasons);
-    el('episode-list').replaceChildren();
-    const list = details.episodes.filter((e) => e.season === season);
-    const chosen = list.find((e) => e.episode === episode);
-    const futureChosen =
-      chosen?.released && environment.Date.parse(chosen.released) > environment.Date.now();
-    el('play').disabled = !chosen || !!futureChosen;
-    el('play').textContent = futureChosen ? 'Próximamente' : '▶ Reproducir';
-    el('play').removeAttribute('aria-busy');
-    el('apply').disabled = !chosen || !!futureChosen;
-    el('next').disabled = !dependencies.metadata.next(details.episodes, season, episode);
-    dependencies.catalog.updatePlayAction?.();
-    for (const item of list.slice(0, displayLimit)) {
-      const future =
-          item.released && environment.Date.parse(item.released) > environment.Date.now(),
-        seen = !!dependencies.store.watched[dependencies.media.episodeKey(current, item)];
-      const row = environment.document.createElement('div');
-      row.className = 'episode-row';
-      const button = environment.document.createElement('button');
-      button.className =
-        'episode-card' + (episode === item.episode ? ' current' : '') + (seen ? ' seen' : '');
-      button.disabled = !!future;
-      button.setAttribute(
-        'aria-label',
-        'Temporada ' +
-          season +
-          ', episodio ' +
-          item.episode +
-          ': ' +
-          item.title +
-          (seen ? ' · visto' : '') +
-          (future ? ' · próximamente' : ''),
-      );
-      const thumbnail = environment.document.createElement('span');
-      thumbnail.className = 'episode-thumb';
-      const placeholder = environment.document.createElement('span');
-      placeholder.className = 'episode-placeholder';
-      placeholder.textContent = 'E' + item.episode;
-      thumbnail.append(placeholder);
-      if (item.image) {
-        const image = environment.document.createElement('img');
-        image.src = item.image;
-        image.loading = 'lazy';
-        image.alt = '';
-        image.onerror = () => image.remove();
-        thumbnail.append(image);
-      }
-      if (seen) {
-        const badge = environment.document.createElement('span');
-        badge.className = 'episode-seen-badge';
-        badge.textContent = '✓';
-        badge.setAttribute('aria-label', 'Visto');
-        thumbnail.append(badge);
-      }
-      button.append(thumbnail);
-      const text = environment.document.createElement('div'),
-        title = environment.document.createElement('strong'),
-        meta = environment.document.createElement('span'),
-        description = environment.document.createElement('p');
-      title.textContent = 'E' + item.episode + ' · ' + (item.title || 'Episodio ' + item.episode);
-      meta.textContent = [
-        seen ? '✓ Visto' : '',
-        item.runtime ? item.runtime + (item.runtimeExact ? '' : ' · duración general') : '',
-        future ? 'Próximamente' : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      description.textContent = item.overview;
-      text.append(title, meta, description);
-      button.append(text);
-      button.onclick = () => {
-        el('season').value = item.season;
-        el('episode').value = item.episode;
-        dependencies.catalog.renderEpisodes();
-        dependencies.catalog.play();
-        el('player-shell').scrollIntoView({ block: 'start', behavior: 'smooth' });
-      };
-      row.append(button);
-      const seenButton = environment.document.createElement('button');
-      seenButton.type = 'button';
-      seenButton.className = 'episode-watched-toggle';
-      seenButton.textContent = '✓';
-      seenButton.title =
-        (seen ? 'Desmarcar como visto' : 'Marcar como visto') +
-        ' · T' +
-        item.season +
-        ' E' +
-        item.episode;
-      seenButton.setAttribute('aria-label', seenButton.title);
-      seenButton.setAttribute('aria-pressed', String(seen));
-      seenButton.disabled =
-        !!future ||
-        (!!dependencies.account && !['account', 'local'].includes(dependencies.account.mode));
-      seenButton.onclick = () => dependencies.catalog.toggleWatched(current, item);
-      row.append(seenButton);
-      el('episode-list').append(row);
-    }
-    const summary = details.seasons?.find((s) => s.number === season);
-    el('episode-browser-status').textContent =
-      'Temporada ' +
-      season +
-      ' · ' +
-      list.length +
-      ' episodios registrados' +
-      (summary?.announced && summary.announced > list.length
-        ? ' · ' + summary.announced + ' anunciados'
-        : '') +
-      ' · seleccionado: E' +
-      episode +
-      (list.length > displayLimit ? ' · mostrando ' + displayLimit : '') +
-      '. La ficha no confirma disponibilidad de video.';
-    el('episode-more').hidden = list.length <= displayLimit;
-  }
+  const episodeBrowser = createEpisodeBrowser(
+    {
+      get account() {
+        return dependencies.account;
+      },
+      get catalog() {
+        return dependencies.catalog;
+      },
+      get media() {
+        return dependencies.media;
+      },
+      get metadata() {
+        return dependencies.metadata;
+      },
+      get store() {
+        return dependencies.store;
+      },
+      getState: () => ({ current, details }),
+    },
+    host,
+  );
+  const renderSeasonTabs = episodeBrowser.renderSeasonTabs;
+  const renderEpisodes = episodeBrowser.render;
   function renderCast(items) {
     const root = el('cast-members');
     root.replaceChildren();
@@ -219,6 +98,7 @@ export function createDetails(dependencies, host = globalThis) {
     const signal = controller.signal;
     current = media;
     details = null;
+    episodeBrowser.reset();
     detailFailed = false;
     el('play').disabled = media.type === 'tv';
     el('apply').disabled = media.type === 'tv';
@@ -339,7 +219,6 @@ export function createDetails(dependencies, host = globalThis) {
             el('series-attribution').href = data.seriesSourceURL;
           else el('series-attribution').removeAttribute('href');
         }
-        displaySeason = null;
         dependencies.catalog.renderEpisodes();
       } else if (media.type === 'tv') {
         throw Error('No hay una lista confirmada de episodios para esta serie.');
@@ -422,10 +301,6 @@ export function createDetails(dependencies, host = globalThis) {
     el('detail').classList.remove('cinema');
     el('cinema-mode').textContent = '▣ Modo cine';
   }
-  el('episode-more').onclick = () => {
-    displayLimit += 24;
-    renderEpisodes();
-  };
   el('series-retry').onclick = () => {
     if (current) loadDetail(current);
   };
@@ -436,6 +311,7 @@ export function createDetails(dependencies, host = globalThis) {
     }
   };
   el('season-picker').onchange = () => {
+    episodeBrowser.clearSearch();
     el('season').value = el('season-picker').value;
     const first = details?.episodes.find((e) => e.season === Number(el('season').value));
     if (first) el('episode').value = first.episode;
@@ -454,6 +330,7 @@ export function createDetails(dependencies, host = globalThis) {
   environment.document.addEventListener('keydown', (e) => {
     if (
       !el('detail').open ||
+      e.target.closest?.('#episode-browser') ||
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||

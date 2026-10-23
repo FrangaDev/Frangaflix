@@ -36,7 +36,14 @@ Rama `experimental/fgx-058-portadas-horizontales`, basada en main `13c21c9`.
   protegen las últimas acciones. VisualViewport mantiene la búsqueda sobre el teclado.
   Chromium 320–760 px, teclado simulado, cuenta, navegación y footer; 800/1920 y TV conservados.
   `npm run check`: 318 pruebas en 67 archivos, formato, lint, build y validate en verde.
-- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061, FGX-062, FGX-063 y FGX-064 quedan solo en esta rama.
+- FGX-065 adapta episodios al estilo de Movy: caja con scroll propio, fondo #181818,
+  tarjetas horizontales con flechas, selector de temporada, orden por fecha y búsqueda entre
+  todas las temporadas por título/número/código. Sin otra consulta ni cambios al siguiente episodio.
+  Preserva vistos, futuros, paginado y recuperación de errores. Celular deja espacio al dock.
+  Chromium 320–1920 px y TV: scroll contenido, carga de más, búsqueda global, vistos y ruta de
+  reproducción del capítulo correcto. `npm run check`: 322 pruebas en 68 archivos, formato,
+  lint, build y validate en verde.
+- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061, FGX-062, FGX-063, FGX-064 y FGX-065 quedan solo en esta rama.
 - Pendiente: evaluar la selección adicional de imágenes horizontales con título observada en
   Movy (`getCardBackdrop`, galería de imágenes con preferencia de idioma). Las recomendaciones
   de esta rama siguen usando los pósters verticales actuales; no se implementó ese experimento.
