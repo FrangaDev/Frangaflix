@@ -1,13 +1,14 @@
 # Progreso: límite de consultas de proveedores
 
-FGX-070 en `fgx-070-recuperar-limite-movy`, a partir de FGX-069 local.
+FGX-070 implementada en `fgx-070-validacion-proveedores`, PR #62.
 
-- Informe del usuario: Movy para película 1083381, modo fallback, seed con HTTP 429.
-- Implementado reintento único de clave temporal con Retry-After acotado y cancelación.
-  Movy/Miner/Valkyrie comparten la regla; no cambia transporte multimedia ni D1.
-- El respaldo informa su propio diagnóstico controlado; límite persistente distinguible.
-- Nueve comprobaciones aisladas Node 24 pasaron; dos mutaciones detectadas y restauradas.
-- Regresiones Vitest agregadas. Suite, formato/lint y build pendientes: no hay dependencias
-  instaladas y la conexión al proxy falla. No publicar hasta validar con Node 22.
-- Reproducción real y publicación pendientes. El código no elimina límites persistentes
-  impuestos por servicios externos. Detalle y evidencia en `docs/tasks/FGX-070.md`.
+- Clave temporal con reintento único, espera Retry-After acotada y cancelación;
+  compartida por Movy/Miner/Valkyrie. Sin cambios de D1 ni requests por segmento.
+- Diagnóstico propio del respaldo y código específico para límite persistente.
+- GitHub Actions con Node 22.23.3: check completo, 338 pruebas en 70 archivos,
+  formato, lint, build y validate correctos; formato incorporado a la rama.
+- Prueba externa 40023163976 para película 1083381: 23 fuentes y tres segundos
+  decodificados de Miami con FFmpeg. Sin video guardado ni enlaces en registros.
+- No acredita reproducción completa, audio audible ni navegador del usuario.
+  Un límite persistente del proveedor sigue siendo externo al código.
+- Publicación en revisión; evidencias detalladas en `docs/tasks/FGX-070.md`.
