@@ -5,7 +5,7 @@ import { createHeader } from '../../src/client/features/catalog/header.js';
 
 const windows = [];
 afterEach(async () => Promise.all(windows.splice(0).map((window) => window.happyDOM.close())));
-function fixture({ reduced = true, motion = false } = {}) {
+function fixture({ reduced = true, motion = false, viewport = false } = {}) {
   const f = browserFixture();
   windows.push(f.window);
   const animations = [];
@@ -26,7 +26,15 @@ function fixture({ reduced = true, motion = false } = {}) {
       animations.push(animation);
       return animation;
     };
-  const suggestions = { close: vi.fn() };
+  if (viewport) {
+    f.window.visualViewport = Object.assign(new f.window.EventTarget(), {
+      height: 800,
+      offsetTop: 0,
+    });
+    f.window.innerHeight = 800;
+    f.document.body.style.setProperty('--mobile-dock-active', '1');
+  }
+  const suggestions = { close: vi.fn(), reposition: vi.fn() };
   const header = createHeader({ suggestions }, f.window);
   return { ...f, header, suggestions, animations };
 }
@@ -118,5 +126,24 @@ describe('header flotante', () => {
     expect(f.get('search-form').hidden).toBe(true);
     expect(f.document.activeElement).toBe(f.get('search-toggle'));
     expect(f.document.querySelector('header nav').hasAttribute('inert')).toBe(false);
+  });
+  it('mantiene el buscador sobre el teclado y limpia el desplazamiento al volver a escritorio', () => {
+    const f = fixture({ viewport: true });
+    f.get('search-toggle').click();
+    const controls = f.document.querySelector('.header-controls'),
+      viewport = f.window.visualViewport;
+    viewport.height = 400;
+    viewport.offsetTop = 20;
+    viewport.dispatchEvent(new f.window.Event('resize'));
+    expect(controls.style.getPropertyValue('--mobile-keyboard-offset')).toBe('380px');
+    expect(f.document.activeElement).toBe(f.get('query'));
+    expect(f.suggestions.reposition).toHaveBeenCalled();
+    viewport.height = 800;
+    viewport.offsetTop = 0;
+    viewport.dispatchEvent(new f.window.Event('scroll'));
+    expect(controls.style.getPropertyValue('--mobile-keyboard-offset')).toBe('0px');
+    f.document.body.style.removeProperty('--mobile-dock-active');
+    f.window.dispatchEvent(new f.window.Event('resize'));
+    expect(controls.style.getPropertyValue('--mobile-keyboard-offset')).toBe('');
   });
 });

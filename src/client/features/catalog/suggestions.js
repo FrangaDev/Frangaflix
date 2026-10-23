@@ -103,8 +103,13 @@ export function createSuggestions(dependencies, host = globalThis) {
   }
   function place() {
     if (popup.hidden) return;
+    const mobileDock =
+      environment.document.defaultView
+        .getComputedStyle(environment.document.body)
+        .getPropertyValue('--mobile-dock-active')
+        .trim() === '1';
     const r = form.getBoundingClientRect(),
-      width = Math.min(Math.max(320, r.width), environment.innerWidth - 24),
+      width = Math.min(mobileDock ? r.width : Math.max(320, r.width), environment.innerWidth - 24),
       viewport = environment.window.visualViewport,
       bottom = Math.min(
         environment.innerHeight,
@@ -113,7 +118,14 @@ export function createSuggestions(dependencies, host = globalThis) {
       below = bottom - r.bottom - 20;
     popup.style.width = width + 'px';
     popup.style.left = Math.max(12, Math.min(r.left, environment.innerWidth - width - 12)) + 'px';
-    if (below < 100 && r.top > 120) {
+    if (mobileDock) {
+      const topEdge = Math.max(8, (viewport?.offsetTop || 0) + 8);
+      const height = Math.max(40, Math.min(360, r.top - topEdge - 8));
+      popup.style.maxHeight = height + 'px';
+      popup.style.top =
+        Math.max(topEdge, r.top - Math.min(popup.getBoundingClientRect().height, height) - 8) +
+        'px';
+    } else if (below < 100 && r.top > 120) {
       const height = Math.min(360, r.top - 20);
       popup.style.maxHeight = height + 'px';
       popup.style.top = Math.max(8, r.top - Math.min(popup.scrollHeight, height) - 8) + 'px';
@@ -362,5 +374,6 @@ export function createSuggestions(dependencies, host = globalThis) {
       close();
     },
     close,
+    reposition: place,
   };
 }

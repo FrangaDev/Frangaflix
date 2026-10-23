@@ -6,12 +6,18 @@ Todas las vistas de la aplicación comparten marca y controles fijos separados d
 Inicio, Películas, Series, Anime, Mi lista, búsqueda y cuenta. La barra no dibuja una franja
 opaca de ancho completo. En Inicio la imagen del destacado llega al borde superior; las otras
 vistas reservan espacio para evitar que sus primeros controles queden detrás del header.
-En celular y tablet los botones se organizan en dos filas; modo TV conserva objetivos y foco
-para control remoto. La tipografía y las opciones de cuenta existentes se mantienen.
+En tablet de hasta 1000 px los botones se organizan en dos filas arriba; escritorio y modo TV
+conservan su navegación superior. La tipografía y las opciones de cuenta existentes se mantienen.
+En celulares (hasta 760 px, fuera de modo TV), las cinco secciones, lupa y cuenta se agrupan en
+una barra inferior de iconos. Sus nombres siguen disponibles para lectores de pantalla. El fondo
+es #181818 con alfa 247/255 (aproximadamente 97 %), con borde tenue y sombra; la opacidad no se
+aplica a los iconos. La marca queda arriba y el contenido reserva espacio inferior para que la
+barra no tape las últimas acciones. Se respeta el área segura del dispositivo.
 
 La lupa transforma la propia barra flotante en el formulario de búsqueda y enfoca la consulta.
-El campo ocupa el espacio de las opciones de navegación; en celular reemplaza su segunda fila,
-manteniendo la marca en la primera. La lupa se desplaza a la izquierda y aparece la X de cierre.
+El campo ocupa el espacio de las opciones de navegación; en celular reemplaza la barra inferior,
+manteniendo la marca arriba. En tablet reemplaza la segunda fila del header superior.
+La lupa se desplaza a la izquierda y aparece la X de cierre.
 La apertura usa revelado de 580 ms con desaceleración, y el cierre dura 160 ms. Las transiciones
 se cancelan al interrumpir, redimensionar o cambiar la preferencia de movimiento. Sin Web
 Animations o con movimiento reducido, el cambio es inmediato y conserva foco y funcionamiento.
@@ -23,6 +29,10 @@ abrir cuenta, salir con el foco o tocar fuera cierra el desplegable. Escape/Atr�
 cierra primero la búsqueda y devuelve el foco a la lupa sin salir de la página. El botón de
 cierre hace lo mismo; cerrar no borra la consulta. El menú de cuenta conserva su posición
 junto al botón y sus funciones actuales, sin registro público.
+En celulares, sugerencias/recientes y cuenta se abren encima de la barra inferior. La altura
+visible de VisualViewport ajusta la barra para mantener el buscador sobre el teclado, y el panel
+se reposiciona después del ajuste. El menú de cuenta limita su altura al espacio disponible y
+permite desplazarse por su contenido. El cambio a escritorio elimina el desplazamiento móvil.
 
 ## Portada experimental
 

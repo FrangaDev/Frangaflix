@@ -341,3 +341,111 @@ body.tv-mode > header #search-form .search-submit {
     transition-duration: 0ms;
   }
 }
+
+/* Solo celulares: una superficie inferior común para navegación, búsqueda y cuenta. */
+@media (max-width: 760px) {
+  body:not(.tv-mode) {
+    --mobile-dock-active: 1;
+    --mobile-dock-panel: #181818f7;
+    --floating-header-space: calc(var(--floating-header-top) + 56px);
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  body:not(.tv-mode) > header .header-controls {
+    --dock-navigation-size: clamp(40px, calc((100vw - 120px) / 5), 44px);
+    position: fixed;
+    inset: auto auto calc(12px + env(safe-area-inset-bottom) + var(--mobile-keyboard-offset, 0px))
+      50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 3px;
+    border: 1px solid #ffffff14;
+    border-radius: 999px;
+    background: var(--mobile-dock-panel);
+    box-shadow: 0 18px 40px -12px #000000d9;
+  }
+  body:not(.tv-mode) > header nav,
+  body:not(.tv-mode) > header nav:has(.nav-count:not([hidden])) {
+    display: flex;
+    flex: none;
+    justify-content: start;
+    gap: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  body:not(.tv-mode) > header nav button,
+  body:not(.tv-mode) > header nav:has(.nav-count:not([hidden])) button {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    gap: 0;
+    width: var(--dock-navigation-size);
+    min-width: var(--dock-navigation-size);
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 999px;
+  }
+  body:not(.tv-mode) > header nav button > span:not(.nav-icon):not(.nav-count) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  body:not(.tv-mode) > header nav .nav-icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+  body:not(.tv-mode) > header nav .nav-kanji {
+    font-size: 20px;
+    line-height: 20px;
+  }
+  body:not(.tv-mode) > header nav .nav-count {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    min-width: 14px;
+    height: 14px;
+    padding: 0 3px;
+    background: var(--discovery-red);
+    font-size: 8px;
+  }
+  body:not(.tv-mode) > header #search-toggle,
+  body:not(.tv-mode) > header #account-button,
+  body:not(.tv-mode) > header #search-close,
+  body:not(.tv-mode) > header .search-submit {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+  }
+  body:not(.tv-mode) > header #search-form {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--mobile-dock-panel);
+  }
+  body:not(.tv-mode) #search-suggestions,
+  body:not(.tv-mode) #account-dialog {
+    background: var(--mobile-dock-panel);
+  }
+  body:not(.tv-mode) > header #query {
+    font-size: 16px;
+  }
+}

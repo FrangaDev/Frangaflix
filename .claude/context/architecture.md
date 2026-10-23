@@ -195,6 +195,10 @@ Suggestions como puerto y se compone en main; Suggestions notifica la elección 
 para cerrar el formulario. `31-floating-header.css` fija marca/navegación sin franja opaca,
 reserva espacio en vistas normales y deja los panoramas de Inicio/ficha detrás del header.
 Cuenta monta su botón dentro de `.header-controls`, conservando su propio menú y permisos.
+Hasta 760 px, fuera de modo TV, ese grupo es una barra inferior compartida. La señal CSS
+`--mobile-dock-active` coordina header, Suggestions y cuenta; VisualViewport ajusta la posición
+ante el teclado. Header solicita `Suggestions.reposition()` tras mover la barra; cuenta coloca
+su menú arriba y mide de nuevo tras cambios del viewport. Tablet/escritorio/TV siguen arriba.
 En escritorio el destacado toma 54svh como referencia, acotada entre 380 y 680 px;
 el contenido puede ampliarlo. La composición de celular conserva su altura.
 

@@ -7,7 +7,7 @@ const OPEN_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 /**
  * Búsqueda desplegable del header; conserva el formulario y las sugerencias existentes.
- * @param {{suggestions?: {close: Function}}} dependencies Puerto de sugerencias.
+ * @param {{suggestions?: {close: Function, reposition?: Function}}} dependencies Puerto de sugerencias.
  * @param {object} host APIs del navegador.
  * @returns {{close: Function}} Cierre para navegación desde sugerencias.
  */
@@ -54,7 +54,24 @@ export function createHeader(dependencies = {}, host = globalThis) {
   function canAnimate() {
     return !motionPreference?.matches && typeof form.animate === 'function';
   }
+  function positionDock() {
+    const mobile =
+      environment.document.defaultView
+        .getComputedStyle(document.body)
+        .getPropertyValue('--mobile-dock-active')
+        .trim() === '1';
+    const viewport = environment.window.visualViewport;
+    if (mobile && viewport) {
+      const offset = Math.max(
+        0,
+        environment.window.innerHeight - viewport.height - viewport.offsetTop,
+      );
+      controls.style.setProperty('--mobile-keyboard-offset', offset + 'px');
+    } else controls.style.removeProperty('--mobile-keyboard-offset');
+    dependencies.suggestions?.reposition?.();
+  }
   function open() {
+    positionDock();
     const origin = toggle.getBoundingClientRect(),
       ticket = ++generation;
     cancelMotion();
@@ -168,8 +185,11 @@ export function createHeader(dependencies = {}, host = globalThis) {
     generation++;
     cancelMotion();
     if (!opened) form.hidden = true;
+    positionDock();
   }
   environment.window.addEventListener('resize', finishMotion);
   motionPreference?.addEventListener('change', finishMotion);
+  environment.window.visualViewport?.addEventListener('resize', positionDock);
+  environment.window.visualViewport?.addEventListener('scroll', positionDock);
   return { close };
 }

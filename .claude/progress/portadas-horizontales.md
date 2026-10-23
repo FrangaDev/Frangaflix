@@ -30,7 +30,13 @@ Rama `experimental/fgx-058-portadas-horizontales`, basada en main `13c21c9`.
   tapados inertes y alternativa inmediata con movimiento reducido. Sugerencias del ancho del campo.
   Chromium 320–1920 px, TV, teclado, reapertura y preferencia de movimiento verificados.
   `npm run check`: 317 pruebas en 67 archivos, formato, lint, build y validate en verde.
-- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061, FGX-062 y FGX-063 quedan solo en esta rama.
+- FGX-064 agrupa las cinco secciones, lupa y cuenta en una barra inferior solo hasta 760 px,
+  excluyendo modo TV. Fondo #181818f7 (~97 %), iconos con nombres accesibles y contador conservado.
+  Buscador reemplaza la barra; sugerencias y cuenta aparecen arriba. Área segura y espacio inferior
+  protegen las últimas acciones. VisualViewport mantiene la búsqueda sobre el teclado.
+  Chromium 320–760 px, teclado simulado, cuenta, navegación y footer; 800/1920 y TV conservados.
+  `npm run check`: 318 pruebas en 67 archivos, formato, lint, build y validate en verde.
+- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061, FGX-062, FGX-063 y FGX-064 quedan solo en esta rama.
 - Pendiente: evaluar la selección adicional de imágenes horizontales con título observada en
   Movy (`getCardBackdrop`, galería de imágenes con preferencia de idioma). Las recomendaciones
   de esta rama siguen usando los pósters verticales actuales; no se implementó ese experimento.

@@ -269,15 +269,31 @@ export function createAccount(dependencies, host = globalThis) {
       height = viewport?.height || environment.window.innerHeight;
     const left = viewport?.offsetLeft || 0,
       top = viewport?.offsetTop || 0;
-    dialog.style.maxHeight = Math.max(120, height - edge * 2) + 'px';
+    const mobileDock =
+      environment.document.defaultView
+        .getComputedStyle(environment.document.body)
+        .getPropertyValue('--mobile-dock-active')
+        .trim() === '1';
+    const anchorTop = mobileDock
+      ? (button.closest('.header-controls')?.getBoundingClientRect().top ?? rect.top)
+      : rect.top;
+    dialog.style.maxHeight =
+      (mobileDock
+        ? Math.max(80, Math.min(height - edge * 2, anchorTop - top - edge - gap))
+        : Math.max(120, height - edge * 2)) + 'px';
     dialog.style.left =
       Math.max(
         left + edge,
         Math.min(rect.right - dialog.offsetWidth, left + width - dialog.offsetWidth - edge),
       ) + 'px';
     dialog.style.top =
-      Math.max(top + edge, Math.min(rect.bottom + gap, top + height - dialog.offsetHeight - edge)) +
-      'px';
+      Math.max(
+        top + edge,
+        Math.min(
+          mobileDock ? anchorTop - gap - dialog.offsetHeight : rect.bottom + gap,
+          top + height - dialog.offsetHeight - edge,
+        ),
+      ) + 'px';
   }
   function resetPasswordForm() {
     const form = dialog.querySelector('[data-account-password]');
@@ -384,8 +400,12 @@ export function createAccount(dependencies, host = globalThis) {
     });
     environment.window.addEventListener('resize', positionAccount);
     environment.window.addEventListener('scroll', positionAccount, true);
-    environment.window.visualViewport?.addEventListener('resize', positionAccount);
-    environment.window.visualViewport?.addEventListener('scroll', positionAccount);
+    environment.window.visualViewport?.addEventListener('resize', () =>
+      environment.requestAnimationFrame(positionAccount),
+    );
+    environment.window.visualViewport?.addEventListener('scroll', () =>
+      environment.requestAnimationFrame(positionAccount),
+    );
     new environment.ResizeObserver(positionAccount).observe(dialog);
     dependencies.passwords.bind(dialog);
     const passwordForm = dialog.querySelector('[data-account-password]'),
