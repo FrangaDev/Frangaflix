@@ -1,6 +1,7 @@
-# Progreso: rama posterior a la integración de apariencia
+# Progreso: apariencia y navegación integradas
 
-Rama `experimental/fgx-058-portadas-horizontales`, basada en main `13c21c9`.
+Rama experimental conservada en `2d76c3c`. Cambios integrados en main por FGX-068,
+con etiqueta v1.7.0 en `3f68b3f`; ver `release-v1.7.0.md` para publicación y límites.
 
 - FGX-060 aumenta moderadamente el destacado de escritorio tras la compactación de FGX-058:
   referencia de 54svh entre 380 y 680 px. A 1920×1080 pasa de 475 a 583 px, a 1440×900
@@ -52,7 +53,7 @@ Rama `experimental/fgx-058-portadas-horizontales`, basada en main `13c21c9`.
   Mi lista y ficha nativa correctas. `npm run check`: 330 pruebas en 69 archivos, formato,
   lint, build y validate en verde. La conexión real al proveedor quedó bloqueada por el proxy
   del entorno; requiere confirmar disponibilidad en el deployment.
-- Main conserva FGX-057; los ajustes FGX-058, FGX-059, FGX-060, FGX-061, FGX-062, FGX-063, FGX-064, FGX-065, FGX-066 y FGX-067 quedan solo en esta rama.
+- Main incluye FGX-058 a FGX-067 desde la integración FGX-068; la rama experimental se conserva.
 - Pendiente: evaluar la selección adicional de imágenes horizontales con título observada en
   Movy (`getCardBackdrop`, galería de imágenes con preferencia de idioma). Las recomendaciones
   de esta rama siguen usando los pósters verticales actuales; no se implementó ese experimento.

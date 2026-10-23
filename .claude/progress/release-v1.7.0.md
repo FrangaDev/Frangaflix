@@ -8,7 +8,9 @@
   Chromium con respuestas locales confirma móvil/escritorio/TV, header, episodios, scroll y Anime.
 - Git recuperado tras reconectar: main remoto `13c21c9`, experimental `2d76c3c` y última etiqueta
   v1.6.0 (`bd6a232`) confirmados. La API de PRs/releases sigue devolviendo Forbidden.
-- Publicación prevista por fast-forward verificado (alternativa autorizada en AGENTS.md),
-  con etiqueta v1.7.0 para activar el workflow de release existente. Conservar la experimental.
+- Integración publicada por fast-forward verificado (alternativa autorizada en AGENTS.md):
+  main y release/v1.7.0 en `3f68b3f`, etiqueta anotada v1.7.0 al mismo commit, confirmado con
+  ls-remote. La rama experimental queda en `2d76c3c`. La etiqueta activa el workflow existente.
+- Esta actualización posterior solo registra la publicación; no cambia código ni etiqueta.
 - Pendiente de comprobar: resultado remoto de CI, release y Pages. El acceso real al proveedor
   de Anime/CORS y la disponibilidad de video no se afirman como comprobados.
