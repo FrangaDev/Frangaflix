@@ -235,9 +235,10 @@ describe('Laboratorio experimental de fuentes', () => {
     lab = createSourceLab({ sources, fallback: sources }, host);
     lab.ready();
     await query();
+    await vi.waitFor(() => expect(get('source').options.length).toBe(1));
     expect(host.fetch.mock.calls[0][0]).toContain('/api/frame/api/stream?');
     expect(host.fetch.mock.calls[0][0]).toContain('provider=movy');
-    expect(get('source').options).toHaveLength(1);
+    expect(get('source').options.length).toBe(1);
     expect(get('transport').value).toBe('direct');
     expect(get('play').disabled).toBe(false);
   });
