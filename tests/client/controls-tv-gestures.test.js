@@ -8,9 +8,17 @@ function fixture(tv = true) {
   document.body.classList.toggle('tv-mode', tv);
   get('player-settings-panel').hidden = true;
   const prefs = { speed: 1, volume: 0.6, muted: false };
-  const controls = createControls({
-    preferences: { get: (name) => prefs[name], set: (name, value) => { prefs[name] = value; } },
-  }, { window, document, setTimeout: () => 1, clearTimeout() {} });
+  const controls = createControls(
+    {
+      preferences: {
+        get: (name) => prefs[name],
+        set: (name, value) => {
+          prefs[name] = value;
+        },
+      },
+    },
+    { window, document, setTimeout: () => 1, clearTimeout() {} },
+  );
   const video = create('video');
   Object.assign(video, { currentTime: 60, duration: 240, readyState: 4 });
   video.focus = vi.fn();
@@ -19,7 +27,14 @@ function fixture(tv = true) {
   surface.getBoundingClientRect = () => ({ left: 0, width: 640, height: 360 });
   surface.setPointerCapture = vi.fn();
   function pointer(type, x, y, pointerType = 'touch') {
-    const event = new window.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType, clientX: x, clientY: y });
+    const event = new window.PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType,
+      clientX: x,
+      clientY: y,
+    });
     surface.dispatchEvent(event);
     return event;
   }
@@ -27,19 +42,22 @@ function fixture(tv = true) {
 }
 
 describe('desplazamiento sobre el reproductor en TV', () => {
-  it.each([100, 540])('deja pasar el arrastre en el lado %s sin volumen, brillo ni captura', (x) => {
-    const f = fixture();
-    f.pointer('pointerdown', x, 200);
-    const move = f.pointer('pointermove', x, 110);
-    f.pointer('pointerup', x, 110);
-    expect(move.defaultPrevented).toBe(false);
-    expect(f.surface.setPointerCapture).not.toHaveBeenCalled();
-    expect(f.video.volume).toBe(0.6);
-    expect(f.video.style.filter).toBe('');
-    expect(f.video.currentTime).toBe(60);
-    expect(f.video.focus).not.toHaveBeenCalled();
-    expect(f.video.paused).toBe(true);
-  });
+  it.each([100, 540])(
+    'deja pasar el arrastre en el lado %s sin volumen, brillo ni captura',
+    (x) => {
+      const f = fixture();
+      f.pointer('pointerdown', x, 200);
+      const move = f.pointer('pointermove', x, 110);
+      f.pointer('pointerup', x, 110);
+      expect(move.defaultPrevented).toBe(false);
+      expect(f.surface.setPointerCapture).not.toHaveBeenCalled();
+      expect(f.video.volume).toBe(0.6);
+      expect(f.video.style.filter).toBe('');
+      expect(f.video.currentTime).toBe(60);
+      expect(f.video.focus).not.toHaveBeenCalled();
+      expect(f.video.paused).toBe(true);
+    },
+  );
   it.each([100, 540])('mantiene los gestos del modo normal en el lado %s', (x) => {
     const f = fixture(false);
     f.pointer('pointerdown', x, 200);
