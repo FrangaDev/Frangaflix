@@ -33,6 +33,8 @@ Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vi
 
 ## Sin documentar
 
-Biblioteca sincronizada y modo TV.
+Biblioteca sincronizada.
 
 - [Descargas sin conexión](descargas.md): MP4/HLS, guardado local, límites y subtítulos separados.
+
+- [Modo TV y Android TV](modo-tv.md): control remoto, APK experimental e instalación.

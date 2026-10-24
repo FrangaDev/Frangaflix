@@ -23,8 +23,13 @@ export function createTVMode(dependencies, host = globalThis) {
   } catch {
     // Usar el modo automático si no se puede leer la preferencia local.
   }
+  // El enlace TV permite entrar desde cualquier navegador, sin depender de su user-agent.
+  if (new environment.URLSearchParams(environment.location.search).get('tv') === '1')
+    preference = 'on';
   let enabled = false,
-    scheduled = false;
+    scheduled = false,
+    previousScope = null;
+  const rememberedFocus = new WeakMap();
   const button = environment.document.createElement('button');
   button.type = 'button';
   button.id = 'tv-mode-toggle';
@@ -33,17 +38,28 @@ export function createTVMode(dependencies, host = globalThis) {
     environment.document.querySelector('footer') ||
     environment.document.body
   ).append(button);
+  const launcher = environment.document.createElement('button');
+  launcher.id = 'tv-mode-launcher';
+  launcher.type = 'button';
+  launcher.textContent = 'TV';
+  launcher.setAttribute('aria-label', 'Activar modo TV');
+  environment.document.querySelector('.header-controls')?.append(launcher);
+  const guide = environment.document.createElement('div');
+  guide.id = 'tv-remote-guide';
+  guide.setAttribute('aria-label', 'Cómo usar el control remoto');
+  guide.innerHTML = '<span><kbd>↑ ↓ ← →</kbd> Moverte</span><span><kbd>OK</kbd> Elegir</span><span><kbd>Atrás</kbd> Volver</span>';
+  environment.document.body.append(guide);
   function visible(node) {
     if (
       !node?.isConnected ||
       node.disabled ||
       node.tabIndex < 0 ||
-      node.closest('[hidden],[inert],[aria-hidden="true"]')
+      node.closest('[hidden],[inert],[aria-hidden="true"],.header-controls.search-open nav')
     )
       return false;
     const style = environment.getComputedStyle(node);
     return (
-      style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0
+      style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0' && node.getClientRects().length > 0
     );
   }
   function scope() {
@@ -57,6 +73,8 @@ export function createTVMode(dependencies, host = globalThis) {
     if (panel && !panel.hidden && panel.getClientRects().length) return panel;
     const next = environment.document.getElementById('next-episode-prompt');
     if (next && !next.hidden) return next;
+    const detail = environment.document.getElementById('detail');
+    if (detail?.open) return detail;
     return environment.document.fullscreenElement || environment.document;
   }
   function candidates(root = scope()) {
@@ -66,6 +84,7 @@ export function createTVMode(dependencies, host = globalThis) {
     if (!node) return;
     node.focus({ preventScroll: true });
     node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
+    rememberedFocus.set(scope(), node);
   }
   // Prefer controls in the same row/column before considering a diagonal target.
   function nearest(rect, items, direction) {
@@ -98,6 +117,12 @@ export function createTVMode(dependencies, host = globalThis) {
     if (!enabled) return;
     const root = scope(),
       active = environment.document.activeElement;
+    const changed = root !== previousScope;
+    previousScope = root;
+    if (changed && visible(rememberedFocus.get(root)) && root.contains(rememberedFocus.get(root))) {
+      focus(rememberedFocus.get(root));
+      return;
+    }
     if (visible(active) && (root === environment.document || root.contains(active))) return;
     const preferred =
       root === environment.document
@@ -106,7 +131,11 @@ export function createTVMode(dependencies, host = globalThis) {
           : environment.document.body.classList.contains('route-detail')
             ? environment.document.getElementById('play')
             : environment.document.querySelector('header nav button.active')
-        : null;
+        : root.id === 'detail'
+          ? environment.document.body.classList.contains('route-watch')
+            ? environment.document.querySelector('.fx-main-play')
+            : environment.document.getElementById('play')
+          : null;
     focus(visible(preferred) ? preferred : candidates(root)[0]);
   }
   function schedule() {
@@ -128,6 +157,12 @@ export function createTVMode(dependencies, host = globalThis) {
       schedule();
       return true;
     }
+    const servers = environment.document.getElementById('server-popup');
+    if (servers && !servers.hidden) {
+      servers.querySelector('button[aria-label="Cerrar servidores"]')?.click();
+      schedule();
+      return true;
+    }
     const panel = environment.document.getElementById('player-settings-panel');
     if (panel && !panel.hidden) {
       const pane = [...panel.querySelectorAll('.settings-pane')].find((p) => !p.hidden);
@@ -146,6 +181,12 @@ export function createTVMode(dependencies, host = globalThis) {
     }
     if (environment.document.fullscreenElement) {
       environment.document.exitFullscreen?.().catch(() => {});
+      return true;
+    }
+    const search = environment.document.getElementById('search-form');
+    if (search && !search.hidden) {
+      environment.document.getElementById('search-close')?.click();
+      schedule();
       return true;
     }
     const active = environment.document.activeElement;
@@ -243,6 +284,17 @@ export function createTVMode(dependencies, host = globalThis) {
     }
     const active = environment.document.activeElement;
     if (/^Arrow(Left|Right|Up|Down)$/.test(key)) {
+      // Un rango nativo retiene el foco al subir: permitir salir con arriba/abajo.
+      if (active?.matches('input[type="range"]') && ['ArrowLeft', 'ArrowRight'].includes(key)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (key === 'ArrowRight') active.stepUp();
+        else active.stepDown();
+        active.dispatchEvent(new environment.Event('input', { bubbles: true }));
+        active.dispatchEvent(new environment.Event('change', { bubbles: true }));
+        control?.show();
+        return;
+      }
       // Preserve native text editing, selection lists and range sliders.
       if (
         active?.isContentEditable ||
@@ -300,12 +352,18 @@ export function createTVMode(dependencies, host = globalThis) {
         // Aplicar el modo elegido aunque no se pueda guardar para otra sesión.
       }
     environment.document.body.classList.toggle('tv-mode', enabled);
+    launcher.hidden = enabled;
+    guide.hidden = !enabled;
     button.textContent = 'Modo TV: ' + (enabled ? 'activado' : 'desactivado');
     button.setAttribute('aria-pressed', String(enabled));
     headerSize();
     schedule();
   }
   button.onclick = () => apply(enabled ? 'off' : 'on');
+  launcher.onclick = () => apply('on');
+  environment.document.addEventListener('focusin', (event) => {
+    if (enabled && visible(event.target)) rememberedFocus.set(scope(), event.target);
+  });
   environment.document.addEventListener('keydown', handle, true);
   new environment.MutationObserver(schedule).observe(environment.document.body, {
     childList: true,

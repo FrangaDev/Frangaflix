@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+def tvUrl = providers.gradleProperty('appUrl').getOrElse('https://experimental-fgx-078-tv.frangaflix.pages.dev/')
+def parsedUrl = new URI(tvUrl)
+if (parsedUrl.scheme != 'https' || parsedUrl.userInfo != null || parsedUrl.port != -1 ||
+    !(parsedUrl.host == 'frangaflix.pages.dev' || parsedUrl.host?.matches('[a-z0-9-]+\\.frangaflix\\.pages\\.dev')) ||
+    parsedUrl.rawPath != '/' || parsedUrl.rawQuery != null || parsedUrl.rawFragment != null) {
+    throw new GradleException('appUrl debe ser la raíz HTTPS de Frangaflix o de una de sus previews.')
+}
+android {
+    namespace 'ar.frangaflix.tv'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ar.frangaflix.tv.experimental'
+        minSdk 26
+        targetSdk 35
+        versionCode 78
+        versionName '1.7.0-tv-experimental'
+        buildConfigField 'String', 'APP_URL', '"' + tvUrl + '"'
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError true }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.13.0' }

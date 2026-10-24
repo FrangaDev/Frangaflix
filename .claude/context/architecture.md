@@ -242,3 +242,7 @@ En experimental/fgx-076-movy-navegador-primero, Sources prueba Movy antes de las
 consultas automáticas: 45 s locales y hasta 90 s con respaldo Pages. Tras fallo o plazo
 agotado, las alternativas tienen una fase propia de 60 s y hasta tres concurrentes.
 La selección manual y las exclusiones de recuperación mantienen su alcance.
+
+## Android TV experimental
+
+FGX-078 adapta la misma web mediante `tv-mode` y estilos finales de TV. `android-tv/` es un contenedor Android WebView con launcher Leanback, archivos por selector del sistema y descargas por mensajes restringidos al origen principal. El APK apunta a la preview de su rama; no se cambia main ni se duplica el reproductor. Ver `docs/specs/modo-tv.md`.

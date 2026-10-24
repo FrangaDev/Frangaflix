@@ -17,7 +17,7 @@ export default [
     },
   },
   {
-    files: ['src/client/**/*.js', 'public/sw.js'],
+    files: ['src/client/**/*.js', 'public/sw.js', 'android-tv/app/src/main/assets/*.js'],
     languageOptions: { globals: globals.browser },
     rules: { 'no-undef': 'error' },
   },

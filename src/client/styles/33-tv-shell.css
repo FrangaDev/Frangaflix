@@ -1,0 +1,125 @@
+/* La misma aplicación, organizada para leer y elegir desde el sillón. */
+body.tv-mode {
+  --tv-safe-x: clamp(24px, 4vw, 80px);
+  --tv-safe-y: clamp(20px, 3vh, 48px);
+  --tv-control-size: 52px;
+  --tv-focus: #fff;
+  --tv-space: 24px;
+  --floating-header-top: var(--tv-safe-y);
+  --discovery-gutter: var(--tv-safe-x);
+  padding-top: calc(var(--tv-header-height, 100px) + var(--tv-safe-y) + var(--tv-space));
+  padding-bottom: 64px;
+}
+body.tv-mode > header {
+  inset-inline: var(--tv-safe-x);
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+body.tv-mode > header .header-controls {
+  max-width: 100%;
+}
+body.tv-mode > header nav {
+  flex-wrap: wrap;
+}
+body.tv-mode > header nav button {
+  padding: 12px;
+  min-height: var(--tv-control-size);
+  font-size: 18px;
+}
+body.tv-mode > header #search-toggle,
+body.tv-mode > header #account-button,
+body.tv-mode > header #search-close {
+  width: var(--tv-control-size);
+  min-width: var(--tv-control-size);
+  height: var(--tv-control-size);
+}
+body.tv-mode :focus {
+  outline: 3px solid var(--tv-focus);
+  outline-offset: 5px;
+  scroll-margin-block: calc(var(--tv-header-height, 100px) + var(--tv-safe-y) + 24px) 80px;
+}
+body.tv-mode .card:focus .poster {
+  border-color: var(--tv-focus);
+}
+body.tv-mode .card-title,
+body.tv-mode .card-meta,
+body.tv-mode .remove-history {
+  opacity: 1;
+}
+body.tv-mode .remove-history {
+  pointer-events: auto;
+}
+body.tv-mode .catalog {
+  padding-inline: var(--tv-safe-x);
+}
+body.tv-mode #account-dialog,
+body.tv-mode #help-dialog,
+body.tv-mode #data-dialog {
+  max-height: calc(100dvh - 2 * var(--tv-safe-y));
+  overflow-y: auto;
+}
+body.tv-mode #account-dialog {
+  width: min(600px, calc(100vw - 2 * var(--tv-safe-x)));
+}
+body.tv-mode #account-dialog > button,
+body.tv-mode #account-dialog form label,
+body.tv-mode #account-dialog .fine {
+  font-size: 18px;
+}
+body.tv-mode #server-popup,
+body.tv-mode #player-settings-panel {
+  font-size: 18px;
+  max-width: calc(100vw - 2 * var(--tv-safe-x));
+}
+body.tv-mode .server-option {
+  min-height: var(--tv-control-size);
+}
+body.tv-mode.route-watch .fx-chrome {
+  --fx-safe-bottom: var(--tv-safe-y);
+}
+#tv-mode-launcher {
+  pointer-events: auto;
+  min-width: 44px;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.header-controls.search-open #tv-mode-launcher {
+  visibility: hidden;
+}
+#tv-remote-guide {
+  display: none;
+}
+body.tv-mode #tv-remote-guide:not([hidden]) {
+  position: fixed;
+  inset: auto var(--tv-safe-x) 12px;
+  z-index: 90;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 24px;
+  padding: 8px 16px;
+  background: var(--floating-header-panel);
+  border-radius: 8px;
+  color: #d0d0d7;
+  font-size: 15px;
+  pointer-events: none;
+}
+#tv-remote-guide kbd {
+  margin-right: 8px;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+body.tv-mode.route-watch #tv-remote-guide {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.tv-mode *,
+  body.tv-mode *::before,
+  body.tv-mode *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
