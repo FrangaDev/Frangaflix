@@ -65,6 +65,7 @@ beforeEach(() => {
     providerList: () => ['miner', 'valkyrie'],
     providerName: (id) => id,
     resolve: vi.fn(async () => ({ sources: [source] })),
+    setBrowserQueryMode: vi.fn(),
   };
   host = {
     document,
@@ -75,6 +76,7 @@ beforeEach(() => {
   lab = createSourceLab({ sources: resolver, fallback: resolver }, host);
   lab.ready();
   get('id').value = '1083381';
+  get('mode').value = 'pages';
 });
 afterEach(() => lab.destroy());
 const query = async () => {
@@ -335,4 +337,18 @@ describe('Laboratorio experimental de fuentes', () => {
     await query();
     expect(get('status').textContent).toContain('no devolvió fuentes');
   });
+  it('registra el modo navegador primero y la vía que entregó las fuentes', async () => {
+    get('mode').value = 'browser-first';
+    resolver.resolve.mockResolvedValue({
+      sources: [source], sourceResolution: 'navegador', sourceFallback: false,
+    });
+    await query();
+    expect(resolver.setBrowserQueryMode).toHaveBeenCalledWith('browser-first');
+    const report = JSON.parse(get('report').textContent);
+    expect(report.consulta.modo).toBe('browser-first');
+    expect(report.eventos).toContainEqual(expect.objectContaining({
+      evento: 'via_fuentes', via: 'navegador', respaldo: false,
+    }));
+  });
+
 });

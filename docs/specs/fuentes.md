@@ -161,6 +161,17 @@ resultado parcial; no acredita otras ciudades ni identidad visual del contenido.
 prueba de integración usa el Player y HLS reales con una sesión sintética local: no
 valida credenciales de cuentas reales ni reproducción completa en la red del usuario.
 
+## Prueba experimental de navegador primero
+
+En experimental/fgx-076-movy-navegador-primero la composición selecciona browser-first:
+Movy intenta la extracción local durante hasta 20 segundos y sólo consulta Pages si
+falla, no entrega fuentes o vence ese plazo. El éxito local conserva la firma mediante
+attach, sin iniciar Browser Run. Cancelar la búsqueda impide iniciar respaldo.
+
+El laboratorio conserva Pages y el orden anterior como opciones, y registra la vía
+que entregó fuentes y si fue respaldo. Los demás proveedores conservan su orden.
+La rama de producción mantiene Pages primero hasta una nueva autorización de integración.
+
 ## Excepción de Bowler
 
 Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar

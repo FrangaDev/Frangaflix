@@ -204,7 +204,9 @@ export function createSourceLab(dependencies, host = globalThis) {
       type,
       provider,
       ...(type === 'tv' ? { season, episode } : {}),
-      modo: get('mode').value === 'fallback' ? 'fallback' : 'pages',
+      modo: ['fallback', 'browser-first'].includes(get('mode').value)
+        ? get('mode').value
+        : 'pages',
     };
     attempt = {};
     get('source').replaceChildren();
@@ -213,7 +215,8 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('metrics').textContent = 'Todavía no hay una prueba de reproducción.';
     get('status').textContent = 'Consultando fuentes…';
     record('consulta_iniciada');
-    const resolver = identity.modo === 'fallback' ? dependencies.fallback : dependencies.sources;
+    const resolver = identity.modo === 'pages' ? dependencies.sources : dependencies.fallback;
+    resolver.setBrowserQueryMode?.(identity.modo);
     try {
       const result = await resolver.resolve(
         { id, type, title: get('title').value.slice(0, 300) },
@@ -229,6 +232,11 @@ export function createSourceLab(dependencies, host = globalThis) {
         record('sin_fuentes');
         return;
       }
+      if (['navegador', 'pages'].includes(result.sourceResolution))
+        record('via_fuentes', {
+          via: result.sourceResolution,
+          respaldo: result.sourceFallback === true,
+        });
       addSources(result.sources);
       unsubscribe = result.subscribeAdditional?.((batch) => {
         if (!current.signal.aborted) addSources(batch);

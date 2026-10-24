@@ -4,6 +4,23 @@ import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
 import { createQueryPool } from './query-pool.js';
 
+function movyFailure(apiError, browserError, browserFirst = false) {
+  const primary = Object.hasOwn(MOVY_ERRORS, apiError?.code || '') ? apiError : browserError;
+  const code = Object.hasOwn(MOVY_ERRORS, primary?.code || '') ? primary.code : '';
+  const failure = new Error(
+    MOVY_ERRORS[code] || 'No se pudieron obtener fuentes de Movy por ninguna vía.',
+  );
+  failure.status = movyHttpStatus(apiError?.status);
+  if (code) {
+    failure.code = code;
+    failure.upstreamStatus = movyHttpStatus(primary.upstreamStatus);
+  }
+  const apiAttempt = movyAttempt('pages', apiError);
+  const browserAttempt = movyAttempt('navegador', browserError);
+  failure.attempts = browserFirst ? [browserAttempt, apiAttempt] : [apiAttempt, browserAttempt];
+  return failure;
+}
+
 /**
  * Crea una instancia aislada de Sources.
  * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
@@ -19,6 +36,7 @@ export function createSources(dependencies, host = globalThis) {
   const automaticTimeout = Math.max(1, Number(dependencies.automaticTimeout) || 60000);
   // Proveedores consultados a la vez: uno lento o caído no frena a los demás.
   const PROVIDER_CONCURRENCY = 3;
+  const MOVY_BROWSER_FIRST_TIMEOUT_MS = 20000;
   // Servidores que FrameXTV también reproduce directo desde el navegador.
   const DIRECT_HOSTS = ['cheaptruckrepairs.cc', 'solarpanelcleaning.cc'];
   const BOWLER_MESSAGE =
@@ -170,7 +188,7 @@ export function createSources(dependencies, host = globalThis) {
     return { ...transportPolicy };
   }
   function setBrowserQueryMode(mode) {
-    if (['pages', 'fallback', 'recovery'].includes(mode)) browserQueryMode = mode;
+    if (['pages', 'fallback', 'recovery', 'browser-first'].includes(mode)) browserQueryMode = mode;
     return browserQueryMode;
   }
   function kind(source) {
@@ -345,10 +363,10 @@ export function createSources(dependencies, host = globalThis) {
       provider === 'movy'
         ? queryMovy(query.toString(), apiSignal, requestApi)
         : requestApi(apiSignal);
-    const queryDirect = async () => {
+    const queryDirect = async (timeout = provider === 'movy' ? 45000 : 28000) => {
       const directSignal = environment.AbortSignal.any([
         parent,
-        environment.AbortSignal.timeout(provider === 'movy' ? 45000 : 28000),
+        environment.AbortSignal.timeout(timeout),
       ]);
       if (directSignal.aborted) throw directSignal.reason;
       const data = await dependencies.extractors?.resolve(provider, media, episode, directSignal);
@@ -374,7 +392,27 @@ export function createSources(dependencies, host = globalThis) {
       }
       return { data, elapsedMs: environment.Date.now() - started, updates };
     };
+    const packRoute = (data, via, fallback = false) =>
+      pack({ ...data, sourceResolution: via, sourceFallback: fallback });
     try {
+      if (
+        provider === 'movy' &&
+        queryMode === 'browser-first' &&
+        dependencies.extractors?.resolve
+      ) {
+        try {
+          return packRoute(await queryDirect(MOVY_BROWSER_FIRST_TIMEOUT_MS), 'navegador');
+        } catch (browserError) {
+          if (parent.aborted) throw parent.reason;
+          // Pages sólo se inicia cuando el intento local termina sin fuentes.
+          try {
+            return packRoute(await queryApi(), 'pages', true);
+          } catch (apiError) {
+            if (parent.aborted) throw parent.reason;
+            throw movyFailure(apiError, browserError, true);
+          }
+        }
+      }
       const api = queryApi();
       if (queryMode === 'pages') return pack(await api);
       if (provider === 'movy') {
@@ -392,21 +430,7 @@ export function createSources(dependencies, host = globalThis) {
             return pack(await queryDirect());
           } catch (fallbackError) {
             if (parent.aborted) throw parent.reason;
-            const primary = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error : fallbackError;
-            const code = Object.hasOwn(MOVY_ERRORS, primary?.code || '') ? primary.code : '';
-            const failure = new Error(
-              MOVY_ERRORS[code] || 'No se pudieron obtener fuentes de Movy por ninguna vía.',
-            );
-            failure.status = movyHttpStatus(error?.status);
-            if (code) {
-              failure.code = code;
-              failure.upstreamStatus = movyHttpStatus(primary.upstreamStatus);
-            }
-            failure.attempts = [
-              movyAttempt('pages', error),
-              movyAttempt('navegador', fallbackError),
-            ];
-            throw failure;
+            throw movyFailure(error, fallbackError);
           }
         }
       }

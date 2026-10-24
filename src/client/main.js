@@ -223,6 +223,7 @@ sources = createSources({
   },
 });
 // La sesión puede haber llegado antes de crear las fuentes.
+sources.setBrowserQueryMode('browser-first');
 sources.setTransportPolicy(account.settings);
 openSubtitles = createOpenSubtitles();
 subtitleCat = createSubtitleCat();
