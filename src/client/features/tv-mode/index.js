@@ -24,8 +24,8 @@ export function createTVMode(dependencies, host = globalThis) {
     // Usar el modo automático si no se puede leer la preferencia local.
   }
   // El enlace TV permite entrar desde cualquier navegador, sin depender de su user-agent.
-  if (new environment.URLSearchParams(environment.location.search).get('tv') === '1')
-    preference = 'on';
+  const requested = new environment.URLSearchParams(environment.location.search).get('tv') === '1';
+  if (requested) preference = 'on';
   let enabled = false,
     scheduled = false,
     previousScope = null;
@@ -77,9 +77,9 @@ export function createTVMode(dependencies, host = globalThis) {
     if (panel && !panel.hidden && panel.getClientRects().length) return panel;
     const next = environment.document.getElementById('next-episode-prompt');
     if (next && !next.hidden) return next;
+    if (environment.document.fullscreenElement) return environment.document.fullscreenElement;
     const detail = environment.document.getElementById('detail');
-    if (detail?.open) return detail;
-    return environment.document.fullscreenElement || environment.document;
+    return detail?.open ? detail : environment.document;
   }
   function candidates(root = scope()) {
     return [...root.querySelectorAll(selector)].filter(visible);
@@ -295,7 +295,12 @@ export function createTVMode(dependencies, host = globalThis) {
         const step = Number(active.step) || 1;
         const minimum = active.min === '' ? 0 : Number(active.min);
         const maximum = active.max === '' ? 100 : Number(active.max);
-        active.value = String(Math.max(minimum, Math.min(maximum, Number(active.value) + (key === 'ArrowRight' ? step : -step))));
+        active.value = String(
+          Math.max(
+            minimum,
+            Math.min(maximum, Number(active.value) + (key === 'ArrowRight' ? step : -step)),
+          ),
+        );
         active.dispatchEvent(new environment.Event('input', { bubbles: true }));
         active.dispatchEvent(new environment.Event('change', { bubbles: true }));
         control?.show();
@@ -382,7 +387,7 @@ export function createTVMode(dependencies, host = globalThis) {
     schedule();
   });
   environment.window.addEventListener('popstate', schedule);
-  apply(preference, false);
+  apply(preference, requested);
   return {
     get enabled() {
       return enabled;

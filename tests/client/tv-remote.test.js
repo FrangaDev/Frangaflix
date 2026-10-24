@@ -64,6 +64,7 @@ describe('control remoto TV', () => {
   it('permite entrar por enlace sin detectar un dispositivo TV', () => {
     const f = fixture('?tv=1');
     expect(f.tv.enabled).toBe(true);
+    expect(f.window.localStorage.getItem('frangaflix-tv-mode')).toBe('on');
     expect(f.document.getElementById('tv-mode-launcher').hidden).toBe(true);
     expect(f.document.getElementById('tv-remote-guide').hidden).toBe(false);
   });

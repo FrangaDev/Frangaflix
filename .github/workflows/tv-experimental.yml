@@ -20,10 +20,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Mostrar ajustes de formato
-        run: |
-          npm run format
-          git diff
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - name: Probar control remoto y capturar TV y celular

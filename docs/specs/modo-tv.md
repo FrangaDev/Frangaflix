@@ -2,7 +2,7 @@
 
 ## Flujo
 
-La misma web admite `?tv=1`, detección de TV o activación desde **TV** en la cabecera. La preferencia manual se guarda por navegador; el enlace explícito activa TV en esa carga. Se desactiva desde Cuenta → Modo TV. No requiere APK ni una aplicación propia instalada: se abre desde un navegador de la Mi Box.
+La misma web admite `?tv=1`, detección de TV o activación desde **TV** en la cabecera. La preferencia manual se guarda por navegador; el enlace explícito activa y guarda el modo TV. Se desactiva desde Cuenta → Modo TV. No requiere APK ni una aplicación propia instalada: se abre desde un navegador de la Mi Box.
 
 Flechas mueven el foco según la posición de los controles; OK activa el elemento. Los diálogos y paneles contienen el foco. Al cerrar se recupera el control anterior. Atrás cierra diálogos, servidores, ajustes, aviso de siguiente episodio, pantalla completa y búsqueda antes de regresar a ficha y catálogo. En el catálogo sin superposiciones el navegador retoma su manejo habitual de Atrás.
 

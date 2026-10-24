@@ -106,6 +106,10 @@ try {
       assert.equal(await page.locator('#account-dialog').evaluate((dialog) => dialog.open), false);
     }
     await page.screenshot({ path: output + '/' + name + '.png', fullPage: false });
+    if (name === 'tv-webview' || name === 'celular') {
+      const capture = await page.screenshot({ type: 'jpeg', quality: 35 });
+      console.log('TV_CAPTURE:' + name + ':' + capture.toString('base64'));
+    }
     assert.deepEqual(errors, [], name + ': sin errores JavaScript');
     await page.close();
     console.log('OK:', name, 'flechas, OK, Atrás, cuenta y diseño');
