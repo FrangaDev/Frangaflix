@@ -1,5 +1,9 @@
 # Modo TV web
 
-FGX-078 publicado y validado en la rama TV, sin APK ni integración en main. FGX-079 corrige en `experimental/fgx-079-tv-sin-gestos` el bloqueo al deslizar sobre el reproductor desde TV Browser: desactiva volumen/brillo por gestos sólo en TV y permite desplazamiento vertical nativo sin volver a enfocar el video.
+FGX-079 terminado en `experimental/fgx-079-tv-sin-gestos`, basado en FGX-078. No integrado en main y sin APK.
 
-Pendientes suite completa, desplazamiento en Chromium y preview de FGX-079. La reproducción y el manejo en la Mi Box física requieren comprobación del usuario. Ver `docs/tasks/FGX-079.md` y `docs/specs/modo-tv.md`.
+Preview: https://f94e49a0.frangaflix.pages.dev/?tv=1. Los arrastres sobre el video ya no cambian volumen/brillo, capturan el puntero, cancelan el movimiento ni vuelven a enfocar el video en TV. La superficie permite desplazamiento vertical nativo. Los botones siguen funcionando; fuera de TV se conservan los gestos.
+
+Validación: `npm run check` con Node 22, 392 pruebas en 77 archivos, formato, lint, build y validate verdes. CI 40098104066 y workflow TV 40098101146 correctos en f559eaad. Chromium comprobó navegación en cuatro tamaños, scroll táctil real en ambos lados del reproductor TV y retorno del gesto normal de volumen al salir de TV.
+
+Pendiente confirmar el resultado en TV Browser de la Mi Box física. Ver `docs/tasks/FGX-079.md` y `docs/specs/modo-tv.md`.
