@@ -287,9 +287,10 @@ export function createControls(dependencies, host = globalThis) {
       q('.fx-seek-preview').hidden = true;
       update();
     });
-    const surface = q('.fx-surface');
+    const surface = q('.fx-surface'),
+      tvMode = () => environment.document.body.classList.contains('tv-mode');
     listen(surface, 'pointerdown', (e) => {
-      if (e.pointerType !== 'touch') return;
+      if (e.pointerType !== 'touch' && !tvMode()) return;
       const rect = surface.getBoundingClientRect();
       gesture = {
         x: e.clientX,
@@ -299,13 +300,19 @@ export function createControls(dependencies, host = globalThis) {
         volume: playback().volume,
         brightness,
         moved: false,
+        tv: tvMode(),
       };
-      surface.setPointerCapture?.(e.pointerId);
+      if (!gesture.tv) surface.setPointerCapture?.(e.pointerId);
     });
     listen(surface, 'pointermove', (e) => {
       if (!gesture) return;
       const dx = e.clientX - gesture.x,
         dy = gesture.y - e.clientY;
+      if (tvMode() || gesture.tv) {
+        // El navegador de TV usa arrastres para desplazar la página.
+        gesture.moved ||= Math.abs(dx) >= 20 || Math.abs(dy) >= 20;
+        return;
+      }
       if (!gesture.moved && (Math.abs(dy) < 20 || Math.abs(dy) < Math.abs(dx) * 1.5)) return;
       gesture.moved = true;
       e.preventDefault();
@@ -323,6 +330,14 @@ export function createControls(dependencies, host = globalThis) {
       show();
     });
     listen(surface, 'pointerup', (e) => {
+      if (tvMode() || gesture?.tv) {
+        const moved = gesture?.moved;
+        gesture = null;
+        lastTap = 0;
+        // No devolver el foco al video ni interpretar el desplazamiento como un toque.
+        if (!moved) show();
+        return;
+      }
       v.focus?.({ preventScroll: true });
       if (e.pointerType === 'touch') {
         const moved = gesture?.moved;

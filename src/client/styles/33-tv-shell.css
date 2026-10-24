@@ -77,6 +77,9 @@ body.tv-mode .server-option {
 body.tv-mode.route-watch .fx-chrome {
   --fx-safe-bottom: var(--tv-safe-y);
 }
+body.tv-mode .fx-surface {
+  touch-action: pan-y;
+}
 #tv-mode-launcher {
   pointer-events: auto;
   min-width: 44px;

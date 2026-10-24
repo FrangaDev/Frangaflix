@@ -1,4 +1,4 @@
-/* global document, innerWidth */
+/* global document, innerWidth, window, getComputedStyle */
 // @ts-check
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -114,6 +114,58 @@ try {
     await page.close();
     console.log('OK:', name, 'flechas, OK, Atrás, cuenta y diseño');
   }
+  const touchContext = await browser.newContext({ viewport: { width: 960, height: 720 }, hasTouch: true });
+  const touchPage = await touchContext.newPage();
+  await touchPage.route('http://127.0.0.1:4173/', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body class="tv-mode" style="padding:120px 0 1500px">
+      <button id="before">Antes del reproductor</button>
+      <div id="player-shell" style="position:relative;width:640px;height:360px;margin:20px auto"><div id="player" style="display:block;position:relative;width:100%;height:360px"></div></div>
+      <div hidden><button id="player-panel-close"></button><button id="player-settings"></button><div id="player-settings-panel" hidden></div><select id="playback-speed"></select><select id="provider-select"></select><select id="control-provider-select"></select></div>
+      </body>`,
+  }));
+  await touchPage.route(/https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+  await touchPage.goto('http://127.0.0.1:4173/');
+  await touchPage.evaluate(async () => {
+    await import('/styles/index.css');
+    const { createControls } = await import('/features/player/controls.js');
+    const video = document.createElement('video');
+    video.hidden = true;
+    document.getElementById('player').append(video);
+    const prefs = { speed: 1, volume: 0.6, muted: false };
+    createControls({ preferences: { get: (key) => prefs[key], set: (key, value) => { prefs[key] = value; } } }).mount(video, { title: 'Prueba de desplazamiento', type: 'movie' });
+  });
+  const session = await touchContext.newCDPSession(touchPage);
+  async function swipeSurface(ratio) {
+    await touchPage.evaluate(() => { window.scrollTo(0, 0); document.getElementById('before').focus({ preventScroll: true }); });
+    const rect = await touchPage.locator('.fx-surface').boundingBox();
+    const x = rect.x + rect.width * ratio;
+    const start = rect.y + rect.height * 0.65;
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: start }] });
+    for (let step = 1; step <= 8; step++) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: start - step * 20 }] });
+      await touchPage.waitForTimeout(25);
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touchPage.waitForTimeout(100);
+    return touchPage.evaluate(() => ({ scroll: window.scrollY, volume: document.querySelector('video').volume, filter: document.querySelector('video').style.filter, focusedVideo: document.activeElement.tagName === 'VIDEO', paused: document.querySelector('video').paused }));
+  }
+  assert.equal(await touchPage.locator('.fx-surface').evaluate((node) => getComputedStyle(node).touchAction), 'pan-y');
+  for (const ratio of [0.15, 0.85]) {
+    const result = await swipeSurface(ratio);
+    assert.ok(result.scroll > 50, 'En TV el arrastre debe desplazar la página');
+    assert.equal(result.volume, 0.6);
+    assert.equal(result.filter, '');
+    assert.equal(result.focusedVideo, false);
+    assert.equal(result.paused, true);
+  }
+  await touchPage.evaluate(() => document.body.classList.remove('tv-mode'));
+  assert.equal(await touchPage.locator('.fx-surface').evaluate((node) => getComputedStyle(node).touchAction), 'none');
+  const normal = await swipeSurface(0.85);
+  assert.equal(normal.scroll, 0);
+  assert.ok(normal.volume > 0.6, 'Fuera de TV se conserva el gesto de volumen');
+  console.log('OK: desplazamiento táctil real en ambos lados del video TV y gesto normal de volumen');
+  await touchContext.close();
 } finally {
   await browser.close();
   server.kill('SIGTERM');

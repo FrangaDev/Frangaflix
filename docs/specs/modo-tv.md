@@ -8,6 +8,8 @@ Flechas mueven el foco según la posición de los controles; OK activa el elemen
 
 Izquierda/derecha ajustan los rangos; arriba/abajo permiten salir. Los campos de texto y selectores conservan la edición nativa. Play/pausa y avance/retroceso del control manejan el reproductor existente cuando el navegador entrega esos eventos. Los márgenes laterales y el foco visible facilitan el uso a distancia. La guía inferior recuerda los controles y se oculta en reproducción.
 
+En modo TV se desactivan los gestos de volumen y brillo sobre el video: no se captura el puntero ni se cancela el desplazamiento, y la superficie permite `pan-y`. Al soltar no se devuelve el foco al video. Tocar la superficie muestra los controles; reproducir/pausar y avanzar/retroceder se hacen con los botones visibles o teclas multimedia. Fuera de TV se conservan los gestos táctiles habituales. El cambio de modo se aplica sin volver a montar el reproductor.
+
 ## Funciones
 
 No se duplica ni se recorta la aplicación: catálogo, búsquedas, cuentas, lista, vistos, progreso, ficha, episodios, proveedores, calidad, audio, subtítulos, descargas y opciones existentes usan el mismo código. La disponibilidad de Cast, pantalla completa, archivos y formatos de video sigue dependiendo de las APIs del navegador, como en la web habitual. No se cambia la consulta ni la reproducción de Movy.
