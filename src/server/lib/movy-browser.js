@@ -28,8 +28,12 @@ export const MOVY_BROWSER_SCRIPT = `(() => {
         const url = new URL(entry.name);
         seen.add(url.href);
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
-        if (response.status === 401) { lastHttp = 401; continue; }
-        if (!response.ok) { put({ http: response.status }); return; }
+        if (!response.ok) {
+          await response.body?.cancel();
+          if (response.status === 401) { lastHttp = 401; continue; }
+          put({ http: response.status });
+          return;
+        }
         const body = await response.text();
         if (body.length > 1000000) { put({ state: 'oversize' }); return; }
         put({ body, seed: url.searchParams.get('seed'), id: url.searchParams.get('tmdbId') });

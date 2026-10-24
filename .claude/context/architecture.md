@@ -106,7 +106,8 @@ no-undef activo y límites entre features. Vitest importa módulos directamente:
 DOM hechas a mano; happy-dom interpreta el HTML real. Se simulan solo APIs externas, multimedia,
 geometría y fallos de almacenamiento necesarios para casos deterministas.
 
-La suite tiene 206 pruebas en 50 archivos (verificadas el 20/10/2026). Cubre, entre otros,
+La validación registrada de v1.7.0 tiene 330 pruebas en 69 archivos (FGX-068, 23/10/2026).
+Cubre, entre otros,
 cuentas y ajuste administrativo, transporte directo/firmado/FrameXTV, consultas concurrentes,
 alternativas tardías y telemetría local de fuentes. Las pruebas de campo con proveedores reales y
 Cast físico siguen fuera de la suite automatizada.
@@ -135,8 +136,9 @@ un máximo de 45 s por capa; no cambia el límite de consulta de 60 s.
 
 Backrooms: el handler de Pages entregó y permitió decodificar un cuadro 3840×2080 H.264/AAC. El
 primer segmento tenía 12,5 MB: medido entre 4,84 y 8,58 s, además de lista e inicialización. No se
-probó la reproducción completa en el navegador del usuario. La tabla app_settings sigue ausente
-en D1 de producción al consultar; el respaldo usa el valor predeterminado activado.
+probó la reproducción completa en el navegador del usuario. Esa medición histórica no confirma
+el estado actual de D1 de producción.
+El respaldo usa el valor predeterminado activado cuando falta `app_settings`.
 
 En Máxima calidad, player puede mejorar una fuente al llegar otra superior durante la misma
 búsqueda/proveedor, conservando minuto y respaldo reproducido. No interrumpe fuente manual,
@@ -219,3 +221,19 @@ La sección Anime se compone mediante `catalog/anime.js`: carga bajo demanda ind
 de home y estados de carga/error/reintento. Usa `discovery?category=anime` para series y películas
 de animación japonesa con IDs TMDB nativos; `shared/discovery-catalog.js` fija las dos URLs y
 normaliza sus metadatos. Comparte caché, autenticación y respaldo público de plataformas.
+
+## Movy nativo
+
+`player/sources.js` ubica Movy después de Miner en el orden base de proveedores y permite
+hasta tres consultas concurrentes. `src/shared/provider-extractors.js` delega su protocolo
+a `src/shared/movy-sources.js` y comparte la decodificación de `movy-codec.js` entre cliente
+y servidor. Pages se consulta primero; el navegador conserva un respaldo si no obtiene fuentes.
+Los CDNs HLS conocidos de Movy usan el transporte firmado cuando está disponible.
+Los diagnósticos normalizan sus estados con `src/shared/movy-status.js`.
+
+En previews con recuperación remota habilitada, Movy observa la renovación de seed de
+la página original. Pages reutiliza durante 60 s las fuentes sin firmas en una caché
+con nombre propio, separada del CDN público y por origen/id; frameRoute firma después
+para cada sesión. El cliente agrupa consultas pendientes por instancia y conserva la
+cancelación independiente. No agrega D1 ni llamadas por segmento. Límites y alcance
+de la caché: `docs/specs/fuentes.md`.
