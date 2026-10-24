@@ -1,10 +1,14 @@
 // @ts-check
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { browserFixture } from '../helpers/browser.js';
 
-const script = readFileSync(new URL('../../android-tv/app/src/main/assets/downloads.js', import.meta.url), 'utf8');
+const script = readFileSync(
+  resolve('android-tv/app/src/main/assets/downloads.js'),
+  'utf8',
+);
 function fixture(reply = 'ready') {
   const { window, document } = browserFixture();
   const messages = [];
@@ -19,7 +23,15 @@ function fixture(reply = 'ready') {
     },
   };
   window.FrangaFiles = bridge;
-  runInNewContext(script, { window, document, URL, location: window.location, fetch, btoa, AbortSignal });
+  runInNewContext(script, {
+    window,
+    document,
+    URL,
+    location: window.location,
+    fetch,
+    btoa,
+    AbortSignal,
+  });
   function click(url) {
     const link = document.createElement('a');
     link.href = url;
@@ -40,7 +52,9 @@ describe('descargas Android TV', () => {
     const chunks = f.messages.filter((message) => message.op === 'chunk');
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks.every((chunk) => chunk.data.length <= 65536)).toBe(true);
-    expect(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.data, 'base64')))).toEqual(Buffer.from(f.bytes));
+    expect(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.data, 'base64')))).toEqual(
+      Buffer.from(f.bytes),
+    );
     expect(f.fetch.mock.calls[0][1].credentials).toBe('same-origin');
   });
   it('cancelar el selector evita solicitar el archivo', async () => {

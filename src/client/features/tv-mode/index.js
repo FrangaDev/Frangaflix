@@ -292,8 +292,10 @@ export function createTVMode(dependencies, host = globalThis) {
       if (active?.matches('input[type="range"]') && ['ArrowLeft', 'ArrowRight'].includes(key)) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (key === 'ArrowRight') active.stepUp();
-        else active.stepDown();
+        const step = Number(active.step) || 1;
+        const minimum = active.min === '' ? 0 : Number(active.min);
+        const maximum = active.max === '' ? 100 : Number(active.max);
+        active.value = String(Math.max(minimum, Math.min(maximum, Number(active.value) + (key === 'ArrowRight' ? step : -step))));
         active.dispatchEvent(new environment.Event('input', { bubbles: true }));
         active.dispatchEvent(new environment.Event('change', { bubbles: true }));
         control?.show();

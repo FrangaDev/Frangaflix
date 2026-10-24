@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.view.View;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
@@ -25,7 +26,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.webkit.WebMessageReplyProxy;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import java.io.IOException;
@@ -46,7 +47,7 @@ public class MainActivity extends Activity {
     private View fullScreen;
     private WebChromeClient.CustomViewCallback fullScreenCallback;
     private ValueCallback<Uri[]> fileChooser;
-    private WebMessageReplyProxy downloadReply;
+    private JavaScriptReplyProxy downloadReply;
     private OutputStream downloadStream;
     private Uri downloadUri;
     private boolean pageFailed;
@@ -189,7 +190,28 @@ public class MainActivity extends Activity {
             });
     }
 
-    private void receiveDownload(String data, WebMessageReplyProxy reply) {
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        String key;
+        switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: key = "MediaPlayPause"; break;
+            case KeyEvent.KEYCODE_MEDIA_PLAY: key = "MediaPlay"; break;
+            case KeyEvent.KEYCODE_MEDIA_PAUSE: key = "MediaPause"; break;
+            case KeyEvent.KEYCODE_MEDIA_REWIND: key = "MediaRewind"; break;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: key = "MediaFastForward"; break;
+            case KeyEvent.KEYCODE_BUTTON_A: key = "Enter"; break;
+            case KeyEvent.KEYCODE_BUTTON_B:
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) onBackPressed();
+                return true;
+            default: return super.dispatchKeyEvent(event);
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && web != null)
+            web.evaluateJavascript("(document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown'," +
+                "{key:'" + key + "',bubbles:true,cancelable:true}))", null);
+        // El volumen y Home siempre quedan en manos de Android.
+        return true;
+    }
+
+    private void receiveDownload(String data, JavaScriptReplyProxy reply) {
         try {
             if (data == null || data.length() > 70000) { reply.postMessage("error"); return; }
             JSONObject message = new JSONObject(data);
