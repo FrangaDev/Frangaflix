@@ -114,6 +114,7 @@ describe('Movy desde el navegador antes de Pages', () => {
 
   it('al agotar el plazo local cancela ese intento y deja tiempo para Pages', async () => {
     const timeout = new AbortController();
+    const deadlines = [];
     const resolve = vi.fn(
       (_provider, _media, _episode, signal) =>
         new Promise((_done, reject) => {
@@ -124,13 +125,18 @@ describe('Movy desde el navegador antes de Pages', () => {
     const sources = harness(resolve, fetch, {
       AbortSignal: {
         any: (signals) => AbortSignal.any(signals),
-        timeout: (ms) => (ms === 20000 ? timeout.signal : AbortSignal.timeout(ms)),
+        timeout: (ms) => {
+          deadlines.push(ms);
+          return ms === 20000 ? timeout.signal : AbortSignal.timeout(ms);
+        },
       },
     });
     const pending = query(sources);
     expect(fetch).not.toHaveBeenCalled();
+    expect(deadlines).not.toContain(45000);
     timeout.abort(new DOMException('fixture timeout', 'TimeoutError'));
     await expect(pending).resolves.toMatchObject({ sourceResolution: 'pages' });
+    expect(deadlines).toContain(45000);
     expect(resolve.mock.calls[0][3].aborted).toBe(true);
   });
 

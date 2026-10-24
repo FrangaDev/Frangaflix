@@ -320,12 +320,6 @@ export function createSources(dependencies, host = globalThis) {
       title: media.title || '',
       year: media.year || '',
     });
-    const apiSignal = environment.AbortSignal.any([
-      parent,
-      environment.AbortSignal.timeout(
-        ['movy', 'headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
-      ),
-    ]);
     let hedgeTimer;
     const requestApi = async (signal) => {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -359,10 +353,17 @@ export function createSources(dependencies, host = globalThis) {
       }
       throw Error('Sin fuentes');
     };
-    const queryApi = () =>
-      provider === 'movy'
-        ? queryMovy(query.toString(), apiSignal, requestApi)
-        : requestApi(apiSignal);
+    const queryApi = () => {
+      const signal = environment.AbortSignal.any([
+        parent,
+        environment.AbortSignal.timeout(
+          ['movy', 'headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
+        ),
+      ]);
+      return provider === 'movy'
+        ? queryMovy(query.toString(), signal, requestApi)
+        : requestApi(signal);
+    };
     const queryDirect = async (timeout = provider === 'movy' ? 45000 : 28000) => {
       const directSignal = environment.AbortSignal.any([
         parent,
