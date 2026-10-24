@@ -183,7 +183,11 @@ describe('Movy mediante navegador remoto', () => {
     runInNewContext(MOVY_BROWSER_SCRIPT, {
       document: { createElement: () => meta, head: { appendChild() {} } },
       performance: { getEntriesByType: () => entries },
-      URL, AbortSignal, setTimeout, Date, fetch,
+      URL,
+      AbortSignal,
+      setTimeout,
+      Date,
+      fetch,
     });
     await vi.waitFor(() => expect(meta.dataset.ready).toBe('true'));
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -197,15 +201,26 @@ describe('Movy mediante navegador remoto', () => {
     const fetch = vi.fn(async () => new Response(null, { status: 401 }));
     runInNewContext(MOVY_BROWSER_SCRIPT, {
       document: { createElement: () => meta, head: { appendChild() {} } },
-      performance: { getEntriesByType: () => [{ name: 'https://api.wecollege.net/miami/sources?tmdbId=603&seed=expired-fixture' }] },
-      URL, AbortSignal, setTimeout, Date, fetch,
+      performance: {
+        getEntriesByType: () => [
+          { name: 'https://api.wecollege.net/miami/sources?tmdbId=603&seed=expired-fixture' },
+        ],
+      },
+      URL,
+      AbortSignal,
+      setTimeout,
+      Date,
+      fetch,
     });
     await vi.advanceTimersByTimeAsync(16000);
     expect(fetch).toHaveBeenCalledTimes(1);
     const packet = '<meta name="fgx-movy-source" content="' + meta.content + '">';
     let error;
-    try { decodeBrowserSources(packet, '603'); } catch (failure) { error = failure; }
+    try {
+      decodeBrowserSources(packet, '603');
+    } catch (failure) {
+      error = failure;
+    }
     expect(error).toMatchObject({ code: 'MOVY_SOURCES_FAILED', upstreamStatus: 401 });
   });
-
 });

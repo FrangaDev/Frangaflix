@@ -5,9 +5,18 @@ import { resolveMovySources } from '../../src/server/lib/movy-sources.js';
 import { frameRoute } from '../../src/server/routes/frame.js';
 import { SESSION_COOKIE } from '../../src/server/lib/auth.js';
 
-const vector = JSON.parse(readFileSync(new URL('../fixtures/movy-vectors.json', import.meta.url))).movie;
-const html = '<meta name="fgx-movy-source" content="' + encodeURIComponent(JSON.stringify({ id: '603', seed: 'fixture-seed', body: vector })) + '">';
-const env = { MOVY_BROWSER_ENABLED: 'true', MOVY_BROWSER_ACCOUNT: 'a'.repeat(32), MOVY_BROWSER_TOKEN: 'fixture-token' };
+const vector = JSON.parse(
+  readFileSync(new URL('../fixtures/movy-vectors.json', import.meta.url)),
+).movie;
+const html =
+  '<meta name="fgx-movy-source" content="' +
+  encodeURIComponent(JSON.stringify({ id: '603', seed: 'fixture-seed', body: vector })) +
+  '">';
+const env = {
+  MOVY_BROWSER_ENABLED: 'true',
+  MOVY_BROWSER_ACCOUNT: 'a'.repeat(32),
+  MOVY_BROWSER_TOKEN: 'fixture-token',
+};
 const origin = 'https://frangaflix.test';
 const params = () => new URLSearchParams({ id: '603', type: 'movie', provider: 'movy' });
 const signal = () => new AbortController().signal;
@@ -15,7 +24,9 @@ function cacheFixture() {
   const entries = new Map();
   const cache = {
     match: vi.fn(async (request) => entries.get(request.url)?.clone()),
-    put: vi.fn(async (request, response) => { entries.set(request.url, response.clone()); }),
+    put: vi.fn(async (request, response) => {
+      entries.set(request.url, response.clone());
+    }),
   };
   vi.stubGlobal('caches', { default: cache });
   return { cache, entries };
@@ -27,9 +38,10 @@ describe('caché interna de fuentes de Movy', () => {
     const { entries } = cacheFixture();
     const fetch = vi.fn(async () => success());
     vi.stubGlobal('fetch', fetch);
-    const request = (cookie) => new Request(origin + '/api/frame/stream?' + params(), {
-      headers: { Cookie: SESSION_COOKIE + '=' + cookie.repeat(64) },
-    });
+    const request = (cookie) =>
+      new Request(origin + '/api/frame/stream?' + params(), {
+        headers: { Cookie: SESSION_COOKIE + '=' + cookie.repeat(64) },
+      });
     const first = await (await frameRoute(request('a'), env)).json();
     const secondResponse = await frameRoute(request('b'), env);
     const second = await secondResponse.json();
@@ -62,7 +74,9 @@ describe('caché interna de fuentes de Movy', () => {
     const fetch = vi.fn(async () => new Response(null, { status: 429 }));
     vi.stubGlobal('fetch', fetch);
     for (let attempt = 0; attempt < 2; attempt++) {
-      await expect(resolveMovySources(params(), signal(), env, origin)).rejects.toMatchObject({ code: 'MOVY_BROWSER_LIMITED' });
+      await expect(resolveMovySources(params(), signal(), env, origin)).rejects.toMatchObject({
+        code: 'MOVY_BROWSER_LIMITED',
+      });
     }
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(cache.put).not.toHaveBeenCalled();
@@ -74,10 +88,14 @@ describe('caché interna de fuentes de Movy', () => {
     cache.put.mockRejectedValue(Error('fixture write'));
     const fetch = vi.fn(async () => success());
     vi.stubGlobal('fetch', fetch);
-    await expect(resolveMovySources(params(), signal(), env, origin)).resolves.toMatchObject({ success: true });
+    await expect(resolveMovySources(params(), signal(), env, origin)).resolves.toMatchObject({
+      success: true,
+    });
     const controller = new AbortController();
     controller.abort();
-    await expect(resolveMovySources(params(), controller.signal, env, origin)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(
+      resolveMovySources(params(), controller.signal, env, origin),
+    ).rejects.toMatchObject({ name: 'AbortError' });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(cache.match).toHaveBeenCalledTimes(1);
   });

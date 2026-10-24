@@ -9,7 +9,9 @@ describe('consultas compartidas de Movy', () => {
     let upstream;
     const run = vi.fn((signal) => {
       upstream = signal;
-      return new Promise((resolve) => { complete = resolve; });
+      return new Promise((resolve) => {
+        complete = resolve;
+      });
     });
     const first = new AbortController();
     const second = new AbortController();
@@ -31,7 +33,9 @@ describe('consultas compartidas de Movy', () => {
     let upstream;
     const run = vi.fn((signal) => {
       upstream = signal;
-      return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+      return new Promise((resolve, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+      );
     });
     const pending = pool('movie:603', controller.signal, run);
     await Promise.resolve();
@@ -39,12 +43,16 @@ describe('consultas compartidas de Movy', () => {
     controller.abort();
     await cancelled;
     expect(upstream.aborted).toBe(true);
-    await expect(pool('movie:603', new AbortController().signal, async () => 'new')).resolves.toBe('new');
+    await expect(pool('movie:603', new AbortController().signal, async () => 'new')).resolves.toBe(
+      'new',
+    );
   });
 
   it('no comparte títulos distintos ni conserva un rechazo', async () => {
     const pool = createQueryPool();
-    const run = vi.fn(async () => { throw Error('fixture failure'); });
+    const run = vi.fn(async () => {
+      throw Error('fixture failure');
+    });
     const signal = new AbortController().signal;
     await expect(pool('603', signal, run)).rejects.toThrow('fixture failure');
     await expect(pool('603', signal, async () => 603)).resolves.toBe(603);

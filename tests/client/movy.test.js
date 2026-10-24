@@ -258,4 +258,41 @@ describe('Movy en el reproductor', () => {
     expect(fetch.mock.calls[0][0]).toContain('provider=movy');
     expect(extractor).not.toHaveBeenCalled();
   });
+  it('comparte la consulta de Pages sin cancelar al consumidor que sigue esperando', async () => {
+    let complete;
+    const fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    const sources = createSources({}, { location: new URL('https://frangaflix.test/'), fetch });
+    const first = new AbortController();
+    const second = new AbortController();
+    const query = (signal) =>
+      sources.resolve(
+        { id: '603', type: 'movie' },
+        { season: 1, episode: 1 },
+        'movy',
+        signal,
+        () => {},
+      );
+    const a = query(first.signal);
+    const b = query(second.signal);
+    const cancelled = expect(a).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    first.abort();
+    await cancelled;
+    complete(
+      Response.json({
+        success: true,
+        provider: 'movy',
+        sources: [
+          { provider: 'movy', url: 'https://media.example.com/fixture.m3u8', type: 'hls' },
+        ],
+      }),
+    );
+    await expect(b).resolves.toMatchObject({ provider: 'movy' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });
