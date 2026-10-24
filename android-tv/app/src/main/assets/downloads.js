@@ -2,6 +2,7 @@
 (() => {
   if (!window.FrangaFiles || document.documentElement.dataset.tvDownloads) return;
   document.documentElement.dataset.tvDownloads = 'ready';
+  const DOWNLOAD_TIMEOUT_MS = 2 * 60 * 60 * 1000;
   let busy = false;
   function send(message) {
     return new Promise((resolve, reject) => {
@@ -23,7 +24,7 @@
     let reader;
     try {
       await send({ op: 'start', name: link.download || 'Frangaflix' });
-      const response = await fetch(url, { credentials: 'same-origin' });
+      const response = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
       if (!response.ok || !response.body) throw new Error('download');
       reader = response.body.getReader();
       while (true) {

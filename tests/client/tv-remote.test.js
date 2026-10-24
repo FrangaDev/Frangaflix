@@ -6,13 +6,19 @@ import { createTVMode } from '../../src/client/features/tv-mode/index.js';
 function fixture(search = '') {
   const { window, document } = browserFixture();
   window.location.search = search;
-  document.body.innerHTML = '<header><div class="header-controls"><nav><button class="active">Inicio</button></nav></div></header><button id="outside">Catálogo</button>';
+  document.body.innerHTML =
+    '<header><div class="header-controls"><nav><button class="active">Inicio</button></nav></div></header><button id="outside">Catálogo</button>';
   const host = {
-    window, document,
+    window,
+    document,
     navigator: { userAgent: 'Chrome' },
     getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
-    requestAnimationFrame: (callback) => { host.pending = callback; },
-    MutationObserver: class { observe() {} },
+    requestAnimationFrame: (callback) => {
+      host.pending = callback;
+    },
+    MutationObserver: class {
+      observe() {}
+    },
   };
   function node(tag, attributes = {}, rect = { x: 0, y: 0, width: 50, height: 50 }) {
     const element = document.createElement(tag);
@@ -27,15 +33,30 @@ function fixture(search = '') {
     element.getClientRects = () => [{ x: 0, y: 0, width: 50, height: 50 }];
     element.scrollIntoView = vi.fn();
   }
-  const controls = { current: { video: { paused: true }, toggle: vi.fn(), seek: vi.fn(), show: vi.fn() } };
-  const catalog = { selected: { id: '1' }, setRoute: vi.fn(), detailURL: () => '/movie/1', applyRoute: vi.fn() };
+  const controls = {
+    current: { video: { paused: true }, toggle: vi.fn(), seek: vi.fn(), show: vi.fn() },
+  };
+  const catalog = {
+    selected: { id: '1' },
+    setRoute: vi.fn(),
+    detailURL: () => '/movie/1',
+    applyRoute: vi.fn(),
+  };
   const tv = createTVMode({ controls, catalog }, host);
   function key(key, keyCode = 0, repeat = false) {
-    const event = new window.KeyboardEvent('keydown', { key, keyCode, repeat, bubbles: true, cancelable: true });
+    const event = new window.KeyboardEvent('keydown', {
+      key,
+      keyCode,
+      repeat,
+      bubbles: true,
+      cancelable: true,
+    });
     document.activeElement.dispatchEvent(event);
     return event;
   }
-  function flush() { host.pending?.(); }
+  function flush() {
+    host.pending?.();
+  }
   return { window, document, tv, node, key, controls, catalog, flush };
 }
 
@@ -100,7 +121,9 @@ describe('control remoto TV', () => {
     f.document.body.classList.add('route-watch');
     const popup = f.node('div', { id: 'server-popup' });
     const close = f.node('button', { 'aria-label': 'Cerrar servidores' });
-    close.onclick = () => { popup.hidden = true; };
+    close.onclick = () => {
+      popup.hidden = true;
+    };
     popup.append(close);
     close.focus();
     expect(f.key('BrowserBack').defaultPrevented).toBe(true);
@@ -111,7 +134,11 @@ describe('control remoto TV', () => {
   });
   it('permite ajustar un rango y salir con abajo', () => {
     const f = fixture('?tv=1');
-    const range = f.node('input', { type: 'range', min: '0', max: '100', value: '50', step: '10' }, { x: 0, y: 100, width: 150, height: 30 });
+    const range = f.node(
+      'input',
+      { type: 'range', min: '0', max: '100', value: '50', step: '10' },
+      { x: 0, y: 100, width: 150, height: 30 },
+    );
     const next = f.node('button', {}, { x: 0, y: 180, width: 50, height: 50 });
     const changed = vi.fn();
     range.addEventListener('input', changed);

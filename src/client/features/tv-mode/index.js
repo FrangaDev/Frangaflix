@@ -47,7 +47,8 @@ export function createTVMode(dependencies, host = globalThis) {
   const guide = environment.document.createElement('div');
   guide.id = 'tv-remote-guide';
   guide.setAttribute('aria-label', 'Cómo usar el control remoto');
-  guide.innerHTML = '<span><kbd>↑ ↓ ← →</kbd> Moverte</span><span><kbd>OK</kbd> Elegir</span><span><kbd>Atrás</kbd> Volver</span>';
+  guide.innerHTML =
+    '<span><kbd>↑ ↓ ← →</kbd> Moverte</span><span><kbd>OK</kbd> Elegir</span><span><kbd>Atrás</kbd> Volver</span>';
   environment.document.body.append(guide);
   function visible(node) {
     if (
@@ -59,7 +60,10 @@ export function createTVMode(dependencies, host = globalThis) {
       return false;
     const style = environment.getComputedStyle(node);
     return (
-      style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0' && node.getClientRects().length > 0
+      style.display !== 'none' &&
+      style.visibility !== 'hidden' &&
+      style.opacity !== '0' &&
+      node.getClientRects().length > 0
     );
   }
   function scope() {
