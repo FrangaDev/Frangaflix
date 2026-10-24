@@ -18,3 +18,5 @@
 - `npm run build:pages` ejecuta `npm run check` (formato → lint → tests → build → validate). Mantener este bloqueo durante la reestructuración.
 - Bowler es una excepción al orden general por idioma: en selección manual solo admite fuentes identificadas como inglés o español; los demás proveedores no descartan fuentes por idioma.
 - El 20/10/2026 el usuario confirmó que la rama `experimental/continuacion-video` funciona y autorizó integrarla en `main` y publicar una release de las novedades. Conservar la rama y la etiqueta de la release como referencias verificables.
+
+- El usuario autorizó explícitamente integrar Movy (FGX-071 a FGX-075) en main y habilitar allí la recuperación probada en ab988eda. Los cambios y pruebas futuros siguen en experimental y requieren un nuevo pedido para integrarlos.

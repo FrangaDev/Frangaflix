@@ -132,8 +132,9 @@ habituales de Frangaflix. El navegador del usuario no contacta la API de claves.
 Las series y los entornos sin esa variable conservan el extractor anterior.
 
 La configuración requiere un account y un token limitado a Browser Run guardado como
-secreto del servidor. Esta rama los configura sólo para previews; producción conserva
-su configuración. Cada consulta tiene techo de 35 s y no reintenta límites del navegador. La captura
+secreto del servidor. Producción y previews usan credenciales independientes, con
+alcance limitado a Browser Run. La credencial de producción no tiene el vencimiento
+de siete días de la prueba experimental. Cada consulta tiene techo de 35 s y no reintenta límites del navegador. La captura
 espera la marca de respuesta del script, con hasta quince segundos para observar la
 consulta y cinco para leerla, en lugar de una pausa fija.
 No guarda fuentes en D1 ni modifica requests por segmento. El plan gratuito tiene diez
