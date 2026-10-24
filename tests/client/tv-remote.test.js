@@ -159,6 +159,20 @@ describe('control remoto TV', () => {
     select.focus();
     expect(f.key('ArrowDown').defaultPrevented).toBe(false);
   });
+  it('en pantalla completa no enfoca acciones de la ficha que quedan detrás', () => {
+    const f = fixture('?tv=1');
+    const detail = f.node('dialog', { id: 'detail', open: '' });
+    const full = f.node('div');
+    const first = f.node('button', {}, { x: 0, y: 100, width: 50, height: 50 });
+    const behind = f.node('button', {}, { x: 70, y: 100, width: 50, height: 50 });
+    const next = f.node('button', {}, { x: 150, y: 100, width: 50, height: 50 });
+    detail.append(full, behind);
+    full.append(first, next);
+    Object.defineProperty(f.document, 'fullscreenElement', { value: full, configurable: true });
+    first.focus();
+    f.key('ArrowRight');
+    expect(f.document.activeElement).toBe(next);
+  });
   it('procesa botones multimedia sin duplicar play por repetición', () => {
     const f = fixture('?tv=1');
     f.key('MediaPlayPause');
