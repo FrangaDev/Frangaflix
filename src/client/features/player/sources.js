@@ -453,7 +453,9 @@ export function createSources(dependencies, host = globalThis) {
       if (early.data)
         return pack(
           early.data,
-          queryMode === 'fallback' && dependencies.extractors?.resolve ? queryDirect() : null,
+          ['fallback', 'browser-first'].includes(queryMode) && dependencies.extractors?.resolve
+            ? queryDirect()
+            : null,
         );
       if (early.error) {
         try {

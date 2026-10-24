@@ -204,9 +204,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       type,
       provider,
       ...(type === 'tv' ? { season, episode } : {}),
-      modo: ['fallback', 'browser-first'].includes(get('mode').value)
-        ? get('mode').value
-        : 'pages',
+      modo: ['fallback', 'browser-first'].includes(get('mode').value) ? get('mode').value : 'pages',
     };
     attempt = {};
     get('source').replaceChildren();
