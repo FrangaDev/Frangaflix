@@ -3,5 +3,3 @@ dist/
 public/catalog.json
 node_modules/
 .wrangler/
-android-tv/.gradle/
-android-tv/**/build/

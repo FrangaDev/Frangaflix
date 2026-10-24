@@ -243,6 +243,6 @@ consultas automáticas: 45 s locales y hasta 90 s con respaldo Pages. Tras fallo
 agotado, las alternativas tienen una fase propia de 60 s y hasta tres concurrentes.
 La selección manual y las exclusiones de recuperación mantienen su alcance.
 
-## Android TV experimental
+## Web para TV experimental
 
-FGX-078 adapta la misma web mediante `tv-mode` y estilos finales de TV. `android-tv/` es un contenedor Android WebView con launcher Leanback, archivos por selector del sistema y descargas por mensajes restringidos al origen principal. El APK apunta a la preview de su rama; no se cambia main ni se duplica el reproductor. Ver `docs/specs/modo-tv.md`.
+FGX-078 adapta la misma web mediante `tv-mode` y estilos finales de TV: entrada por enlace o botón, navegación por control remoto y márgenes de lectura a distancia. Comparte catálogo, cuenta, biblioteca y reproductor. Por pedido posterior del usuario, no se entrega APK: se abre en el navegador de la Mi Box. Ver `docs/specs/modo-tv.md`.

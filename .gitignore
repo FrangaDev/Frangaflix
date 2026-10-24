@@ -8,8 +8,3 @@ dist/
 .DS_Store
 
 .wrangler/
-android-tv/.gradle/
-android-tv/**/build/
-android-tv/local.properties
-*.jks
-*.keystore

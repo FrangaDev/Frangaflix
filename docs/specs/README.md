@@ -37,4 +37,4 @@ Biblioteca sincronizada.
 
 - [Descargas sin conexión](descargas.md): MP4/HLS, guardado local, límites y subtítulos separados.
 
-- [Modo TV y Android TV](modo-tv.md): control remoto, APK experimental e instalación.
+- [Modo TV en la web](modo-tv.md): interfaz y navegación con control remoto.
