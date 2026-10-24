@@ -2301,8 +2301,8 @@ export function createPlayer(dependencies, host = globalThis) {
   subtitleLanguageOptions();
   (async () => {
     const fallback = [
-      'miner',
       'movy',
+      'miner',
       'valkyrie',
       'headhunter',
       'barbarian',

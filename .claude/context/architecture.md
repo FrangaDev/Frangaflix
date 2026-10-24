@@ -237,3 +237,8 @@ con nombre propio, separada del CDN público y por origen/id; frameRoute firma d
 para cada sesión. El cliente agrupa consultas pendientes por instancia y conserva la
 cancelación independiente. No agrega D1 ni llamadas por segmento. Límites y alcance
 de la caché: `docs/specs/fuentes.md`.
+
+En experimental/fgx-076-movy-navegador-primero, Sources prueba Movy antes de las demás
+consultas automáticas: 45 s locales y hasta 90 s con respaldo Pages. Tras fallo o plazo
+agotado, las alternativas tienen una fase propia de 60 s y hasta tres concurrentes.
+La selección manual y las exclusiones de recuperación mantienen su alcance.

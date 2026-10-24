@@ -233,7 +233,7 @@ describe('Movy en el reproductor', () => {
       { extractors: { resolve: extractor }, browserEnrichment: true },
       { location: new URL('https://frangaflix.test/'), fetch },
     );
-    expect(sources.providerList().slice(0, 2)).toEqual(['miner', 'movy']);
+    expect(sources.providerList().slice(0, 2)).toEqual(['movy', 'miner']);
     expect(sources.providerName('movy')).toBe('Movy');
     sources.setProviders(
       ['valkyrie', 'movy', 'miner'].map((id) => ({
@@ -242,7 +242,7 @@ describe('Movy en el reproductor', () => {
         status: 'available',
       })),
     );
-    expect(sources.providerInfo().map((item) => item.id)).toEqual(['miner', 'movy', 'valkyrie']);
+    expect(sources.providerInfo().map((item) => item.id)).toEqual(['movy', 'miner', 'valkyrie']);
     const result = await sources.resolve(
       { id: '603', type: 'movie' },
       { season: 1, episode: 1 },

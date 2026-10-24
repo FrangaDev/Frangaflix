@@ -23,7 +23,7 @@ function movyFailure(apiError, browserError, browserFirst = false) {
 
 /**
  * Crea una instancia aislada de Sources.
- * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
+ * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number, movyTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -34,9 +34,14 @@ export function createSources(dependencies, host = globalThis) {
   const API = '/api/frame';
   const FRAME_ORIGIN = 'https://api.framextv.tech';
   const automaticTimeout = Math.max(1, Number(dependencies.automaticTimeout) || 60000);
-  // Proveedores consultados a la vez: uno lento o caído no frena a los demás.
+  const movyTimeout = Math.max(
+    1,
+    Number(dependencies.movyTimeout) ||
+      (dependencies.automaticTimeout ? automaticTimeout : 90000),
+  );
+  // Después de Movy, las alternativas se consultan de a tres.
   const PROVIDER_CONCURRENCY = 3;
-  const MOVY_BROWSER_FIRST_TIMEOUT_MS = 20000;
+  const MOVY_BROWSER_FIRST_TIMEOUT_MS = 45000;
   // Servidores que FrameXTV también reproduce directo desde el navegador.
   const DIRECT_HOSTS = ['cheaptruckrepairs.cc', 'solarpanelcleaning.cc'];
   const BOWLER_MESSAGE =
@@ -44,8 +49,8 @@ export function createSources(dependencies, host = globalThis) {
   let transportPolicy = { frameProxy: true };
   let browserQueryMode = dependencies.browserEnrichment ? 'fallback' : 'recovery';
   const preferred = [
-    'miner',
     'movy',
+    'miner',
     'valkyrie',
     'headhunter',
     'barbarian',
@@ -570,26 +575,27 @@ export function createSources(dependencies, host = globalThis) {
     });
   }
   async function resolve(media, episode, selected, parent, onStatus, excluded = new Set()) {
+    if (parent.aborted) throw parent.reason;
     const automatic = available.filter((provider) => provider !== 'bowler');
     const ordered = selected
       ? [selected]
       : dependencies.sourceHealth?.order(automatic) || automatic;
-    // Automático y selección manual comparten el mismo techo: ninguna carga queda abierta.
-    const signal = environment.AbortSignal.any([
-      parent,
-      environment.AbortSignal.timeout(automaticTimeout),
-    ]);
+    const providers = ordered.filter((provider) => !excluded.has(provider));
+    const movyFirst = !selected && providers.includes('movy');
+    if (movyFirst) providers.unshift(...providers.splice(providers.indexOf('movy'), 1));
+    const phaseSignal = (timeout) =>
+      environment.AbortSignal.any([parent, environment.AbortSignal.timeout(timeout)]);
+    let signal = phaseSignal(movyFirst || selected === 'movy' ? movyTimeout : automaticTimeout);
     const timeoutError = () =>
       Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
-    const providers = ordered.filter((provider) => !excluded.has(provider)),
-      attemptedProviders = [],
+    const attemptedProviders = [],
       diagnostics = [],
       exhausted = new Set(),
       controllers = new Map();
     onStatus(
       'Consultando ' +
         providers
-          .slice(0, PROVIDER_CONCURRENCY)
+          .slice(0, movyFirst ? 1 : PROVIDER_CONCURRENCY)
           .map((provider) => names[provider] || provider)
           .join(', ') +
         ' · prioridad inglés y alta calidad…',
@@ -660,7 +666,7 @@ export function createSources(dependencies, host = globalThis) {
       } catch (error) {
         // Las consultas canceladas por el plazo o por cambiar de título no cuentan como fallo.
         if (querySignal.aborted) {
-          dependencies.servers?.providerState?.(provider, 'idle');
+          if (!exhausted.has(provider)) dependencies.servers?.providerState?.(provider, 'idle');
           throw error;
         }
         exhausted.add(provider);
@@ -678,7 +684,32 @@ export function createSources(dependencies, host = globalThis) {
       }
     };
     try {
-      const result = await firstUsable(providers, query, signal);
+      let result;
+      if (movyFirst) {
+        const started = environment.Date.now();
+        try {
+          result = await firstUsable(['movy'], query, signal);
+        } catch (error) {
+          if (parent.aborted) throw parent.reason;
+          exhausted.add('movy');
+          controllers.get('movy')?.abort();
+          if (signal.aborted) {
+            dependencies.servers?.providerState?.('movy', 'failed');
+            dependencies.sourceHealth?.record('movy', false);
+            diagnostics.push({
+              provider: 'movy',
+              elapsedMs: Math.max(0, environment.Date.now() - started),
+              sourceCount: 0,
+            });
+          }
+          const remaining = providers.filter((provider) => provider !== 'movy');
+          if (!remaining.length) throw error;
+          // El plazo de alternativas comienza ahora: Movy no consume su margen.
+          signal = phaseSignal(automaticTimeout);
+          onStatus('Movy no consiguió fuentes. Buscando en los demás proveedores…');
+          result = await firstUsable(remaining, query, signal);
+        }
+      } else result = await firstUsable(providers, query, signal);
       exhausted.add(result.provider);
       for (const [provider, controller] of controllers) {
         if (provider !== result.provider) controller.abort();

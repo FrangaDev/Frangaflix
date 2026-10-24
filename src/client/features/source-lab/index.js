@@ -83,7 +83,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   get('provider').replaceChildren(
     ...providers.map((provider) => option(provider, dependencies.sources.providerName(provider))),
   );
-  get('provider').value = providers.includes('miner') ? 'miner' : providers[0];
+  get('provider').value = providers[0];
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(

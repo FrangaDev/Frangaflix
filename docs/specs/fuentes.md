@@ -72,7 +72,9 @@ Movy usa el reproductor propio, sin embed. Consulta los 18 servidores publicados
 Nombre y año son pistas opcionales; el laboratorio puede consultar sólo por ID.
 Comparte el descifrador mvm1 con Miner, pero reúne su lista completa independientemente
 de FrameXTV. Las series conservan temporada y episodio, sin sustituir otro título.
-Movy aparece justo después de Miner en los selectores de proveedor y servidor.
+En la rama experimental de navegador primero, Movy aparece primero en los selectores
+de proveedor y servidor. En Automático se consulta solo antes de las alternativas,
+aunque el historial favorezca a otro.
 
 La consulta de clave temporal permite un único reintento ante HTTP 429, compartiendo la
 misma regla con los extractores de Miner/Valkyrie. Respeta `Retry-After` en segundos o fecha
@@ -164,13 +166,21 @@ valida credenciales de cuentas reales ni reproducción completa en la red del us
 ## Prueba experimental de navegador primero
 
 En experimental/fgx-076-movy-navegador-primero la composición selecciona browser-first:
-Movy intenta la extracción local durante hasta 20 segundos y sólo consulta Pages si
+Movy intenta la extracción local durante hasta 45 segundos y sólo consulta Pages si
 falla, no entrega fuentes o vence ese plazo. El éxito local conserva la firma mediante
 attach, sin iniciar Browser Run. Cancelar la búsqueda impide iniciar respaldo.
 
 El laboratorio conserva Pages y el orden anterior como opciones, y registra la vía
 que entregó fuentes y si fue respaldo. Los demás proveedores conservan su orden.
 La rama de producción mantiene Pages primero hasta una nueva autorización de integración.
+
+En Automático se reserva una fase de hasta 90 s para Movy (incluido su respaldo). Si
+consigue fuentes no se consultan otros proveedores. Si falla antes se continúa sin
+esperar todo el plazo; si lo agota, se cancela ese intento y se inicia otra fase de 60 s
+para las alternativas, hasta tres simultáneas. El máximo conjunto es 150 s. Una selección
+manual respeta el proveedor indicado, y las exclusiones de recuperación evitan repetir
+Movy si ya falló su video. Un catálogo sin Movy mantiene la búsqueda simultánea habitual.
+
 
 ## Excepción de Bowler
 

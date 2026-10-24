@@ -127,16 +127,18 @@ describe('Movy desde el navegador antes de Pages', () => {
         any: (signals) => AbortSignal.any(signals),
         timeout: (ms) => {
           deadlines.push(ms);
-          return ms === 20000 ? timeout.signal : AbortSignal.timeout(ms);
+          return ms === 45000 && deadlines.filter((value) => value === 45000).length === 1
+            ? timeout.signal
+            : AbortSignal.timeout(ms);
         },
       },
     });
     const pending = query(sources);
     expect(fetch).not.toHaveBeenCalled();
-    expect(deadlines).not.toContain(45000);
+    expect(deadlines.filter((ms) => ms === 45000)).toHaveLength(1);
     timeout.abort(new DOMException('fixture timeout', 'TimeoutError'));
     await expect(pending).resolves.toMatchObject({ sourceResolution: 'pages' });
-    expect(deadlines).toContain(45000);
+    expect(deadlines.filter((ms) => ms === 45000)).toHaveLength(2);
     expect(resolve.mock.calls[0][3].aborted).toBe(true);
   });
 

@@ -9,3 +9,6 @@ No integrar ni publicar main sin un nuevo pedido explícito.
 - CI 40049479258 correcta: 366 pruebas en 74 archivos, formato, lint, build y validate.
 - Preview desplegada: https://b6a3b0f2.frangaflix.pages.dev/, commit 8d7546f, PR #65.
 - Main continúa en 36e4e30. Conectividad real desde la red del usuario aún sin verificar.
+
+- FGX-077 prioriza Movy en Automático, sin adelantar otros por historial. Local hasta
+  45 s, fase Movy hasta 90 s y alternativas con 60 s independientes. CI pendiente.

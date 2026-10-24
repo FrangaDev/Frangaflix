@@ -94,7 +94,7 @@ export function createSourceHealth(host = globalThis) {
     if (
       !Number.isFinite(elapsedMs) ||
       elapsedMs < 0 ||
-      elapsedMs > 60000 ||
+      elapsedMs > (provider === 'movy' ? 90000 : 60000) ||
       !Number.isFinite(sourceCount) ||
       sourceCount < 1
     )
