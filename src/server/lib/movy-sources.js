@@ -12,10 +12,15 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
     return resolveDirect(params, signal);
   signal.throwIfAborted();
   const id = params.get('id') || '';
-  const cache = globalThis.caches?.default;
+  let cache = null;
+  try {
+    cache = await globalThis.caches?.open('frangaflix-movy-sources-v1');
+  } catch {
+    // Una caché no disponible no impide recuperar fuentes.
+  }
   const key =
     cache && /^\d{1,12}$/.test(id) && /^https:\/\//.test(origin)
-      ? new Request(new URL('/__internal/movy-sources/v1/movie/' + id, origin))
+      ? new Request(new URL('/api/frame/__movy-cache/movie/' + id, origin))
       : null;
   if (key && env.MOVY_BROWSER_TOKEN) {
     try {

@@ -287,9 +287,7 @@ describe('Movy en el reproductor', () => {
       Response.json({
         success: true,
         provider: 'movy',
-        sources: [
-          { provider: 'movy', url: 'https://media.example.com/fixture.m3u8', type: 'hls' },
-        ],
+        sources: [{ provider: 'movy', url: 'https://media.example.com/fixture.m3u8', type: 'hls' }],
       }),
     );
     await expect(b).resolves.toMatchObject({ provider: 'movy' });

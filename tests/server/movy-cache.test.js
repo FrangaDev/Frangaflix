@@ -28,7 +28,7 @@ function cacheFixture() {
       entries.set(request.url, response.clone());
     }),
   };
-  vi.stubGlobal('caches', { default: cache });
+  vi.stubGlobal('caches', { open: vi.fn(async () => cache) });
   return { cache, entries };
 }
 const success = () => Response.json({ success: true, result: html });
@@ -49,6 +49,8 @@ describe('caché interna de fuentes de Movy', () => {
     expect(second.sources).toHaveLength(2);
     expect(first.sources[0].signedUrl).not.toBe(second.sources[0].signedUrl);
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(caches.open).toHaveBeenCalledWith('frangaflix-movy-sources-v1');
+    expect([...entries.keys()].every((key) => key.startsWith(origin + '/api/frame/'))).toBe(true);
     expect(secondResponse.headers.get('Cache-Control')).toContain('no-store');
     const stored = await entries.values().next().value.json();
     expect(stored.data.sources.every((source) => !source.signedUrl)).toBe(true);

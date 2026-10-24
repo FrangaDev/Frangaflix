@@ -140,7 +140,8 @@ No guarda fuentes en D1 ni modifica requests por segmento. El plan gratuito tien
 minutos diarios de navegador; alcanzar ese límite no activa un plan pago.
 
 La captura espera las consultas renovadas tras un 401 y no vuelve a usar la URL vencida.
-Pages reutiliza las fuentes normalizadas durante 60 segundos mediante Cache API, separadas
+Pages reutiliza las fuentes normalizadas durante 60 segundos en una caché con nombre
+propio, separada del CDN público y con claves bajo el prefijo API protegido. Se separan
 por origen de preview e id. Las firmas se generan después para cada sesión; las respuestas
 al cliente conservan no-store. Esta caché es local al centro de datos y no coordina la cuota
 global entre regiones. Dentro de una instancia del cliente, consultas idénticas pendientes
