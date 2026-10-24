@@ -11,4 +11,7 @@ No integrar ni publicar main sin un nuevo pedido explícito.
 - Main continúa en 36e4e30. Conectividad real desde la red del usuario aún sin verificar.
 
 - FGX-077 prioriza Movy en Automático, sin adelantar otros por historial. Local hasta
-  45 s, fase Movy hasta 90 s y alternativas con 60 s independientes. CI pendiente.
+  45 s, fase Movy hasta 90 s y alternativas con 60 s independientes.
+- CI FGX-077 40052190518 correcta: 373 pruebas en 75 archivos, formato, lint, build
+  y validate. Preview: https://cfcfaf49.frangaflix.pages.dev/, commit 7e585cc.
+- Main permanece en 36e4e30. Falta comprobar el nuevo comportamiento desde la red del usuario.
