@@ -2,6 +2,7 @@
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
+import { createQueryPool } from './query-pool.js';
 
 /**
  * Crea una instancia aislada de Sources.
@@ -11,6 +12,7 @@ import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-s
  */
 export function createSources(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
+  const queryMovy = createQueryPool(environment.AbortController);
 
   const API = '/api/frame';
   const FRAME_ORIGIN = 'https://api.framextv.tech';
@@ -307,10 +309,10 @@ export function createSources(dependencies, host = globalThis) {
       ),
     ]);
     let hedgeTimer;
-    const queryApi = async () => {
+    const requestApi = async (signal) => {
       for (let attempt = 0; attempt < 2; attempt++) {
         const response = await environment.fetch(API + '/api/stream?' + query, {
-          signal: apiSignal,
+          signal,
         });
         if (provider !== 'movy' && attempt === 0 && [502, 503, 504].includes(response.status)) {
           await response.body?.cancel();
@@ -331,7 +333,7 @@ export function createSources(dependencies, host = globalThis) {
           throw error;
         }
         const data = await response.json();
-        if (apiSignal.aborted) throw apiSignal.reason;
+        if (signal.aborted) throw signal.reason;
         setTransportPolicy(data.transport || {});
         if (!data.success) throw Error(data.error || 'Sin fuentes');
         if (sources(data, provider).length) return data;
@@ -339,6 +341,10 @@ export function createSources(dependencies, host = globalThis) {
       }
       throw Error('Sin fuentes');
     };
+    const queryApi = () =>
+      provider === 'movy'
+        ? queryMovy(query.toString(), apiSignal, requestApi)
+        : requestApi(apiSignal);
     const queryDirect = async () => {
       const directSignal = environment.AbortSignal.any([
         parent,

@@ -139,6 +139,17 @@ consulta y cinco para leerla, en lugar de una pausa fija.
 No guarda fuentes en D1 ni modifica requests por segmento. El plan gratuito tiene diez
 minutos diarios de navegador; alcanzar ese límite no activa un plan pago.
 
+La captura espera las consultas renovadas tras un 401 y no vuelve a usar la URL vencida.
+Pages reutiliza las fuentes normalizadas durante 60 segundos mediante Cache API, separadas
+por origen de preview e id. Las firmas se generan después para cada sesión; las respuestas
+al cliente conservan no-store. Esta caché es local al centro de datos y no coordina la cuota
+global entre regiones. Dentro de una instancia del cliente, consultas idénticas pendientes
+se comparten y se cancelan sólo cuando no quedan consumidores. No hay persistencia en D1.
+
+La prueba manual de reproducción se prepara con `npm ci` y
+`npx playwright install --with-deps chromium`; luego se ejecuta
+`node scripts/probe-movy-native.mjs`. Requiere acceso a Movy y a su CDN.
+
 Si también falla el respaldo, el diagnóstico conserva el error de Pages y los dos
 intentos con códigos permitidos y estados HTTP; no incluye mensajes externos ni URLs.
 Un rechazo de sesión no inicia respaldo.

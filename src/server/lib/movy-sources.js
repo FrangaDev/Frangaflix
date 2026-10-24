@@ -1,10 +1,57 @@
 // @ts-check
 import { resolveMovySources as resolveDirect } from '../../shared/movy-sources.js';
 import { resolveMovyBrowser } from './movy-browser.js';
+import { extractionText } from './extracted-sources.js';
 export { MovySourceError } from '../../shared/movy-sources.js';
 
-export async function resolveMovySources(params, signal, env = {}) {
-  if (env.MOVY_BROWSER_ENABLED === 'true' && params.get('type') === 'movie')
-    return resolveMovyBrowser(params, signal, env);
-  return resolveDirect(params, signal);
+const BROWSER_CACHE_MS = 60000;
+
+/** Guarda sólo fuentes del proveedor; la firma de sesión se agrega después en frameRoute. */
+export async function resolveMovySources(params, signal, env = {}, origin = '') {
+  if (env.MOVY_BROWSER_ENABLED !== 'true' || params.get('type') !== 'movie')
+    return resolveDirect(params, signal);
+  signal.throwIfAborted();
+  const id = params.get('id') || '';
+  const cache = globalThis.caches?.default;
+  const key =
+    cache && /^\d{1,12}$/.test(id) && /^https:\/\//.test(origin)
+      ? new Request(new URL('/__internal/movy-sources/v1/movie/' + id, origin))
+      : null;
+  if (key && env.MOVY_BROWSER_TOKEN) {
+    try {
+      const stored = await cache.match(key);
+      if (stored) {
+        const entry = JSON.parse(await extractionText(stored, 2_000_000));
+        signal.throwIfAborted();
+        if (
+          entry.expiresAt > Date.now() &&
+          entry.data?.success === true &&
+          entry.data.provider === 'movy' &&
+          Array.isArray(entry.data.sources) &&
+          entry.data.sources.length
+        )
+          return entry.data;
+      }
+    } catch {
+      // La caché es opcional: si falla o está dañada se consulta al proveedor.
+      signal.throwIfAborted();
+    }
+  }
+  signal.throwIfAborted();
+  const data = await resolveMovyBrowser(params, signal, env);
+  if (key) {
+    try {
+      await cache.put(
+        key,
+        Response.json(
+          { expiresAt: Date.now() + BROWSER_CACHE_MS, data },
+          { headers: { 'Cache-Control': 'max-age=' + BROWSER_CACHE_MS / 1000 } },
+        ),
+      );
+    } catch {
+      // Una escritura de caché fallida no elimina las fuentes recién obtenidas.
+    }
+  }
+  signal.throwIfAborted();
+  return data;
 }

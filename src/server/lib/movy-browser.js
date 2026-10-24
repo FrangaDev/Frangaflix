@@ -14,16 +14,21 @@ export const MOVY_BROWSER_SCRIPT = `(() => {
     meta.dataset.ready = 'true';
   };
   (async () => {
-    for (let attempt = 0; attempt < 75; attempt++) {
-      const entry = performance.getEntriesByType('resource').find(item => {
+    const seen = new Set();
+    const deadline = Date.now() + 15000;
+    let lastHttp = 0;
+    for (let attempt = 0; attempt < 75 && Date.now() < deadline; attempt++) {
+      const entry = performance.getEntriesByType('resource').slice().reverse().find(item => {
         try {
           const url = new URL(item.name);
-          return url.origin === 'https://api.wecollege.net' && url.pathname === '/miami/sources';
+          return !seen.has(url.href) && url.origin === 'https://api.wecollege.net' && url.pathname === '/miami/sources';
         } catch { return false; }
       });
       if (entry) {
         const url = new URL(entry.name);
+        seen.add(url.href);
         const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+        if (response.status === 401) { lastHttp = 401; continue; }
         if (!response.ok) { put({ http: response.status }); return; }
         const body = await response.text();
         if (body.length > 1000000) { put({ state: 'oversize' }); return; }
@@ -32,7 +37,7 @@ export const MOVY_BROWSER_SCRIPT = `(() => {
       }
       await new Promise(resolve => setTimeout(resolve, 200));
     }
-    put({ state: 'missing' });
+    put(lastHttp ? { http: lastHttp } : { state: 'missing' });
   })().catch(() => put({ state: 'failed' }));
 })();`;
 
@@ -42,6 +47,8 @@ export function decodeBrowserSources(html, id) {
   try {
     const packet = JSON.parse(decodeURIComponent(match[1]));
     if (packet.http === 429) throw new MovySourceError('MOVY_RATE_LIMITED', 429);
+    if (Number.isInteger(packet.http) && packet.http >= 100 && packet.http <= 599)
+      throw new MovySourceError('MOVY_SOURCES_FAILED', packet.http);
     if (
       packet.id !== id ||
       typeof packet.seed !== 'string' ||

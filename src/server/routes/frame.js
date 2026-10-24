@@ -273,7 +273,12 @@ export async function frameRoute(request, env = {}) {
         )
       )
         return json({ success: false, error: 'Episodio no válido' }, 400);
-      const data = await resolveMovySources(target.searchParams, request.signal, env);
+      const data = await resolveMovySources(
+        target.searchParams,
+        request.signal,
+        env,
+        incoming.origin,
+      );
       return json(await streamPayload(data, request, incoming.origin, env));
     }
     if (

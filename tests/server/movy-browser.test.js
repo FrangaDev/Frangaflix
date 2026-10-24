@@ -168,4 +168,44 @@ describe('Movy mediante navegador remoto', () => {
       message: 'No se pudieron recuperar las fuentes de Movy con el navegador remoto.',
     });
   });
+  it('recupera una consulta renovada después de un seed vencido', async () => {
+    const meta = { dataset: {}, content: '' };
+    const old = { name: 'https://api.wecollege.net/miami/sources?tmdbId=603&seed=expired-fixture' };
+    const fresh = { name: 'https://api.wecollege.net/miami/sources?tmdbId=603&seed=fixture-seed' };
+    const entries = [old];
+    const fetch = vi.fn(async (url) => {
+      if (url.searchParams.get('seed') === 'expired-fixture') {
+        entries.push(fresh);
+        return new Response(null, { status: 401 });
+      }
+      return new Response(vectors.movie);
+    });
+    runInNewContext(MOVY_BROWSER_SCRIPT, {
+      document: { createElement: () => meta, head: { appendChild() {} } },
+      performance: { getEntriesByType: () => entries },
+      URL, AbortSignal, setTimeout, Date, fetch,
+    });
+    await vi.waitFor(() => expect(meta.dataset.ready).toBe('true'));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const packet = '<meta name="fgx-movy-source" content="' + meta.content + '">';
+    expect(decodeBrowserSources(packet, '603').sources).toHaveLength(2);
+  });
+
+  it('conserva el HTTP del proveedor si no llega una clave renovada', async () => {
+    vi.useFakeTimers();
+    const meta = { dataset: {}, content: '' };
+    const fetch = vi.fn(async () => new Response(null, { status: 401 }));
+    runInNewContext(MOVY_BROWSER_SCRIPT, {
+      document: { createElement: () => meta, head: { appendChild() {} } },
+      performance: { getEntriesByType: () => [{ name: 'https://api.wecollege.net/miami/sources?tmdbId=603&seed=expired-fixture' }] },
+      URL, AbortSignal, setTimeout, Date, fetch,
+    });
+    await vi.advanceTimersByTimeAsync(16000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const packet = '<meta name="fgx-movy-source" content="' + meta.content + '">';
+    let error;
+    try { decodeBrowserSources(packet, '603'); } catch (failure) { error = failure; }
+    expect(error).toMatchObject({ code: 'MOVY_SOURCES_FAILED', upstreamStatus: 401 });
+  });
+
 });

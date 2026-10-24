@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
 import { Readable } from 'node:stream';
-import { chromium } from '/tmp/fgx072-tools/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import { frameRoute } from '../src/server/routes/frame.js';
 import { SESSION_COOKIE } from '../src/server/lib/auth.js';
 
