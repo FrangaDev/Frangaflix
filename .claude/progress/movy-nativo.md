@@ -21,5 +21,9 @@ No integrar ni publicar main sin un nuevo pedido explícito del usuario.
   reales en Cloudflare. La suite pasa: 347 pruebas, formato, lint, build y validate.
 - Preview c5c4293c, commit 3a42bb1: el usuario confirmó reproducción desde la ficha.
 - FGX-074 corrige renovación de seed, caché interna breve sin firmas, agrupación de
-  consultas del cliente e importación reproducible de Playwright. Validación pendiente.
+  consultas del cliente e importación reproducible de Playwright. CI 40043959468:
+  formato, lint, servidor, cliente, build y validate correctos.
+- Preview FGX-074 desplegada: https://ab988eda.frangaflix.pages.dev/, commit 5405bd8.
+  Worker aislado recuperó cuatro fuentes para 969681 y reutilizó la caché en la consulta
+  inmediata. Namespace final separado del CDN público y cubierto por regresiones.
 - Cuota gratuita limitada y credencial temporal; no se habilitó ningún plan pago.
