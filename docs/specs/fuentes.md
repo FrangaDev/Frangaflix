@@ -181,7 +181,6 @@ para las alternativas, hasta tres simultáneas. El máximo conjunto es 150 s. Un
 manual respeta el proveedor indicado, y las exclusiones de recuperación evitan repetir
 Movy si ya falló su video. Un catálogo sin Movy mantiene la búsqueda simultánea habitual.
 
-
 ## Excepción de Bowler
 
 Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar

@@ -255,8 +255,8 @@ describe('sources', () => {
       ),
       /tardaron demasiado/,
     );
-    // Tres proveedores habilitados se consultan a la vez; el plazo cancela las tres consultas.
-    assert.equal(abortedRequests, 3, 'the deadline aborts every in-flight request');
+    // Primero vence Movy; después se cancelan las tres alternativas en vuelo.
+    assert.equal(abortedRequests, 4, 'each phase aborts every in-flight request');
     console.log(
       'Passed: empty extractor fallback, bounded transient retry, malformed sources, deduplication, exhausted providers, cancellation and automatic deadline.',
     );

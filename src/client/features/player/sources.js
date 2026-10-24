@@ -36,8 +36,7 @@ export function createSources(dependencies, host = globalThis) {
   const automaticTimeout = Math.max(1, Number(dependencies.automaticTimeout) || 60000);
   const movyTimeout = Math.max(
     1,
-    Number(dependencies.movyTimeout) ||
-      (dependencies.automaticTimeout ? automaticTimeout : 90000),
+    Number(dependencies.movyTimeout) || (dependencies.automaticTimeout ? automaticTimeout : 90000),
   );
   // Después de Movy, las alternativas se consultan de a tres.
   const PROVIDER_CONCURRENCY = 3;

@@ -236,7 +236,7 @@ describe('Laboratorio experimental de fuentes', () => {
     lab.ready();
     await query();
     expect(host.fetch.mock.calls[0][0]).toContain('/api/frame/api/stream?');
-    expect(host.fetch.mock.calls[0][0]).toContain('provider=miner');
+    expect(host.fetch.mock.calls[0][0]).toContain('provider=movy');
     expect(get('source').options).toHaveLength(1);
     expect(get('transport').value).toBe('direct');
     expect(get('play').disabled).toBe(false);
