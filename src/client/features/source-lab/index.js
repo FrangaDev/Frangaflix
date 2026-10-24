@@ -242,6 +242,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       record('consulta_fallida', {
         http: movyHttpStatus(error?.status),
         ...(code ? { codigo: code, httpProveedor: movyHttpStatus(error.upstreamStatus) } : {}),
+        ...(error?.attempts ? { intentos: error.attempts } : {}),
       });
     }
   }

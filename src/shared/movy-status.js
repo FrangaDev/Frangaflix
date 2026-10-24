@@ -1,6 +1,11 @@
 // @ts-check
 // Mensajes controlados: nunca reenviar excepciones ni respuestas originales del proveedor.
 export const MOVY_ERRORS = Object.freeze({
+  MOVY_BROWSER_CONFIG: 'La recuperación de Movy no está configurada en esta preview.',
+  MOVY_BROWSER_AUTH: 'Cloudflare rechazó la credencial del navegador de Movy.',
+  MOVY_BROWSER_TIMEOUT: 'El navegador remoto de Movy tardó demasiado en responder.',
+  MOVY_BROWSER_FAILED: 'No se pudieron recuperar las fuentes de Movy con el navegador remoto.',
+  MOVY_BROWSER_LIMITED: 'El navegador remoto alcanzó su límite temporal. Reintentá más tarde.',
   MOVY_RATE_LIMITED:
     'Movy limita temporalmente las consultas. Probá otro proveedor o reintentá más tarde.',
   MOVY_SEED_FAILED: 'Movy no pudo iniciar la consulta de fuentes.',
@@ -12,4 +17,15 @@ export const MOVY_ERRORS = Object.freeze({
 /** Código HTTP observable, sin convertir datos externos en mensajes. */
 export function movyHttpStatus(value) {
   return Number.isInteger(value) && value >= 100 && value <= 599 ? value : 0;
+}
+
+/** Datos de diagnóstico permitidos; nunca copia mensajes, enlaces ni credenciales. */
+export function movyAttempt(via, error) {
+  return {
+    via,
+    http: movyHttpStatus(error?.status),
+    ...(Object.hasOwn(MOVY_ERRORS, error?.code || '')
+      ? { codigo: error.code, httpProveedor: movyHttpStatus(error.upstreamStatus) }
+      : {}),
+  };
 }

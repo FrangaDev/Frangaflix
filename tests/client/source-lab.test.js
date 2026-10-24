@@ -296,8 +296,9 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(get('start').value).toBe('1802');
     get('play').click();
     expect(instances[1].config.startPosition).toBe(1802);
+    const before = JSON.parse(get('report').textContent);
     instances[0].emit('fragment', { frag: { stats: { loaded: 999 } } });
-    expect(get('report').textContent).not.toContain('999');
+    expect(JSON.parse(get('report').textContent)).toEqual(before);
   });
   it('frena el error fatal sin cambiar de fuente ni copiar URLs o mensajes externos', async () => {
     await query();
