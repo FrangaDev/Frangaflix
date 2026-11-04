@@ -16,6 +16,10 @@ historial, progreso o preferencias y no inicializa Cast.
 
 La resolución reutiliza `createSources`: autenticación, firma, normalización, límites,
 cancelación y la excepción de Bowler conservan los contratos de [fuentes](fuentes.md).
+El inicio carga el catálogo autenticado de proveedores en ambos modos de consulta,
+por lo que Nuve+ aparece cuando está configurado. IMDb es opcional; se conserva la
+identificación existente cuando Nuve+ lo solicita. Los parámetros de URL id, tipo,
+proveedor, IMDb y episodio pueden completar el formulario con valores validados.
 La ruta `/laboratorio/` verifica en Pages una sesión administradora antes de entregar la página.
 El propio frontend vuelve a verificarla antes de montar las pruebas. En los ajustes de una
 cuenta administradora, «Laboratorio de fuentes» aparece inmediatamente debajo de
@@ -32,6 +36,16 @@ Este laboratorio no identifica cuál de esas dos rutas internas respondió prime
 Las fuentes y sus enlaces sólo viven en memoria durante la página. No se exportan URLs ni
 respuestas originales. Cambiar de consulta descarta las anteriores, incluidas respuestas tardías.
 Las ciudades adicionales se agregan sin interrumpir la conexión en reproducción.
+
+«Inspeccionar formato» es una prueba manual de la conexión seleccionada. Pide
+`Range: bytes=0-4095`, lee hasta 4096 bytes y cancela el resto, con plazo de doce
+segundos. No participa de la consulta normal, no descarta fuentes ni inicia video.
+El informe FGX-077 conserva sólo HTTP, MIME conocido, contenedor observado y bytes
+leídos. Si la conexión responde una lista `#EXTM3U`, la fuente queda preparada para
+probar HLS en esa sesión. La etiqueta «Archivo» indica la vía nativa, no una
+confirmación del contenedor MP4. Cambiar de consulta descarta esa detección.
+Un error de inspección conserva las fuentes y su reproducción normal; CORS puede
+impedir inspeccionar una conexión directa aunque el video nativo pueda usarla.
 
 ## Qué acredita cada señal
 
@@ -55,7 +69,9 @@ cerrada, además del segundo, readyState y código nativo. HTTP 0 no establece p
 fallo de red: puede acompañar errores de análisis, códec o búfer.
 No se incluyen título libre, etiquetas del proveedor, URLs, pases, cookies ni excepciones crudas.
 Desde FGX-030, una consulta fallida conserva el HTTP observable y, para Movy, un código conocido
-y el HTTP del proveedor si fue devuelto. El texto externo de errores nunca se exporta. Movy en
+y el HTTP del proveedor si fue devuelto. El texto externo de errores nunca se exporta.
+FGX-077 también conserva los códigos controlados `NUVE_*` y su mensaje propio.
+Movy en
 modo fallback puede consultar la API desde el navegador si Pages falla y firmar HLS conocido;
 el modo exclusivo Pages conserva el diagnóstico del servidor sin iniciar ese respaldo.
 Desde FGX-031 se conservan códecs declarados con formato validado, servidor Movy conocido

@@ -83,6 +83,41 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
+  it('envía IMDb opcional a Nuve+ y conserva su diagnóstico controlado', async () => {
+    lab.destroy();
+    resolver.providerList = () => ['nuve'];
+    lab = createSourceLab({ sources: resolver, fallback: resolver }, host);
+    lab.ready();
+    get('imdb').value = 'tt0760437';
+    get('type').value = 'tv';
+    await query();
+    expect(resolver.resolve.mock.calls.at(-1)[0].imdb).toBe('tt0760437');
+    resolver.resolve.mockRejectedValue(
+      Object.assign(new Error('secret'), { code: 'NUVE_ID_REQUIRED', status: 422 }),
+    );
+    await query();
+    expect(JSON.parse(get('report').textContent).eventos.at(-1).codigo).toBe('NUVE_ID_REQUIRED');
+    expect(get('status').textContent).toContain('IMDb');
+    expect(get('report').textContent).not.toContain('secret');
+  });
+
+  it('inspecciona una fuente opaca y permite probarla como HLS sin cambiar de conexión', async () => {
+    resolver.resolve.mockResolvedValue({
+      sources: [{ ...source, type: 'mp4', url: 'https://cdn.test/opaque' }],
+    });
+    host.fetch = vi.fn(
+      async () =>
+        new Response('#EXTM3U\n', { headers: { 'Content-Type': 'application/vnd.apple.mpegurl' } }),
+    );
+    await query();
+    get('format').click();
+    await vi.waitFor(() => expect(get('status').textContent).toContain('Se detectó HLS'));
+    get('play').click();
+    expect(instances).toHaveLength(1);
+    expect(JSON.parse(get('report').textContent).prueba.tipo).toBe('hls');
+    expect(get('report').textContent).not.toContain('opaque');
+  });
+
   it('usa una política de carga y búfer equivalente al reproductor', async () => {
     await query();
     get('play').click();
@@ -211,7 +246,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-034');
+    expect(report.version).toBe('FGX-077');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

@@ -2,6 +2,7 @@
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
+import { NUVE_ERRORS } from '../../../shared/nuve-status.js';
 
 /**
  * Crea una instancia aislada de Player.
@@ -1576,10 +1577,12 @@ export function createPlayer(dependencies, host = globalThis) {
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
       status(
-        error?.message ===
-          'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.'
-          ? error.message
-          : 'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
+        Object.hasOwn(NUVE_ERRORS, error?.code || '')
+          ? NUVE_ERRORS[error.code]
+          : error?.message ===
+              'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.'
+            ? error.message
+            : 'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
         true,
       );
     }

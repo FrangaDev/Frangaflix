@@ -224,6 +224,11 @@ normaliza sus metadatos. Comparte caché, autenticación y respaldo público de 
 
 ## Nuve+
 
+El laboratorio carga el catálogo protegido antes de crear sus opciones. Su
+inspección manual de formato limita la lectura a 4096 bytes y omite URLs del
+informe; no forma parte del resolutor ni de la reproducción habitual. Conserva
+IMDb opcional e identificación por el contrato de OpenSubtitles (FGX-077).
+
 `server/lib/nuve-sources.js` implementa el protocolo Stremio con el secreto
 `NUVE_MANIFEST_URL`. `frameRoute` atiende `provider=nuve` antes de consultar FrameXTV,
 conservando autenticación, origen y transporte firmado. El catálogo agrega Nuve+

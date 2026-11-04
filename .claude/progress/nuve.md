@@ -12,5 +12,10 @@ publicada y tiene el PR experimental #68. Pages completó el despliegue de 5dab1
 con estado success y el secreto incluido:
 https://experimental-nuve-plus.frangaflix.pages.dev/.
 No se modifica ni publica main.
-La compatibilidad con el manifest real, reproducción y límites de cuenta sigue
-pendiente de una prueba autenticada con Nuve+.
+El usuario confirmó que Nuve+ entrega fuentes de Ben 10 T1E1, pero Chrome en su PC
+informa formato no compatible. Todavía no se confirmó contenedor ni códec reales.
+FGX-077 incorpora Nuve+ al laboratorio, IMDb opcional e inspección manual de formato;
+`npm run check` pasó con 415 pruebas en 77 archivos, build y validate. Chromium local
+verificó el flujo con fixtures a 1280 y 375 px. Pendientes el despliegue de esa
+corrección y el diagnóstico con la fuente real. Reproducción, límites de cuenta y
+Cast siguen pendientes.

@@ -45,6 +45,13 @@
               /></label>
               <label>Proveedor<select id="lab-provider"></select></label>
               <label
+                >IMDb (opcional)<input
+                  id="lab-imdb"
+                  pattern="tt[0-9]{1,12}"
+                  maxlength="14"
+                  placeholder="tt0760437"
+              /></label>
+              <label
                 >Temporada<input
                   id="lab-season"
                   type="number"
@@ -101,6 +108,9 @@
           </div>
           <div class="actions">
             <button id="lab-play" type="button" disabled>Probar conexión</button>
+            <button id="lab-format" type="button" class="secondary" disabled>
+              Inspeccionar formato
+            </button>
           </div>
           <video
             id="lab-video"

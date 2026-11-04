@@ -154,6 +154,19 @@ function harness(playlist, resolver, extraDependencies = {}) {
 const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
+describe('diagnóstico de Nuve+ en el reproductor', () => {
+  it('muestra sólo el mensaje permitido al fallar la consulta', async () => {
+    const { player, messages } = harness([], async () => {
+      throw Object.assign(new Error('https://secret.example.com/?token=private'), {
+        code: 'NUVE_ID_REQUIRED',
+      });
+    });
+    await play(player);
+    assert.ok(messages.at(-1).includes('IMDb'));
+    assert.ok(!messages.at(-1).includes('secret'));
+  });
+});
+
 describe('capas de transporte en el reproductor', () => {
   it('Movy permite fijar una variante o bajar de calidad sólo en automático', async () => {
     const variants = [

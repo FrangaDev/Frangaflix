@@ -2,6 +2,8 @@
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
+import { NUVE_ERRORS } from '../../../shared/nuve-status.js';
+import { probeMediaFormat } from './format-probe.js';
 
 const CONNECTIONS = { direct: 'Directa', signed: 'Frangaflix firmada', frame: 'Respaldo FrameXTV' };
 const MAX_EVENTS = 100;
@@ -60,6 +62,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   const bindings = new environment.AbortController();
   const providers = dependencies.sources.providerList();
   let queryController,
+    probeController,
     unsubscribe,
     playbackController,
     hls,
@@ -84,10 +87,22 @@ export function createSourceLab(dependencies, host = globalThis) {
     ...providers.map((provider) => option(provider, dependencies.sources.providerName(provider))),
   );
   get('provider').value = providers.includes('miner') ? 'miner' : providers[0];
+  const preset = new environment.URL(environment.location.href).searchParams;
+  for (const [name, pattern] of Object.entries({
+    id: /^\d{1,12}$/,
+    imdb: /^tt\d{1,12}$/,
+    type: /^(movie|tv)$/,
+    season: /^[1-9]\d{0,3}$/,
+    episode: /^[1-9]\d{0,3}$/,
+  })) {
+    if (pattern.test(preset.get(name) || '')) get(name).value = preset.get(name);
+  }
+  if (providers.includes(preset.get('provider'))) get('provider').value = preset.get('provider');
+  if (preset.has('title')) get('title').value = preset.get('title').slice(0, 300);
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-034', consulta: identity, prueba: attempt, eventos: events },
+      { version: 'FGX-077', consulta: identity, prueba: attempt, eventos: events },
       null,
       2,
     );
@@ -132,6 +147,8 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('report').textContent = report();
   }
   function stopPlayback(preserve = true) {
+    probeController?.abort();
+    probeController = null;
     if (preserve && finite(video.currentTime) > 0)
       get('start').value = String(Math.floor(video.currentTime));
     playbackController?.abort();
@@ -157,6 +174,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     );
     get('transport').disabled = !connections.length;
     get('play').disabled = !connections.length || !hlsReady;
+    get('format').disabled = !connections.length;
   }
   function addSources(batch) {
     const seen = new Set(found.map((source) => source.url));
@@ -167,7 +185,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('source').append(
         option(
           found.length - 1,
-          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : 'MP4'}`,
+          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : 'Archivo'}`,
         ),
       );
     }
@@ -184,10 +202,12 @@ export function createSourceLab(dependencies, host = globalThis) {
     const provider = get('provider').value;
     const season = get('season').value;
     const episode = get('episode').value;
+    const imdb = get('imdb').value.trim();
     if (
       !/^\d{1,12}$/.test(id) ||
       !['movie', 'tv'].includes(type) ||
       !providers.includes(provider) ||
+      (imdb && !/^tt\d{1,12}$/.test(imdb)) ||
       (type === 'tv' && ![season, episode].every((value) => /^[1-9]\d{0,3}$/.test(value)))
     ) {
       get('status').textContent = 'Revisá el ID, el tipo y el episodio.';
@@ -216,7 +236,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     const resolver = identity.modo === 'fallback' ? dependencies.fallback : dependencies.sources;
     try {
       const result = await resolver.resolve(
-        { id, type, title: get('title').value.slice(0, 300) },
+        { id, type, title: get('title').value.slice(0, 300), ...(imdb ? { imdb } : {}) },
         { season, episode },
         provider,
         current.signal,
@@ -235,15 +255,53 @@ export function createSourceLab(dependencies, host = globalThis) {
       });
     } catch (error) {
       if (current.signal.aborted) return;
-      const code = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error.code : '';
+      const code =
+        Object.hasOwn(MOVY_ERRORS, error?.code || '') ||
+        Object.hasOwn(NUVE_ERRORS, error?.code || '')
+          ? error.code
+          : '';
       get('status').textContent =
         MOVY_ERRORS[code] ||
+        NUVE_ERRORS[code] ||
         'No se pudieron obtener fuentes. Revisá tu sesión, la conexión o probá otro proveedor.';
       record('consulta_fallida', {
         http: movyHttpStatus(error?.status),
         ...(code ? { codigo: code, httpProveedor: movyHttpStatus(error.upstreamStatus) } : {}),
         ...(error?.attempts ? { intentos: error.attempts } : {}),
       });
+    }
+  }
+  async function inspectFormat() {
+    const source = found[Number(get('source').value)];
+    const transport = source?.transports?.find((item) => item.kind === get('transport').value);
+    if (!transport) return;
+    stopPlayback();
+    const controller = new environment.AbortController();
+    probeController = controller;
+    get('format').disabled = true;
+    get('status').textContent = 'Inspeccionando los primeros bytes de esta conexión…';
+    try {
+      const result = await probeMediaFormat(transport.url, controller.signal, host);
+      if (controller.signal.aborted) return;
+      record('formato_inspeccionado', result);
+      if (result.formato === 'hls') {
+        source.type = 'hls';
+        get('status').textContent =
+          'Se detectó HLS. Tocá Probar conexión para reproducirlo como HLS.';
+      } else {
+        get('status').textContent =
+          `Formato observado: ${result.formato.toUpperCase()} · HTTP ${result.http}. El resultado está en el diagnóstico.`;
+      }
+    } catch {
+      if (controller.signal.aborted) return;
+      record('inspeccion_no_disponible');
+      get('status').textContent =
+        'No se pudo inspeccionar esta conexión. Probá la conexión firmada; las fuentes siguen disponibles.';
+    } finally {
+      if (probeController === controller) {
+        probeController = null;
+        connectionOptions();
+      }
     }
   }
   function play() {
@@ -474,6 +532,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   }
   on(get('query'), 'submit', query);
   on(get('play'), 'click', play);
+  on(get('format'), 'click', inspectFormat);
   on(get('source'), 'change', () => {
     stopPlayback();
     connectionOptions();
