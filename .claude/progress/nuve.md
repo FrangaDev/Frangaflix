@@ -34,5 +34,7 @@ El último informe del usuario sigue con 206 y cero bytes en la conexión firmad
 Se está probando entrega de rangos sin compresión y conservación de longitud,
 además de una inspección manual interna en la Function para comparar recepción
 servidor/navegador. `npm run check` pasó con 434 pruebas en 79 archivos, formato,
-lint, build y validate correctos. Pendiente el despliegue de esta revisión y su
-medición desde la sesión del usuario. No se atribuye todavía el fallo a códecs.
+lint, build y validate correctos. ed02e78 está desplegado en
+https://4b086442.frangaflix.pages.dev/ y pasó CI 41838126503. Chromium local verificó
+la comparación con fixtures a 1280 y 375 px. Se pidió al usuario el nuevo informe
+con el bloque servidor. No se atribuye todavía el fallo a códecs.
