@@ -19,9 +19,10 @@ FGX-077 incorpora Nuve+ al laboratorio, IMDb opcional e inspección manual de fo
 verificó el flujo con fixtures a 1280 y 375 px. 90c19a9 está publicado; la CI
 41831159746 pasó y Pages desplegó la corrección en
 https://7ba38469.frangaflix.pages.dev/ con el secreto de Preview incluido.
-El nuevo informe del usuario muestra HTTP 502 en una inspección y HTTP 206 sin
-bytes en otra, sin formato identificado. FGX-078 prepara una prueba de entrega
-HTTP durante la compilación de Preview, con activación temporal y sin imprimir
-destinos ni credenciales. Están pendientes los controles completos, la prueba
-remota y retirar esa activación. Reproducción, límites de cuenta y Cast siguen
-pendientes.
+FGX-078 obtuvo evidencia real desde Preview: la fuente de Ben 10 T1E1 responde
+307 hacia otro origen y luego 206 con 4096 bytes de un MKV. Se está corrigiendo la
+conexión firmada con pases limitados a la URL exacta y hasta tres saltos validados.
+La segunda medición identificará los códecs presentes y ejercitará ese handler con
+sesión sintética en memoria. Pendientes los controles completos, publicar la
+corrección y retirar la opción temporal de prueba. Reproducción en Chrome, límites
+de cuenta y Cast siguen pendientes.

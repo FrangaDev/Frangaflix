@@ -8,7 +8,7 @@ const MAX_TARGET_LENGTH = 4096;
 const encoder = new TextEncoder();
 
 /**
- * @typedef {{origin: string, referer: string, requestOrigin: string, expires: number}} MediaPass
+ * @typedef {{origin: string, referer: string, requestOrigin: string, expires: number, redirects?: number}} MediaPass
  */
 
 function base64url(text) {
@@ -49,6 +49,20 @@ export function mediaTarget(value) {
   return target;
 }
 
+/** Destino permitido para una cadena explícita de redirecciones de Nuve+. */
+export function redirectMediaTarget(value) {
+  const target = mediaTarget(value);
+  if (
+    target.port ||
+    /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa)\.?$/i.test(target.hostname)
+  )
+    throw Error('Destino multimedia no válido');
+  return target;
+}
+
+const targetDigest = async (target) =>
+  hex(await crypto.subtle.digest('SHA-256', encoder.encode(target.href)));
+
 function httpsValue(value, originOnly) {
   if (!value) return '';
   try {
@@ -74,7 +88,7 @@ async function signingKey(secret) {
  * Prepara la firma de pases para la sesión del request. Sin sesión no hay capa firmada.
  * @param {Request} request Request autenticado.
  * @param {{now?: number}} [options]
- * @returns {Promise<null | {sign: (target: string, headers?: {referer?: string, origin?: string}) => Promise<string>}>}
+ * @returns {Promise<null | {sign: (target: string, headers?: {referer?: string, origin?: string, redirects?: number}) => Promise<string>}>}
  */
 export async function passSigner(request, { now = Date.now() } = {}) {
   const secret = sessionToken(request);
@@ -89,6 +103,9 @@ export async function passSigner(request, { now = Date.now() } = {}) {
         r: httpsValue(headers.referer, false),
         g: httpsValue(headers.origin, true),
         e: now + MEDIA_PASS_TTL_MS,
+        ...(headers.redirects === 3
+          ? { d: 3, u: await targetDigest(redirectMediaTarget(target.href)) }
+          : {}),
       };
       const cacheKey = JSON.stringify(pass);
       if (!issued.has(cacheKey)) {
@@ -138,5 +155,16 @@ export async function verifyPass(request, token, target, { now = Date.now() } = 
   const pass = JSON.parse(fromBase64url(body));
   if (!Number.isFinite(pass.e) || pass.e <= now) throw Error('Pase vencido');
   if (pass.o !== target.origin) throw Error('Destino fuera del pase');
-  return { origin: pass.o, referer: pass.r || '', requestOrigin: pass.g || '', expires: pass.e };
+  if (
+    pass.d !== undefined &&
+    (pass.d !== 3 || pass.u !== (await targetDigest(redirectMediaTarget(target.href))))
+  )
+    throw Error('Destino fuera del pase');
+  return {
+    origin: pass.o,
+    referer: pass.r || '',
+    requestOrigin: pass.g || '',
+    expires: pass.e,
+    ...(pass.d === 3 ? { redirects: 3 } : {}),
+  };
 }

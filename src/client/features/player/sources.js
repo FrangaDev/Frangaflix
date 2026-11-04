@@ -151,7 +151,7 @@ export function createSources(dependencies, host = globalThis) {
     ];
     // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
     if (
-      (frame || source.provider === 'movy' || (source.provider === 'nuve' && source.headers)) &&
+      (frame || source.provider === 'movy' || source.provider === 'nuve') &&
       directRank(source) > 0
     )
       layers.unshift(layers.splice(1, 1)[0]);

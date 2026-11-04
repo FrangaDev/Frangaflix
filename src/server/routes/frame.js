@@ -6,6 +6,7 @@ import { resolveServerStream } from '../lib/stream-recovery.js';
 import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
 import { discoveryRoute } from '../lib/discovery.js';
 import { resolveNuveSources, nuveProviders, NuveSourceError } from '../lib/nuve-sources.js';
+import { fetchSignedMedia } from '../lib/signed-media.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const PROVIDERS_TIMEOUT_MS = 5000;
@@ -90,7 +91,17 @@ async function streamPayload(data, request, origin, env) {
       return {
         ...out.sources[index],
         directUrl: target.url,
-        ...(signer ? { signedUrl: await signer.sign(target.url, target) } : {}),
+        ...(signer
+          ? {
+              signedUrl: await signer.sign(target.url, {
+                ...target,
+                ...(new URL(request.url).searchParams.get('provider') === 'nuve' &&
+                source.provider === 'nuve'
+                  ? { redirects: 3 }
+                  : {}),
+              }),
+            }
+          : {}),
       };
     }),
   );
@@ -163,11 +174,13 @@ async function directRoute(request, incoming) {
   if (!rangeHeader(request, headers))
     return json({ success: false, error: 'Rango no válido' }, 400);
   try {
-    const response = await fetch(target, {
+    const result = await fetchSignedMedia(target, {
       headers,
-      redirect: 'manual',
+      pass,
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(MEDIA_TIMEOUT_MS)]),
     });
+    const { response } = result;
+    target = result.target;
     if (!response.ok) {
       await response.body?.cancel();
       return upstreamFailure(response);
@@ -184,7 +197,11 @@ async function directRoute(request, incoming) {
       // Una referencia al proxy de FrameXTV sigue su propio transporte y su interruptor.
       if (child.origin === UPSTREAM && child.pathname === '/api/proxy')
         return address(child.href, incoming.origin);
-      return signer.sign(child.href, { referer: pass.referer, origin: pass.requestOrigin });
+      return signer.sign(child.href, {
+        referer: pass.referer,
+        origin: pass.requestOrigin,
+        redirects: pass.redirects,
+      });
     });
     outHeaders.set('Content-Type', 'application/vnd.apple.mpegurl');
     outHeaders.delete('Content-Range');

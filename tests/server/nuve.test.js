@@ -150,6 +150,7 @@ describe('Nuve+ mediante el protocolo Stremio', () => {
       new URL(data.sources[0].url),
     );
     expect(pass.referer).toBe('https://addon.example.com/');
+    expect(pass.redirects).toBe(3);
     expect(pass.requestOrigin).toBe('https://addon.example.com');
     expect(data.sources[0].server).toBe('Nuve+');
     expect(JSON.stringify(data)).not.toMatch(/private-fixture|hidden/);

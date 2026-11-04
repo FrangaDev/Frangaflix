@@ -114,7 +114,7 @@ describe('Nuve+ en el reproductor propio', () => {
     },
   );
 
-  it('prueba primero la conexión firmada cuando Nuve+ requiere encabezados', async () => {
+  it('prueba primero la conexión firmada de Nuve+ incluso sin encabezados adicionales', async () => {
     const fetch = vi.fn(async () =>
       Response.json({
         success: true,
@@ -123,7 +123,6 @@ describe('Nuve+ en el reproductor propio', () => {
             provider: 'nuve',
             url: 'https://video.example.com/fixture.mp4',
             type: 'mp4',
-            headers: { Referer: 'https://addon.example.com/' },
             signedUrl: '/api/frame/direct?t=fixture',
           },
         ],

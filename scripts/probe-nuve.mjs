@@ -1,6 +1,8 @@
 // @ts-check
 import { resolveNuveSources } from '../src/server/lib/nuve-sources.js';
-import { mediaTarget } from '../src/server/lib/media-pass.js';
+import { redirectMediaTarget, passSigner } from '../src/server/lib/media-pass.js';
+import { SESSION_COOKIE } from '../src/server/lib/auth.js';
+import { frameRoute } from '../src/server/routes/frame.js';
 import { NUVE_ERRORS } from '../src/shared/nuve-status.js';
 
 const LIMIT = 4096;
@@ -25,16 +27,6 @@ export function shouldProbeNuve(env) {
   );
 }
 
-function publicTarget(value) {
-  const target = mediaTarget(value);
-  if (
-    target.port ||
-    /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa)\.?$/i.test(target.hostname)
-  )
-    throw Error('Destino no público');
-  return target;
-}
-
 async function prefix(response) {
   const bytes = new Uint8Array(LIMIT);
   const reader = response.body?.getReader();
@@ -57,11 +49,25 @@ async function prefix(response) {
   else if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)
     format = text.includes('webm') ? 'webm' : 'mkv';
   else if (/^\s*(?:<!doctype\s+html|<html)/i.test(text)) format = 'html';
-  return { bytes: size, formato: format };
+  const codecs = [
+    'V_MPEG4/ISO/AVC',
+    'V_MPEGH/ISO/HEVC',
+    'V_AV1',
+    'V_VP9',
+    'V_VP8',
+    'A_AAC',
+    'A_AC3',
+    'A_EAC3',
+    'A_OPUS',
+    'A_VORBIS',
+    'A_DTS',
+    'A_FLAC',
+  ].filter((codec) => text.includes(codec));
+  return { bytes: size, formato: format, codecs };
 }
 
 async function probeConnection(source, range, signal) {
-  let target = publicTarget(source.url);
+  let target = redirectMediaTarget(source.url);
   const steps = [];
   for (let hop = 0; hop < 4; hop++) {
     const response = await fetch(target, {
@@ -80,7 +86,9 @@ async function probeConnection(source, range, signal) {
     };
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       await response.body?.cancel();
-      const next = publicTarget(new URL(response.headers.get('Location') || '', target).href);
+      const next = redirectMediaTarget(
+        new URL(response.headers.get('Location') || '', target).href,
+      );
       steps.push({ ...step, redireccion: true, cambioOrigen: next.origin !== target.origin });
       target = next;
       continue;
@@ -120,6 +128,29 @@ export async function probeNuve(env) {
           codigo: 'PROBE_CONNECTION_FAILED',
         });
       }
+    }
+    try {
+      // Sesión sintética en memoria: ejercita la firma y el handler sin tocar cuentas ni D1.
+      const token = [...crypto.getRandomValues(new Uint8Array(32))]
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('');
+      const cookie = { Cookie: SESSION_COOKIE + '=' + token, Range: 'bytes=0-4095' };
+      const origin = 'https://nuve-probe.invalid';
+      const signer = await passSigner(new Request(origin, { headers: cookie }));
+      const path = await signer.sign(source.url, {
+        redirects: 3,
+        referer: source.headers?.Referer,
+        origin: source.headers?.Origin,
+      });
+      const response = await frameRoute(
+        new Request(new URL(path, origin), {
+          headers: cookie,
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      );
+      report.firmada = { http: response.status, ...(await prefix(response)) };
+    } catch {
+      report.firmada = { codigo: 'PROBE_SIGNED_FAILED' };
     }
     return report;
   } catch (error) {

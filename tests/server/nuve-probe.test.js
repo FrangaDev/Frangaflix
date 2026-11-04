@@ -78,6 +78,27 @@ describe('prueba aislada de Nuve+ en la compilación experimental', () => {
     expect(data.conexiones[1].pasos[0].bytes).toBe(4096);
     expect(cancelled).toBe(true);
   });
+
+  it('conserva sólo los IDs de códec conocidos y prueba el mismo transporte firmado', async () => {
+    const header = new Uint8Array([
+      0x1a,
+      0x45,
+      0xdf,
+      0xa3,
+      ...new TextEncoder().encode(
+        ' V_MPEG4/ISO/AVC A_AAC https://private.example.com/token=secret',
+      ),
+    ]);
+    upstream(() => new Response(header));
+    const data = await probeNuve(env);
+    expect(data.conexiones[0].pasos[0].codecs).toEqual(['V_MPEG4/ISO/AVC', 'A_AAC']);
+    expect(data.firmada).toMatchObject({
+      http: 200,
+      formato: 'mkv',
+      codecs: ['V_MPEG4/ISO/AVC', 'A_AAC'],
+    });
+    expect(JSON.stringify(data)).not.toMatch(/https|private|secret|token/);
+  });
   it('rechaza destinos internos y sanitiza fallos de consulta', async () => {
     const remote = upstream(
       () =>

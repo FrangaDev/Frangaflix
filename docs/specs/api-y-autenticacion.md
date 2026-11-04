@@ -60,6 +60,14 @@ literales ni `localhost`) y del origen del pase. No se siguen redirecciones (502
 FrameXTV vuelven a `/api/frame/media`. Un pase inválido, vencido, ajeno o para otro origen
 devuelve 403 sin contactar al destino.
 
+Los pases de Nuve+ tienen una excepción explícita: además del origen incluyen el
+SHA-256 de la URL exacta y autorizan hasta tres redirecciones de esa petición. Cambiar
+la ruta o query inicial da 403 antes de acceder a la red. Cada destino de la cadena
+debe ser HTTPS/443, sin credenciales, IP literal ni dominio local. La cookie no se
+envía al proveedor y se conservan Range y los encabezados del pase. Las listas HLS
+se resuelven contra el destino final y cada referencia recibe un pase exacto. Los
+pases habituales conservan su comportamiento anterior y no siguen redirecciones.
+
 ## Huecos conocidos
 
 Las pruebas en Node no demuestran límites de CPU, configuración de producción ni compatibilidad

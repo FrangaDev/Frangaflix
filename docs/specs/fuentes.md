@@ -190,8 +190,10 @@ tipo/MIME declarado; los otros archivos usan la reproducción nativa. Su códec 
 contenedor deben ser compatibles con el navegador: el adaptador no convierte
 video. Las etiquetas no acreditan calidad efectiva, idioma ni identidad visual.
 
-Las fuentes reutilizan las capas directa y firmada existentes, sin FrameXTV. Si
-exigen Referer/Origin se prioriza la firmada. Los servicios de subtítulos de
+Las fuentes reutilizan las capas directa y firmada existentes, sin FrameXTV.
+Nuve+ prioriza la firmada para resolver sus redirecciones y conserva la directa.
+Su pase queda limitado a la URL exacta y permite hasta tres saltos HTTPS públicos
+validados durante la petición real, sin pruebas previas de video. Los servicios de subtítulos de
 Frangaflix se conservan; no se importan subtítulos del addon en esta versión.
 El secreto es común al entorno y, por lo tanto, las cuentas privadas que pueden
 reproducir consultan la misma cuenta de Nuve+. No se guardan enlaces en D1.
@@ -203,8 +205,11 @@ configuración independiente. No poner el enlace en `wrangler.jsonc` ni en Git.
 Las respuestas de configuración, incompatibilidad y consulta conservan mensajes
 controlados. Los errores y el manifest originales nunca se reenvían.
 
-Las pruebas de esta integración utilizan fixtures sintéticos del protocolo;
-no acreditan todavía el manifest real de Nuve+, reproducción ni Cast físico.
+La suite automatizada de esta integración utiliza fixtures sintéticos y no
+acredita reproducción real ni Cast físico.
+Una prueba remota del protocolo real recuperó una fuente de Ben 10 T1E1 que
+redirige con 307 a un MKV; recibió 4096 bytes de su inicio. Esto no acredita
+decodificación ni compatibilidad de sus códecs en el navegador del usuario.
 
 La compilación de la rama `experimental/nuve-plus` admite una prueba remota
 explícita de Ben 10 T1E1 con `NUVE_BUILD_PROBE=ben10-s01e01` y `CF_PAGES=1`.
