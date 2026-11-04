@@ -22,6 +22,7 @@ workerd local verificó redirección, Hono y rangos de 4 y 128 KiB íntegros, m�
 ante un origen sin bytes. Chromium reprodujo un MKV sintético AVC/E-AC-3 por ese
 router firmado: 320 × 180, 14 cuadros y error 0; no acredita audio audible ni el
 archivo real. `npm run check` con Node 22.23.4 pasó: 446 pruebas en 80 archivos,
-formato, lint, build y validate. Pendientes publicación experimental y confirmación
-real del usuario. La reproducción real y los límites de cuenta/Cast siguen sin
-acreditarse.
+formato, lint, build y validate. ee07be5 está publicado, pasó CI 41852332030 y Pages
+completó https://e6b38e05.frangaflix.pages.dev/ con el alias experimental actualizado.
+Pendiente la confirmación real del usuario con la revisión FGX-078. La reproducción
+real y los límites de cuenta/Cast siguen sin acreditarse.
