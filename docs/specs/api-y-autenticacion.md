@@ -101,6 +101,26 @@ Los fallos controlados devuelven 502 con code y upstreamStatus: distinguen inici
 respuesta inicial inválida, fallo de servidores y ausencia de fuentes. Nunca exponen excepciones,
 URLs ni respuestas originales. El cliente conserva únicamente códigos conocidos y HTTP válido.
 
+## Nuve+
+
+Nuve+ conserva `/api/frame/stream?provider=nuve` y el alias heredado, la cookie
+del middleware y los controles de origen/método de Frame. Acepta los parámetros
+habituales y `imdb=tt…` opcional sólo para Nuve+. Rechaza parámetros duplicados,
+destinos externos y episodios ausentes o inválidos con 400 antes de llamar al addon.
+
+El único destino de metadatos es el origen/ruta de `NUVE_MANIFEST_URL`, establecido
+por el administrador del servidor. Se sustituye únicamente el último componente
+`manifest.json` por `stream/{tipo}/{id}.json`, conservando la configuración y su
+query. Admite enlaces HTTPS o `stremio://` convertidos a HTTPS/443, sin credenciales
+HTTP, fragmento, IP literal ni dominio local. No sigue redirecciones.
+
+Devuelve 503 si falta o es inválida la configuración, 422 ante identidad necesaria,
+tipo/ID no admitido, ausencia de fuentes o transporte incompatible, y 502 por fallo
+del addon. Los errores incluyen exclusivamente códigos `NUVE_*` y mensajes propios,
+sin cuerpos de terceros, URL privada ni tokens. Las fuentes normalizadas reciben
+el pase de sesión existente. No se amplía `/api/frame/attach` a orígenes arbitrarios.
+Los límites de lectura y formatos admitidos están en [fuentes](fuentes.md#nuve).
+
 ## Transporte del extractor del navegador
 
 Si Pages no puede consultar fuentes, el extractor del navegador conserva el transporte firmado

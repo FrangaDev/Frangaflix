@@ -212,6 +212,7 @@ catalog = createCatalog({
 extractors = createExtractors();
 sources = createSources({
   browserEnrichment: true,
+  identify: (media, signal) => openSubtitles.identify(media, signal),
   get extractors() {
     return extractors;
   },

@@ -3,10 +3,11 @@ import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
 import { createQueryPool } from './query-pool.js';
+import { NUVE_ERRORS } from '../../../shared/nuve-status.js';
 
 /**
  * Crea una instancia aislada de Sources.
- * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
+ * @param {{extractors: any, servers: any, sourceHealth: any, identify?: Function, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -28,6 +29,7 @@ export function createSources(dependencies, host = globalThis) {
   const preferred = [
     'miner',
     'movy',
+    'nuve',
     'valkyrie',
     'headhunter',
     'barbarian',
@@ -52,6 +54,7 @@ export function createSources(dependencies, host = globalThis) {
     'bowler',
   ];
   const names = {
+    nuve: 'Nuve+',
     movy: 'Movy',
     barbarian: 'Barbarian I',
     archer: 'Archer II',
@@ -77,7 +80,7 @@ export function createSources(dependencies, host = globalThis) {
     ice_golem: 'Ice Golem',
     bowler: 'Bowler XVIII',
   };
-  let available = [...preferred],
+  let available = preferred.filter((provider) => provider !== 'nuve'),
     catalog = [];
   function url(value) {
     if (typeof value !== 'string' || !value.trim()) return '';
@@ -147,7 +150,10 @@ export function createSources(dependencies, host = globalThis) {
       { kind: 'frame', url: transportPolicy.frameProxy ? frame : '' },
     ];
     // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
-    if ((frame || source.provider === 'movy') && directRank(source) > 0)
+    if (
+      (frame || source.provider === 'movy' || (source.provider === 'nuve' && source.headers)) &&
+      directRank(source) > 0
+    )
       layers.unshift(layers.splice(1, 1)[0]);
     const seen = new Set();
     return layers.filter((layer) => layer.url && !seen.has(layer.url) && seen.add(layer.url));
@@ -302,10 +308,11 @@ export function createSources(dependencies, host = globalThis) {
       title: media.title || '',
       year: media.year || '',
     });
+    if (provider === 'nuve' && /^tt\d{1,12}$/.test(media.imdb || '')) query.set('imdb', media.imdb);
     const apiSignal = environment.AbortSignal.any([
       parent,
       environment.AbortSignal.timeout(
-        ['movy', 'headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
+        ['movy', 'nuve', 'headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
       ),
     ]);
     let hedgeTimer;
@@ -314,13 +321,45 @@ export function createSources(dependencies, host = globalThis) {
         const response = await environment.fetch(API + '/api/stream?' + query, {
           signal,
         });
-        if (provider !== 'movy' && attempt === 0 && [502, 503, 504].includes(response.status)) {
+        if (
+          !['movy', 'nuve'].includes(provider) &&
+          attempt === 0 &&
+          [502, 503, 504].includes(response.status)
+        ) {
           await response.body?.cancel();
           continue;
         }
         if (!response.ok) {
           const error = new Error('Consulta HTTP ' + response.status);
           error.status = movyHttpStatus(response.status);
+          if (provider === 'nuve') {
+            const detail = await response.json().catch(() => null);
+            const code = Object.hasOwn(NUVE_ERRORS, detail?.code || '')
+              ? detail.code
+              : 'NUVE_STREAM_FAILED';
+            error.code = code;
+            error.message = NUVE_ERRORS[code];
+            if (
+              code === 'NUVE_ID_REQUIRED' &&
+              attempt === 0 &&
+              !query.has('imdb') &&
+              dependencies.identify
+            ) {
+              let identity;
+              try {
+                identity = await dependencies.identify(media, signal);
+              } catch {
+                // La identificación puede fallar; conservar el diagnóstico propio sin copiar errores externos.
+                if (signal.aborted) throw signal.reason;
+                throw error;
+              }
+              if (signal.aborted) throw signal.reason;
+              if (/^tt\d{1,12}$/.test(identity?.match?.id || '')) {
+                query.set('imdb', identity.match.id);
+                continue;
+              }
+            }
+          }
           if (provider === 'movy') {
             // El diagnóstico sólo conserva códigos conocidos, nunca mensajes del servidor.
             const detail = await response.json().catch(() => null);
@@ -335,7 +374,10 @@ export function createSources(dependencies, host = globalThis) {
         const data = await response.json();
         if (signal.aborted) throw signal.reason;
         setTransportPolicy(data.transport || {});
-        if (!data.success) throw Error(data.error || 'Sin fuentes');
+        if (!data.success)
+          throw Error(
+            provider === 'nuve' ? NUVE_ERRORS.NUVE_STREAM_FAILED : data.error || 'Sin fuentes',
+          );
         if (sources(data, provider).length) return data;
         throw Error('Sin fuentes');
       }
@@ -376,7 +418,7 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const api = queryApi();
-      if (queryMode === 'pages') return pack(await api);
+      if (queryMode === 'pages' || provider === 'nuve') return pack(await api);
       if (provider === 'movy') {
         try {
           return pack(await api);
@@ -675,6 +717,7 @@ export function createSources(dependencies, host = globalThis) {
         failure.code = error.code;
         failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);
       }
+      if (Object.hasOwn(NUVE_ERRORS, error?.code || '')) failure.code = error.code;
       throw failure;
     }
   }

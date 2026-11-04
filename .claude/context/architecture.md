@@ -222,6 +222,18 @@ de home y estados de carga/error/reintento. Usa `discovery?category=anime` para 
 de animación japonesa con IDs TMDB nativos; `shared/discovery-catalog.js` fija las dos URLs y
 normaliza sus metadatos. Comparte caché, autenticación y respaldo público de plataformas.
 
+## Nuve+
+
+`server/lib/nuve-sources.js` implementa el protocolo Stremio con el secreto
+`NUVE_MANIFEST_URL`. `frameRoute` atiende `provider=nuve` antes de consultar FrameXTV,
+conservando autenticación, origen y transporte firmado. El catálogo agrega Nuve+
+sólo con configuración válida y conserva proveedores propios si falla FrameXTV.
+`player/sources.js` consulta exclusivamente Pages para Nuve+ y recibe desde main
+la identificación existente de IMDb como contrato explícito. Los mensajes de error
+permitidos viven en `shared/nuve-status.js`. No hay migración ni dependencias nuevas.
+El protocolo está cubierto con fixtures sintéticos; la validación con cuenta real
+sigue pendiente. Ver `docs/specs/fuentes.md` y FGX-076.
+
 ## Movy nativo
 
 `player/sources.js` ubica Movy después de Miner en el orden base de proveedores y permite

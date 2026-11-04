@@ -161,6 +161,51 @@ resultado parcial; no acredita otras ciudades ni identidad visual del contenido.
 prueba de integración usa el Player y HLS reales con una sesión sintética local: no
 valida credenciales de cuentas reales ni reproducción completa en la red del usuario.
 
+## Nuve+
+
+Nuve+ usa el protocolo Stremio desde Pages y el reproductor propio. Aparece tras
+Movy en el orden base sólo cuando `NUVE_MANIFEST_URL` es una URL válida de manifest
+en ese entorno. Disponibilidad indica configuración local, no una comprobación de
+cuenta o del video. Si falla el catálogo de FrameXTV, la consulta de proveedores
+conserva Movy y Nuve+; con Nuve+ configurado espera como máximo cinco segundos a
+ese catálogo. No envía la configuración privada ni el manifest al navegador.
+
+El manifest decide los tipos y prefijos admitidos. Se traduce `tv` a `series` y
+se conserva el sufijo `:temporada:episodio`. Se envía IMDb cuando está disponible;
+si el servidor responde `NUVE_ID_REQUIRED`, el cliente usa la identificación de
+títulos existente y reintenta una vez sólo si obtiene una coincidencia. No elige
+candidatos ambiguos. TMDB sólo se utiliza si el manifest declara su prefijo.
+
+Una consulta del servidor tiene techo total de 20 segundos, con cancelación y
+sin redirecciones automáticas. El manifest tiene límite de 256 KB y streams de
+2 MB. Se normalizan hasta 100 entradas, sin duplicados por URL ni comprobaciones
+previas de video. El navegador conserva hasta 45 segundos para consulta e
+identificación dentro del límite general de Sources. No inicia un extractor
+externo ni reintenta rechazos HTTP, límites o fallos del addon.
+
+Se admiten enlaces HTTPS de HLS y archivos de video. Los enlaces torrent,
+externalUrl y los que requieren encabezados distintos de Referer/Origin no se
+convierten en fuentes utilizables. HLS se reconoce por extensión, etiqueta HLS o
+tipo/MIME declarado; los otros archivos usan la reproducción nativa. Su códec y
+contenedor deben ser compatibles con el navegador: el adaptador no convierte
+video. Las etiquetas no acreditan calidad efectiva, idioma ni identidad visual.
+
+Las fuentes reutilizan las capas directa y firmada existentes, sin FrameXTV. Si
+exigen Referer/Origin se prioriza la firmada. Los servicios de subtítulos de
+Frangaflix se conservan; no se importan subtítulos del addon en esta versión.
+El secreto es común al entorno y, por lo tanto, las cuentas privadas que pueden
+reproducir consultan la misma cuenta de Nuve+. No se guardan enlaces en D1.
+
+Para configurar: Pages → frangaflix → Settings → Variables and Secrets; seleccionar
+Preview, agregar `NUVE_MANIFEST_URL` como secreto con el enlace completo obtenido
+de NuveHub y guardar antes del nuevo despliegue. El entorno de producción tiene
+configuración independiente. No poner el enlace en `wrangler.jsonc` ni en Git.
+Las respuestas de configuración, incompatibilidad y consulta conservan mensajes
+controlados. Los errores y el manifest originales nunca se reenvían.
+
+Las pruebas de esta integración utilizan fixtures sintéticos del protocolo;
+no acreditan todavía el manifest real de Nuve+, reproducción ni Cast físico.
+
 ## Excepción de Bowler
 
 Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar

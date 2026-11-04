@@ -5,13 +5,21 @@ import { readSettings } from '../lib/settings.js';
 import { resolveServerStream } from '../lib/stream-recovery.js';
 import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
 import { discoveryRoute } from '../lib/discovery.js';
+import { resolveNuveSources, nuveProviders, NuveSourceError } from '../lib/nuve-sources.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
+const PROVIDERS_TIMEOUT_MS = 5000;
 const MEDIA_TIMEOUT_MS = 50000;
 const MAX_PLAYLIST_LENGTH = 2000000;
 const routes = new Set(['home', 'search', 'providers', 'stream', 'details', 'season']);
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+function ownProviders(env) {
+  return [
+    { id: 'movy', name: 'Movy', category: 'movie_tv', status: 'available' },
+    ...nuveProviders(env),
+  ];
+}
 function address(value, origin) {
   try {
     const u = new URL(value);
@@ -238,7 +246,16 @@ export async function frameRoute(request, env = {}) {
         home: [],
         providers: [],
         search: ['q', 'type', 'page'],
-        stream: ['id', 'type', 'season', 'episode', 'provider', 'title', 'year'],
+        stream: [
+          'id',
+          'type',
+          'season',
+          'episode',
+          'provider',
+          'title',
+          'year',
+          ...(incoming.searchParams.get('provider') === 'nuve' ? ['imdb'] : []),
+        ],
       }[route];
       for (const [key, value] of incoming.searchParams) {
         if (!allowed.includes(key) || value.length > 300)
@@ -264,6 +281,22 @@ export async function frameRoute(request, env = {}) {
           !/^[a-z0-9_]{1,50}$/.test(target.searchParams.get('provider') || ''))
       )
         return json({ success: false, error: 'Título o proveedor no válido' }, 400);
+    }
+    if (route === 'stream' && target.searchParams.get('provider') === 'nuve') {
+      if (
+        [...incoming.searchParams.keys()].some(
+          (key) => incoming.searchParams.getAll(key).length !== 1,
+        ) ||
+        (target.searchParams.has('imdb') &&
+          !/^tt\d{1,12}$/.test(target.searchParams.get('imdb'))) ||
+        (target.searchParams.get('type') === 'tv' &&
+          ['season', 'episode'].some(
+            (key) => !/^[1-9]\d{0,3}$/.test(target.searchParams.get(key) || ''),
+          ))
+      )
+        return json({ success: false, error: 'Título o episodio no válido' }, 400);
+      const data = await resolveNuveSources(target.searchParams, request.signal, env);
+      return json(await streamPayload(data, request, incoming.origin, env));
     }
     if (route === 'stream' && target.searchParams.get('provider') === 'movy') {
       if (
@@ -310,7 +343,13 @@ export async function frameRoute(request, env = {}) {
         redirect: 'manual',
         signal: AbortSignal.any([
           request.signal,
-          AbortSignal.timeout(route === 'media' ? MEDIA_TIMEOUT_MS : API_TIMEOUT_MS),
+          AbortSignal.timeout(
+            route === 'media'
+              ? MEDIA_TIMEOUT_MS
+              : route === 'providers' && nuveProviders(env).length
+                ? PROVIDERS_TIMEOUT_MS
+                : API_TIMEOUT_MS,
+          ),
         ]),
       });
     } catch (error) {
@@ -328,6 +367,8 @@ export async function frameRoute(request, env = {}) {
 
     if (!response.ok) {
       await response.body?.cancel();
+      if (route === 'providers' && nuveProviders(env).length)
+        return json({ success: true, providers: ownProviders(env) });
       return upstreamFailure(response);
     }
     if (route !== 'media') {
@@ -337,9 +378,12 @@ export async function frameRoute(request, env = {}) {
       const data = JSON.parse(text);
       if (route === 'providers') {
         data.providers = [
-          ...(Array.isArray(data.providers) ? data.providers : []).filter((p) => p?.id !== 'movy'),
-          { id: 'movy', name: 'Movy', category: 'movie_tv', status: 'available' },
+          ...(Array.isArray(data.providers) ? data.providers : []).filter(
+            (p) => !['movy', 'nuve'].includes(p?.id),
+          ),
+          ...ownProviders(env),
         ];
+        if (nuveProviders(env).length) data.success = true;
       }
       if (
         route === 'stream' &&
@@ -404,6 +448,10 @@ export async function frameRoute(request, env = {}) {
     }
     return new Response(response.body, { status: response.status, headers: outHeaders });
   } catch (error) {
+    if (route === 'providers' && nuveProviders(env).length && !request.signal.aborted)
+      return json({ success: true, providers: ownProviders(env) });
+    if (error instanceof NuveSourceError)
+      return json({ success: false, error: error.message, code: error.code }, error.status);
     if (error instanceof MovySourceError)
       return json(
         {
