@@ -28,6 +28,8 @@ describe('entrega binaria explícita de Nuve+', () => {
     const result = await nuveMediaBody(fixture.response, fixture.headers);
     expect(result.status).toBe(206);
     expect(result.headers.get('Content-Length')).toBe('4');
+    expect(result.headers.get('X-Frangaflix-Media')).toBe('nuve-bytes-v1');
+    expect(result.headers.get('X-Frangaflix-Bytes-Read')).toBe('4');
     expect(result.headers.get('Content-Range')).toBe('bytes 0-3/689852085');
     expect(new Uint8Array(await result.arrayBuffer())).toEqual(
       new Uint8Array(parts.flatMap((part) => Array.from(part))),
@@ -40,6 +42,7 @@ describe('entrega binaria explícita de Nuve+', () => {
     const fixture = remote([new Uint8Array(4096), new Uint8Array(4096)], 689852085);
     const result = await nuveMediaBody(fixture.response, fixture.headers);
     expect(fixture.pull).toHaveBeenCalledTimes(1);
+    expect(result.headers.get('X-Frangaflix-Bytes-Read')).toBe('4096');
     const reader = result.body.getReader();
     expect((await reader.read()).value.byteLength).toBe(4096);
     expect(fixture.pull).toHaveBeenCalledTimes(1);

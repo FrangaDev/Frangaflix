@@ -186,7 +186,14 @@ async function directRoute(request, incoming) {
   if (pass.requestOrigin) headers.Origin = pass.requestOrigin;
   if (!rangeHeader(request, headers))
     return json({ success: false, error: 'Rango no válido' }, 400);
-  if (inspection) headers.Range = 'bytes=0-65535';
+  let inspectionMaximum = 65536;
+  if (inspection) {
+    const range = request.headers.get('Range');
+    if (range && (!/^bytes=0-\d{1,5}$/.test(range) || Number(range.slice(8)) > 65535))
+      return json({ success: false, error: 'Rango de inspección no válido' }, 400);
+    headers.Range = range || 'bytes=0-65535';
+    if (range) inspectionMaximum = Number(range.slice(8)) + 1;
+  }
   const deadline = pass.redirects === 3 ? new AbortController() : null;
   const timer = deadline
     ? setTimeout(() => deadline.abort(new DOMException('', 'TimeoutError')), MEDIA_TIMEOUT_MS)
@@ -203,7 +210,10 @@ async function directRoute(request, incoming) {
     const { response } = result;
     target = result.target;
     if (inspection)
-      return json({ success: true, inspection: await inspectMediaResponse(response, 65536) });
+      return json({
+        success: true,
+        inspection: await inspectMediaResponse(response, inspectionMaximum),
+      });
     if (!response.ok) {
       await response.body?.cancel();
       return upstreamFailure(response);

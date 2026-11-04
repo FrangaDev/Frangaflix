@@ -16,6 +16,41 @@ const signed = async () =>
   );
 
 describe('transporte de Nuve+ ligado al enlace exacto', () => {
+  it('inspecciona el mismo rango de 4 KiB y cancela si el proveedor lo ignora', async () => {
+    const url = await signed();
+    url.searchParams.set('inspect', 'format');
+    const cancel = vi.fn();
+    vi.stubGlobal('fetch', async (_url, options) => {
+      expect(options.headers.Range).toBe('bytes=0-4095');
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(65536));
+          },
+          cancel,
+        }),
+      );
+    });
+    const response = await frameRoute(
+      new Request(url, { headers: { ...cookie, Range: 'bytes=0-4095' } }),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).inspection.bytesInspeccionados).toBe(4096);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+  it.each(['bytes=0-65536', 'bytes=1-4095', 'bytes=0-', 'bytes=0-999999'])(
+    'rechaza una inspección fuera del prefijo acotado: %s',
+    async (range) => {
+      const url = await signed();
+      url.searchParams.set('inspect', 'format');
+      const remote = vi.fn();
+      vi.stubGlobal('fetch', remote);
+      expect(
+        (await frameRoute(new Request(url, { headers: { ...cookie, Range: range } }))).status,
+      ).toBe(400);
+      expect(remote).not.toHaveBeenCalled();
+    },
+  );
   it('no corta un archivo grande a los 50 segundos después de empezar a entregarlo', async () => {
     vi.useFakeTimers();
     try {

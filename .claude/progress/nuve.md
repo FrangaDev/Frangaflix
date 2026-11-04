@@ -8,6 +8,8 @@ La vista previa es https://experimental-nuve-plus.frangaflix.pages.dev/.
 FGX-078 sigue en curso: el usuario confirma fuentes de Ben 10 T1E1, pero no
 reproducción en Chrome. El último informe real recibe cero bytes en el navegador
 para 0–4095; la inspección interna recibe 64 KiB de MKV, AVC/H.264 y E-AC-3.
+El usuario confirmó que ese informe también proviene de un celular con datos
+móviles. La entrega de ee07be5 no solucionó el fallo; no se atribuye a la red laboral.
 Son rangos distintos: no se considera demostrado el motivo de la diferencia ni
 la compatibilidad del archivo completo. NUVE_BUILD_PROBE permanece eliminado.
 
@@ -24,5 +26,11 @@ router firmado: 320 × 180, 14 cuadros y error 0; no acredita audio audible ni e
 archivo real. `npm run check` con Node 22.23.4 pasó: 446 pruebas en 80 archivos,
 formato, lint, build y validate. ee07be5 está publicado, pasó CI 41852332030 y Pages
 completó https://e6b38e05.frangaflix.pages.dev/ con el alias experimental actualizado.
-Pendiente la confirmación real del usuario con la revisión FGX-078. La reproducción
-real y los límites de cuenta/Cast siguen sin acreditarse.
+FGX-078.2 compara ambas consultas manuales usando el mismo rango de
+4 KiB, y el binario identifica su implementación y bytes leídos en encabezados
+controlados. El informe registra esos valores y presencia de cuerpo. No modifica
+transporte/códecs ni añade consultas. Pasaron 54 casos específicos y la verificación
+de encabezados, bytes y reproducción sintética en workerd/Chromium. `npm run check`
+con Node 22.23.4 pasó con 452 pruebas, formato, lint, build y validate. Pendiente
+publicación. La reproducción real y los límites de cuenta/Cast
+siguen sin acreditarse.

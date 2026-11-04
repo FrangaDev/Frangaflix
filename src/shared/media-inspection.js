@@ -58,11 +58,20 @@ export async function inspectMediaResponse(response, maximum = 4096) {
   const encoding = response.headers.get('Content-Encoding') || 'identity';
   const length = response.headers.get('Content-Length') || '';
   const range = response.headers.get('Content-Range') || '';
+  const delivery = response.headers.get('X-Frangaflix-Media');
+  const read = response.headers.get('X-Frangaflix-Bytes-Read') || '';
   return {
     http: response.status,
     mime: MIME_TYPES.has(mime) ? mime : 'otro',
     formato: format,
     bytesInspeccionados: size,
+    cuerpoDisponible: Boolean(reader),
+    ...(delivery === 'nuve-bytes-v1'
+      ? {
+          entrega: delivery,
+          ...(/^\d{1,15}$/.test(read) ? { bytesConfirmadosServidor: Number(read) } : {}),
+        }
+      : {}),
     codecs: CODECS.filter((codec) => text.includes(codec)),
     codificacion: ['identity', 'gzip', 'br', 'deflate'].includes(encoding) ? encoding : 'otra',
     ...(/^\d{1,15}$/.test(length) ? { longitudDeclarada: Number(length) } : {}),
@@ -89,6 +98,9 @@ export function safeMediaInspection(value) {
       ? value.formato
       : 'desconocido',
     bytesInspeccionados: value.bytesInspeccionados,
+    ...(typeof value.cuerpoDisponible === 'boolean'
+      ? { cuerpoDisponible: value.cuerpoDisponible }
+      : {}),
     codecs: Array.isArray(value.codecs)
       ? CODECS.filter((codec) => value.codecs.includes(codec))
       : [],

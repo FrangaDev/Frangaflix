@@ -78,13 +78,23 @@ inicio falla el stream. Nunca se acumula el archivo entero. El plazo de 50 s cub
 conexión y primer bloque, sin cortar por duración total una descarga iniciada.
 Si el proveedor responde comprimido se conserva el passthrough con Content-Encoding.
 Las listas HLS reescritas no conservan longitud ni codificación del cuerpo original.
+La respuesta binaria de Nuve+ agrega la marca fija `X-Frangaflix-Media:
+nuve-bytes-v1` y, si se leyó sin compresión, `X-Frangaflix-Bytes-Read`: para cuerpos
+pequeños es la longitud completa comprobada, para streaming es el primer bloque.
+Son metadatos propios y no contienen destinos, credenciales ni bytes del video.
 
 `/api/frame/direct?t=…&u=…&inspect=format` es una inspección manual con cookie y pase
-exacto de Nuve+. Sustituye el rango por 0–65535, limita la lectura a 64 KiB y devuelve
+exacto de Nuve+. Sin Range usa 0–65535. Si se especifica, sólo acepta un prefijo
+cerrado que empiece en cero y termine como máximo en 65535; la lectura se limita
+al tamaño pedido incluso si el proveedor ignora el rango. Devuelve
 JSON con estado HTTP del proveedor, MIME conocido, formato/códecs observados,
 longitud y rango numéricos. Nunca devuelve el prefijo, destinos, credenciales ni
 errores externos. Una opción desconocida o un pase por origen devuelve 400 antes
 de acceder a la red. La inspección no participa de la reproducción normal.
+El laboratorio compara el rango 0–4095 en navegador y Function. El informe
+FGX-078.2 incluye presencia de cuerpo y, cuando recibe la marca propia conocida,
+cantidad de bytes confirmados por esa misma respuesta binaria. La consulta JSON
+se conserva como una medición independiente, no como prueba de entrega del binario.
 
 ## Huecos conocidos
 

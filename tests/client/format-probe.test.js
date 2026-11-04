@@ -43,20 +43,27 @@ describe('inspección manual del formato', () => {
   });
 
   it('compara el cuerpo vacío con la medición del servidor y filtra campos externos', async () => {
-    const fetch = vi.fn(async (value) =>
-      new URL(value).searchParams.has('inspect')
+    const fetch = vi.fn(async (value, options) => {
+      expect(options.headers.Range).toBe('bytes=0-4095');
+      return new URL(value).searchParams.has('inspect')
         ? Response.json({
             inspection: {
               http: 206,
               mime: 'application/octet-stream',
               formato: 'mkv',
-              bytesInspeccionados: 65536,
+              bytesInspeccionados: 4096,
               codecs: ['V_MPEG4/ISO/AVC', 'https://secret.example.com'],
               url: 'https://secret.example.com?token=private',
             },
           })
-        : new Response(null, { status: 206 }),
-    );
+        : new Response(null, {
+            status: 206,
+            headers: {
+              'X-Frangaflix-Media': 'nuve-bytes-v1',
+              'X-Frangaflix-Bytes-Read': '4096',
+            },
+          });
+    });
     const result = await probeMediaFormat(
       'https://frangaflix.test/api/frame/direct?t=fixture&u=private',
       new AbortController().signal,
@@ -64,8 +71,13 @@ describe('inspección manual del formato', () => {
       true,
     );
     expect(result.bytesInspeccionados).toBe(0);
+    expect(result).toMatchObject({
+      cuerpoDisponible: false,
+      entrega: 'nuve-bytes-v1',
+      bytesConfirmadosServidor: 4096,
+    });
     expect(result.servidor).toMatchObject({
-      bytesInspeccionados: 65536,
+      bytesInspeccionados: 4096,
       formato: 'mkv',
       codecs: ['V_MPEG4/ISO/AVC'],
     });
@@ -81,5 +93,23 @@ describe('inspección manual del formato', () => {
       true,
     );
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('omite marcas ajenas y cantidades libres de los encabezados del proveedor', async () => {
+    const result = await probeMediaFormat(
+      'https://video.example.com/fixture',
+      new AbortController().signal,
+      {
+        fetch: async () =>
+          new Response(new Uint8Array([1]), {
+            headers: {
+              'X-Frangaflix-Media': 'https://private.example.com/token=secret',
+              'X-Frangaflix-Bytes-Read': '4096',
+            },
+          }),
+      },
+    );
+    expect(result).not.toHaveProperty('entrega');
+    expect(result).not.toHaveProperty('bytesConfirmadosServidor');
+    expect(JSON.stringify(result)).not.toMatch(/private|token|secret|https/);
   });
 });

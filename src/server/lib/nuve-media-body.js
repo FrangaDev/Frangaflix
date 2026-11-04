@@ -24,6 +24,8 @@ function bodyLength(response) {
  * @returns {Promise<Response>}
  */
 export async function nuveMediaBody(response, headers) {
+  // Sólo valores propios: permiten identificar esta respuesta sin exponer el destino.
+  headers.set('X-Frangaflix-Media', 'nuve-bytes-v1');
   const encoding = response.headers.get('Content-Encoding');
   // El passthrough comprimido conserva la semántica de codificación de Workers.
   if (encoding && encoding !== 'identity')
@@ -54,6 +56,7 @@ export async function nuveMediaBody(response, headers) {
       await reader.cancel();
       // TypedArray permite que Workers establezca la longitud real del cuerpo.
       headers.set('Content-Length', String(size));
+      headers.set('X-Frangaflix-Bytes-Read', String(size));
       return new Response(bytes, { status: response.status, headers });
     }
   } catch (error) {
@@ -61,6 +64,7 @@ export async function nuveMediaBody(response, headers) {
     throw error;
   }
   let size = first.value.byteLength;
+  headers.set('X-Frangaflix-Bytes-Read', String(size));
   let initial = first.value;
   let stream = new ReadableStream(
     {

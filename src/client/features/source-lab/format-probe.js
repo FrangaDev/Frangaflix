@@ -51,7 +51,7 @@ export async function probeMediaFormat(
     const inspected = await environment.fetch(target.href, {
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', Range: 'bytes=0-4095' },
       signal: environment.AbortSignal.any([parent, environment.AbortSignal.timeout(15000)]),
     });
     if (!inspected.ok) return { ...result, inspeccionServidorHttp: inspected.status };
