@@ -206,6 +206,16 @@ controlados. Los errores y el manifest originales nunca se reenvían.
 Las pruebas de esta integración utilizan fixtures sintéticos del protocolo;
 no acreditan todavía el manifest real de Nuve+, reproducción ni Cast físico.
 
+La compilación de la rama `experimental/nuve-plus` admite una prueba remota
+explícita de Ben 10 T1E1 con `NUVE_BUILD_PROBE=ben10-s01e01` y `CF_PAGES=1`.
+Usa la credencial privada del entorno para comparar la primera fuente con rango
+acotado, abierto y sin rango sólo si no obtuvo bytes. Sigue hasta tres
+redirecciones HTTPS a destinos públicos validados y conserva como máximo 4096
+bytes para clasificar el formato, sin guardarlos ni imprimirlos. El informe de
+compilación sólo contiene valores controlados de HTTP, MIME, formato, rangos y
+cantidades; nunca destinos ni secretos. Esta prueba no se ejecuta en producción ni
+en el reproductor y su activación de Preview se retira después de usarla.
+
 ## Excepción de Bowler
 
 Bowler solo participa por elección manual. Por pedido del usuario, sus fuentes deben estar
