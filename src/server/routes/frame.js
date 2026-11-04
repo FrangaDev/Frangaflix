@@ -8,6 +8,7 @@ import { discoveryRoute } from '../lib/discovery.js';
 import { resolveNuveSources, nuveProviders, NuveSourceError } from '../lib/nuve-sources.js';
 import { fetchSignedMedia } from '../lib/signed-media.js';
 import { inspectMediaResponse } from '../../shared/media-inspection.js';
+import { nuveMediaBody } from '../lib/nuve-media-body.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const PROVIDERS_TIMEOUT_MS = 5000;
@@ -186,11 +187,18 @@ async function directRoute(request, incoming) {
   if (!rangeHeader(request, headers))
     return json({ success: false, error: 'Rango no válido' }, 400);
   if (inspection) headers.Range = 'bytes=0-65535';
+  const deadline = pass.redirects === 3 ? new AbortController() : null;
+  const timer = deadline
+    ? setTimeout(() => deadline.abort(new DOMException('', 'TimeoutError')), MEDIA_TIMEOUT_MS)
+    : null;
   try {
     const result = await fetchSignedMedia(target, {
       headers,
       pass,
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(MEDIA_TIMEOUT_MS)]),
+      signal: AbortSignal.any([
+        request.signal,
+        deadline?.signal || AbortSignal.timeout(MEDIA_TIMEOUT_MS),
+      ]),
     });
     const { response } = result;
     target = result.target;
@@ -202,7 +210,9 @@ async function directRoute(request, incoming) {
     }
     const outHeaders = mediaHeaders(response, pass.redirects === 3);
     if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname))
-      return new Response(response.body, { status: response.status, headers: outHeaders });
+      return pass.redirects === 3
+        ? await nuveMediaBody(response, outHeaders)
+        : new Response(response.body, { status: response.status, headers: outHeaders });
     const text = await response.text();
     if (!text.trimStart().startsWith('#EXTM3U') || text.length > MAX_PLAYLIST_LENGTH)
       return json({ success: false, error: 'Lista multimedia no válida' }, 502);
@@ -234,6 +244,9 @@ async function directRoute(request, incoming) {
       },
       502,
     );
+  } finally {
+    // En archivos grandes el plazo sólo cubre la conexión y el primer bloque.
+    if (timer !== null) clearTimeout(timer);
   }
 }
 export async function frameRoute(request, env = {}) {

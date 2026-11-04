@@ -239,6 +239,12 @@ permitidos viven en `shared/nuve-status.js`. No hay migración ni dependencias n
 El protocolo está cubierto con fixtures sintéticos; la validación con cuenta real
 sigue pendiente. Ver `docs/specs/fuentes.md` y FGX-076.
 
+Los pases exactos de Nuve+ permiten tres redirecciones validadas. La entrega binaria
+sin compresión usa `server/lib/nuve-media-body.js`: rangos conocidos de hasta 64 KiB
+materializados y archivos mayores por streaming con FixedLengthStream y cancelación.
+El plazo de inicio no aborta la descarga ya iniciada. La inspección manual interna
+compara metadatos sin exponer bytes ni URLs. Ver FGX-078 y la spec de API.
+
 ## Movy nativo
 
 `player/sources.js` ubica Movy después de Miner en el orden base de proveedores y permite

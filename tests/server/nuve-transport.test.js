@@ -16,6 +16,42 @@ const signed = async () =>
   );
 
 describe('transporte de Nuve+ ligado al enlace exacto', () => {
+  it('no corta un archivo grande a los 50 segundos después de empezar a entregarlo', async () => {
+    vi.useFakeTimers();
+    try {
+      let signal;
+      vi.stubGlobal('fetch', async (_url, options) => {
+        signal = options.signal;
+        return new Response(new Uint8Array(70000), {
+          status: 206,
+          headers: { 'Content-Length': '70000', 'Content-Range': 'bytes 0-69999/689852085' },
+        });
+      });
+      const response = await frameRoute(new Request(await signed(), { headers: cookie }));
+      expect(response.status).toBe(206);
+      await vi.advanceTimersByTimeAsync(51000);
+      expect(signal.aborted).toBe(false);
+      expect((await response.arrayBuffer()).byteLength).toBe(70000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('responde 502 si el proveedor anuncia un rango pero no entrega cuerpo', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(null, {
+          status: 206,
+          headers: { 'Content-Length': '4096', 'Content-Range': 'bytes 0-4095/689852085' },
+        }),
+    );
+    const response = await frameRoute(new Request(await signed(), { headers: cookie }));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'No se pudo consultar el servidor del video',
+    });
+  });
   it('sigue el 307 durante la reproducción y conserva Range sin enviar la cookie', async () => {
     const url = await signed();
     const remote = vi.fn(async (value, options) => {

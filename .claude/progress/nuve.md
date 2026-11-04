@@ -1,40 +1,27 @@
 # Progreso: Nuve+
 
-FGX-076 implementa el adaptador Stremio en `experimental/nuve-plus`. El secreto
-`NUVE_MANIFEST_URL` se configura por entorno directamente en Pages; el enlace
-privado no se guarda en Git. Se reutilizan el reproductor propio, la identificación
-de títulos y la firma de medios existentes.
+Rama `experimental/nuve-plus`, PR borrador #68. FGX-076 incorpora el adaptador
+Stremio y FGX-077 lo integra al laboratorio. `NUVE_MANIFEST_URL` está configurado
+en Preview y Producción; no se guarda en Git. No se integra ni publica main.
+La vista previa es https://experimental-nuve-plus.frangaflix.pages.dev/.
 
-`npm run check` pasó con Node 22.23.4: formato, lint, 405 pruebas en 75 archivos,
-build y validate. Las pruebas del adaptador y cliente usan respuestas sintéticas.
-Cloudflare confirma el secreto tanto en Preview como en Producción. La rama está
-publicada y tiene el PR experimental #68. Pages completó el despliegue de 5dab16f
-con estado success y el secreto incluido:
-https://experimental-nuve-plus.frangaflix.pages.dev/.
-No se modifica ni publica main.
-El usuario confirmó que Nuve+ entrega fuentes de Ben 10 T1E1, pero Chrome en su PC
-informa formato no compatible. Todavía no se confirmó contenedor ni códec reales.
-FGX-077 incorpora Nuve+ al laboratorio, IMDb opcional e inspección manual de formato;
-`npm run check` pasó con 415 pruebas en 77 archivos, build y validate. Chromium local
-verificó el flujo con fixtures a 1280 y 375 px. 90c19a9 está publicado; la CI
-41831159746 pasó y Pages desplegó la corrección en
-https://7ba38469.frangaflix.pages.dev/ con el secreto de Preview incluido.
-FGX-078 confirmó que la fuente de Ben 10 T1E1 responde 307 hacia otro origen y luego
-206 con 4096 bytes de un MKV. 32dc493 corrige la conexión firmada con pases limitados
-a la URL exacta y hasta tres saltos validados; prioriza esa capa en Nuve+.
-`npm run check`: 430 pruebas en 79 archivos, formato/lint/build/validate correctos.
-CI 41835038036 correcta y preview desplegada en https://79d1e065.frangaflix.pages.dev/.
-La prueba del handler firmado recibió bytes reales del MKV; los primeros 4096 bytes
-no contenían IDs de códec reconocidos. Se retiró NUVE_BUILD_PROBE de Preview y se
-conservó el manifest privado. Pendiente la confirmación del usuario en Chrome tras
-recargar y volver a consultar fuentes para renovar el pase. Límites de cuenta y
-Cast siguen pendientes.
+FGX-078 sigue en curso: el usuario confirma fuentes de Ben 10 T1E1, pero no
+reproducción en Chrome. El último informe real recibe cero bytes en el navegador
+para 0–4095; la inspección interna recibe 64 KiB de MKV, AVC/H.264 y E-AC-3.
+Son rangos distintos: no se considera demostrado el motivo de la diferencia ni
+la compatibilidad del archivo completo. NUVE_BUILD_PROBE permanece eliminado.
 
-El último informe del usuario sigue con 206 y cero bytes en la conexión firmada.
-Se está probando entrega de rangos sin compresión y conservación de longitud,
-además de una inspección manual interna en la Function para comparar recepción
-servidor/navegador. `npm run check` pasó con 434 pruebas en 79 archivos, formato,
-lint, build y validate correctos. ed02e78 está desplegado en
-https://4b086442.frangaflix.pages.dev/ y pasó CI 41838126503. Chromium local verificó
-la comparación con fixtures a 1280 y 375 px. Se pidió al usuario el nuevo informe
-con el bloque servidor. No se atribuye todavía el fallo a códecs.
+La nueva revisión materializa cuerpos sin compresión de hasta 64 KiB con longitud
+comprobada y transmite archivos grandes por demanda con cancelación y
+FixedLengthStream. Lee el primer bloque antes de responder; un cuerpo vacío falla
+con 502. El plazo de 50 s deja de cortar descargas iniciadas. No convierte códecs,
+no agrega comprobaciones previas ni modifica D1, autenticación o Cast. El informe
+del laboratorio ahora indica FGX-078.
+
+workerd local verificó redirección, Hono y rangos de 4 y 128 KiB íntegros, más 502
+ante un origen sin bytes. Chromium reprodujo un MKV sintético AVC/E-AC-3 por ese
+router firmado: 320 × 180, 14 cuadros y error 0; no acredita audio audible ni el
+archivo real. `npm run check` con Node 22.23.4 pasó: 446 pruebas en 80 archivos,
+formato, lint, build y validate. Pendientes publicación experimental y confirmación
+real del usuario. La reproducción real y los límites de cuenta/Cast siguen sin
+acreditarse.

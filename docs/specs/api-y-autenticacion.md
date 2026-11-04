@@ -68,10 +68,16 @@ envía al proveedor y se conservan Range y los encabezados del pase. Las listas 
 se resuelven contra el destino final y cada referencia recibe un pase exacto. Los
 pases habituales conservan su comportamiento anterior y no siguen redirecciones.
 
-Nuve+ pide rangos con `Accept-Encoding: identity`. El binario conserva su longitud
-declarada cuando no está comprimido y conserva Content-Encoding al transmitir un
-cuerpo intacto. Las listas HLS reescritas no conservan esos metadatos del cuerpo
-original.
+Nuve+ pide rangos con `Accept-Encoding: identity`. Sin compresión, comprueba la
+longitud declarada contra Content-Range y lee el primer bloque antes de responder.
+Los cuerpos con longitud conocida de hasta 64 KiB se devuelven como bytes con
+longitud verificada; una respuesta vacía, truncada o incompatible devuelve 502.
+Los mayores se transmiten por demanda, conservan cancelación del origen y usan
+FixedLengthStream en Workers cuando se conoce la longitud. Un corte posterior al
+inicio falla el stream. Nunca se acumula el archivo entero. El plazo de 50 s cubre
+conexión y primer bloque, sin cortar por duración total una descarga iniciada.
+Si el proveedor responde comprimido se conserva el passthrough con Content-Encoding.
+Las listas HLS reescritas no conservan longitud ni codificación del cuerpo original.
 
 `/api/frame/direct?t=…&u=…&inspect=format` es una inspección manual con cookie y pase
 exacto de Nuve+. Sustituye el rango por 0–65535, limita la lectura a 64 KiB y devuelve
