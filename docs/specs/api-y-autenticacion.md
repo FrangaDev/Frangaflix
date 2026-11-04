@@ -68,6 +68,18 @@ envía al proveedor y se conservan Range y los encabezados del pase. Las listas 
 se resuelven contra el destino final y cada referencia recibe un pase exacto. Los
 pases habituales conservan su comportamiento anterior y no siguen redirecciones.
 
+Nuve+ pide rangos con `Accept-Encoding: identity`. El binario conserva su longitud
+declarada cuando no está comprimido y conserva Content-Encoding al transmitir un
+cuerpo intacto. Las listas HLS reescritas no conservan esos metadatos del cuerpo
+original.
+
+`/api/frame/direct?t=…&u=…&inspect=format` es una inspección manual con cookie y pase
+exacto de Nuve+. Sustituye el rango por 0–65535, limita la lectura a 64 KiB y devuelve
+JSON con estado HTTP del proveedor, MIME conocido, formato/códecs observados,
+longitud y rango numéricos. Nunca devuelve el prefijo, destinos, credenciales ni
+errores externos. Una opción desconocida o un pase por origen devuelve 400 antes
+de acceder a la red. La inspección no participa de la reproducción normal.
+
 ## Huecos conocidos
 
 Las pruebas en Node no demuestran límites de CPU, configuración de producción ni compatibilidad

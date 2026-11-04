@@ -7,6 +7,7 @@ import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
 import { discoveryRoute } from '../lib/discovery.js';
 import { resolveNuveSources, nuveProviders, NuveSourceError } from '../lib/nuve-sources.js';
 import { fetchSignedMedia } from '../lib/signed-media.js';
+import { inspectMediaResponse } from '../../shared/media-inspection.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const PROVIDERS_TIMEOUT_MS = 5000;
@@ -144,7 +145,7 @@ function upstreamFailure(response) {
     response.status === 404 ? 404 : 502,
   );
 }
-function mediaHeaders(response) {
+function mediaHeaders(response, preserveBinary = false) {
   const headers = new Headers({
     'Content-Type': response.headers.get('Content-Type') || 'application/octet-stream',
     'Cache-Control': 'no-store',
@@ -152,6 +153,13 @@ function mediaHeaders(response) {
   });
   for (const name of ['Content-Range', 'Accept-Ranges'])
     if (response.headers.has(name)) headers.set(name, response.headers.get(name));
+  if (preserveBinary) {
+    const encoding = response.headers.get('Content-Encoding');
+    const length = response.headers.get('Content-Length') || '';
+    if (encoding) headers.set('Content-Encoding', encoding);
+    if ((!encoding || encoding === 'identity') && /^\d{1,15}$/.test(length))
+      headers.set('Content-Length', length);
+  }
   return headers;
 }
 /**
@@ -168,11 +176,16 @@ async function directRoute(request, incoming) {
   } catch {
     return json({ success: false, error: 'Enlace de video no válido o vencido' }, 403);
   }
+  const inspection = incoming.searchParams.get('inspect');
+  if (inspection !== null && (inspection !== 'format' || pass.redirects !== 3))
+    return json({ success: false, error: 'Inspección no permitida' }, 400);
   const headers = { Accept: '*/*' };
+  if (pass.redirects === 3) headers['Accept-Encoding'] = 'identity';
   if (pass.referer) headers.Referer = pass.referer;
   if (pass.requestOrigin) headers.Origin = pass.requestOrigin;
   if (!rangeHeader(request, headers))
     return json({ success: false, error: 'Rango no válido' }, 400);
+  if (inspection) headers.Range = 'bytes=0-65535';
   try {
     const result = await fetchSignedMedia(target, {
       headers,
@@ -181,11 +194,13 @@ async function directRoute(request, incoming) {
     });
     const { response } = result;
     target = result.target;
+    if (inspection)
+      return json({ success: true, inspection: await inspectMediaResponse(response, 65536) });
     if (!response.ok) {
       await response.body?.cancel();
       return upstreamFailure(response);
     }
-    const outHeaders = mediaHeaders(response);
+    const outHeaders = mediaHeaders(response, pass.redirects === 3);
     if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname))
       return new Response(response.body, { status: response.status, headers: outHeaders });
     const text = await response.text();
@@ -205,6 +220,8 @@ async function directRoute(request, incoming) {
     });
     outHeaders.set('Content-Type', 'application/vnd.apple.mpegurl');
     outHeaders.delete('Content-Range');
+    outHeaders.delete('Content-Length');
+    outHeaders.delete('Content-Encoding');
     return new Response(rewritten, { status: 200, headers: outHeaders });
   } catch (error) {
     return json(

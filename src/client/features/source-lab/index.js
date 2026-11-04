@@ -281,13 +281,25 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('format').disabled = true;
     get('status').textContent = 'Inspeccionando los primeros bytes de esta conexión…';
     try {
-      const result = await probeMediaFormat(transport.url, controller.signal, host);
+      const result = await probeMediaFormat(
+        transport.url,
+        controller.signal,
+        host,
+        transport.kind === 'signed' && source.provider === 'nuve',
+      );
       if (controller.signal.aborted) return;
-      record('formato_inspeccionado', result);
+      record('formato_inspeccionado', {
+        ...result,
+        conexion: transport.kind,
+        fuente: Number(get('source').value) + 1,
+      });
       if (result.formato === 'hls') {
         source.type = 'hls';
         get('status').textContent =
           'Se detectó HLS. Tocá Probar conexión para reproducirlo como HLS.';
+      } else if (result.servidor?.bytesInspeccionados > 0 && !result.bytesInspeccionados) {
+        get('status').textContent =
+          'Frangaflix recibió datos, pero esta conexión no entregó bytes al navegador. Copiá el diagnóstico para comparar.';
       } else {
         get('status').textContent =
           `Formato observado: ${result.formato.toUpperCase()} · HTTP ${result.http}. El resultado está en el diagnóstico.`;

@@ -47,6 +47,14 @@ confirmación del contenedor MP4. Cambiar de consulta descarta esa detección.
 Un error de inspección conserva las fuentes y su reproducción normal; CORS puede
 impedir inspeccionar una conexión directa aunque el video nativo pueda usarla.
 
+En Nuve+ firmado, la inspección también compara con una lectura de hasta 64 KiB
+realizada dentro de la Function y devuelve ese resultado en `servidor`. Usa el mismo
+pase exacto y una segunda petición manual autenticada; no envía los bytes del
+archivo en ese JSON. Ambos resultados incluyen sólo MIME/códecs conocidos y valores
+numéricos de longitud/rango, además de fuente y conexión inspeccionadas. Esto permite
+distinguir recepción en el servidor de recepción en el navegador sin atribuir un
+error de códec a una respuesta vacía.
+
 ## Qué acredita cada señal
 
 | Señal                    | Evidencia                                     | No acredita                                                      |

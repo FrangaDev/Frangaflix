@@ -41,4 +41,45 @@ describe('inspección manual del formato', () => {
     expect(result.bytesInspeccionados).toBe(4096);
     expect(cancelled).toBe(true);
   });
+
+  it('compara el cuerpo vacío con la medición del servidor y filtra campos externos', async () => {
+    const fetch = vi.fn(async (value) =>
+      new URL(value).searchParams.has('inspect')
+        ? Response.json({
+            inspection: {
+              http: 206,
+              mime: 'application/octet-stream',
+              formato: 'mkv',
+              bytesInspeccionados: 65536,
+              codecs: ['V_MPEG4/ISO/AVC', 'https://secret.example.com'],
+              url: 'https://secret.example.com?token=private',
+            },
+          })
+        : new Response(null, { status: 206 }),
+    );
+    const result = await probeMediaFormat(
+      'https://frangaflix.test/api/frame/direct?t=fixture&u=private',
+      new AbortController().signal,
+      { fetch, location: new URL('https://frangaflix.test/') },
+      true,
+    );
+    expect(result.bytesInspeccionados).toBe(0);
+    expect(result.servidor).toMatchObject({
+      bytesInspeccionados: 65536,
+      formato: 'mkv',
+      codecs: ['V_MPEG4/ISO/AVC'],
+    });
+    expect(JSON.stringify(result)).not.toMatch(/secret|private|https/);
+  });
+
+  it('no pide inspección interna a otros orígenes aunque el consumidor la solicite', async () => {
+    const fetch = vi.fn(async () => new Response('#EXTM3U\n'));
+    await probeMediaFormat(
+      'https://video.example.com/api/frame/direct?t=fixture',
+      new AbortController().signal,
+      { fetch, location: new URL('https://frangaflix.test/') },
+      true,
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });

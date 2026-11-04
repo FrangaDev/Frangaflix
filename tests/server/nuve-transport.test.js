@@ -21,6 +21,7 @@ describe('transporte de Nuve+ ligado al enlace exacto', () => {
     const remote = vi.fn(async (value, options) => {
       expect(options.redirect).toBe('manual');
       expect(options.headers.Range).toBe('bytes=0-7');
+      expect(options.headers['Accept-Encoding']).toBe('identity');
       expect(options.headers.Cookie).toBeUndefined();
       return new URL(value).hostname === 'redirector.example.com'
         ? new Response(null, {
@@ -32,6 +33,7 @@ describe('transporte de Nuve+ ligado al enlace exacto', () => {
             headers: {
               'Content-Type': 'application/octet-stream',
               'Content-Range': 'bytes 0-3/1000',
+              'Content-Length': '4',
             },
           });
     });
@@ -41,6 +43,7 @@ describe('transporte de Nuve+ ligado al enlace exacto', () => {
     );
     expect(response.status).toBe(206);
     expect(response.headers.get('Content-Range')).toBe('bytes 0-3/1000');
+    expect(response.headers.get('Content-Length')).toBe('4');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(
       new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]),
     );
@@ -65,6 +68,50 @@ describe('transporte de Nuve+ ligado al enlace exacto', () => {
       changed.searchParams.set('u', next);
       expect((await frameRoute(new Request(changed, { headers: cookie }))).status).toBe(403);
     }
+    expect(remote).not.toHaveBeenCalled();
+  });
+
+  it('inspecciona dentro del handler con un rango acotado y sólo devuelve datos controlados', async () => {
+    const url = await signed();
+    url.searchParams.set('inspect', 'format');
+    const header = new Uint8Array([
+      0x1a,
+      0x45,
+      0xdf,
+      0xa3,
+      ...new TextEncoder().encode(
+        ' V_MPEG4/ISO/AVC A_AAC https://private.example.com?token=secret',
+      ),
+    ]);
+    vi.stubGlobal('fetch', async (_value, options) => {
+      expect(options.headers.Range).toBe('bytes=0-65535');
+      expect(options.headers['Accept-Encoding']).toBe('identity');
+      return new Response(header, {
+        status: 206,
+        headers: { 'Content-Type': 'application/octet-stream' },
+      });
+    });
+    const response = await frameRoute(new Request(url, { headers: cookie }));
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.inspection).toMatchObject({
+      http: 206,
+      formato: 'mkv',
+      codecs: ['V_MPEG4/ISO/AVC', 'A_AAC'],
+    });
+    expect(JSON.stringify(data)).not.toMatch(/private|secret|token|https/);
+  });
+
+  it('rechaza la inspección con un pase de origen o una opción desconocida', async () => {
+    const signer = await passSigner(new Request(origin, { headers: cookie }));
+    const legacy = new URL(await signer.sign(target), origin);
+    legacy.searchParams.set('inspect', 'format');
+    const unknown = await signed();
+    unknown.searchParams.set('inspect', 'other');
+    const remote = vi.fn();
+    vi.stubGlobal('fetch', remote);
+    for (const url of [legacy, unknown])
+      expect((await frameRoute(new Request(url, { headers: cookie }))).status).toBe(400);
     expect(remote).not.toHaveBeenCalled();
   });
 
