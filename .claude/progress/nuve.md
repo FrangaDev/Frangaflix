@@ -31,6 +31,8 @@ FGX-078.2 compara ambas consultas manuales usando el mismo rango de
 controlados. El informe registra esos valores y presencia de cuerpo. No modifica
 transporte/códecs ni añade consultas. Pasaron 54 casos específicos y la verificación
 de encabezados, bytes y reproducción sintética en workerd/Chromium. `npm run check`
-con Node 22.23.4 pasó con 452 pruebas, formato, lint, build y validate. Pendiente
-publicación. La reproducción real y los límites de cuenta/Cast
-siguen sin acreditarse.
+con Node 22.23.4 pasó con 452 pruebas, formato, lint, build y validate. 5dd827f está
+publicado y Pages completó https://27f78bc1.frangaflix.pages.dev/ con el alias
+actualizado. La CI 41878178956 está en cola al registrar el despliegue. Se pidió
+la medición real de FGX-078.2; no se pide otra prueba de red. La reproducción real
+y los límites de cuenta/Cast siguen sin acreditarse.
