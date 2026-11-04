@@ -16,6 +16,8 @@ El usuario confirmó que Nuve+ entrega fuentes de Ben 10 T1E1, pero Chrome en su
 informa formato no compatible. Todavía no se confirmó contenedor ni códec reales.
 FGX-077 incorpora Nuve+ al laboratorio, IMDb opcional e inspección manual de formato;
 `npm run check` pasó con 415 pruebas en 77 archivos, build y validate. Chromium local
-verificó el flujo con fixtures a 1280 y 375 px. Pendientes el despliegue de esa
-corrección y el diagnóstico con la fuente real. Reproducción, límites de cuenta y
-Cast siguen pendientes.
+verificó el flujo con fixtures a 1280 y 375 px. 90c19a9 está publicado; la CI
+41831159746 pasó y Pages desplegó la corrección en
+https://7ba38469.frangaflix.pages.dev/ con el secreto de Preview incluido.
+Se pidió al usuario inspeccionar la fuente real de Ben 10 y copiar el diagnóstico.
+Reproducción, límites de cuenta y Cast siguen pendientes.
