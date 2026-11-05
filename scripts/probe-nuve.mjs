@@ -4,6 +4,7 @@ import { redirectMediaTarget, passSigner } from '../src/server/lib/media-pass.js
 import { SESSION_COOKIE } from '../src/server/lib/auth.js';
 import { frameRoute } from '../src/server/routes/frame.js';
 import { NUVE_ERRORS } from '../src/shared/nuve-status.js';
+import { probeNuveBrowser } from './probe-nuve-browser.mjs';
 
 const LIMIT = 4096;
 const TIMEOUT_MS = 15000;
@@ -23,7 +24,7 @@ export function shouldProbeNuve(env) {
   return (
     env.CF_PAGES === '1' &&
     env.CF_PAGES_BRANCH === 'experimental/nuve-plus' &&
-    env.NUVE_BUILD_PROBE === 'ben10-s01e01'
+    ['ben10-s01e01', 'ben10-browser'].includes(env.NUVE_BUILD_PROBE)
   );
 }
 
@@ -152,6 +153,8 @@ export async function probeNuve(env) {
     } catch {
       report.firmada = { codigo: 'PROBE_SIGNED_FAILED' };
     }
+    if (env.NUVE_BUILD_PROBE === 'ben10-browser')
+      report.navegador = await probeNuveBrowser(source, env);
     return report;
   } catch (error) {
     return {

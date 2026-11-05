@@ -27,6 +27,7 @@ describe('prueba aislada de Nuve+ en la compilación experimental', () => {
       NUVE_BUILD_PROBE: 'ben10-s01e01',
     };
     expect(shouldProbeNuve(allowed)).toBe(true);
+    expect(shouldProbeNuve({ ...allowed, NUVE_BUILD_PROBE: 'ben10-browser' })).toBe(true);
     expect(shouldProbeNuve({ ...allowed, CF_PAGES_BRANCH: 'main' })).toBe(false);
     expect(shouldProbeNuve({ ...allowed, NUVE_BUILD_PROBE: '' })).toBe(false);
     expect(shouldProbeNuve({ ...allowed, CF_PAGES: '' })).toBe(false);
