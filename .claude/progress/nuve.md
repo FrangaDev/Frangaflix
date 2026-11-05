@@ -25,5 +25,7 @@ de autenticación, D1 o Cast. Pasaron 59 pruebas específicas y el control compl
 con 461 pruebas, formato, lint, build y validate. Chromium verificó a 1280 px y
 375 px que inspeccionar conserva video activo, avance y conexión; los informes
 siguen omitiendo campos privados. La primera suite concurrente tuvo tres timeouts;
-la repetición aislada pasó sin modificar límites. Pendiente publicación. Se pidió
-al usuario probar el video silenciado; falta esa respuesta y la confirmación real.
+la repetición aislada pasó sin modificar límites. c4cc69a está publicado, pasó
+CI 42084941723 y Pages completó https://2f3fec32.frangaflix.pages.dev/ con el alias
+experimental actualizado. Se pidió al usuario probar el video silenciado; falta
+esa respuesta y la confirmación real de imagen y sonido en FGX-078.3.
