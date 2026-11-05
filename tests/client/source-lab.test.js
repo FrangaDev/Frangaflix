@@ -83,6 +83,45 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
+  it('inspecciona sin pausar el video ni cambiar la conexión elegida', async () => {
+    host.fetch = vi.fn(async () => new Response('#EXTM3U\n'));
+    await query();
+    get('transport').value = 'direct';
+    get('transport').dispatchEvent(new Event('change'));
+    get('play').click();
+    const active = instances.at(-1);
+    get('video').pause.mockClear();
+    get('video').load.mockClear();
+    get('format').click();
+    await vi.waitFor(() => expect(get('status').textContent).toContain('Se detectó HLS'));
+    expect(active.destroy).not.toHaveBeenCalled();
+    expect(get('video').pause).not.toHaveBeenCalled();
+    expect(get('video').load).not.toHaveBeenCalled();
+    expect(get('transport').value).toBe('direct');
+    get('video').currentTime = 12;
+    get('video').dispatchEvent(new Event('timeupdate'));
+    expect(JSON.parse(get('report').textContent).prueba.segundoVideo).toBe(12);
+  });
+
+  it('detiene la inspección pendiente y permite repetirla al tocar Detener', async () => {
+    let complete;
+    host.fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    await query();
+    get('play').click();
+    get('format').click();
+    const signal = host.fetch.mock.calls[0][1].signal;
+    get('stop').click();
+    expect(signal.aborted).toBe(true);
+    complete(new Response('#EXTM3U\n'));
+    await vi.waitFor(() => expect(get('format').disabled).toBe(false));
+    expect(get('report').textContent).not.toContain('formato_inspeccionado');
+    expect(instances[0].destroy).toHaveBeenCalledOnce();
+  });
   it('envía IMDb opcional a Nuve+ y conserva su diagnóstico controlado', async () => {
     lab.destroy();
     resolver.providerList = () => ['nuve'];
@@ -246,7 +285,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-078.2');
+    expect(report.version).toBe('FGX-078.3');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

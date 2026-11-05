@@ -40,20 +40,25 @@ Las ciudades adicionales se agregan sin interrumpir la conexión en reproducció
 «Inspeccionar formato» es una prueba manual de la conexión seleccionada. Pide
 `Range: bytes=0-4095`, lee hasta 4096 bytes y cancela el resto, con plazo de doce
 segundos. No participa de la consulta normal, no descarta fuentes ni inicia video.
-El informe FGX-077 conserva sólo HTTP, MIME conocido, contenedor observado y bytes
+La inspección no pausa ni desmonta la reproducción activa y conserva la conexión
+seleccionada. Detener, cambiar de fuente/conexión o consultar otro título cancela
+la inspección pendiente y permite repetirla. El informe FGX-078.3 conserva HTTP,
+MIME conocido, contenedor observado y bytes
 leídos. Si la conexión responde una lista `#EXTM3U`, la fuente queda preparada para
 probar HLS en esa sesión. La etiqueta «Archivo» indica la vía nativa, no una
 confirmación del contenedor MP4. Cambiar de consulta descarta esa detección.
 Un error de inspección conserva las fuentes y su reproducción normal; CORS puede
 impedir inspeccionar una conexión directa aunque el video nativo pueda usarla.
 
-En Nuve+ firmado, la inspección también compara con una lectura de hasta 64 KiB
-realizada dentro de la Function y devuelve ese resultado en `servidor`. Usa el mismo
+En Nuve+ firmado, la inspección también compara el mismo rango 0–4095 dentro de
+la Function y devuelve ese resultado en `servidor`. Usa el mismo
 pase exacto y una segunda petición manual autenticada; no envía los bytes del
 archivo en ese JSON. Ambos resultados incluyen sólo MIME/códecs conocidos y valores
 numéricos de longitud/rango, además de fuente y conexión inspeccionadas. Esto permite
 distinguir recepción en el servidor de recepción en el navegador sin atribuir un
 error de códec a una respuesta vacía.
+La marca propia y el conteo de la respuesta binaria identifican los bytes leídos
+antes de enviarla; el informe también conserva si el navegador recibió un cuerpo.
 
 ## Qué acredita cada señal
 

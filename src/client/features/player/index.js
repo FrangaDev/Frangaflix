@@ -972,17 +972,19 @@ export function createPlayer(dependencies, host = globalThis) {
           fail('La fuente no pudo cargar el video a tiempo.');
       }, delay);
     };
-    const signedStartupTimeout =
-      source.provider === 'movy' && !direct ? 45000 : SOURCE_LOAD_TIMEOUT_MS;
+    const relaxedStartup = source.provider === 'nuve' || (source.provider === 'movy' && !direct);
+    const startupTimeout = relaxedStartup
+      ? MAX_STARTUP_MS
+      : direct
+        ? DIRECT_LOAD_TIMEOUT_MS
+        : SOURCE_LOAD_TIMEOUT_MS;
     const networkProgress = (event) => {
       if (!current() || failed || metric.firstPlayingAt || !(event.loaded > 0)) return;
       const remaining = MAX_STARTUP_MS - (environment.Date.now() - metric.mountedAt);
       if (remaining <= 0) return;
-      armStartupTimeout(
-        Math.min(direct ? DIRECT_LOAD_TIMEOUT_MS : signedStartupTimeout, remaining),
-      );
+      armStartupTimeout(Math.min(startupTimeout, remaining));
     };
-    armStartupTimeout(direct ? DIRECT_LOAD_TIMEOUT_MS : signedStartupTimeout);
+    armStartupTimeout(startupTimeout);
     // Observe playback itself, including freezes without a waiting/error event.
     watchdogTimer = environment.setInterval(() => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;

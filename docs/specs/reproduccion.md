@@ -52,6 +52,10 @@ nuevos recibidos renuevan ese plazo, con un máximo absoluto de 45 segundos por 
 video. Eventos sin bytes, repetidos o de una carga vieja no lo renuevan. El límite evita descartar
 una descarga pesada que avanza y evita una espera indefinida. Los errores explícitos permiten
 cambiar antes; no se usa el plazo para descartar fuentes durante la búsqueda.
+Nuve+ tiene 45 segundos iniciales por conexión, tanto directa como firmada, para
+permitir el arranque del archivo sin descartar una conexión a los 8 o 15 segundos.
+Los errores explícitos siguen activando la recuperación inmediatamente. Movy
+conserva sus 45 segundos en conexiones no directas.
 
 El selector **FrameXTV · original** es una preferencia local de cada navegador y dispositivo. Todas
 las cuentas habilitadas pueden usarlo cuando su red permite el acceso directo al embed; retomar una

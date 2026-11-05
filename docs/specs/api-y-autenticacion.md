@@ -92,7 +92,7 @@ longitud y rango numéricos. Nunca devuelve el prefijo, destinos, credenciales n
 errores externos. Una opción desconocida o un pase por origen devuelve 400 antes
 de acceder a la red. La inspección no participa de la reproducción normal.
 El laboratorio compara el rango 0–4095 en navegador y Function. El informe
-FGX-078.2 incluye presencia de cuerpo y, cuando recibe la marca propia conocida,
+FGX-078.3 incluye presencia de cuerpo y, cuando recibe la marca propia conocida,
 cantidad de bytes confirmados por esa misma respuesta binaria. La consulta JSON
 se conserva como una medición independiente, no como prueba de entrega del binario.
 

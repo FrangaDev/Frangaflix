@@ -102,7 +102,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-078.2', consulta: identity, prueba: attempt, eventos: events },
+      { version: 'FGX-078.3', consulta: identity, prueba: attempt, eventos: events },
       null,
       2,
     );
@@ -169,12 +169,16 @@ export function createSourceLab(dependencies, host = globalThis) {
   function connectionOptions() {
     const source = found[Number(get('source').value)];
     const connections = (source?.transports || []).filter((item) => CONNECTIONS[item.kind]);
+    const selected = get('transport').value;
     get('transport').replaceChildren(
       ...connections.map((item) => option(item.kind, CONNECTIONS[item.kind])),
     );
+    get('transport').value = connections.some((item) => item.kind === selected)
+      ? selected
+      : connections[0]?.kind || '';
     get('transport').disabled = !connections.length;
     get('play').disabled = !connections.length || !hlsReady;
-    get('format').disabled = !connections.length;
+    get('format').disabled = !connections.length || Boolean(probeController);
   }
   function addSources(batch) {
     const seen = new Set(found.map((source) => source.url));
@@ -275,7 +279,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     const source = found[Number(get('source').value)];
     const transport = source?.transports?.find((item) => item.kind === get('transport').value);
     if (!transport) return;
-    stopPlayback();
+    probeController?.abort();
     const controller = new environment.AbortController();
     probeController = controller;
     get('format').disabled = true;
@@ -310,10 +314,8 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('status').textContent =
         'No se pudo inspeccionar esta conexión. Probá la conexión firmada; las fuentes siguen disponibles.';
     } finally {
-      if (probeController === controller) {
-        probeController = null;
-        connectionOptions();
-      }
+      if (probeController === controller) probeController = null;
+      if (!probeController) connectionOptions();
     }
   }
   function play() {

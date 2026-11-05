@@ -4,6 +4,8 @@ FGX-023 agrega `/laboratorio/` con una entrada Vite separada
 de la aplicación habitual. Su composición usa `createSources` sin historial ni métricas
 persistentes y un reproductor de prueba sin cambios automáticos de fuente. El build valida
 las dos páginas explícitas; cada una conserva una única entrada modular.
+La inspección manual de formato usa su propia cancelación y mantiene el video y
+la conexión activos; Detener o cambiar de consulta cancela ambas tareas (FGX-078).
 
 ## Carpetas
 

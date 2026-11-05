@@ -155,6 +155,29 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('diagnóstico de Nuve+ en el reproductor', () => {
+  it.each(['direct', 'signed'])(
+    'tolera el arranque de Nuve+ por %s hasta el límite de 45 s',
+    async (kind) => {
+      const source = { ...layered('nuve'), provider: 'nuve' };
+      source.transports = [
+        source.transports.find((item) => item.kind === kind),
+        source.transports.find((item) => item.kind === (kind === 'direct' ? 'signed' : 'direct')),
+      ];
+      const fixture = harness([source], async () => ({
+        provider: 'nuve',
+        sources: [source],
+        subtitles: [],
+      }));
+      await play(fixture.player);
+      fixture.advance(16000);
+      assert.equal(fixture.instances.length, 1);
+      fixture.advance(28999);
+      assert.equal(fixture.instances.length, 1);
+      fixture.advance(1);
+      assert.equal(fixture.instances.length, 2, 'al agotar 45 s prueba la siguiente conexión');
+      fixture.player.stop();
+    },
+  );
   it('muestra sólo el mensaje permitido al fallar la consulta', async () => {
     const { player, messages } = harness([], async () => {
       throw Object.assign(new Error('https://secret.example.com/?token=private'), {
