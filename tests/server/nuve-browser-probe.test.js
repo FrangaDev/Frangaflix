@@ -49,6 +49,7 @@ describe('medición remota del prefijo real sin exportar enlaces', () => {
           url: source.url,
           token: 'private',
           video: { ancho: 1920, alto: 1080, segundo: 0.5, cuadros: 12, error: 0, url: source.url },
+          videoOriginal: { ancho: 0, alto: 0, segundo: 0, cuadros: 0, error: 4, url: source.url },
           h264: 'probably',
           eac3: source.url,
         }),
@@ -68,6 +69,7 @@ describe('medición remota del prefijo real sin exportar enlaces', () => {
       lecturas: 1,
       ok: true,
       video: { ancho: 1920, alto: 1080, segundo: 0.5, cuadros: 12, error: 0 },
+      videoOriginal: { ancho: 0, alto: 0, segundo: 0, cuadros: 0, error: 4 },
       h264: 'probably',
       eac3: '',
     });
