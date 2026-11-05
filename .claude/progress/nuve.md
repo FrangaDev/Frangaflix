@@ -23,11 +23,13 @@ La función pública temporal fue retirada del código después de esa medición
 Rendering devolvió HTTP 401 al usar el token existente de Preview.
 NUVE_BUILD_PROBE se eliminó nuevamente; se conservaron los secretos existentes.
 
-La revisión automática rechazó crear un token temporal Browser Run Write por
-falta de autorización explícita. No se creó. Se pidió autorización al usuario.
-El script preparado admite NUVE_PROBE_BROWSER_TOKEN separado, sólo bajo el guard
-de compilación de la rama y título fijos; no se intenta crear otra credencial sin
-respuesta. `npm run check` con Node 22.23.4 pasó después de la limpieza: formato,
-lint, 457 pruebas en 81 archivos, build y validate correctos. Pendiente la
-comparación real del navegador con credenciales autorizadas. La reproducción y
-Cast continúan pendientes.
+El usuario autorizó el token temporal Browser Run Write por una hora, guardado
+sólo en Preview y con revocación al terminar. Se creó y configuró en el secreto
+separado NUVE_PROBE_BROWSER_TOKEN, sin reemplazar el de Movy. La prueba
+NUVE_BUILD_PROBE=ben10-browser está activa para una compilación nueva del mismo
+commit 1f43c57 en experimental/nuve-plus: el navegador recibió 206, 4096 bytes MKV
+y una lectura CORS correcta. Se prepara una reproducción silenciada de ocho
+segundos para comprobar el arranque del mismo archivo. `npm run check` pasó con
+457 pruebas, formato, lint, build y validate. Pendientes medir el arranque, revocar
+el token y eliminar ambos secretos temporales; producción permanece intacta.
+La reproducción real y Cast siguen pendientes.

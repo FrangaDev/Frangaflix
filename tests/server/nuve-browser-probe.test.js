@@ -48,6 +48,9 @@ describe('medición remota del prefijo real sin exportar enlaces', () => {
           mkv: true,
           url: source.url,
           token: 'private',
+          video: { ancho: 1920, alto: 1080, segundo: 0.5, cuadros: 12, error: 0, url: source.url },
+          h264: 'probably',
+          eac3: source.url,
         }),
       );
       return Response.json({
@@ -64,6 +67,9 @@ describe('medición remota del prefijo real sin exportar enlaces', () => {
       tipoRespuesta: 'cors',
       lecturas: 1,
       ok: true,
+      video: { ancho: 1920, alto: 1080, segundo: 0.5, cuadros: 12, error: 0 },
+      h264: 'probably',
+      eac3: '',
     });
     expect(JSON.stringify(result)).not.toMatch(/https|private|fixture-only|token/);
     expect(remote).toHaveBeenCalledTimes(3);

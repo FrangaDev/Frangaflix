@@ -36,6 +36,17 @@ export async function probeNuveBrowser(source, env) {
         packet.bytes = size; packet.reads = reads;
         packet.mkv = bytes[0]===26 && bytes[1]===69 && bytes[2]===223 && bytes[3]===163;
       } catch { packet.failed = true; }
+      const video = document.createElement('video');
+      video.muted = true; video.preload = 'auto';
+      packet.h264 = video.canPlayType('video/mp4; codecs="avc1.42E01E"');
+      packet.eac3 = video.canPlayType('audio/mp4; codecs="ec-3"');
+      video.src = ${JSON.stringify(target.href)}; document.body.append(video);
+      video.play().catch(() => { packet.playRejected = true; });
+      for (let i = 0; i < 80 && !video.error && video.currentTime < 0.3; i++)
+        await new Promise(resolve => setTimeout(resolve, 100));
+      packet.video = {ancho:video.videoWidth,alto:video.videoHeight,segundo:video.currentTime,
+        cuadros:video.getVideoPlaybackQuality?.().totalVideoFrames||0,error:video.error?.code||0};
+      video.pause(); video.removeAttribute('src'); video.load(); video.remove();
       const meta = document.createElement('meta'); meta.name = 'fgx-nuve-browser';
       meta.content = encodeURIComponent(JSON.stringify(packet)); document.head.append(meta);
     })();`;
@@ -46,7 +57,7 @@ export async function probeNuveBrowser(source, env) {
       {
         method: 'POST',
         redirect: 'manual',
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(40000),
         headers: {
           Authorization: 'Bearer ' + token,
           'Content-Type': 'application/json',
@@ -55,7 +66,7 @@ export async function probeNuveBrowser(source, env) {
           url: 'https://experimental-nuve-plus.frangaflix.pages.dev/',
           gotoOptions: { waitUntil: 'domcontentloaded', timeout: 10000 },
           addScriptTag: [{ content: script }],
-          waitForSelector: { selector: 'meta[name="fgx-nuve-browser"]', timeout: 18000 },
+          waitForSelector: { selector: 'meta[name="fgx-nuve-browser"]', timeout: 28000 },
         }),
       },
     );
@@ -69,6 +80,12 @@ export async function probeNuveBrowser(source, env) {
       data.result.match(/name="fgx-nuve-browser" content="([^"]*)"/);
     if (!match) return { codigo: 'PROBE_BROWSER_FAILED' };
     const value = JSON.parse(decodeURIComponent(match[1]));
+    const video = {};
+    for (const key of ['ancho', 'alto', 'segundo', 'cuadros', 'error']) {
+      const number = value.video?.[key];
+      if (Number.isFinite(number) && number >= 0 && number <= 1000000000)
+        video[key] = Math.round(number * 1000) / 1000;
+    }
     const inspection = safeMediaInspection({
       http: value.http,
       bytesInspeccionados: value.bytes,
@@ -87,6 +104,10 @@ export async function probeNuveBrowser(source, env) {
           ...(Number.isInteger(value.reads) && value.reads >= 0 && value.reads <= 10000
             ? { lecturas: value.reads }
             : {}),
+          ...(Object.keys(video).length ? { video } : {}),
+          ...(value.playRejected === true ? { playRechazado: true } : {}),
+          h264: ['maybe', 'probably'].includes(value.h264) ? value.h264 : '',
+          eac3: ['maybe', 'probably'].includes(value.eac3) ? value.eac3 : '',
         }
       : { codigo: 'PROBE_BROWSER_FETCH_FAILED' };
   } catch {
