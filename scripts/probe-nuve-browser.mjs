@@ -5,7 +5,8 @@ import { extractionText } from '../src/server/lib/extracted-sources.js';
 
 /** Prueba remota acotada de una fuente ya resuelta; no exporta destinos ni bytes. */
 export async function probeNuveBrowser(source, env) {
-  if (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !env.MOVY_BROWSER_TOKEN)
+  const token = env.NUVE_PROBE_BROWSER_TOKEN || env.MOVY_BROWSER_TOKEN;
+  if (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !token)
     return { codigo: 'PROBE_BROWSER_NOT_CONFIGURED' };
   try {
     const { response, target } = await fetchSignedMedia(new URL(source.url), {
@@ -47,11 +48,11 @@ export async function probeNuveBrowser(source, env) {
         redirect: 'manual',
         signal: AbortSignal.timeout(30000),
         headers: {
-          Authorization: 'Bearer ' + env.MOVY_BROWSER_TOKEN,
+          Authorization: 'Bearer ' + token,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          url: 'https://experimental-nuve-plus.frangaflix.pages.dev/nuve-wire-probe',
+          url: 'https://experimental-nuve-plus.frangaflix.pages.dev/',
           gotoOptions: { waitUntil: 'domcontentloaded', timeout: 10000 },
           addScriptTag: [{ content: script }],
           waitForSelector: { selector: 'meta[name="fgx-nuve-browser"]', timeout: 18000 },

@@ -12,6 +12,16 @@ describe('medición remota del prefijo real sin exportar enlaces', () => {
     expect(await probeNuveBrowser(source, {})).toEqual({ codigo: 'PROBE_BROWSER_NOT_CONFIGURED' });
     expect(remote).not.toHaveBeenCalled();
   });
+  it('usa el token temporal separado cuando se proporciona, sin sustituir el de Movy', async () => {
+    vi.stubGlobal('fetch', async (value, options) => {
+      if (new URL(value).hostname === 'video.example.com') return new Response(null);
+      expect(options.headers.Authorization).toBe('Bearer temporary-fixture');
+      return new Response(null, { status: 429 });
+    });
+    expect(
+      await probeNuveBrowser(source, { ...env, NUVE_PROBE_BROWSER_TOKEN: 'temporary-fixture' }),
+    ).toEqual({ codigo: 'PROBE_BROWSER_API_FAILED', http: 429 });
+  });
   it('resuelve el destino antes de pasar al navegador y filtra su informe', async () => {
     const remote = vi.fn(async (value, options) => {
       const url = new URL(value);
