@@ -17,15 +17,20 @@ problema de redirección ni sonido: ambas pruebas estaban silenciadas y el naveg
 no declaró soporte de E-AC-3. El token fue revocado y ambos secretos temporales
 eliminados; se conservaron los de Nuve+ y Movy y producción permanece intacta.
 
-FGX-078.3 corrige que Inspeccionar formato detenía el video y restablecía la primera
-conexión. Ahora mantiene reproducción y selección; Detener cancela también la
-inspección y permite repetirla. Nuve+ tiene 45 segundos de arranque por conexión,
-sin demorar los errores explícitos. No se agregan comprobaciones previas ni cambios
-de autenticación, D1 o Cast. Pasaron 59 pruebas específicas y el control completo
-con 461 pruebas, formato, lint, build y validate. Chromium verificó a 1280 px y
-375 px que inspeccionar conserva video activo, avance y conexión; los informes
-siguen omitiendo campos privados. La primera suite concurrente tuvo tres timeouts;
-la repetición aislada pasó sin modificar límites. c4cc69a está publicado, pasó
-CI 42084941723 y Pages completó https://2f3fec32.frangaflix.pages.dev/ con el alias
-experimental actualizado. Se pidió al usuario probar el video silenciado; falta
-esa respuesta y la confirmación real de imagen y sonido en FGX-078.3.
+FGX-078.3 mantiene la reproducción al inspeccionar y conserva la conexión;
+Nuve+ tiene 45 segundos de arranque por conexión. c4cc69a pasó 461 pruebas y CI,
+está en Pages. El usuario envió un nuevo informe FGX-078.3: sigue sin metadatos
+ni cuadros y la inspección directa recibe 206 con cero bytes. No se interpreta
+la última marca de evento como duración total de su espera. Se consultó cuál
+es el dispositivo del último informe; la respuesta sigue pendiente.
+
+FGX-078.4 agrega conteo/fin de lectura y Response.ok, decide leer por HTTP 2xx y
+contrasta Fetch vacío mediante una única petición XHR manual limitada a 4 KiB y
+seis segundos. Copiar toma el estado actual del video y el tiempo transcurrido
+sin depender de nuevos eventos; Detener conserva la instantánea antes del reset.
+No cambia la selección de fuentes ni la reproducción normal. Pasaron 37 pruebas
+específicas. Chromium pasó a 1280 y 375 px: reproducción continua, copia actual
+y comparación XHR positiva de 4096 bytes ante Fetch vacío simulado. El control
+completo con Node 22.23.4 pasó formato, lint, 471 pruebas en 82 archivos, build
+y validate. Pendiente la publicación experimental.
+La reproducción real con imagen y sonido sigue sin confirmar.

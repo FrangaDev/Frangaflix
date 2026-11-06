@@ -83,6 +83,39 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
+  it('copia el estado actual aunque el video no emita eventos y lo conserva al detener', async () => {
+    let now = 1000;
+    host.performance = { now: () => now };
+    await query();
+    get('play').click();
+    now = 47000;
+    Object.defineProperties(get('video'), {
+      readyState: { configurable: true, value: 0 },
+      networkState: { configurable: true, value: 2 },
+      error: { configurable: true, value: { code: 4, message: 'https://private.test/' } },
+    });
+    get('video').muted = true;
+    get('copy').click();
+    await tick();
+    const copied = JSON.parse(host.navigator.clipboard.writeText.mock.calls.at(-1)[0]);
+    expect(copied.prueba).toMatchObject({
+      transcurrido: 46,
+      estadoDatos: 0,
+      estadoRed: 2,
+      errorVideo: 4,
+      silenciado: true,
+    });
+    expect(JSON.parse(get('report').textContent)).toEqual(copied);
+    expect(JSON.stringify(copied)).not.toContain('private');
+    get('stop').click();
+    now = 80000;
+    get('video').currentTime = 0;
+    get('copy').click();
+    expect(JSON.parse(host.navigator.clipboard.writeText.mock.calls.at(-1)[0]).prueba).toEqual(
+      copied.prueba,
+    );
+  });
+
   it('inspecciona sin pausar el video ni cambiar la conexión elegida', async () => {
     host.fetch = vi.fn(async () => new Response('#EXTM3U\n'));
     await query();
@@ -285,7 +318,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-078.3');
+    expect(report.version).toBe('FGX-078.4');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

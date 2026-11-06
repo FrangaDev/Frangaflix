@@ -21,6 +21,7 @@ const names = [
   'sessionStorage',
   'fetch',
   'AbortController',
+  'XMLHttpRequest',
   'AbortSignal',
   'Event',
   'CustomEvent',

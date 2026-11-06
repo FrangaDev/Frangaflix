@@ -1,6 +1,7 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import { inspectMediaResponse, safeMediaInspection } from '../../../shared/media-inspection.js';
+import { probeMediaXHR } from './xhr-probe.js';
 
 /**
  * Inspección manual y acotada de la conexión elegida; nunca descarta fuentes.
@@ -38,6 +39,9 @@ export async function probeMediaFormat(
       clienteNoDisponible: true,
     };
   }
+  parent.throwIfAborted();
+  if (result.http >= 200 && result.http < 300 && result.bytesInspeccionados === 0)
+    result = { ...result, xhr: await probeMediaXHR(address, parent, environment) };
   parent.throwIfAborted();
   const target = new environment.URL(address, environment.location?.href);
   if (

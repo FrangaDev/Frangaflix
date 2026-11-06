@@ -23,6 +23,55 @@ describe('inspección manual del formato', () => {
     expect(JSON.stringify(data)).not.toMatch(/secret|token|https/);
     expect(fetch.mock.calls[0][1].headers.Range).toBe('bytes=0-4095');
   });
+  it('lee un HTTP 206 aunque un envoltorio informe ok falso', async () => {
+    const response = new Response(new Uint8Array([26, 69, 223, 163]), { status: 206 });
+    Object.defineProperty(response, 'ok', { value: false });
+    const result = await probeMediaFormat(
+      'https://video.example.com/fixture',
+      new AbortController().signal,
+      {
+        fetch: async () => response,
+        XMLHttpRequest: vi.fn(() => {
+          throw Error('No debe comparar un cuerpo recibido');
+        }),
+      },
+    );
+    expect(result).toMatchObject({
+      http: 206,
+      httpCorrecto: false,
+      lecturas: 2,
+      finLectura: true,
+      bytesInspeccionados: 4,
+      formato: 'mkv',
+    });
+    expect(result).not.toHaveProperty('xhr');
+  });
+  it('distingue un stream terminado sin bytes de una lectura omitida', async () => {
+    const result = await probeMediaFormat(
+      'https://video.example.com/fixture',
+      new AbortController().signal,
+      {
+        fetch: async () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.close();
+              },
+            }),
+            { status: 206 },
+          ),
+        XMLHttpRequest: undefined,
+      },
+    );
+    expect(result).toMatchObject({
+      cuerpoDisponible: true,
+      lecturas: 1,
+      finLectura: true,
+      bytesInspeccionados: 0,
+      xhr: { resultado: 'no_disponible' },
+    });
+  });
+
   it('lee como máximo 4096 bytes y cancela si el servidor ignora Range', async () => {
     let cancelled = false;
     const body = new ReadableStream({
@@ -67,7 +116,7 @@ describe('inspección manual del formato', () => {
     const result = await probeMediaFormat(
       'https://frangaflix.test/api/frame/direct?t=fixture&u=private',
       new AbortController().signal,
-      { fetch, location: new URL('https://frangaflix.test/') },
+      { fetch, XMLHttpRequest: undefined, location: new URL('https://frangaflix.test/') },
       true,
     );
     expect(result.bytesInspeccionados).toBe(0);

@@ -42,7 +42,7 @@ Las ciudades adicionales se agregan sin interrumpir la conexión en reproducció
 segundos. No participa de la consulta normal, no descarta fuentes ni inicia video.
 La inspección no pausa ni desmonta la reproducción activa y conserva la conexión
 seleccionada. Detener, cambiar de fuente/conexión o consultar otro título cancela
-la inspección pendiente y permite repetirla. El informe FGX-078.3 conserva HTTP,
+la inspección pendiente y permite repetirla. El informe FGX-078.4 conserva HTTP,
 MIME conocido, contenedor observado y bytes
 leídos. Si la conexión responde una lista `#EXTM3U`, la fuente queda preparada para
 probar HLS en esa sesión. La etiqueta «Archivo» indica la vía nativa, no una
@@ -59,6 +59,18 @@ distinguir recepción en el servidor de recepción en el navegador sin atribuir 
 error de códec a una respuesta vacía.
 La marca propia y el conteo de la respuesta binaria identifican los bytes leídos
 antes de enviarla; el informe también conserva si el navegador recibió un cuerpo.
+También registra el valor de `Response.ok`, las lecturas realizadas y si el stream
+terminó. La lectura se decide por estado HTTP 2xx, incluso si un envoltorio altera
+`ok`. Si Fetch devuelve 2xx sin bytes, se compara mediante una única petición XHR
+manual del mismo rango, con plazo de seis segundos. XHR cancela en encabezados si
+falta Content-Length, supera 4096 o HTTP no es 2xx; también cancela al exceder el
+límite en progreso. Sólo informa estado, cantidad y formato conocido; no transmite
+cookies a otro origen. No modifica la reproducción ni el orden de fuentes.
+
+Al copiar, el informe toma una instantánea del video aunque no haya eventos nuevos:
+tiempo transcurrido desde Probar conexión, dimensiones, búfer, cuadros, readyState,
+networkState, error numérico, pausa y silencio. Detener conserva la última
+instantánea anterior al desmontaje del video, sin convertir su reinicio en fallo.
 
 ## Qué acredita cada señal
 

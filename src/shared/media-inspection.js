@@ -36,10 +36,16 @@ export async function inspectMediaResponse(response, maximum = 4096) {
   const bytes = new Uint8Array(limit);
   const reader = response.body?.getReader();
   let size = 0;
+  let reads = 0,
+    ended = false;
   try {
-    while (reader && size < limit && response.ok) {
+    while (reader && size < limit && response.status >= 200 && response.status < 300) {
       const part = await reader.read();
-      if (part.done) break;
+      reads++;
+      if (part.done) {
+        ended = true;
+        break;
+      }
       const length = Math.min(part.value.byteLength, limit - size);
       bytes.set(part.value.subarray(0, length), size);
       size += length;
@@ -66,6 +72,9 @@ export async function inspectMediaResponse(response, maximum = 4096) {
     formato: format,
     bytesInspeccionados: size,
     cuerpoDisponible: Boolean(reader),
+    httpCorrecto: response.ok === true,
+    lecturas: reads,
+    finLectura: ended,
     ...(delivery === 'nuve-bytes-v1'
       ? {
           entrega: delivery,
@@ -98,6 +107,11 @@ export function safeMediaInspection(value) {
       ? value.formato
       : 'desconocido',
     bytesInspeccionados: value.bytesInspeccionados,
+    ...(typeof value.httpCorrecto === 'boolean' ? { httpCorrecto: value.httpCorrecto } : {}),
+    ...(Number.isInteger(value.lecturas) && value.lecturas >= 0 && value.lecturas <= 1000000
+      ? { lecturas: value.lecturas }
+      : {}),
+    ...(typeof value.finLectura === 'boolean' ? { finLectura: value.finLectura } : {}),
     ...(typeof value.cuerpoDisponible === 'boolean'
       ? { cuerpoDisponible: value.cuerpoDisponible }
       : {}),

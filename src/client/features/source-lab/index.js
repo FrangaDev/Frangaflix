@@ -65,6 +65,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     probeController,
     unsubscribe,
     playbackController,
+    playbackStarted,
     hls,
     frameCallback,
     hlsReady = false,
@@ -101,8 +102,9 @@ export function createSourceLab(dependencies, host = globalThis) {
   if (preset.has('title')) get('title').value = preset.get('title').slice(0, 300);
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
+    if (playbackController) attempt = { ...attempt, ...snapshot() };
     return JSON.stringify(
-      { version: 'FGX-078.3', consulta: identity, prueba: attempt, eventos: events },
+      { version: 'FGX-078.4', consulta: identity, prueba: attempt, eventos: events },
       null,
       2,
     );
@@ -133,6 +135,12 @@ export function createSourceLab(dependencies, host = globalThis) {
       cuadrosPresentados: frames,
       segmentosRecibidos: fragmentCount,
       bytesSegmentos: receivedBytes,
+      transcurrido: Math.round(finite(environment.performance.now() - playbackStarted)) / 1000,
+      estadoDatos: finite(video.readyState),
+      estadoRed: finite(video.networkState),
+      errorVideo: finite(video.error?.code),
+      pausado: Boolean(video.paused),
+      silenciado: Boolean(video.muted),
     };
   }
   function metrics() {
@@ -147,6 +155,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('report').textContent = report();
   }
   function stopPlayback(preserve = true) {
+    if (playbackController) attempt = { ...attempt, ...snapshot() };
     probeController?.abort();
     probeController = null;
     if (preserve && finite(video.currentTime) > 0)
@@ -326,6 +335,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     const start = finite(get('start').value);
     stopPlayback(false);
     playbackController = new environment.AbortController();
+    playbackStarted = environment.performance.now();
     const signal = playbackController.signal;
     frames = 0;
     fragmentCount = 0;
@@ -559,8 +569,10 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('status').textContent = 'Consulta y reproducción detenidas.';
   });
   on(get('copy'), 'click', async () => {
+    const current = report();
+    get('report').textContent = current;
     try {
-      await environment.navigator.clipboard.writeText(report());
+      await environment.navigator.clipboard.writeText(current);
       get('copy-status').textContent = 'Diagnóstico copiado.';
     } catch {
       get('copy-status').textContent =
