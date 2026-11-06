@@ -32,5 +32,7 @@ No cambia la selección de fuentes ni la reproducción normal. Pasaron 37 prueba
 específicas. Chromium pasó a 1280 y 375 px: reproducción continua, copia actual
 y comparación XHR positiva de 4096 bytes ante Fetch vacío simulado. El control
 completo con Node 22.23.4 pasó formato, lint, 471 pruebas en 82 archivos, build
-y validate. Pendiente la publicación experimental.
+y validate. a16c694 está publicado en https://101f4387.frangaflix.pages.dev/;
+Pages completó el despliegue y actualizó el alias experimental. CI 42211906053
+pasó todos sus pasos.
 La reproducción real con imagen y sonido sigue sin confirmar.
