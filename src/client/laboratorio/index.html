@@ -44,6 +44,16 @@
                   placeholder="Ayuda a algunos proveedores"
               /></label>
               <label>Proveedor<select id="lab-provider"></select></label>
+              <label id="lab-imdb-field" hidden>
+                ID IMDb (si el complemento lo pide)<input
+                  id="lab-imdb"
+                  pattern="tt[0-9]{1,12}"
+                  placeholder="tt0133093"
+                  maxlength="14"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </label>
               <label
                 >Temporada<input
                   id="lab-season"
@@ -69,6 +79,7 @@
                 </select></label
               >
             </div>
+            <p id="lab-addons-status" class="muted" hidden></p>
             <div class="actions">
               <button type="submit">Consultar fuentes</button
               ><button id="lab-stop" type="button" class="secondary">Detener todo</button>

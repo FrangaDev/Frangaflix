@@ -23,7 +23,9 @@ main {
   margin: auto;
   padding: 24px;
 }
-#lab-content[hidden] {
+#lab-content[hidden],
+#lab-imdb-field[hidden],
+#lab-addons-status[hidden] {
   display: none;
 }
 header {

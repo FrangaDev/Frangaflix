@@ -3,7 +3,7 @@ import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
 import { createQueryPool } from './query-pool.js';
-import { isPersonalAddon } from '../../../shared/personal-addons.js';
+import { isPersonalAddon, personalAddonErrors } from '../../../shared/personal-addons.js';
 
 /**
  * Crea una instancia aislada de Sources.
@@ -349,19 +349,24 @@ export function createSources(dependencies, host = globalThis) {
           if (personal) {
             const detail = await response.json().catch(() => null);
             if (detail?.code === 'ADDON_NEEDS_IMDB' && attempt === 0 && !query.has('imdb')) {
-              const id = (await dependencies.identify?.(media, signal))?.match?.id;
+              const identity = await dependencies.identify?.(media, signal).catch(() => null);
+              signal.throwIfAborted();
+              const id = identity?.match?.id;
               if (/^tt\d{1,12}$/.test(id || '')) {
                 query.set('imdb', id);
                 continue;
               }
             }
+            if (Object.hasOwn(personalAddonErrors, detail?.code || '')) error.code = detail.code;
             error.message =
+              personalAddonErrors[error.code] ||
               {
                 403: 'Conectá este complemento desde Tu cuenta.',
                 422: 'Revisá el enlace o la identificación del título.',
                 502: 'El complemento no respondió. Reintentá más tarde.',
                 503: 'Volvé a conectar el complemento desde Tu cuenta.',
-              }[response.status] || error.message;
+              }[response.status] ||
+              error.message;
           }
           if (provider === 'movy') {
             // El diagnóstico sólo conserva códigos conocidos, nunca mensajes del servidor.
@@ -713,6 +718,7 @@ export function createSources(dependencies, host = globalThis) {
       );
       failure.status = movyHttpStatus(error?.status);
       if (error?.attempts) failure.attempts = error.attempts;
+      if (Object.hasOwn(personalAddonErrors, error?.code || '')) failure.code = error.code;
       if (Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
         failure.code = error.code;
         failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);

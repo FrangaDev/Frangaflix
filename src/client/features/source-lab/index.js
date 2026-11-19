@@ -2,6 +2,11 @@
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
+import {
+  isPersonalAddon,
+  personalAddons,
+  personalAddonErrors,
+} from '../../../shared/personal-addons.js';
 
 const CONNECTIONS = { direct: 'Directa', signed: 'Frangaflix firmada', frame: 'Respaldo FrameXTV' };
 const MAX_EVENTS = 100;
@@ -51,14 +56,17 @@ const safeCodec = (value) =>
  * Prueba fuentes sin escribir historial ni cambiar de conexión automáticamente.
  * @param {{sources: any, fallback: any}} dependencies Resolutores independientes.
  * @param {any} host APIs de navegador o de prueba.
- * @returns {{ready: Function, unavailable: Function, destroy: Function}} Ciclo de vida.
+ * @returns {{ready: Function, unavailable: Function, destroy: Function, setConnectedAddons: Function}} Ciclo de vida.
  */
 export function createSourceLab(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
   const get = (name) => environment.document.getElementById('lab-' + name);
   const video = get('video');
   const bindings = new environment.AbortController();
-  const providers = dependencies.sources.providerList();
+  const providers = [
+    ...new Set([...dependencies.sources.providerList(), ...Object.keys(personalAddons)]),
+  ];
+  let connectedAddons = null;
   let queryController,
     unsubscribe,
     playbackController,
@@ -80,10 +88,39 @@ export function createSourceLab(dependencies, host = globalThis) {
     element.textContent = label;
     return element;
   }
+  function updateProvider() {
+    const provider = get('provider').value;
+    const personal = isPersonalAddon(provider);
+    const imdb = get('imdb');
+    get('imdb-field').hidden = !personal;
+    imdb.disabled = !personal;
+    get('mode').disabled = personal;
+    if (personal) get('mode').value = 'pages';
+    const note = get('addons-status');
+    note.hidden = !personal;
+    if (personal)
+      note.textContent =
+        connectedAddons && !connectedAddons.has(provider)
+          ? 'Conectá ' +
+            personalAddons[provider].name +
+            ' en Tu cuenta → Administrar complementos y volvé al laboratorio.'
+          : 'Se usa el complemento de tu cuenta desde Frangaflix. El informe omite el enlace personal.';
+  }
   get('provider').replaceChildren(
-    ...providers.map((provider) => option(provider, dependencies.sources.providerName(provider))),
+    ...providers.map((provider) =>
+      option(
+        provider,
+        personalAddons[provider]?.name || dependencies.sources.providerName(provider),
+      ),
+    ),
   );
   get('provider').value = providers.includes('miner') ? 'miner' : providers[0];
+  on(get('provider'), 'change', updateProvider);
+  updateProvider();
+  function setConnectedAddons(ids) {
+    connectedAddons = new Set(ids.filter(isPersonalAddon));
+    updateProvider();
+  }
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
@@ -182,12 +219,15 @@ export function createSourceLab(dependencies, host = globalThis) {
     const id = get('id').value.trim();
     const type = get('type').value;
     const provider = get('provider').value;
+    const personal = isPersonalAddon(provider);
+    const imdb = personal ? get('imdb').value.trim() : '';
     const season = get('season').value;
     const episode = get('episode').value;
     if (
       !/^\d{1,12}$/.test(id) ||
       !['movie', 'tv'].includes(type) ||
       !providers.includes(provider) ||
+      (imdb && !/^tt\d{1,12}$/.test(imdb)) ||
       (type === 'tv' && ![season, episode].every((value) => /^[1-9]\d{0,3}$/.test(value)))
     ) {
       get('status').textContent = 'Revisá el ID, el tipo y el episodio.';
@@ -204,7 +244,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       type,
       provider,
       ...(type === 'tv' ? { season, episode } : {}),
-      modo: get('mode').value === 'fallback' ? 'fallback' : 'pages',
+      modo: !personal && get('mode').value === 'fallback' ? 'fallback' : 'pages',
     };
     attempt = {};
     get('source').replaceChildren();
@@ -213,10 +253,16 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('metrics').textContent = 'Todavía no hay una prueba de reproducción.';
     get('status').textContent = 'Consultando fuentes…';
     record('consulta_iniciada');
+    if (personal && connectedAddons && !connectedAddons.has(provider)) {
+      get('status').textContent =
+        'Conectá este complemento desde Tu cuenta y volvé al laboratorio.';
+      record('complemento_sin_conectar');
+      return;
+    }
     const resolver = identity.modo === 'fallback' ? dependencies.fallback : dependencies.sources;
     try {
       const result = await resolver.resolve(
-        { id, type, title: get('title').value.slice(0, 300) },
+        { id, type, title: get('title').value.slice(0, 300), ...(imdb ? { imdb } : {}) },
         { season, episode },
         provider,
         current.signal,
@@ -235,13 +281,23 @@ export function createSourceLab(dependencies, host = globalThis) {
       });
     } catch (error) {
       if (current.signal.aborted) return;
-      const code = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error.code : '';
+      const movyCode = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error.code : '';
+      const addonCode =
+        personal && Object.hasOwn(personalAddonErrors, error?.code || '') ? error.code : '';
+      const status = movyHttpStatus(error?.status);
       get('status').textContent =
-        MOVY_ERRORS[code] ||
+        MOVY_ERRORS[movyCode] ||
+        personalAddonErrors[addonCode] ||
+        (personal && status === 403
+          ? 'Conectá este complemento desde Tu cuenta y volvé al laboratorio.'
+          : '') ||
         'No se pudieron obtener fuentes. Revisá tu sesión, la conexión o probá otro proveedor.';
       record('consulta_fallida', {
-        http: movyHttpStatus(error?.status),
-        ...(code ? { codigo: code, httpProveedor: movyHttpStatus(error.upstreamStatus) } : {}),
+        http: status,
+        ...(movyCode
+          ? { codigo: movyCode, httpProveedor: movyHttpStatus(error.upstreamStatus) }
+          : {}),
+        ...(addonCode ? { codigo: addonCode } : {}),
         ...(error?.attempts ? { intentos: error.attempts } : {}),
       });
     }
@@ -500,6 +556,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   on(get('type'), 'change', updateEpisode);
   updateEpisode();
   return {
+    setConnectedAddons,
     ready() {
       hlsReady = true;
       connectionOptions();

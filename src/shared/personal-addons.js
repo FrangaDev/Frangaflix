@@ -5,3 +5,13 @@ export const personalAddons = Object.freeze({
 });
 
 export const isPersonalAddon = (id) => typeof id === 'string' && Object.hasOwn(personalAddons, id);
+
+export const personalAddonErrors = Object.freeze({
+  ADDON_NEEDS_IMDB:
+    'Ingresá el ID IMDb del título (tt seguido de números) o un título identificable.',
+  ADDON_REDIRECT: 'El complemento redirigió la consulta a un destino no permitido.',
+  ADDON_RESPONSE_FORMAT: 'El complemento no devolvió una lista de fuentes válida.',
+  ADDON_RATE_LIMITED: 'El complemento limitó las consultas. Reintentá en unos minutos.',
+  ADDON_TIMEOUT: 'El servidor del complemento tardó demasiado en responder.',
+  ADDON_NETWORK: 'Frangaflix no pudo conectarse con el servidor del complemento.',
+});
