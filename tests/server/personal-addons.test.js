@@ -48,7 +48,7 @@ describe('complementos privados de la cuenta', () => {
         });
       }
       if (url.hostname === 'api.framextv.tech') return Response.json({ providers: [] });
-      expect(options.redirect).toBe('error');
+      expect(options.redirect).toBe('manual');
       if (url.hostname === 'api.nuvehub.app') {
         expect(url.pathname).toBe('/fixture-personal-key/stream/movie/tt0133093.json');
         expect(url.searchParams.get('auth')).toBe('fixture-value');
@@ -134,5 +134,60 @@ describe('complementos privados de la cuenta', () => {
       ).status,
     ).toBe(422);
     expect(await (await request(path, 'alice')).json()).toEqual({ connected: ['nuve'] });
+  });
+  it('sigue el manifiesto canónico y consulta las fuentes en esa misma ruta', async () => {
+    const { request } = await fixture();
+    const seen = [];
+    const canonical = 'https://plus.nuvehub.app/fixture-canonical-key/manifest.json/';
+    vi.stubGlobal('fetch', async (input, options) => {
+      const url = new URL(input);
+      expect(options.redirect).toBe('manual');
+      seen.push(url.href);
+      if (url.href === nuve)
+        return new Response(null, { status: 308, headers: { Location: canonical } });
+      if (url.href === canonical) return Response.json({ name: 'Nuve+', resources: ['stream'] });
+      return Response.json({
+        streams: [
+          { url: 'https://media.example/video.mp4' },
+          { url: 'https://media.example/fixture-personal-key/video.mp4' },
+        ],
+      });
+    });
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'nuve', url: nuve })).status,
+    ).toBe(200);
+    const result = await (await request(movie + '&imdb=tt0133093', 'alice')).json();
+    expect(result.sources).toHaveLength(1);
+    expect(seen).toEqual([
+      nuve,
+      canonical,
+      'https://plus.nuvehub.app/fixture-canonical-key/stream/movie/tt0133093.json',
+    ]);
+  });
+
+  it('detiene redirecciones ajenas y diferencia una página HTML de un fallo de red', async () => {
+    const { request, sqlite } = await fixture();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const connect = () => request('/api/account/addons', 'alice', { provider: 'nuve', url: nuve });
+    fetch.mockResolvedValueOnce(
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'https://unrelated.example/fixture-personal-key/manifest.json' },
+      }),
+    );
+    const denied = await connect();
+    expect(denied.status).toBe(422);
+    expect(await denied.json()).toMatchObject({ code: 'ADDON_REDIRECT' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fetch.mockResolvedValueOnce(new Response('<html>Fixture</html>'));
+    expect(await (await connect()).json()).toMatchObject({ code: 'ADDON_RESPONSE_FORMAT' });
+    fetch.mockRejectedValueOnce(Error('Could not fetch: ' + nuve));
+    const offline = await connect();
+    expect(offline.status).toBe(502);
+    const offlineJson = await offline.json();
+    expect(offlineJson.code).toBe('ADDON_NETWORK');
+    expect(JSON.stringify(offlineJson)).not.toMatch(/fixture-|https:/);
+    expect(sqlite.prepare('SELECT provider FROM account_addons').all()).toEqual([]);
   });
 });

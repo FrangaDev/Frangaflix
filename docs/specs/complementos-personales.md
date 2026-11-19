@@ -15,7 +15,10 @@ proveedor. La exportación de la biblioteca no incluye complementos.
 - `GET /api/account/addons` devuelve identificadores en `connected`.
 - `PUT /api/account/addons` valida una sesión del mismo origen y recibe `provider`
   y `url`. Un valor `null` desconecta. El enlace debe terminar en `/manifest.json`,
-  pertenecer al proveedor y anunciar el recurso `stream`.
+  pertenecer al proveedor y anunciar el recurso `stream`. Pages admite hasta tres
+  redirecciones HTTPS dentro de los dominios del mismo complemento. Conserva el
+  manifiesto canónico para consultar fuentes. Distingue errores de red, tiempo de
+  espera, redirecciones rechazadas y respuestas fuera del formato del manifiesto.
 - `/api/frame/providers` incluye sólo las conexiones de la cuenta activa.
   `/api/frame/stream` obtiene el enlace de esa cuenta y consulta el video por
   IMDb o TMDB según los prefijos admitidos. Las series incluyen temporada y episodio.

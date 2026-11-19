@@ -4,60 +4,124 @@ import { addonError } from './account-addons.js';
 import { extractionText } from './extracted-sources.js';
 import { mediaTarget } from './media-pass.js';
 
+const MANIFEST_PATH = /\/manifest\.json\/?$/;
+
+function allowedEndpoint(provider, url, path) {
+  const host = url.hostname;
+  const allowed =
+    provider === 'nuve'
+      ? host === 'nuvehub.app' || host.endsWith('.nuvehub.app')
+      : [
+          'addonlatam.duckdns.org',
+          'addonlatampagina.duckdns.org',
+          'ed57798eb793-latam-addon.baby-beamup.club',
+        ].includes(host);
+  return (
+    allowed &&
+    url.protocol === 'https:' &&
+    !url.port &&
+    !url.username &&
+    !url.password &&
+    !url.hash &&
+    url.href.length <= 4096 &&
+    url.pathname.endsWith(path)
+  );
+}
+
 function manifestUrl(provider, value) {
   try {
     if (typeof value !== 'string' || value.length > 3000) throw Error();
     const url = new URL(value.trim().replace(/^stremio:\/\//i, 'https://'));
-    const host = url.hostname;
-    const allowed =
-      provider === 'nuve'
-        ? host === 'nuvehub.app' || host.endsWith('.nuvehub.app')
-        : [
-            'addonlatam.duckdns.org',
-            'addonlatampagina.duckdns.org',
-            'ed57798eb793-latam-addon.baby-beamup.club',
-          ].includes(host);
-    if (
-      !allowed ||
-      url.protocol !== 'https:' ||
-      url.port ||
-      url.username ||
-      url.password ||
-      url.hash ||
-      !url.pathname.endsWith('/manifest.json')
-    )
-      throw Error();
+    const suffix = url.pathname.match(MANIFEST_PATH)?.[0];
+    if (!suffix || !allowedEndpoint(provider, url, suffix)) throw Error();
     return url;
   } catch {
     throw addonError('Pegá un enlace de instalación válido para este complemento.', 400);
   }
 }
 
-async function fetchAddon(url, parent, limit, timeout = 10000) {
+function diagnosis(code, message, status = 502) {
+  return Object.assign(addonError(message, status), { code });
+}
+
+async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
   parent.throwIfAborted();
+  const deadline = AbortSignal.timeout(timeout);
+  const signal = AbortSignal.any([parent, deadline]);
+  const stream = target.pathname.match(/\/stream\/(?:movie|series)\/[\w:.]+\.json$/)?.[0];
+  let url = new URL(target);
   try {
-    const response = await fetch(url, {
-      headers: { Accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.any([parent, AbortSignal.timeout(timeout)]),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      if ([401, 403, 404, 410].includes(response.status))
-        throw addonError('El complemento rechazó el enlace. Revisalo o generá uno nuevo.', 422);
-      throw addonError('El complemento no respondió. Reintentá en unos minutos.', 502);
+    for (let redirects = 0; redirects <= 3; redirects++) {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json' },
+        redirect: 'manual',
+        signal,
+      });
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get('Location');
+        await response.body?.cancel();
+        let next;
+        try {
+          if (location) next = new URL(location, url);
+        } catch {
+          // Una respuesta inválida nunca se sigue.
+        }
+        const suffix = stream
+          ? stream + (next?.pathname.endsWith('/') ? '/' : '')
+          : next?.pathname.match(MANIFEST_PATH)?.[0];
+        if (!next || !suffix || !allowedEndpoint(provider, next, suffix) || redirects === 3)
+          throw diagnosis(
+            'ADDON_REDIRECT',
+            'El enlace salió del proveedor o no pudo abrirse. Copiá de nuevo el enlace de instalación.',
+            422,
+          );
+        url = next;
+        continue;
+      }
+      if (!response.ok) {
+        await response.body?.cancel();
+        if ([401, 403, 404, 410].includes(response.status))
+          throw addonError('El complemento rechazó el enlace. Revisalo o generá uno nuevo.', 422);
+        if (response.status === 429)
+          throw diagnosis(
+            'ADDON_RATE_LIMITED',
+            'El complemento limitó las consultas. Reintentá en unos minutos.',
+          );
+        throw addonError('El complemento no respondió. Reintentá en unos minutos.', 502);
+      }
+      let data;
+      try {
+        data = JSON.parse(await extractionText(response, limit));
+      } catch {
+        signal.throwIfAborted();
+        throw diagnosis(
+          'ADDON_RESPONSE_FORMAT',
+          stream
+            ? 'El complemento no devolvió una lista de fuentes válida.'
+            : 'El proveedor respondió con una página en lugar del manifiesto. Copiá el enlace de instalación desde tu cuenta.',
+          stream ? 502 : 422,
+        );
+      }
+      return { data, url };
     }
-    return JSON.parse(await extractionText(response, limit));
   } catch (error) {
     parent.throwIfAborted();
     if (error.status) throw error;
-    throw addonError('No se pudo consultar el complemento.', 502);
+    if (deadline.aborted)
+      throw diagnosis(
+        'ADDON_TIMEOUT',
+        'El servidor del complemento tardó demasiado. Reintentá en unos minutos.',
+      );
+    throw diagnosis(
+      'ADDON_NETWORK',
+      'Frangaflix no pudo conectarse con el servidor del complemento. Reintentá en unos minutos.',
+    );
   }
 }
 
 export async function validateAddon(provider, value, signal) {
   const url = manifestUrl(provider, value);
-  const info = await fetchAddon(url, signal, 96_000);
+  const { data: info, url: canonical } = await fetchAddon(provider, url, signal, 96_000);
   const streams = Array.isArray(info?.resources)
     ? info.resources.find((resource) => resource === 'stream' || resource?.name === 'stream')
     : null;
@@ -72,32 +136,32 @@ export async function validateAddon(provider, value, signal) {
   const imdb = !Array.isArray(prefixes) || !prefixes.length || prefixes.includes('tt');
   const tmdb = Array.isArray(prefixes) && prefixes.includes('tmdb:');
   if (!imdb && !tmdb) throw addonError('El complemento usa identificadores incompatibles.', 422);
-  return { url: url.href, idType: imdb ? 'imdb' : 'tmdb' };
+  return {
+    url: canonical.href,
+    idType: imdb ? 'imdb' : 'tmdb',
+    ...(canonical.href === url.href ? {} : { originalUrl: url.href }),
+  };
 }
 
-function publicMedia(value, manifest) {
+function publicMedia(value, secrets) {
   try {
     const url = mediaTarget(value);
     if (url.port || url.hash || /\.(?:local|internal|localhost)$/.test(url.hostname)) return '';
-    const secretParts = [
-      ...manifest.pathname.split('/').slice(0, -1).map(decodeURIComponent),
-      ...manifest.searchParams.values(),
-    ].filter((part) => part.length >= 8);
     const address = decodeURIComponent(url.href);
-    return secretParts.some((part) => address.includes(part)) ? '' : url.href;
+    return secrets.some((part) => address.includes(part)) ? '' : url.href;
   } catch {
     return '';
   }
 }
 
-function streamHeaders(raw, manifest) {
+function streamHeaders(raw, secrets) {
   const request = raw?.behaviorHints?.proxyHeaders?.request;
   if (!request || typeof request !== 'object') return {};
   const headers = {};
   for (const [key, value] of Object.entries(request)) {
     const name = key.toLowerCase();
     if (name !== 'referer' && name !== 'origin') return null;
-    if (typeof value !== 'string' || !publicMedia(value, manifest)) return null;
+    if (typeof value !== 'string' || !publicMedia(value, secrets)) return null;
     const url = new URL(value);
     headers[name] = name === 'origin' ? url.origin : url.href;
   }
@@ -106,6 +170,18 @@ function streamHeaders(raw, manifest) {
 
 export async function lookupAddon(provider, config, params, signal) {
   const manifest = manifestUrl(provider, config.url);
+  const accepted = config.originalUrl
+    ? [manifest, manifestUrl(provider, config.originalUrl)]
+    : [manifest];
+  const secrets = accepted
+    .flatMap((url) => [
+      ...url.pathname
+        .split('/')
+        .slice(0, url.pathname.endsWith('/') ? -2 : -1)
+        .map(decodeURIComponent),
+      ...url.searchParams.values(),
+    ])
+    .filter((part) => part.length >= 8);
   const imdb = params.get('imdb') || '',
     tv = params.get('type') === 'tv';
   const season = params.get('season') || '1',
@@ -121,16 +197,16 @@ export async function lookupAddon(provider, config, params, signal) {
   const videoId = tv ? [id, season, episode].join(':') : id;
   const query = new URL(manifest);
   query.pathname = manifest.pathname.replace(
-    /manifest\.json$/,
-    'stream/' + (tv ? 'series' : 'movie') + '/' + videoId + '.json',
+    MANIFEST_PATH,
+    '/stream/' + (tv ? 'series' : 'movie') + '/' + videoId + '.json',
   );
-  const data = await fetchAddon(query, signal, 512_000, 14000);
+  const { data } = await fetchAddon(provider, query, signal, 512_000, 14000);
   const sources = [],
     seen = new Set();
   for (const raw of (Array.isArray(data?.streams) ? data.streams : []).slice(0, 48)) {
-    const url = publicMedia(raw?.url, manifest);
+    const url = publicMedia(raw?.url, secrets);
     if (!url || seen.has(url)) continue;
-    const headers = streamHeaders(raw, manifest);
+    const headers = streamHeaders(raw, secrets);
     if (!headers) continue;
     const presentation = [raw.name, raw.title, raw.description, raw.behaviorHints?.filename]
       .filter((value) => typeof value === 'string')
