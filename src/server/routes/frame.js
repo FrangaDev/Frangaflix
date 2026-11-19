@@ -63,7 +63,9 @@ function catalogProviders(data, personal) {
     providers
       .filter(
         (provider) =>
-          provider?.id && !isPersonalAddon(provider.id) && !isRetiredFrameProvider(provider.id),
+          provider?.id &&
+          !isPersonalAddon(provider.id) &&
+          !isRetiredFrameProvider(provider.id, provider.name),
       )
       .map((p) => [p.id, p]),
   );

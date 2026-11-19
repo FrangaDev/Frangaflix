@@ -2,7 +2,11 @@
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
-import { fallbackFrameProviders, isRetiredFrameProvider } from '../../../shared/frame-providers.js';
+import {
+  compareFrameProviderDisplay,
+  fallbackFrameProviders,
+  isRetiredFrameProvider,
+} from '../../../shared/frame-providers.js';
 import { createQueryPool } from './query-pool.js';
 import { isPersonalAddon, personalAddonErrors } from '../../../shared/personal-addons.js';
 
@@ -455,7 +459,7 @@ export function createSources(dependencies, host = globalThis) {
         (item) =>
           item?.category === 'movie_tv' &&
           /^[a-z0-9_]{1,50}$/.test(item.id) &&
-          !isRetiredFrameProvider(item.id),
+          !isRetiredFrameProvider(item.id, item.name),
       )
       .map(({ id, name, status, tagline }) => ({
         id,
@@ -476,15 +480,15 @@ export function createSources(dependencies, host = globalThis) {
       reportedDown = new Set(selectable.filter((item) => item.status === 'down').map((p) => p.id));
       for (const { id, name } of selectable) names[id] = name;
     } else available = available.filter((id) => !isPersonalAddon(id));
-    return [...available];
+    return providerList();
   }
   function providerList() {
-    return [...available];
+    return [...available].sort(compareFrameProviderDisplay);
   }
   function providerInfo() {
     return catalog.length
-      ? catalog.map((p) => ({ ...p }))
-      : available.map((id) => ({ id, name: names[id] || id, status: 'unknown' }));
+      ? catalog.map((p) => ({ ...p })).sort((a, b) => compareFrameProviderDisplay(a.id, b.id))
+      : providerList().map((id) => ({ id, name: names[id] || id, status: 'unknown' }));
   }
   function providerName(id) {
     return names[id] || id || 'Automático';

@@ -1,9 +1,9 @@
-# Progreso: reproducción
+# Progreso de reproducción
 
-FGX-077 está en `experimental/calidad-royal-champion`. El menú Calidad de Royal Champion I
-combina las resoluciones del manifiesto activo con las de los servidores alternativos. La consulta
-se realiza durante la reproducción mediante el mismo origen. Elegir una calidad de otro servidor
-conserva el segundo de video.
+La rama `experimental/nuve-reproduccion` ordena Servidores y Ajustes de fuente según el
+catálogo de cada cuenta. Royal Champion I, Addon Latam, Movy y Nuve+ encabezan la
+lista. Las 17 fuentes retiradas se excluyen por identificador y nombre histórico.
+Chromium validó ambos menús con los dos complementos conectados a una cuenta de prueba.
 
-Chromium confirmó 480p y 4K en la película de prueba y 480p en el episodio a 375 px. El episodio
-ofreció resoluciones hasta 1080p. Ver `docs/tasks/FGX-077.md`.
+La prueba de Nuve+ con el enlace real sigue pendiente. El código de transporte de esa
+prueba no cambió en FGX-088. El comportamiento del selector está en `docs/specs/fuentes.md`.

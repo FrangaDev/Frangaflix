@@ -16,9 +16,16 @@ fallas y que depende de su API se puede elegir manualmente. En Automático se pr
 los demás candidatos. Bowler sigue siendo manual.
 
 `src/shared/frame-providers.js` define el catálogo de respaldo y los proveedores retirados.
-Pages y el cliente filtran los retirados aunque FrameXTV los anuncie como disponibles. Sus
-consultas devuelven 404. Al reanudar con un proveedor retirado, el reproductor elige Automático
+Pages y el cliente filtran los retirados por ID o nombre histórico aunque FrameXTV los anuncie
+como disponibles. Las consultas por ID retirado
+devuelven 404. Al reanudar con un proveedor fuera del catálogo, el reproductor elige Automático
 y conserva la posición y los ajustes guardados.
+
+Servidores y Ajustes de fuentes comparten el orden de presentación. Después de Automático
+aparecen Royal Champion I, Addon Latam, Movy y Nuve+ cuando están disponibles en el catálogo
+de la cuenta. Les siguen Giant XI, Super Barbarian XVI, Bowler XVIII, Dragon Rider I, Super
+PEKKA XVII, Barbarian I y Goblin III si están presentes. Los demás conservan el orden del
+catálogo. La selección automática sigue usando sus propias prioridades.
 
 La calidad declarada reconoce alturas (`1080p`, `1440p`), dimensiones (`3840x1600`) y
 etiquetas comerciales (`2K`/`QHD`, `4K`/`UHD`). Para ordenar, 2K/QHD equivale a 1440 y
@@ -88,7 +95,7 @@ Movy usa el reproductor propio, sin embed. Consulta los 18 servidores publicados
 `api.wecollege.net` usando el ID TMDB, sin depender de descargar el HTML de `www.movy.sx`.
 Nombre y año son pistas opcionales; el laboratorio puede consultar sólo por ID.
 El descifrador mvm1 reúne la lista de Movy independientemente de FrameXTV. Las series conservan
-temporada y episodio, sin sustituir otro título. Movy encabeza el orden base de proveedores.
+temporada y episodio, sin sustituir otro título. Movy encabeza el orden base de consultas automáticas.
 
 La consulta de clave temporal permite un único reintento ante HTTP 429, compartiendo la
 misma regla con el extractor de Barbarian. Respeta `Retry-After` en segundos o fecha

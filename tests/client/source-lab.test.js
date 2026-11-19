@@ -292,6 +292,8 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(ids).toContain('addon_latam');
     expect(ids).not.toContain('miner');
     expect(ids).not.toContain('valkyrie');
+    expect(get('provider').value).toBe('royal_champion');
+    get('provider').value = 'movy';
     await query();
     expect(host.fetch.mock.calls[0][0]).toContain('/api/frame/api/stream?');
     expect(host.fetch.mock.calls[0][0]).toContain('provider=movy');
