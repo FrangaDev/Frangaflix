@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { posterArtwork } from '../../core/artwork.js';
 
 function favoriteState(button, selected) {
   button.setAttribute('aria-pressed', String(selected));
@@ -34,7 +35,14 @@ export function createCard(dependencies, catalogState, host = globalThis) {
           : '';
     b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
     const img = b.querySelector('img');
-    if (img) img.addEventListener('error', () => img.remove());
+    if (img) {
+      img.decoding = 'async';
+      posterArtwork(img, m.poster, '(max-width: 760px) 42vw, (max-width: 1100px) 22vw, 220px');
+      img.addEventListener('error', () => {
+        if (img.srcset && img.currentSrc !== img.src) img.removeAttribute('srcset');
+        else img.remove();
+      });
+    }
     b.onclick = () =>
       m.type === 'anime'
         ? dependencies.catalog.openAnime(m)

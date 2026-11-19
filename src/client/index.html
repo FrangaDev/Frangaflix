@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <meta name="theme-color" content="#030303" />
+    <meta name="theme-color" content="#101116" />
     <meta name="description" content="Tu espacio personal para explorar películas y series." />
     <link
       rel="icon"
@@ -142,78 +142,80 @@
         </div>
       </section>
       <section class="catalog">
-        <div class="toolbar">
-          <div>
-            <p class="eyebrow">ELEGÍ QUÉ VER</p>
-            <h2 id="heading">Explorá el catálogo</h2>
+        <div class="catalog-tools">
+          <div class="toolbar">
+            <div>
+              <p class="eyebrow">ELEGÍ QUÉ VER</p>
+              <h2 id="heading">Explorá el catálogo</h2>
+            </div>
+            <label id="favorites-type-label" class="favorites-type-filter" hidden>
+              Tipo de título
+              <select id="favorites-type">
+                <option value="">Todos</option>
+                <option value="movie">Películas</option>
+                <option value="tv">Series</option>
+              </select>
+            </label>
           </div>
-          <label id="favorites-type-label" class="favorites-type-filter" hidden>
-            Tipo de título
-            <select id="favorites-type">
-              <option value="">Todos</option>
-              <option value="movie">Películas</option>
-              <option value="tv">Series</option>
-            </select>
-          </label>
+          <details class="catalog-filters catalog-disclosure">
+            <summary>Filtros</summary>
+            <div class="filter-grid">
+              <label
+                >Género<select id="filter-genre">
+                  <option value="">Todos los géneros</option>
+                  <option value="Action">Acción</option>
+                  <option value="Adventure">Aventura</option>
+                  <option value="Animation">Animación</option>
+                  <option value="Comedy">Comedia</option>
+                  <option value="Crime">Crimen</option>
+                  <option value="Documentary">Documental</option>
+                  <option value="Drama">Drama</option>
+                  <option value="Fantasy">Fantasía</option>
+                  <option value="Horror">Terror</option>
+                  <option value="Romance">Romance</option>
+                  <option value="Sci-Fi">Ciencia ficción</option>
+                  <option value="Thriller">Suspenso</option>
+                </select></label
+              ><label
+                >Año<select id="filter-year">
+                  <option value="">Todos los años</option>
+                </select></label
+              ><label
+                >Puntuación mínima<select id="filter-rating">
+                  <option value="">Cualquiera</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                </select></label
+              ><label
+                >Idioma original, si consta<select id="filter-language">
+                  <option value="">Todos los idiomas</option>
+                  <option value="es">Español</option>
+                  <option value="en">Inglés</option>
+                  <option value="pt">Portugués</option>
+                  <option value="fr">Francés</option>
+                  <option value="ko">Coreano</option>
+                  <option value="ja">Japonés</option>
+                </select></label
+              ><label
+                >Orden<select id="filter-sort">
+                  <option value="default">Recomendado</option>
+                  <option value="rating">Mejor puntuación</option>
+                  <option value="new">Más recientes</option>
+                  <option value="old">Más antiguas</option>
+                  <option value="title">Título A–Z</option>
+                </select></label
+              >
+            </div>
+            <button id="filter-reset">Limpiar filtros</button
+            ><button id="enrich-catalog">Completar metadatos</button>
+            <p id="filter-status" class="fine">
+              Los filtros aplican a los títulos cargados. Género e idioma necesitan metadatos
+              disponibles; no confirman el audio del video.
+            </p>
+          </details>
         </div>
-        <details class="catalog-filters catalog-disclosure">
-          <summary>Filtros y ordenamiento</summary>
-          <div class="filter-grid">
-            <label
-              >Género<select id="filter-genre">
-                <option value="">Todos los géneros</option>
-                <option value="Action">Acción</option>
-                <option value="Adventure">Aventura</option>
-                <option value="Animation">Animación</option>
-                <option value="Comedy">Comedia</option>
-                <option value="Crime">Crimen</option>
-                <option value="Documentary">Documental</option>
-                <option value="Drama">Drama</option>
-                <option value="Fantasy">Fantasía</option>
-                <option value="Horror">Terror</option>
-                <option value="Romance">Romance</option>
-                <option value="Sci-Fi">Ciencia ficción</option>
-                <option value="Thriller">Suspenso</option>
-              </select></label
-            ><label
-              >Año<select id="filter-year">
-                <option value="">Todos los años</option>
-              </select></label
-            ><label
-              >Puntuación mínima<select id="filter-rating">
-                <option value="">Cualquiera</option>
-                <option value="6">6</option>
-                <option value="7">7</option>
-                <option value="8">8</option>
-                <option value="9">9</option>
-              </select></label
-            ><label
-              >Idioma original, si consta<select id="filter-language">
-                <option value="">Todos los idiomas</option>
-                <option value="es">Español</option>
-                <option value="en">Inglés</option>
-                <option value="pt">Portugués</option>
-                <option value="fr">Francés</option>
-                <option value="ko">Coreano</option>
-                <option value="ja">Japonés</option>
-              </select></label
-            ><label
-              >Orden<select id="filter-sort">
-                <option value="default">Recomendado</option>
-                <option value="rating">Mejor puntuación</option>
-                <option value="new">Más recientes</option>
-                <option value="old">Más antiguas</option>
-                <option value="title">Título A–Z</option>
-              </select></label
-            >
-          </div>
-          <button id="filter-reset">Limpiar filtros</button
-          ><button id="enrich-catalog">Completar metadatos</button>
-          <p id="filter-status" class="fine">
-            Los filtros aplican a los títulos cargados. Género e idioma necesitan metadatos
-            disponibles; no confirman el audio del video.
-          </p>
-        </details>
         <p id="notice" class="notice" role="status" aria-live="polite">Cargando catálogo…</p>
         <section id="resume-section" hidden>
           <h3>Seguir viendo</h3>
