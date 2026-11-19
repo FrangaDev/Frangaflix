@@ -124,6 +124,7 @@ function harness(playlist, resolver, extraDependencies = {}) {
   const video = () => get('player').querySelector('video');
   return {
     player,
+    host,
     instances,
     video,
     messages,
@@ -155,6 +156,58 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
+  it('Royal Champion combina calidades de otros manifiestos y conserva el segundo al elegir', async () => {
+    const alpha = { ...layered('alpha'), server: 'Royal Champion I · Alpha' };
+    const alternate = { ...layered('server2'), server: 'Royal Champion I · Server 2' };
+    const { player, host, instances, get, video, preferences } = harness([], async () => ({
+      provider: 'royal_champion',
+      sources: [alpha, alternate],
+      subtitles: [],
+    }));
+    const calls = [];
+    host.fetch = async (url) => {
+      calls.push(url);
+      return new Response(
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=854x480\nlow.m3u8\n#EXT-X-STREAM-INF:RESOLUTION=1280x720,BANDWIDTH=900000\nmedium.m3u8\n#EXT-X-STREAM-INF:RESOLUTION=3840x1600,BANDWIDTH=16000000\nuhd.m3u8',
+      );
+    };
+    await play(player);
+    const first = instances[0];
+    first.levels = [{ width: 2586, height: 1080 }];
+    first.emit('manifest');
+    await new Promise(setImmediate);
+    const quality = get('quality-select');
+    assert.equal(instances.length, 1, 'la consulta de calidades no cambia la fuente activa');
+    assert.equal(quality.disabled, false);
+    assert.deepEqual(
+      [...quality.options].map((o) => o.textContent),
+      [
+        'Automática · según conexión',
+        '480p · 854×480',
+        '720p · 1280×720',
+        '1080p · 2586×1080',
+        '4K · 3840×1600',
+      ],
+    );
+    assert.ok(String(calls.at(-1)).startsWith(ORIGIN + '/api/frame/direct?'));
+    video().currentTime = 73;
+    quality.value = 'royal:1:3840x1600';
+    quality.onchange();
+    const next = instances.at(-1);
+    assert.notEqual(next, first);
+    assert.equal(next.config.startPosition, 73);
+    assert.equal(preferences.quality, '3840x1600');
+    next.levels = [
+      { width: 854, height: 480 },
+      { width: 3840, height: 1600 },
+    ];
+    next.emit('manifest');
+    await new Promise(setImmediate);
+    assert.equal(next.nextLevel, 1);
+    assert.equal(quality.value, '1');
+    player.stop();
+  });
+
   it('Movy permite fijar una variante o bajar de calidad sólo en automático', async () => {
     const variants = [
       {

@@ -2,6 +2,7 @@
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
+import { readRoyalLevels, royalResolution } from './royal-quality.js';
 
 /**
  * Crea una instancia aislada de Player.
@@ -58,6 +59,7 @@ export function createPlayer(dependencies, host = globalThis) {
     sourceLookup = 0,
     manualSourceChoice = false;
   const workingTransports = new Map();
+  const royalManifests = new Map();
   // La capa directa falla rápido para pasar enseguida al respaldo de la misma fuente.
   const DIRECT_LOAD_TIMEOUT_MS = 8000;
   const SOURCE_LOAD_TIMEOUT_MS = 15000;
@@ -579,6 +581,7 @@ export function createPlayer(dependencies, host = globalThis) {
     lastSourceFailure = '';
     manualSourceChoice = false;
     workingTransports.clear();
+    royalManifests.clear();
     currentProvider = '';
     playingSince = 0;
     healthyProviders = new Set();
@@ -1294,8 +1297,60 @@ export function createPlayer(dependencies, host = globalThis) {
         instance.autoLevelCapping = automatic && playbackProfile() === 'stable' ? cap : -1;
         instance.nextLevel = level;
         el('quality-select').value = String(level);
-        dependencies.settings?.refresh();
+        dependencies.settings?.refresh?.();
         return true;
+      };
+      let royalChoices = [];
+      const loadRoyalChoices = async () => {
+        const alternatives = sources
+          .map((item, index) => ({ item, index }))
+          .filter(({ item }) => item !== source && item.type === 'hls')
+          .slice(0, 6);
+        royalManifests.set(source.url, Promise.resolve([...instance.levels]));
+        const alternateLevels = await Promise.all(
+          alternatives.map(async ({ item, index }) => {
+            if (!royalManifests.has(item.url))
+              royalManifests.set(item.url, readRoyalLevels(item, environment, abort.signal));
+            return (await royalManifests.get(item.url)).map((level) => ({
+              level,
+              index,
+              value: 'royal:' + index + ':' + level.width + 'x' + level.height,
+            }));
+          }),
+        );
+        if (!current()) return;
+        const choices = new Map();
+        for (const choice of [
+          ...instance.levels.map((level, i) => ({ level, index, value: String(i) })),
+          ...alternateLevels.flat(),
+        ]) {
+          const resolution = royalResolution(choice.level);
+          if (resolution && !choices.has(resolution)) choices.set(resolution, choice);
+        }
+        if (choices.size < 2) return;
+        royalChoices = [...choices.entries()].sort(([a], [b]) => a - b).map(([, choice]) => choice);
+        const select = el('quality-select');
+        const selected = royalChoices.find(({ value }) => value === select.value);
+        const wanted = dependencies.preferences.get('quality');
+        const fixed = royalChoices.find(
+          ({ level, index: choiceIndex }) =>
+            choiceIndex === index && wanted === level.width + 'x' + level.height,
+        );
+        options(select, [
+          ['-1', 'Automática · según conexión'],
+          ...royalChoices.map(({ level, value }) => [
+            value,
+            (royalResolution(level) >= 2160 ? '4K' : royalResolution(level) + 'p') +
+              ' · ' +
+              level.width +
+              '×' +
+              level.height,
+          ]),
+        ]);
+        select.disabled = false;
+        select.value = selected?.value || fixed?.value || '-1';
+        dependencies.settings?.refresh?.();
+        streamInfo();
       };
       instance.on(environment.Hls.Events.MANIFEST_PARSED, () => {
         if (!current()) return;
@@ -1336,6 +1391,7 @@ export function createPlayer(dependencies, host = globalThis) {
         );
         if (!(source.provider === 'movy' && fixed && movyVariants(source).length > 1))
           applyQuality(!fixed && wanted !== 'auto' && level >= 0 ? level : -1);
+        if (source.provider === 'royal_champion') void loadRoyalChoices();
         status('Video encontrado. Preparando reproducción…');
         (dependencies.cast?.isRemote?.(v) ? Promise.resolve() : v.play()).catch(() => {
           if (current()) status('Video listo. Tocá ▶ en el reproductor para empezar.');
@@ -1389,6 +1445,15 @@ export function createPlayer(dependencies, host = globalThis) {
         if (dependencies.cast?.isRemote?.(v)) return;
         if (current() && hls === instance) {
           const raw = el('quality-select').value;
+          if (raw.startsWith('royal:')) {
+            const choice = royalChoices.find(({ value }) => value === raw);
+            if (!choice) return;
+            dependencies.preferences.set('quality', choice.level.width + 'x' + choice.level.height);
+            manualSourceChoice = true;
+            triedSources.delete(source.url);
+            mount(choice.index, v.currentTime > 0 ? v.currentTime : start, token, onProgress);
+            return;
+          }
           if (raw.startsWith('source:') && source.provider === 'movy') {
             const selectedIndex = Number(raw.slice(7));
             const variant = movyVariants(source).find(({ index }) => index === selectedIndex);
