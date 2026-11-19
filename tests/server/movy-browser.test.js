@@ -49,6 +49,10 @@ describe('Movy mediante navegador remoto', () => {
   it('MB-P02 usa sólo el endpoint fijo y firma las fuentes para el reproductor', async () => {
     const calls = [];
     vi.stubGlobal('fetch', async (url, options) => {
+      if (String(url) === 'https://api.wecollege.net/seed?mediaId=603') {
+        expect(options.headers.Authorization).toBeUndefined();
+        return new Response(null, { status: 403 });
+      }
       calls.push({ url: String(url), options });
       expect(String(url)).toBe(
         'https://api.cloudflare.com/client/v4/accounts/' +

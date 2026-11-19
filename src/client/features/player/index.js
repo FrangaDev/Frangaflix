@@ -2303,6 +2303,7 @@ export function createPlayer(dependencies, host = globalThis) {
     const fallback = [
       'miner',
       'movy',
+      'royal_champion',
       'valkyrie',
       'headhunter',
       'barbarian',

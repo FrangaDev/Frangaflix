@@ -106,6 +106,63 @@ describe('transporte firmado de video', () => {
     assert.equal(data.sources[0].signedUrl, undefined);
   });
 
+  it('FGX-076 conserva la lista y segmentos de Royal Champion en el mismo origen', async () => {
+    const royal = 'https://shrek.dragonballzfans.xyz/proxy?data=fixture';
+    const unlisted = 'https://shrek.dragonballzfans.xyz.test/proxy?data=fixture';
+    const segment = 'https://media.test/segment.ts';
+    const upstreamSegment =
+      'https://api.framextv.tech/api/proxy?' + new URLSearchParams({ url: segment });
+    const calls = upstream((url, options) => {
+      assert.equal(url.hostname, 'api.framextv.tech');
+      if (url.pathname === '/api/stream') {
+        assert.equal(url.searchParams.get('provider'), 'royal_champion');
+        return Response.json({
+          success: true,
+          sources: [
+            { url: royal, type: 'hls', skipProxy: true },
+            { url: unlisted, type: 'hls' },
+          ],
+        });
+      }
+      assert.equal(url.pathname, '/api/proxy');
+      if (url.searchParams.get('url') === royal)
+        return new Response('#EXTM3U\n#EXTINF:6,\n' + upstreamSegment, {
+          headers: { 'Content-Type': 'application/vnd.apple.mpegurl' },
+        });
+      assert.equal(url.searchParams.get('url'), segment);
+      assert.equal(options.headers.Range, 'bytes=0-2');
+      return new Response(new Uint8Array([1, 2, 3]), { status: 206 });
+    });
+    const request = new Request(
+      ORIGIN + '/api/frame/stream?id=1&type=movie&provider=royal_champion',
+      {
+        headers: SESSION,
+      },
+    );
+    const { sources } = await (await frameRoute(request)).json();
+    assert.equal(calls.length, 1, 'la consulta de fuentes no prueba el video');
+    assert.equal(sources[0].url, royal);
+    assert.equal(sources[0].directUrl, royal);
+    assert.ok(sources[0].signedUrl);
+    assert.equal(sources[1].frameUrl, undefined);
+    const list = await frameRoute(new Request(sources[0].frameUrl, { headers: SESSION }));
+    assert.equal(list.status, 200);
+    const localSegment = new URL((await list.text()).trim().split('\n').at(-1));
+    assert.equal(localSegment.origin, ORIGIN);
+    assert.equal(localSegment.pathname, '/api/frame/media');
+    const bytes = await frameRoute(
+      new Request(localSegment, { headers: { ...SESSION, Range: 'bytes=0-2' } }),
+    );
+    assert.equal(bytes.status, 206);
+
+    const { env } = await database();
+    await saveFrameProxy(env, false, { username: 'admin' });
+    const disabled = await (await frameRoute(request, env)).json();
+    assert.equal(disabled.transport.frameProxy, false);
+    assert.equal(disabled.sources[0].frameUrl, undefined);
+    assert.ok(disabled.sources[0].signedUrl);
+  });
+
   it('PERF-H07 la lista firmada pide directo con Referer y firma hijos sin FrameXTV', async () => {
     const calls = upstream((url) => {
       assert.notEqual(url.hostname, 'api.framextv.tech', 'la capa firmada no usa FrameXTV');

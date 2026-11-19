@@ -28,6 +28,7 @@ export function createSources(dependencies, host = globalThis) {
   const preferred = [
     'miner',
     'movy',
+    'royal_champion',
     'valkyrie',
     'headhunter',
     'barbarian',
@@ -53,6 +54,7 @@ export function createSources(dependencies, host = globalThis) {
   ];
   const names = {
     movy: 'Movy',
+    royal_champion: 'Royal Champion I',
     barbarian: 'Barbarian I',
     archer: 'Archer II',
     goblin: 'Goblin III',
@@ -78,7 +80,8 @@ export function createSources(dependencies, host = globalThis) {
     bowler: 'Bowler XVIII',
   };
   let available = [...preferred],
-    catalog = [];
+    catalog = [],
+    reportedDown = new Set();
   function url(value) {
     if (typeof value !== 'string' || !value.trim()) return '';
     try {
@@ -132,8 +135,13 @@ export function createSources(dependencies, host = globalThis) {
    * Las fuentes protegidas empiezan por Pages; las explícitamente directas conservan su orden.
    * @returns {{kind: 'direct' | 'signed' | 'frame', url: string}[]}
    */
-  function transports(source, normalized) {
-    const frame = normalized.includes('/api/frame/media?') ? normalized : '';
+  function transports(source, normalized, provider) {
+    const frameAddress = new environment.URL(httpsURL(source.frameUrl) || normalized);
+    const frame =
+      frameAddress.origin === environment.location.origin &&
+      frameAddress.pathname === '/api/frame/media'
+        ? frameAddress.href
+        : '';
     const signed = signedURL(source);
     // Los CDNs HLS conocidos de Movy rechazan el origen del navegador aun cuando
     // devuelven datos con el pase firmado; evitar un reintento directo inútil.
@@ -147,7 +155,9 @@ export function createSources(dependencies, host = globalThis) {
       { kind: 'frame', url: transportPolicy.frameProxy ? frame : '' },
     ];
     // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
-    if ((frame || source.provider === 'movy') && directRank(source) > 0)
+    if (['royal_champion', 'movy'].includes(provider) && frame && transportPolicy.frameProxy)
+      layers.unshift(layers.pop());
+    else if ((frame || source.provider === 'movy') && directRank(source) > 0)
       layers.unshift(layers.splice(1, 1)[0]);
     const seen = new Set();
     return layers.filter((layer) => layer.url && !seen.has(layer.url) && seen.add(layer.url));
@@ -245,7 +255,7 @@ export function createSources(dependencies, host = globalThis) {
           ...source,
           url: normalized,
           type: kind(source),
-          transports: normalized ? transports(source, normalized) : [],
+          transports: normalized ? transports(source, normalized, provider) : [],
           sourceIndex: index,
         };
       })
@@ -253,6 +263,10 @@ export function createSources(dependencies, host = globalThis) {
       .sort(
         (a, b) =>
           languageRank(a) - languageRank(b) ||
+          (provider === 'movy' && transportPolicy.frameProxy
+            ? Number(b.transports.some((transport) => transport.kind === 'frame')) -
+              Number(a.transports.some((transport) => transport.kind === 'frame'))
+            : 0) ||
           directRank(a) - directRank(b) ||
           quality(b) - quality(a) ||
           a.sourceIndex - b.sourceIndex,
@@ -469,17 +483,13 @@ export function createSources(dependencies, host = globalThis) {
           right = preferred.indexOf(b.id);
         return (left < 0 ? preferred.length : left) - (right < 0 ? preferred.length : right);
       });
-    const valid = list
-      .filter(
-        (item) =>
-          item?.category === 'movie_tv' &&
-          item.status === 'available' &&
-          /^[a-z0-9_]+$/.test(item.id),
-      )
-      .map((item) => item.id);
-    if (valid.length) {
-      available = [...new Set([...preferred.filter((id) => valid.includes(id)), ...valid])];
-      for (const item of list) if (valid.includes(item.id) && item.name) names[item.id] = item.name;
+    const selectable = catalog.filter((item) =>
+      ['available', 'unknown', 'down'].includes(item.status),
+    );
+    if (selectable.length) {
+      available = [...new Set(selectable.map((item) => item.id))];
+      reportedDown = new Set(selectable.filter((item) => item.status === 'down').map((p) => p.id));
+      for (const { id, name } of selectable) names[id] = name;
     }
     return [...available];
   }
@@ -544,9 +554,13 @@ export function createSources(dependencies, host = globalThis) {
   }
   async function resolve(media, episode, selected, parent, onStatus, excluded = new Set()) {
     const automatic = available.filter((provider) => provider !== 'bowler');
+    const ranked = dependencies.sourceHealth?.order(automatic) || automatic;
     const ordered = selected
       ? [selected]
-      : dependencies.sourceHealth?.order(automatic) || automatic;
+      : [
+          ...ranked.filter((id) => !reportedDown.has(id)),
+          ...ranked.filter((id) => reportedDown.has(id)),
+        ];
     // Automático y selección manual comparten el mismo techo: ninguna carga queda abierta.
     const signal = environment.AbortSignal.any([
       parent,
