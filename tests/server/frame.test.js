@@ -23,6 +23,8 @@ describe('frame', () => {
       'yeti',
       'super_dragon',
       'ice_golem',
+      'miner_xix',
+      'lava_hound_xii',
     ];
     const kept = ['dragon_rider', 'super_pekka', 'royal_champion', 'electro_dragon'];
     const base = 'https://frangaflix.test/api/frame';
@@ -32,11 +34,15 @@ describe('frame', () => {
       const target = new URL(address);
       calls.push(target.pathname);
       return Response.json({
-        providers: [...retired, ...kept].map((id) => ({
-          id,
-          category: 'movie_tv',
-          status: 'available',
-        })),
+        providers: [
+          ...[...retired, ...kept].map((id) => ({ id, category: 'movie_tv', status: 'available' })),
+          {
+            id: 'archived_wizard',
+            name: 'Electro Wizard XXXII',
+            category: 'movie_tv',
+            status: 'available',
+          },
+        ],
       });
     };
     try {

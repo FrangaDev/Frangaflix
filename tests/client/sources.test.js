@@ -45,6 +45,44 @@ describe('sources', () => {
     );
   });
 
+  it('FGX-088 ordena el selector y el menú, y oculta las bajas con nombres históricos', () => {
+    const sources = createSources({});
+    const inventory = [
+      ['movy', 'Movy'],
+      ['nuve', 'Nuve+'],
+      ['legacy_hunter', 'Headhunter XXXI'],
+      ['super_pekka', 'Super PEKKA XVII'],
+      ['ice_wizard', 'Ice Wizard I'],
+      ['miner_xix', 'Renombrado'],
+      ['legacy_pekka', 'P.E.K.K.A IV'],
+      ['dragon_rider', 'Dragon Rider I'],
+      ['super_barbarian', 'Super Barbarian XVI'],
+      ['addon_latam', 'Addon Latam'],
+      ['giant', 'Giant XI'],
+      ['royal_champion', 'Royal Champion I'],
+    ].map(([id, name]) => ({ id, name, category: 'movie_tv', status: 'available' }));
+    const expected = [
+      'royal_champion',
+      'addon_latam',
+      'movy',
+      'nuve',
+      'giant',
+      'super_barbarian',
+      'dragon_rider',
+      'super_pekka',
+      'ice_wizard',
+    ];
+    assert.deepEqual(sources.setProviders(inventory), expected);
+    assert.deepEqual(
+      sources.providerInfo().map(({ id }) => id),
+      expected,
+    );
+    assert.deepEqual(
+      sources.setProviders(inventory.filter(({ id }) => id !== 'nuve' && id !== 'addon_latam')),
+      expected.filter((id) => id !== 'nuve' && id !== 'addon_latam'),
+    );
+  });
+
   it('FGX-076 mantiene seleccionables los proveedores con fallas reportadas', () => {
     const sources = createSources({});
     const ids = sources.setProviders([
@@ -123,7 +161,7 @@ describe('sources', () => {
     assert.equal(result.provider, 'barbarian');
     assert.equal(result.sources[0].language, 'en');
     assert.equal(result.sources[0].quality, '1080p');
-    assert.deepEqual(context.NativeSources.providerList().slice(0, 2), ['movy', 'royal_champion']);
+    assert.deepEqual(context.NativeSources.providerList().slice(0, 2), ['royal_champion', 'movy']);
     assert.deepEqual(querySamples[0], {
       provider: 'barbarian',
       elapsedMs: result.diagnostics.at(-1).elapsedMs,

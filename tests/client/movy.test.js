@@ -233,7 +233,7 @@ describe('Movy en el reproductor', () => {
       { extractors: { resolve: extractor }, browserEnrichment: true },
       { location: new URL('https://frangaflix.test/'), fetch },
     );
-    expect(sources.providerList().slice(0, 2)).toEqual(['movy', 'royal_champion']);
+    expect(sources.providerList().slice(0, 2)).toEqual(['royal_champion', 'movy']);
     expect(sources.providerName('movy')).toBe('Movy');
     sources.setProviders(
       ['barbarian', 'movy', 'royal_champion'].map((id) => ({
@@ -243,8 +243,8 @@ describe('Movy en el reproductor', () => {
       })),
     );
     expect(sources.providerInfo().map((item) => item.id)).toEqual([
-      'movy',
       'royal_champion',
+      'movy',
       'barbarian',
     ]);
     const result = await sources.resolve(

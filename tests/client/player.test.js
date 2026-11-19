@@ -1048,7 +1048,7 @@ describe('player', () => {
       { season: 1, episode: 1 },
       334,
       () => {},
-      { resume: { ...savedResume, provider: 'miner' } },
+      { resume: { ...savedResume, provider: 'miner_xix' } },
     );
     video = get('player').children[0];
     video.duration = 1000;

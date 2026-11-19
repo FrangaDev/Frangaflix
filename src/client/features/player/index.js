@@ -1,7 +1,11 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
-import { fallbackFrameProviders, isRetiredFrameProvider } from '../../../shared/frame-providers.js';
+import {
+  compareFrameProviderDisplay,
+  fallbackFrameProviders,
+  isRetiredFrameProvider,
+} from '../../../shared/frame-providers.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import { readRoyalLevels, royalResolution } from './royal-quality.js';
 
@@ -132,12 +136,6 @@ export function createPlayer(dependencies, host = globalThis) {
       provider: state.provider,
     }))
       dependencies.preferences.set(key, value);
-    if (![...el('provider-select').options].some((o) => o.value === state.provider)) {
-      const option = environment.document.createElement('option');
-      option.value = state.provider;
-      option.textContent = dependencies.sources.providerName?.(state.provider) || state.provider;
-      el('provider-select').append(option);
-    }
     el('provider-select').value = state.provider;
     el('control-provider-select').value = state.provider;
     el('auto-subtitles').checked = state.autoSubtitles;
@@ -1547,7 +1545,11 @@ export function createPlayer(dependencies, host = globalThis) {
     settingsCallback = settings.onSettings || null;
     endedCallback = settings.onEpisodeEnded || null;
     const resume = dependencies.resume?.sanitize(settings.resume);
-    const saved = isRetiredFrameProvider(resume?.provider) ? { ...resume, provider: '' } : resume;
+    const canRestoreProvider =
+      !resume?.provider ||
+      (!isRetiredFrameProvider(resume.provider) &&
+        [...el('provider-select').options].some((option) => option.value === resume.provider));
+    const saved = canRestoreProvider ? resume : { ...resume, provider: '' };
     subtitleChoice = saved?.subtitle || null;
     restoringChoice = !!saved?.subtitle;
     resumeProvider = !!saved?.provider;
@@ -2375,7 +2377,7 @@ export function createPlayer(dependencies, host = globalThis) {
   let providerInventory = 0;
   async function refreshProviders() {
     const generation = ++providerInventory;
-    const fallback = Object.keys(fallbackFrameProviders);
+    const fallback = Object.keys(fallbackFrameProviders).sort(compareFrameProviderDisplay);
     try {
       const response = await environment.fetch('/api/frame/api/providers', {
         signal: environment.AbortSignal.timeout(15000),
