@@ -8,14 +8,14 @@ se reinicia de inmediato después de renderizar la vista, en celular y escritori
 
 Todas las vistas de la aplicación comparten marca y controles fijos separados del fondo:
 Inicio, Películas, Series, Anime, Mi lista, búsqueda y cuenta. La barra no dibuja una franja
-opaca de ancho completo. En Inicio la imagen del destacado llega al borde superior; las otras
-vistas reservan espacio para evitar que sus primeros controles queden detrás del header.
+opaca de ancho completo. Las vistas reservan espacio para mantener el contenido debajo de la
+navegación. En la ficha, el panorama puede continuar por detrás de la barra.
 En tablet de hasta 1000 px los botones se organizan en dos filas arriba; escritorio y modo TV
 conservan su navegación superior. La tipografía y las opciones de cuenta existentes se mantienen.
 En celulares (hasta 760 px, fuera de modo TV), las cinco secciones, lupa y cuenta se agrupan en
 una barra inferior de iconos. Sus nombres siguen disponibles para lectores de pantalla. El fondo
-es #181818 con alfa 247/255 (aproximadamente 97 %), con borde tenue y sombra; la opacidad no se
-aplica a los iconos. La marca queda arriba y el contenido reserva espacio inferior para que la
+usa vidrio oscuro con borde tenue y sombra. El fondo es sólido en navegadores sin desenfoque de
+fondo. Los iconos conservan su contraste. La marca queda arriba y el contenido reserva espacio inferior para que la
 barra no tape las últimas acciones. Se respeta el área segura del dispositivo.
 
 La lupa transforma la propia barra flotante en el formulario de búsqueda y enfoca la consulta.
@@ -55,19 +55,17 @@ recorrido circular. Se ignoran movimientos cortos, verticales, cancelados y los 
 sobre botones o enlaces. `touch-action: pan-y pinch-zoom` conserva el desplazamiento vertical
 y el zoom; puntos y botones mantienen su interacción.
 
-El destacado ocupa todo el ancho disponible, sin el límite anterior de 1600 px. Desde 761 px
-de ancho usa una altura mínima de referencia de 54svh, entre 380 y 680 px, y espacios compactos
-para dejar visible el comienzo del catálogo. El contenido puede ampliar esa altura si lo necesita.
-Título y descripción ocupan hasta dos líneas; en ventanas de hasta 700 px de alto la descripción
-se limita a una. En celular conserva su composición y altura anteriores. Conserva el
-recorte proporcional de la imagen (`cover`), con composición diferente en celular. Flechas,
-puntos y swipe realizan un desplazamiento horizontal direccional de 560 ms, con transición
-breve del texto. Una nueva navegación cancela la anterior; solo se conservan dos fondos durante
-la transición y uno al terminar. Los controles conservan su foco al cambiar de título o al sustituir el catálogo de respaldo
+El destacado ocupa el ancho del catálogo dentro de un marco redondeado. Su altura se adapta
+al espacio y a las acciones. El panorama conserva el recorte proporcional, con un foco diferente
+en pantallas angostas. Cambiar de título funde los dos panoramas durante 480 ms y revela el texto
+en 300 ms. Otra navegación cancela la transición anterior. Sólo hay un panorama al terminar. Los controles conservan su foco al cambiar de título o al sustituir el catálogo de respaldo
 por descubrimiento. Si se renuevan sus opciones, el foco se restaura por acción o identidad del
 título; si desaparece, se usa un punto cercano, y si queda un único título se lleva a Ver ficha. Los cambios manuales se anuncian
 para lectores de pantalla; los cambios automáticos no generan anuncios repetidos.
-Se precarga únicamente la imagen siguiente mediante la caché normal del navegador.
+Se precarga únicamente la imagen siguiente con prioridad baja cuando el movimiento está habilitado.
+Los panoramas TMDB usan 780 o 1280 px según pantalla y densidad, y el original en pantallas amplias.
+Los pósters TMDB usan tamaños de 342, 500 y 780 px. Si una variante falla, se vuelve al enlace
+provisto por el catálogo. Estas mejoras también se aplican a la ficha.
 
 El avance automático ocurre cada siete segundos, con pausa/reanudación manual. Se detiene
 con mouse sobre el destacado, foco en sus controles, fuera de pantalla, pestaña oculta o fuera

@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { backdropArtwork, posterArtwork } from '../../core/artwork.js';
 import { EMBED_ORIGIN } from '../../core/config.js';
 const ROUTE_MEDIA_KEY = 'frangaflix-route-media';
 
@@ -435,7 +436,7 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
       detail.classList.remove('has-backdrop');
     };
     root.append(image);
-    image.src = media.backdrop;
+    backdropArtwork(image, media.backdrop, environment);
   }
   function openDetail(input, options = {}) {
     dependencies.catalog.stop();
@@ -445,6 +446,9 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
     const old = dependencies.store.playbackHistory[dependencies.media.key(m)];
     dependencies.dom.$('detail-info').innerHTML =
       `${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="">` : ''}<div><h2>${dependencies.dom.esc(m.title)}</h2><p>${dependencies.dom.esc(m.year)}${m.rating ? ' · ★ ' + dependencies.dom.esc(m.rating) : ''} · <span id="detail-tag">${m.type === 'tv' ? 'Serie' : 'Película'}</span></p></div>`;
+    const poster = dependencies.dom.$('detail-info').querySelector('img');
+    if (poster)
+      posterArtwork(poster, m.poster, '(max-width: 560px) 200px, (max-width: 900px) 120px, 180px');
     dependencies.dom.$('detail-summary').classList.toggle('has-poster', !!m.poster);
     dependencies.dom.$('detail-overview').textContent = m.overview || 'Sin descripción disponible.';
     dependencies.dom.$('selected-episode-summary').hidden = m.type !== 'tv';

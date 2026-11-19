@@ -1,9 +1,10 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { backdropArtwork } from '../../core/artwork.js';
 
 const INTERVAL_MS = 7000;
-const SLIDE_MS = 560;
-const CONTENT_MS = 420;
+const ARTWORK_MS = 480;
+const CONTENT_MS = 300;
 const SWIPE_MIN_PX = 45;
 const SWIPE_AXIS_RATIO = 1.25;
 const ICONS = {
@@ -35,6 +36,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   let initialized = false;
   let currentKey;
   let currentImage;
+  let preloadedBackdrop;
   let artwork;
   let outgoing;
   let animations = [];
@@ -111,7 +113,14 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       const next = document.createElement('div');
       next.className = 'hero-artwork';
       next.setAttribute('aria-hidden', 'true');
-      next.style.backgroundImage = item.backdrop ? `url("${item.backdrop}")` : '';
+      if (item.backdrop) {
+        const image = document.createElement('img');
+        image.alt = '';
+        image.decoding = 'async';
+        image.fetchPriority = artwork ? 'auto' : 'high';
+        backdropArtwork(image, item.backdrop, environment);
+        next.append(image);
+      }
       root.prepend(next);
       if (artwork && animate) outgoing = artwork;
       else artwork?.remove();
@@ -119,13 +128,10 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       currentImage = item.backdrop;
       if (outgoing) {
         const old = outgoing;
-        const timing = { duration: SLIDE_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-        const exit = old.animate(
-          [{ transform: 'translateX(0)' }, { transform: `translateX(${-direction * 100}%)` }],
-          timing,
-        );
+        const timing = { duration: ARTWORK_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+        const exit = old.animate([{ opacity: 1 }, { opacity: 0 }], timing);
         const enter = next.animate(
-          [{ transform: `translateX(${direction * 100}%)` }, { transform: 'translateX(0)' }],
+          [{ transform: 'scale(1.025)' }, { transform: 'scale(1)' }],
           timing,
         );
         exit.onfinish = () => {
@@ -184,8 +190,8 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       trackAnimation(
         root.querySelector('.hero-content').animate(
           [
-            { opacity: 0.35, transform: `translateX(${direction * 28}px)` },
-            { opacity: 1, transform: 'translateX(0)' },
+            { opacity: 0.6, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'translateY(0)' },
           ],
           { duration: CONTENT_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
         ),
@@ -193,9 +199,16 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     }
     // Precargar solo la próxima imagen; el navegador reutiliza su caché al avanzar.
     const nextBackdrop = choices[(index + 1) % choices.length]?.backdrop;
-    if (choices.length > 1 && nextBackdrop) {
+    if (
+      choices.length > 1 &&
+      nextBackdrop &&
+      preloadedBackdrop !== nextBackdrop &&
+      !reducedMotion?.matches
+    ) {
+      preloadedBackdrop = nextBackdrop;
       const preload = document.createElement('img');
-      preload.src = nextBackdrop;
+      preload.fetchPriority = 'low';
+      backdropArtwork(preload, nextBackdrop, environment);
     }
     schedule();
   }
