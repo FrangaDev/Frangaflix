@@ -5,10 +5,16 @@ import { extractionText } from './extracted-sources.js';
 export { MovySourceError } from '../../shared/movy-sources.js';
 
 const BROWSER_CACHE_MS = 60000;
+const DIRECT_BEFORE_BROWSER_MS = 8000;
 
 /** Guarda sólo fuentes del proveedor; la firma de sesión se agrega después en frameRoute. */
 export async function resolveMovySources(params, signal, env = {}, origin = '') {
-  if (env.MOVY_BROWSER_ENABLED !== 'true' || params.get('type') !== 'movie')
+  if (
+    env.MOVY_BROWSER_ENABLED !== 'true' ||
+    params.get('type') !== 'movie' ||
+    !/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') ||
+    !env.MOVY_BROWSER_TOKEN
+  )
     return resolveDirect(params, signal);
   signal.throwIfAborted();
   const id = params.get('id') || '';
@@ -22,7 +28,7 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
     cache && /^\d{1,12}$/.test(id) && /^https:\/\//.test(origin)
       ? new Request(new URL('/api/frame/__movy-cache/movie/' + id, origin))
       : null;
-  if (key && env.MOVY_BROWSER_TOKEN) {
+  if (key) {
     try {
       const stored = await cache.match(key);
       if (stored) {
@@ -42,8 +48,15 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
       signal.throwIfAborted();
     }
   }
+  let data;
+  try {
+    data = await resolveDirect(params, signal, globalThis, undefined, DIRECT_BEFORE_BROWSER_MS);
+  } catch {
+    // La extracción directa puede estar limitada en Pages. Browser Run tiene su propio plazo.
+    signal.throwIfAborted();
+    data = await resolveMovyBrowser(params, signal, env);
+  }
   signal.throwIfAborted();
-  const data = await resolveMovyBrowser(params, signal, env);
   if (key) {
     try {
       await cache.put(

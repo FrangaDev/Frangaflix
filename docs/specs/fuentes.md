@@ -10,6 +10,11 @@ ni cookies. En Automático esa demora aporta una preferencia pequeña para el si
 pero los éxitos, fallos recientes y el orden de respaldo conservan más peso: nunca se descarta un
 proveedor ni se premia una respuesta rápida que no entregó fuentes.
 
+El catálogo conserva los proveedores con extracción propia cuando FrameXTV los omite o reporta
+fallas. Aparecen como «Sin comprobar» hasta consultarlos. Un servidor que FrameXTV reporta con
+fallas y que depende de su API se puede elegir manualmente. En Automático se prueba después de
+los demás candidatos. Bowler sigue siendo manual.
+
 La calidad declarada reconoce alturas (`1080p`, `1440p`), dimensiones (`3840x1600`) y
 etiquetas comerciales (`2K`/`QHD`, `4K`/`UHD`). Para ordenar, 2K/QHD equivale a 1440 y
 4K/UHD a 2160; es una estimación a partir de la etiqueta, no una medición del video. Los campos
@@ -29,6 +34,13 @@ envuelta en `https://api.framextv.tech/api/proxy`. Además arma `transports`:
 - `direct`: la URL del servidor del video, sacada del parámetro `url` del proxy o de `directUrl`.
 - `signed`: `signedUrl`, solo si apunta a `/api/frame/direct` del mismo origen.
 - `frame`: la `url` canónica, solo si FrameXTV está activado.
+
+Pages también puede devolver `frameUrl` para una fuente directa cuyo host y ruta de medios se
+conocen. Ese transporte permite reescribir las referencias de la lista HLS al mismo origen,
+incluidos los enlaces absolutos a FrameXTV. Royal Champion I ensaya primero esa conexión cuando
+está habilitada. Las fuentes conservan su URL original y las capas directa y firmada disponibles.
+Otros proveedores pueden usar `frameUrl` como respaldo. El interruptor global rige ambas formas de
+la capa `frame`.
 
 Para fuentes envueltas, con pase propio válido, se prueba primero `signed`: evita exigir acceso
 externo/CORS al navegador y conserva los encabezados del proveedor. Quedan `direct` y `frame`
@@ -90,9 +102,11 @@ obtenidas. No filtra idiomas ni calidades, no comprueba videos antes de reproduc
 duplicados por URL. Las etiquetas se conservan sin atribuir 4K por el nombre de un servidor.
 
 Las fuentes reciben pase de sesión y encabezados de Movy mediante el transporte de Pages.
-El cliente prioriza esa capa firmada. Para los CDNs HLS conocidos que tienen pase, no ofrece
-la directa porque el origen la rechaza sin los encabezados de Movy. Las fuentes sin pase
-conservan la directa, sin consultar FrameXTV.
+El cliente prioriza esa capa firmada en general. Para los CDNs HLS conocidos que tienen pase,
+la capa firmada conserva los encabezados requeridos por Movy. Las fuentes sin pase conservan
+la directa. Si la fuente ofrece `frameUrl` y el ajuste global lo permite, el cliente intenta
+primero esa conexión y favorece la fuente entre las de igual prioridad de idioma. La consulta
+de fuentes de Movy sigue siendo independiente de FrameXTV.
 
 Si una ciudad ofrece varias calidades HLS con el mismo idioma, Ajustes ofrece
 Automática y las calidades fijas. Automática comienza con la calidad ordenada de la
@@ -102,7 +116,7 @@ fija evita esos cambios automáticos. Cambiar de variante conserva el segundo de
 video, aunque puede producir una pausa breve. La subida automática no está
 habilitada porque la prueba real introdujo una pausa al cambiar entre variantes.
 Si Pages falla y el modo permite respaldo, se ejecuta el mismo extractor mediante CORS desde
-el navegador. Las fuentes HLS de los tres CDNs conocidos reciben firma mediante attach;
+el navegador. Las fuentes HLS de los CDNs conocidos reciben firma mediante attach;
 las demás conservan conexión directa. Si Pages funciona, no se duplica la consulta. El modo
 exclusivo Pages no inicia respaldo. El catálogo y su lista local incluyen Movy.
 
@@ -123,13 +137,14 @@ de Miami firmada, reprodujo 71 segundos a 3840 × 1600 con 37–40 segundos carg
 delante, sin cortes ni errores HLS. El margen sólo absorbe demoras pasajeras; si la
 velocidad media de la conexión es menor que el video, seguirá agotándose.
 
-## Recuperación experimental de Movy con navegador remoto
+## Recuperación de Movy con navegador remoto
 
-Si `MOVY_BROWSER_ENABLED=true`, las películas usan Browser Run para recuperar el
-paquete de Miami de la página original; no se incrusta su reproductor. El paquete
-se descifra con el protocolo compartido y las fuentes pasan por la firma y el proxy
-habituales de Frangaflix. El navegador del usuario no contacta la API de claves.
-Las series y los entornos sin esa variable conservan el extractor anterior.
+Para películas, con `MOVY_BROWSER_ENABLED=true` y credenciales configuradas, Pages reutiliza una
+respuesta reciente o da ocho segundos al extractor directo para reunir fuentes de las ciudades
+disponibles. Si obtiene alguna, conserva los resultados aunque haya ciudades lentas. Si no obtiene
+fuentes, Browser Run recupera el paquete de Miami de la página original con su propio plazo. Las
+fuentes de ambos caminos reciben la firma habitual de Pages. Las series y los entornos sin Browser
+Run operativo por configuración usan el extractor directo con su plazo completo.
 
 La configuración requiere un account y un token limitado a Browser Run guardado como
 secreto del servidor. Producción y previews usan credenciales independientes, con

@@ -321,12 +321,36 @@ describe('Movy sin embed', () => {
     expect(active).toBe(0);
   });
 
-  it('agrega Movy al catálogo aunque FrameXTV no lo conozca', async () => {
+  it('conserva Movy y las vías propias que FrameXTV omite o reporta caídas', async () => {
     vi.stubGlobal('fetch', async () =>
-      Response.json({ providers: [{ id: 'miner', category: 'movie_tv', status: 'available' }] }),
+      Response.json({
+        providers: [
+          { id: 'miner', category: 'movie_tv', status: 'down' },
+          { id: 'royal_champion', category: 'movie_tv', status: 'available' },
+        ],
+      }),
     );
     const response = await frameRoute(new Request('https://frangaflix.test/api/frame/providers'));
-    expect((await response.json()).providers.map((p) => p.id)).toEqual(['miner', 'movy']);
+    expect((await response.json()).providers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'movy', status: 'available' }),
+        expect.objectContaining({ id: 'miner', status: 'unknown' }),
+        expect.objectContaining({ id: 'valkyrie', status: 'unknown' }),
+        expect.objectContaining({ id: 'royal_champion', status: 'available' }),
+      ]),
+    );
+  });
+
+  it('mantiene todas las ciudades directas aunque Browser Run esté habilitado', async () => {
+    const mock = upstream();
+    const data = await resolveMovySources(query(), new AbortController().signal, {
+      MOVY_BROWSER_ENABLED: 'true',
+      MOVY_BROWSER_ACCOUNT: 'a'.repeat(32),
+      MOVY_BROWSER_TOKEN: 'fixture-token',
+    });
+    expect(data.sources.some((source) => source.server === 'Movy · Cancun')).toBe(true);
+    expect(mock.calls).toHaveLength(19);
+    expect(mock.calls.every((call) => call.url.hostname === 'api.wecollege.net')).toBe(true);
   });
 
   it('consulta por ID aunque la web de Movy no pueda abrirse y no haya título', async () => {

@@ -90,12 +90,18 @@ respuesta. Pages inicia extracción con destinos fijos si la API falla o demora 
 reciben ID/tipo/episodio, nunca un destino de extracción arbitrario; los enlaces de video se
 firman para la sesión con el contrato existente. No cambia autorización de Cast ni D1.
 
+`GET /api/frame/stream` puede agregar `frameUrl` a una fuente directa conocida. La URL
+apunta a `/api/frame/media` del mismo origen y se omite cuando el ajuste global desactiva el
+respaldo por FrameXTV. El servidor la genera únicamente para destinos observados con host y ruta
+permitidos. Las referencias nuevas de una lista siguen el esquema del proxy existente.
+
 ## Movy
 
 Movy usa la ruta existente `/api/frame/stream?provider=movy`, protegida por el mismo middleware.
 Acepta el identificador TMDB, tipo, episodio y nombre/año opcionales; consulta directamente
 rutas fijas del proveedor, sin descargar HTML ni aceptar URLs de extracción del cliente. Las fuentes
-reciben el pase firmado existente y no necesitan FrameXTV. Los parámetros inválidos de
+reciben el pase firmado existente. Algunos CDNs HLS también ofrecen `frameUrl` como respaldo
+de reproducción. Los parámetros inválidos de
 episodios devuelven 400. Ver [fuentes](fuentes.md#movy) para límites y disponibilidad.
 Los fallos controlados devuelven 502 con code y upstreamStatus: distinguen inicio rechazado,
 respuesta inicial inválida, fallo de servidores y ausencia de fuentes. Nunca exponen excepciones,

@@ -231,9 +231,9 @@ y servidor. Pages se consulta primero; el navegador conserva un respaldo si no o
 Los CDNs HLS conocidos de Movy usan el transporte firmado cuando está disponible.
 Los diagnósticos normalizan sus estados con `src/shared/movy-status.js`.
 
-En previews con recuperación remota habilitada, Movy observa la renovación de seed de
-la página original. Pages reutiliza durante 60 s las fuentes sin firmas en una caché
-con nombre propio, separada del CDN público y por origen/id; frameRoute firma después
-para cada sesión. El cliente agrupa consultas pendientes por instancia y conserva la
-cancelación independiente. No agrega D1 ni llamadas por segmento. Límites y alcance
-de la caché: `docs/specs/fuentes.md`.
+Con Browser Run configurado, Pages intenta primero la extracción directa y conserva las
+ciudades que respondan en ocho segundos. Si faltan fuentes, Browser Run recupera Miami y
+observa la renovación del seed. Pages reutiliza durante 60 s los resultados sin firmas en una
+caché propia separada por origen e ID. `frameRoute` firma después para cada sesión. El cliente
+agrupa consultas pendientes por instancia y conserva la cancelación independiente. Los límites
+y el alcance de ambas conexiones están en `docs/specs/fuentes.md`.

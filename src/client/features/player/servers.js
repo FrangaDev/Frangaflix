@@ -85,6 +85,7 @@ export function createServers(dependencies, host = globalThis) {
     disabled: ['No disponible', 'El proveedor está deshabilitado'],
     manual: ['Solo manual', 'Tocá para usar este servidor'],
     available: ['Disponible', 'Tocá para usar este servidor'],
+    down: ['Con fallas · reintentar', 'FrameXTV reporta fallas. Tocá para probar este título.'],
     unknown: ['Sin comprobar', 'Tocá para usar este servidor'],
   };
   popup.append(head, rows, note);
@@ -148,7 +149,7 @@ export function createServers(dependencies, host = globalThis) {
     for (const provider of catalog) {
       const state = states.get(provider.id),
         selected = provider.id === current,
-        disabled = provider.status !== 'available' && provider.status !== 'unknown';
+        disabled = !['available', 'unknown', 'down'].includes(provider.status);
       const row = environment.document.createElement('button');
       row.type = 'button';
       row.className = 'server-option';

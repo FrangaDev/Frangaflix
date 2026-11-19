@@ -5,11 +5,37 @@ import { readSettings } from '../lib/settings.js';
 import { resolveServerStream } from '../lib/stream-recovery.js';
 import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
 import { discoveryRoute } from '../lib/discovery.js';
+import { extractionText } from '../lib/extracted-sources.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
 const MAX_PLAYLIST_LENGTH = 2000000;
 const routes = new Set(['home', 'search', 'providers', 'stream', 'details', 'season']);
+const recoverableProviders = [
+  ['movy', 'Movy'],
+  ['miner', 'Miner XIX'],
+  ['valkyrie', 'Valkyrie VI'],
+  ['barbarian', 'Barbarian I'],
+  ['headhunter', 'Headhunter XXXI'],
+  ['hog_rider', 'Hog Rider XX'],
+  ['lavahound', 'Lava Hound XII'],
+  ['super_barbarian', 'Super Barbarian XVI'],
+];
+// Formatos de fuentes directas que también entregan medios mediante el proxy de FrameXTV.
+const frameMediaPaths = new Map([
+  ['fuckme.dragonballzfans.xyz', /\.m3u8$/i],
+  ['shrek.dragonballzfans.xyz', /^\/proxy$/],
+  ['frappe.hybrows.workers.dev', /^\/$/],
+  ['crap.hybrows.workers.dev', /^\/$/],
+  ['img1.hscow.com', /\.m3u8$/i],
+  ['img1.fcxmb.com', /\.m3u8$/i],
+  ['fr-cdn-vs-0.firestream.to', /\.m3u8$/i],
+  ['sad265724.sadrip.com', /\.m3u8$/i],
+]);
+const movyRelayHosts = new Set([
+  'sun1.warmsquare.top',
+  'white-tooth-87b1.wellsrobertsonkmlt.workers.dev',
+]);
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 function address(value, origin) {
@@ -31,6 +57,22 @@ function rewrite(data, origin) {
   if (data && typeof data === 'object')
     return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, rewrite(v, origin)]));
   return data;
+}
+function catalogProviders(data) {
+  const providers = Array.isArray(data?.providers) ? data.providers : [];
+  const byId = new Map(providers.filter((provider) => provider?.id).map((p) => [p.id, p]));
+  for (const [id, name] of recoverableProviders) {
+    const existing = byId.get(id);
+    if (id !== 'movy' && existing?.status === 'available') continue;
+    byId.set(id, {
+      ...existing,
+      id,
+      name: id === 'movy' ? name : existing?.name || name,
+      category: 'movie_tv',
+      status: id === 'movy' ? 'available' : 'unknown',
+    });
+  }
+  return { ...data, providers: [...byId.values()] };
 }
 function mediaPath(path) {
   const target = new URL(path, UPSTREAM);
@@ -77,13 +119,33 @@ async function streamPayload(data, request, origin, env) {
   if (!Array.isArray(data?.sources)) return out;
   out.sources = await Promise.all(
     data.sources.map(async (source, index) => {
+      const normalized = out.sources[index];
+      if (normalized && typeof normalized === 'object') delete normalized.frameUrl;
       const target = upstreamTarget(source);
-      if (!target) return out.sources[index];
-      return {
-        ...out.sources[index],
-        directUrl: target.url,
-        ...(signer ? { signedUrl: await signer.sign(target.url, target) } : {}),
-      };
+      if (!target) return normalized;
+      normalized.directUrl = target.url;
+      const direct = new URL(target.url);
+      const movy = data.provider === 'movy';
+      const relayAllowed = movy
+        ? movyRelayHosts.has(direct.hostname) && /\.m3u8$/i.test(direct.pathname)
+        : frameMediaPaths.get(direct.hostname)?.test(direct.pathname);
+      if (
+        frameProxy &&
+        relayAllowed &&
+        new URL(source.url).href === target.url &&
+        direct.origin !== UPSTREAM &&
+        !direct.port
+      ) {
+        const proxy = new URL('/api/proxy', UPSTREAM);
+        proxy.searchParams.set('url', target.url);
+        if (movy) {
+          proxy.searchParams.set('ref', 'https://www.movy.sx/');
+          proxy.searchParams.set('origin', 'https://www.movy.sx');
+        }
+        normalized.frameUrl = address(proxy.href, origin);
+      }
+      if (signer) normalized.signedUrl = await signer.sign(target.url, target);
+      return normalized;
     }),
   );
   return out;
@@ -331,16 +393,8 @@ export async function frameRoute(request, env = {}) {
       return upstreamFailure(response);
     }
     if (route !== 'media') {
-      const text = await response.text();
-      if (text.length > 5000000)
-        return json({ success: false, error: 'Respuesta demasiado grande' }, 502);
-      const data = JSON.parse(text);
-      if (route === 'providers') {
-        data.providers = [
-          ...(Array.isArray(data.providers) ? data.providers : []).filter((p) => p?.id !== 'movy'),
-          { id: 'movy', name: 'Movy', category: 'movie_tv', status: 'available' },
-        ];
-      }
+      const data = JSON.parse(await extractionText(response, 5_000_000));
+      if (route === 'providers') return json(rewrite(catalogProviders(data), incoming.origin));
       if (
         route === 'stream' &&
         (data.success === false || (data.success === true && !data.sources?.length))

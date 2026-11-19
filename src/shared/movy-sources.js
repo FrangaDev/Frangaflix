@@ -18,23 +18,24 @@ export class MovySourceError extends Error {
   }
 }
 // Servidores publicados por Movy. No se aceptan nombres ni URLs del cliente.
+// Alternar regiones desde el primer lote para conservar opciones si vence el plazo parcial.
 const SERVERS = [
   ['miami', ''],
-  ['boise', ''],
   ['vegas', ''],
   ['reno', ''],
+  ['munich', 'de'],
+  ['boise', ''],
+  ['phoenix', ''],
+  ['paris', 'fr'],
   ['oakland', ''],
   ['seattle', ''],
-  ['phoenix', ''],
   ['atlanta', ''],
   ['portland', ''],
   ['austin', ''],
   ['dallas', ''],
   ['tampa', ''],
   ['orlando', ''],
-  ['munich', 'de'],
   ['berlin', 'de'],
-  ['paris', 'fr'],
   ['delhi', 'hi'],
   ['cancun', 'es'],
 ];
@@ -94,6 +95,7 @@ export function normalizeMovyData(data, city, language) {
  * @param {AbortSignal} parent Cancelación del request autenticado.
  * @param {any} [environment] Transporte del Worker o del navegador.
  * @param {object} [headers] Encabezados fijos del servidor; el navegador usa los propios.
+ * @param {number} [timeout] Plazo para reunir las fuentes, conservando resultados parciales.
  * @returns {Promise<any>} Fuentes y subtítulos de todos los servidores que respondieron.
  */
 export async function resolveMovySources(
@@ -101,6 +103,7 @@ export async function resolveMovySources(
   parent,
   environment = globalThis,
   headers = { Accept: '*/*', Origin: SITE, Referer: SITE + '/' },
+  timeout = EXTRACTION_TIMEOUT_MS,
 ) {
   const read = async (url, signal, maximum = 2_000_000, isSeed = false) => {
     const request = () => environment.fetch(url, { redirect: 'manual', signal, headers });
@@ -144,10 +147,7 @@ export async function resolveMovySources(
   )
     throw Error('Título o episodio no válido');
   parent.throwIfAborted();
-  const signal = environment.AbortSignal.any([
-    parent,
-    environment.AbortSignal.timeout(EXTRACTION_TIMEOUT_MS),
-  ]);
+  const signal = environment.AbortSignal.any([parent, environment.AbortSignal.timeout(timeout)]);
   let seedPromise;
   const seed = () => {
     seedPromise ??= (async () => {
@@ -180,6 +180,7 @@ export async function resolveMovySources(
       signal,
       environment.AbortSignal.timeout(SERVER_TIMEOUT_MS),
     ]);
+    citySignal.throwIfAborted();
     const query = new URLSearchParams({
       tmdbId: id,
       mediaType: type,
@@ -196,6 +197,7 @@ export async function resolveMovySources(
     for (let attempt = 0; attempt < 2; attempt++) {
       const usedSeedPromise = seed();
       const currentSeed = await usedSeedPromise;
+      citySignal.throwIfAborted();
       query.set('seed', currentSeed);
       try {
         const text = await read(API + '/' + city + '/sources?' + query, citySignal);

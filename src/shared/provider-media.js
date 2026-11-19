@@ -8,6 +8,12 @@ const PLAYERS = {
 };
 // CDNs observados de estas familias. Un dominio nuevo conserva sus transportes anteriores.
 const HOSTS = new Set(['moon.zenoak.top', 'sun.paleoak.top', 'e2e.majorplay.net']);
+const MOVY_HOSTS = new Set([
+  'moon.goldenkite.top',
+  'sun1.warmsquare.top',
+  'sun2.warmsquare.top',
+  'white-tooth-87b1.wellsrobertsonkmlt.workers.dev',
+]);
 
 /** Destino elegible para firmar el respaldo; nunca admite un servidor arbitrario. */
 export function providerMediaTarget(value, provider) {
@@ -24,7 +30,7 @@ export function providerMediaTarget(value, provider) {
     }
     if (
       target.protocol !== 'https:' ||
-      !HOSTS.has(target.hostname) ||
+      !(HOSTS.has(target.hostname) || (provider === 'movy' && MOVY_HOSTS.has(target.hostname))) ||
       target.username ||
       target.password ||
       target.port ||

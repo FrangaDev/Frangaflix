@@ -4,6 +4,58 @@ import assert from 'node:assert/strict';
 import { createSources } from '../../src/client/features/player/sources.js';
 
 describe('sources', () => {
+  it('FGX-076 prioriza el relay de Royal Champion y conserva las conexiones alternativas', async () => {
+    const location = new URL('https://frangaflix.test/');
+    let frameProxy = true;
+    const sources = createSources(
+      {},
+      {
+        location,
+        fetch: async () =>
+          Response.json({
+            success: true,
+            transport: { frameProxy },
+            sources: [
+              {
+                url: 'https://media.test/master.m3u8',
+                signedUrl: '/api/frame/direct?fixture=1',
+                frameUrl: '/api/frame/media?path=fixture',
+                skipProxy: true,
+              },
+            ],
+          }),
+      },
+    );
+    const query = () =>
+      sources.resolve(
+        { id: '1', type: 'movie' },
+        { season: 1, episode: 1 },
+        'royal_champion',
+        new AbortController().signal,
+        () => {},
+      );
+    assert.deepEqual(
+      (await query()).sources[0].transports.map((t) => t.kind),
+      ['frame', 'direct', 'signed'],
+    );
+    frameProxy = false;
+    assert.deepEqual(
+      (await query()).sources[0].transports.map((t) => t.kind),
+      ['direct', 'signed'],
+    );
+  });
+
+  it('FGX-076 mantiene seleccionables los proveedores con fallas reportadas', () => {
+    const sources = createSources({});
+    const ids = sources.setProviders([
+      { id: 'miner', category: 'movie_tv', status: 'unknown' },
+      { id: 'electro_dragon', category: 'movie_tv', status: 'down' },
+      { id: 'druid', category: 'movie_tv', status: 'unavailable' },
+    ]);
+    assert.deepEqual(ids, ['miner', 'electro_dragon']);
+    assert.equal(sources.providerInfo().find((p) => p.id === 'electro_dragon').status, 'down');
+  });
+
   it('conserva los casos de regresión existentes', async () => {
     const calls = [],
       querySamples = [];
