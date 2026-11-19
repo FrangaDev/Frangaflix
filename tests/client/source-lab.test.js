@@ -62,7 +62,7 @@ beforeEach(() => {
     cancelVideoFrameCallback: { configurable: true, value: vi.fn() },
   });
   resolver = {
-    providerList: () => ['miner', 'valkyrie'],
+    providerList: () => ['movy', 'barbarian'],
     providerName: (id) => id,
     resolve: vi.fn(async () => ({ sources: [source] })),
   };
@@ -83,6 +83,56 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
+  it('lista Nuve+ y Addon Latam y fuerza Pages al consultar el IMDb', async () => {
+    const browserFallback = { ...resolver, resolve: vi.fn() };
+    lab.destroy();
+    lab = createSourceLab({ sources: resolver, fallback: browserFallback }, host);
+    lab.ready();
+    lab.setConnectedAddons(['nuve', 'addon_latam']);
+    expect([...get('provider').options].map((option) => option.textContent)).toEqual([
+      'movy',
+      'barbarian',
+      'Nuve+',
+      'Addon Latam',
+    ]);
+    for (const provider of ['nuve', 'addon_latam']) {
+      get('mode').value = 'fallback';
+      get('provider').value = provider;
+      get('provider').dispatchEvent(new Event('change'));
+      expect(get('mode').disabled).toBe(true);
+      expect(get('imdb-field').hidden).toBe(false);
+      get('imdb').value = 'tt0133093';
+      await query();
+      expect(resolver.resolve.mock.lastCall[0].imdb).toBe('tt0133093');
+      expect(resolver.resolve.mock.lastCall[2]).toBe(provider);
+      expect(JSON.parse(get('report').textContent).consulta.modo).toBe('pages');
+    }
+    expect(browserFallback.resolve).not.toHaveBeenCalled();
+  });
+
+  it('explica una conexión faltante y conserva sólo códigos seguros en el diagnóstico', async () => {
+    get('provider').value = 'nuve';
+    get('provider').dispatchEvent(new Event('change'));
+    lab.setConnectedAddons([]);
+    await query();
+    expect(get('status').textContent).toContain('Conectá este complemento');
+    expect(resolver.resolve).not.toHaveBeenCalled();
+    lab.setConnectedAddons(['nuve']);
+    resolver.resolve.mockRejectedValueOnce(
+      Object.assign(Error('https://private.test/?token=secret'), {
+        code: 'ADDON_NETWORK',
+        status: 502,
+      }),
+    );
+    await query();
+    expect(get('status').textContent).toContain('Frangaflix no pudo conectarse');
+    expect(JSON.parse(get('report').textContent).eventos.at(-1)).toMatchObject({
+      codigo: 'ADDON_NETWORK',
+      http: 502,
+    });
+    expect(get('report').textContent).not.toMatch(/private|token|secret/);
+  });
+
   it('usa una política de carga y búfer equivalente al reproductor', async () => {
     await query();
     get('play').click();
@@ -230,12 +280,22 @@ describe('Laboratorio experimental de fuentes', () => {
       }),
     );
     const sources = createSources({ extractors: null, servers: null, sourceHealth: null }, host);
+    sources.setProviders([
+      { id: 'miner', category: 'movie_tv', status: 'available' },
+      { id: 'valkyrie', category: 'movie_tv', status: 'down' },
+    ]);
     lab = createSourceLab({ sources, fallback: sources }, host);
     lab.ready();
+    const ids = [...get('provider').options].map((option) => option.value);
+    expect(ids).toContain('movy');
+    expect(ids).toContain('nuve');
+    expect(ids).toContain('addon_latam');
+    expect(ids).not.toContain('miner');
+    expect(ids).not.toContain('valkyrie');
     await query();
     expect(host.fetch.mock.calls[0][0]).toContain('/api/frame/api/stream?');
-    expect(host.fetch.mock.calls[0][0]).toContain('provider=miner');
-    expect(get('source').options).toHaveLength(1);
+    expect(host.fetch.mock.calls[0][0]).toContain('provider=movy');
+    await vi.waitFor(() => expect(get('source').options.length).toBe(1));
     expect(get('transport').value).toBe('direct');
     expect(get('play').disabled).toBe(false);
   });

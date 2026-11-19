@@ -325,7 +325,7 @@ describe('Movy sin embed', () => {
     vi.stubGlobal('fetch', async () =>
       Response.json({
         providers: [
-          { id: 'miner', category: 'movie_tv', status: 'down' },
+          { id: 'barbarian', category: 'movie_tv', status: 'down' },
           { id: 'royal_champion', category: 'movie_tv', status: 'available' },
         ],
       }),
@@ -334,8 +334,8 @@ describe('Movy sin embed', () => {
     expect((await response.json()).providers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: 'movy', status: 'available' }),
-        expect.objectContaining({ id: 'miner', status: 'unknown' }),
-        expect.objectContaining({ id: 'valkyrie', status: 'unknown' }),
+        expect.objectContaining({ id: 'barbarian', status: 'unknown' }),
+        expect.objectContaining({ id: 'super_barbarian', status: 'unknown' }),
         expect.objectContaining({ id: 'royal_champion', status: 'available' }),
       ]),
     );

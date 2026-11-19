@@ -3,7 +3,7 @@
 ## Flujo
 
 Al elegir una película o un episodio, el reproductor propio inicia la consulta de fuentes por
-`/api/frame/api/stream`. Para Miner, Valkyrie y Barbarian espera esa respuesta: Pages consulta la
+`/api/frame/api/stream`. Para Barbarian espera esa respuesta: Pages consulta la
 API y, si falla o demora 800 ms, inicia su propia extracción alternativa. Así devuelve fuentes
 con conexión firmada sin depender de servicios de extracción en el navegador. Si ambas rutas de
 Pages fallan, el navegador conserva su extractor como último respaldo, bajo el techo global de 60 s.
@@ -11,7 +11,7 @@ Para los demás proveedores, si la API no responde con fuentes en 800 ms, inicia
 del proveedor y usa la primera respuesta con fuentes utilizables para iniciar la reproducción. Si la
 otra consulta también responde, sus fuentes se normalizan y agregan como alternativas durante la
 misma búsqueda y proveedor; no se guardan enlaces ni se espera su resultado para empezar. Las
-ciudades del extractor de Miner/Valkyrie también se entregan por etapas: la primera con fuentes
+ciudades del extractor de Barbarian también se entregan por etapas: la primera con fuentes
 permite empezar y las restantes agregan alternativas y subtítulos nativos sin bloquear la carga. En
 Automático prueba los proveedores ordenados por su historial local; Bowler queda fuera de ese modo
 y solo se consulta por selección manual. Las fuentes obtenidas se ordenan y se prueban desde el

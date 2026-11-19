@@ -48,11 +48,11 @@ describe('sources', () => {
   it('FGX-076 mantiene seleccionables los proveedores con fallas reportadas', () => {
     const sources = createSources({});
     const ids = sources.setProviders([
-      { id: 'miner', category: 'movie_tv', status: 'unknown' },
+      { id: 'barbarian', category: 'movie_tv', status: 'unknown' },
       { id: 'electro_dragon', category: 'movie_tv', status: 'down' },
       { id: 'druid', category: 'movie_tv', status: 'unavailable' },
     ]);
-    assert.deepEqual(ids, ['miner', 'electro_dragon']);
+    assert.deepEqual(ids, ['barbarian', 'electro_dragon']);
     assert.equal(sources.providerInfo().find((p) => p.id === 'electro_dragon').status, 'down');
   });
 
@@ -114,22 +114,22 @@ describe('sources', () => {
     const result = await context.NativeSources.resolve(
       { id: '969681', type: 'movie', title: 'Test' },
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );
     assert.match(calls[0], /^\/api\/frame\/api\/stream\?/);
-    assert.match(calls[0], /provider=miner/);
-    assert.equal(result.provider, 'miner');
+    assert.match(calls[0], /provider=barbarian/);
+    assert.equal(result.provider, 'barbarian');
     assert.equal(result.sources[0].language, 'en');
     assert.equal(result.sources[0].quality, '1080p');
-    assert.deepEqual(context.NativeSources.providerList().slice(0, 2), ['miner', 'movy']);
+    assert.deepEqual(context.NativeSources.providerList().slice(0, 2), ['movy', 'royal_champion']);
     assert.deepEqual(querySamples[0], {
-      provider: 'miner',
+      provider: 'barbarian',
       elapsedMs: result.diagnostics.at(-1).elapsedMs,
       sourceCount: 2,
     });
-    assert.ok(context.NativeSources.providerList().length > 20);
+    assert.ok(context.NativeSources.providerList().length === 8);
     calls.length = 0;
     context.fetch = async (address) => {
       calls.push(String(address));
@@ -161,13 +161,13 @@ describe('sources', () => {
     assert.equal(calls.length, 1);
     assert.match(calls[0], /[?&]provider=bowler(?:&|$)/);
     const ids = context.NativeSources.setProviders([
-      { id: 'headhunter', name: 'Headhunter XXXI', category: 'movie_tv', status: 'available' },
+      { id: 'giant', name: 'Giant XI', category: 'movie_tv', status: 'available' },
       { id: 'new_source', name: 'New', category: 'movie_tv', status: 'available' },
       { id: 'offline', name: 'Offline', category: 'movie_tv', status: 'unavailable' },
     ]);
-    assert.deepEqual(Array.from(ids), ['headhunter', 'new_source']);
+    assert.deepEqual(Array.from(ids), ['giant', 'new_source']);
     console.log(
-      'Passed: same-origin FrameX route, Miner priority, English/quality ranking, Bowler manual-only and dynamic providers.',
+      'Passed: same-origin FrameX route, base provider priority, English/quality ranking, Bowler manual-only and dynamic providers.',
     );
 
     // A nominal extractor success must not hide usable API fallback sources.
@@ -191,7 +191,7 @@ describe('sources', () => {
     const fallback = await context.NativeSources.resolve(
       { id: '1', type: 'movie' },
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );
@@ -205,14 +205,14 @@ describe('sources', () => {
 
     context.FxProviderExtractors.resolve = async () => null;
     context.NativeSources.setProviders([
-      { id: 'miner', category: 'movie_tv', status: 'available' },
-      { id: 'headhunter', category: 'movie_tv', status: 'available' },
-      { id: 'valkyrie', category: 'movie_tv', status: 'available' },
+      { id: 'barbarian', category: 'movie_tv', status: 'available' },
+      { id: 'giant', category: 'movie_tv', status: 'available' },
+      { id: 'super_pekka', category: 'movie_tv', status: 'available' },
     ]);
     context.fetch = async (address) =>
       Response.json({
         success: true,
-        sources: String(address).includes('provider=headhunter')
+        sources: String(address).includes('provider=giant')
           ? [{ url: 'https://media.test/working.m3u8' }]
           : [],
       });
@@ -226,7 +226,7 @@ describe('sources', () => {
     // Las consultas son paralelas: el reproductor usa estos intentos como conjunto.
     assert.deepEqual(
       new Set(recovered.attemptedProviders),
-      new Set(['miner', 'valkyrie', 'headhunter']),
+      new Set(['barbarian', 'super_pekka', 'giant']),
       'failed attempts travel with the result for playback recovery',
     );
     const excluded = new Set(recovered.attemptedProviders);
@@ -260,7 +260,7 @@ describe('sources', () => {
       context.NativeSources.resolve(
         { id: '1', type: 'movie' },
         { season: 1, episode: 1 },
-        'miner',
+        'barbarian',
         controller.signal,
         () => {},
       ),
@@ -321,7 +321,7 @@ describe('sources', () => {
     context.fetch = async (address) =>
       Response.json({
         success: true,
-        sources: String(address).includes('provider=headhunter')
+        sources: String(address).includes('provider=giant')
           ? [{ url: 'https://media.test/working.m3u8' }]
           : [],
       });
@@ -334,21 +334,27 @@ describe('sources', () => {
     );
     // Las tres consultas arrancan juntas, en orden de prioridad; cada una informa su resultado.
     assert.deepEqual(providerEvents.slice(0, 3), [
-      ['miner', 'loading'],
-      ['valkyrie', 'loading'],
-      ['headhunter', 'loading'],
+      ['barbarian', 'loading'],
+      ['super_pekka', 'loading'],
+      ['giant', 'loading'],
     ]);
     const statesOf = (provider) =>
       providerEvents.filter(([name]) => name === provider).map(([, state]) => state);
-    assert.deepEqual(statesOf('miner'), ['loading', 'failed']);
-    assert.deepEqual(statesOf('valkyrie'), ['loading', 'failed']);
-    assert.deepEqual(statesOf('headhunter'), ['loading', 'ready']);
+    assert.deepEqual(statesOf('barbarian'), ['loading', 'failed']);
+    assert.deepEqual(statesOf('super_pekka'), ['loading', 'failed']);
+    assert.deepEqual(statesOf('giant'), ['loading', 'ready']);
     context.NativeSources.setProviders([
-      { id: 'miner', name: 'Miner XIX', category: 'movie_tv', status: 'available', tagline: '4K' },
+      {
+        id: 'barbarian',
+        name: 'Barbarian I',
+        category: 'movie_tv',
+        status: 'available',
+        tagline: '4K',
+      },
       { id: 'offline', name: 'Sin servicio', category: 'movie_tv', status: 'unavailable' },
     ]);
     assert.equal(context.NativeSources.providerInfo()[1].status, 'unavailable');
-    assert.equal(context.NativeSources.providerName('miner'), 'Miner XIX');
+    assert.equal(context.NativeSources.providerName('barbarian'), 'Barbarian I');
     console.log(
       'Passed provider menu data: real resolver states, disabled catalog entries and provider labels without extra probing.',
     );
@@ -407,7 +413,7 @@ describe('sources', () => {
     const other = await context.NativeSources.resolve(
       { id: '603', type: 'movie' },
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );
@@ -421,7 +427,7 @@ describe('sources', () => {
     );
 
     const inventory = context.NativeSources.setProviders([
-      { id: 'miner', category: 'movie_tv', status: 'available' },
+      { id: 'barbarian', category: 'movie_tv', status: 'available' },
       { id: 'new_provider', category: 'movie_tv', status: 'available' },
       { id: 'disabled', category: 'movie_tv', status: 'maintenance' },
       { id: 'anime', category: 'anime', status: 'available' },
@@ -429,7 +435,7 @@ describe('sources', () => {
     ]);
     assert.deepEqual(
       Array.from(inventory),
-      ['miner', 'new_provider'],
+      ['barbarian', 'new_provider'],
       'CLEAN-H02: solo proveedores disponibles válidos',
     );
     const metadataCalls = [];
@@ -514,14 +520,14 @@ describe('sources', () => {
     const first = await sources.resolve(
       media,
       episode,
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );
     assert.equal(first.sources[0].url, 'https://cdn.test/ready.mp4');
     assert.deepEqual(
       first.diagnostics.map(({ provider, sourceCount }) => ({ provider, sourceCount })),
-      [{ provider: 'miner', sourceCount: 1 }],
+      [{ provider: 'barbarian', sourceCount: 1 }],
     );
     assert.ok(first.diagnostics[0].elapsedMs >= 0);
     assert.deepEqual(
@@ -534,7 +540,7 @@ describe('sources', () => {
     const fallback = await sources.resolve(
       media,
       episode,
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );
@@ -597,7 +603,7 @@ describe('sources', () => {
       result = await sources.resolve(
         { id: '46260', type: 'tv' },
         { season: 1, episode: 1 },
-        'headhunter',
+        'giant',
         controller.signal,
         () => {},
       );

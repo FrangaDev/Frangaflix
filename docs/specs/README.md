@@ -16,8 +16,8 @@ Ver `.claude/practices/spec-driven-development.md`.
 | [despliegue-y-validacion.md](despliegue-y-validacion.md) | Check local, bloqueo de Pages y configuración externa de CI |
 | [laboratorio-fuentes.md](laboratorio-fuentes.md)         | Prueba de fuentes, conexiones y evidencia de reproducción   |
 | [series-y-fichas.md](series-y-fichas.md)                 | Identidad, carga de episodios y presentación progresiva     |
-
-| [catalogo-y-busqueda.md](catalogo-y-busqueda.md) | Portada, plataformas, carruseles y fuentes de metadatos |
+| [complementos-personales.md](complementos-personales.md) | Conexiones por cuenta, cifrado y fuentes de reproducción    |
+| [catalogo-y-busqueda.md](catalogo-y-busqueda.md)         | Portada, plataformas, carruseles y fuentes de metadatos     |
 
 ## Documentación existente que funciona como spec
 
@@ -27,7 +27,6 @@ Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vi
 | --------------------------------------------------- | -------------------------------------------------- |
 | [cloudflare-accounts.md](../cloudflare-accounts.md) | Cuentas, sesiones, administración de usuarios y D1 |
 | [cloudflare-cast.md](../cloudflare-cast.md)         | Cast: pases firmados, proxy de medios y subtítulos |
-| [provider-recovery.md](../provider-recovery.md)     | Recuperación de fuentes cuando falla un proveedor  |
 | [subtitle-selection.md](../subtitle-selection.md)   | Búsqueda y elección de subtítulos                  |
 | [sagas.md](../sagas.md)                             | Agrupación de películas en sagas                   |
 

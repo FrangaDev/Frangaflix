@@ -2,11 +2,13 @@
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
+import { fallbackFrameProviders, isRetiredFrameProvider } from '../../../shared/frame-providers.js';
 import { createQueryPool } from './query-pool.js';
+import { isPersonalAddon, personalAddonErrors } from '../../../shared/personal-addons.js';
 
 /**
  * Crea una instancia aislada de Sources.
- * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
+ * @param {{extractors: any, servers: any, sourceHealth: any, identify?: Function, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -25,60 +27,8 @@ export function createSources(dependencies, host = globalThis) {
     'Bowler no devolvió fuentes identificadas en inglés o español para este título.';
   let transportPolicy = { frameProxy: true };
   let browserQueryMode = dependencies.browserEnrichment ? 'fallback' : 'recovery';
-  const preferred = [
-    'miner',
-    'movy',
-    'royal_champion',
-    'valkyrie',
-    'headhunter',
-    'barbarian',
-    'electro_wizard',
-    'super_pekka',
-    'pekka',
-    'golem',
-    'lavahound',
-    'super_dragon',
-    'archer',
-    'goblin',
-    'wizard',
-    'witch',
-    'dragon',
-    'mini_pekka',
-    'giant',
-    'wall_breaker',
-    'yeti',
-    'super_barbarian',
-    'hog_rider',
-    'ice_golem',
-    'bowler',
-  ];
-  const names = {
-    movy: 'Movy',
-    royal_champion: 'Royal Champion I',
-    barbarian: 'Barbarian I',
-    archer: 'Archer II',
-    goblin: 'Goblin III',
-    pekka: 'P.E.K.K.A IV',
-    wizard: 'Wizard V',
-    valkyrie: 'Valkyrie VI',
-    golem: 'Golem VII',
-    witch: 'Witch VIII',
-    dragon: 'Dragon IX',
-    mini_pekka: 'Pekka X',
-    giant: 'Giant XI',
-    lavahound: 'Lava Hound XII',
-    super_dragon: 'Super Dragon XIII',
-    wall_breaker: 'Wall Breaker XIV',
-    yeti: 'Yeti XV',
-    super_barbarian: 'Super Barbarian XVI',
-    super_pekka: 'Super PEKKA XVII',
-    miner: 'Miner XIX',
-    hog_rider: 'Hog Rider XX',
-    headhunter: 'Headhunter XXXI',
-    electro_wizard: 'Electro Wizard XXXII',
-    ice_golem: 'Ice Golem',
-    bowler: 'Bowler XVIII',
-  };
+  const preferred = Object.keys(fallbackFrameProviders);
+  const names = { ...fallbackFrameProviders };
   let available = [...preferred],
     catalog = [],
     reportedDown = new Set();
@@ -157,7 +107,10 @@ export function createSources(dependencies, host = globalThis) {
     // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
     if (['royal_champion', 'movy'].includes(provider) && frame && transportPolicy.frameProxy)
       layers.unshift(layers.pop());
-    else if ((frame || source.provider === 'movy') && directRank(source) > 0)
+    else if (
+      (frame || source.provider === 'movy' || isPersonalAddon(source.provider)) &&
+      directRank(source) > 0
+    )
       layers.unshift(layers.splice(1, 1)[0]);
     const seen = new Set();
     return layers.filter((layer) => layer.url && !seen.has(layer.url) && seen.add(layer.url));
@@ -316,11 +269,11 @@ export function createSources(dependencies, host = globalThis) {
       title: media.title || '',
       year: media.year || '',
     });
+    const personal = isPersonalAddon(provider);
+    if (personal && /^tt\d{1,12}$/.test(media.imdb || '')) query.set('imdb', media.imdb);
     const apiSignal = environment.AbortSignal.any([
       parent,
-      environment.AbortSignal.timeout(
-        ['movy', 'headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
-      ),
+      environment.AbortSignal.timeout(provider === 'movy' ? 45000 : 25000),
     ]);
     let hedgeTimer;
     const requestApi = async (signal) => {
@@ -328,13 +281,40 @@ export function createSources(dependencies, host = globalThis) {
         const response = await environment.fetch(API + '/api/stream?' + query, {
           signal,
         });
-        if (provider !== 'movy' && attempt === 0 && [502, 503, 504].includes(response.status)) {
+        if (
+          !personal &&
+          provider !== 'movy' &&
+          attempt === 0 &&
+          [502, 503, 504].includes(response.status)
+        ) {
           await response.body?.cancel();
           continue;
         }
         if (!response.ok) {
           const error = new Error('Consulta HTTP ' + response.status);
           error.status = movyHttpStatus(response.status);
+          if (personal) {
+            const detail = await response.json().catch(() => null);
+            if (detail?.code === 'ADDON_NEEDS_IMDB' && attempt === 0 && !query.has('imdb')) {
+              const identity = await dependencies.identify?.(media, signal).catch(() => null);
+              signal.throwIfAborted();
+              const id = identity?.match?.id;
+              if (/^tt\d{1,12}$/.test(id || '')) {
+                query.set('imdb', id);
+                continue;
+              }
+            }
+            if (Object.hasOwn(personalAddonErrors, detail?.code || '')) error.code = detail.code;
+            error.message =
+              personalAddonErrors[error.code] ||
+              {
+                403: 'Conectá este complemento desde Tu cuenta.',
+                422: 'Revisá el enlace o la identificación del título.',
+                502: 'El complemento no respondió. Reintentá más tarde.',
+                503: 'Volvé a conectar el complemento desde Tu cuenta.',
+              }[response.status] ||
+              error.message;
+          }
           if (provider === 'movy') {
             // El diagnóstico sólo conserva códigos conocidos, nunca mensajes del servidor.
             const detail = await response.json().catch(() => null);
@@ -390,7 +370,7 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const api = queryApi();
-      if (queryMode === 'pages') return pack(await api);
+      if (queryMode === 'pages' || personal) return pack(await api);
       if (provider === 'movy') {
         try {
           return pack(await api);
@@ -424,7 +404,7 @@ export function createSources(dependencies, host = globalThis) {
           }
         }
       }
-      const apiFirst = ['miner', 'valkyrie', 'barbarian'].includes(provider);
+      const apiFirst = provider === 'barbarian';
       const early = apiFirst
         ? await api.then(
             (data) => ({ data }),
@@ -471,7 +451,12 @@ export function createSources(dependencies, host = globalThis) {
 
   function setProviders(list = []) {
     catalog = list
-      .filter((item) => item?.category === 'movie_tv' && /^[a-z0-9_]{1,50}$/.test(item.id))
+      .filter(
+        (item) =>
+          item?.category === 'movie_tv' &&
+          /^[a-z0-9_]{1,50}$/.test(item.id) &&
+          !isRetiredFrameProvider(item.id),
+      )
       .map(({ id, name, status, tagline }) => ({
         id,
         name: name || names[id] || id,
@@ -490,7 +475,7 @@ export function createSources(dependencies, host = globalThis) {
       available = [...new Set(selectable.map((item) => item.id))];
       reportedDown = new Set(selectable.filter((item) => item.status === 'down').map((p) => p.id));
       for (const { id, name } of selectable) names[id] = name;
-    }
+    } else available = available.filter((id) => !isPersonalAddon(id));
     return [...available];
   }
   function providerList() {
@@ -553,6 +538,7 @@ export function createSources(dependencies, host = globalThis) {
     });
   }
   async function resolve(media, episode, selected, parent, onStatus, excluded = new Set()) {
+    if (isRetiredFrameProvider(selected)) throw Error('Este proveedor fue retirado.');
     const automatic = available.filter((provider) => provider !== 'bowler');
     const ranked = dependencies.sourceHealth?.order(automatic) || automatic;
     const ordered = selected
@@ -685,6 +671,7 @@ export function createSources(dependencies, host = globalThis) {
       );
       failure.status = movyHttpStatus(error?.status);
       if (error?.attempts) failure.attempts = error.attempts;
+      if (Object.hasOwn(personalAddonErrors, error?.code || '')) failure.code = error.code;
       if (Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
         failure.code = error.code;
         failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);

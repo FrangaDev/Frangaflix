@@ -1,6 +1,7 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
+import { fallbackFrameProviders, isRetiredFrameProvider } from '../../../shared/frame-providers.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import { readRoyalLevels, royalResolution } from './royal-quality.js';
 
@@ -1545,7 +1546,8 @@ export function createPlayer(dependencies, host = globalThis) {
     activeEpisode = episode;
     settingsCallback = settings.onSettings || null;
     endedCallback = settings.onEpisodeEnded || null;
-    const saved = dependencies.resume?.sanitize(settings.resume);
+    const resume = dependencies.resume?.sanitize(settings.resume);
+    const saved = isRetiredFrameProvider(resume?.provider) ? { ...resume, provider: '' } : resume;
     subtitleChoice = saved?.subtitle || null;
     restoringChoice = !!saved?.subtitle;
     resumeProvider = !!saved?.provider;
@@ -1907,6 +1909,12 @@ export function createPlayer(dependencies, host = globalThis) {
 
   function restoreProvider() {
     const value = dependencies.preferences.get('provider');
+    if (isRetiredFrameProvider(value)) {
+      dependencies.preferences.set('provider', '');
+      el('provider-select').value = '';
+      el('control-provider-select').value = '';
+      return;
+    }
     if ([...el('provider-select').options].some((o) => o.value === value))
       el('provider-select').value = value;
   }
@@ -2364,41 +2372,18 @@ export function createPlayer(dependencies, host = globalThis) {
     if (video) autoCaptions(generation, video);
   };
   subtitleLanguageOptions();
-  (async () => {
-    const fallback = [
-      'miner',
-      'movy',
-      'royal_champion',
-      'valkyrie',
-      'headhunter',
-      'barbarian',
-      'super_barbarian',
-      'electro_wizard',
-      'super_pekka',
-      'pekka',
-      'golem',
-      'lavahound',
-      'super_dragon',
-      'archer',
-      'goblin',
-      'wizard',
-      'witch',
-      'dragon',
-      'mini_pekka',
-      'giant',
-      'wall_breaker',
-      'yeti',
-      'hog_rider',
-      'ice_golem',
-      'bowler',
-    ];
+  let providerInventory = 0;
+  async function refreshProviders() {
+    const generation = ++providerInventory;
+    const fallback = Object.keys(fallbackFrameProviders);
     try {
       const response = await environment.fetch('/api/frame/api/providers', {
         signal: environment.AbortSignal.timeout(15000),
       });
       if (!response.ok) throw Error('Sin proveedores');
-      const data = await response.json(),
-        ids = dependencies.sources.setProviders?.(data.providers || []) || fallback,
+      const data = await response.json();
+      if (generation !== providerInventory) return;
+      const ids = dependencies.sources.setProviders?.(data.providers || []) || fallback,
         byId = new Map((data.providers || []).map((p) => [p.id, p.name]));
       options(el('provider-select'), [
         ['', 'Automático'],
@@ -2410,7 +2395,11 @@ export function createPlayer(dependencies, host = globalThis) {
       restoreProvider();
       dependencies.servers?.refresh?.();
     } catch {
-      const ids = dependencies.sources.providerList?.() || fallback;
+      if (generation !== providerInventory) return;
+      const ids =
+        dependencies.sources.setProviders?.([]) ||
+        dependencies.sources.providerList?.() ||
+        fallback;
       options(el('provider-select'), [
         ['', 'Automático'],
         ...ids.map((id) => [
@@ -2420,8 +2409,11 @@ export function createPlayer(dependencies, host = globalThis) {
       ]);
       restoreProvider();
     }
-  })();
+  }
+  environment.window.addEventListener?.('frangaflix:providers-updated', refreshProviders);
+  void refreshProviders();
   async function selectProvider(provider) {
+    if (isRetiredFrameProvider(provider)) return false;
     if (
       provider !== '' &&
       ![...el('provider-select').options].some((option) => option.value === provider) &&

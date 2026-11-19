@@ -85,7 +85,7 @@ y no-store. Dentro de una familia se conserva la respuesta del handler. Un fallo
 router devuelve 500 `{error: "No se pudo procesar la solicitud."}` sin detalles internos ni logs
 con URLs temporales o credenciales. Los formatos de error heredados no se unifican en esta tarea.
 
-Para Miner/Valkyrie/Barbarian, `/api/frame/stream` y su alias conservan la misma autenticación y
+Para Barbarian, `/api/frame/stream` y su alias conservan la misma autenticación y
 respuesta. Pages inicia extracción con destinos fijos si la API falla o demora 800 ms. Sólo se
 reciben ID/tipo/episodio, nunca un destino de extracción arbitrario; los enlaces de video se
 firman para la sesión con el contrato existente. No cambia autorización de Cast ni D1.
@@ -110,12 +110,12 @@ URLs ni respuestas originales. El cliente conserva únicamente códigos conocido
 ## Transporte del extractor del navegador
 
 Si Pages no puede consultar fuentes, el extractor del navegador conserva el transporte firmado
-para HLS conocidos de Movy/Miner/Valkyrie/Barbarian mediante POST /api/frame/attach. Acepta únicamente
+para HLS conocidos de Movy y Barbarian mediante POST /api/frame/attach. Acepta únicamente
 `{provider,sources:[{url}]}`, hasta 32 entradas y 64 KiB; método/tipo inválido da 405/415,
 origen o cookie ausente da 403 (con cuentas activas Hono verifica primero sesión real: 401),
 JSON/estructura/proveedor inválido da 400 y tamaño excedido da 413.
 
-Movy acepta URLs directas; los otros proveedores deben estar envueltos en el proxy fijo de FrameXTV.
+Movy acepta URLs directas; Barbarian debe estar envuelto en el proxy fijo de FrameXTV.
 En ambos casos el destino debe apuntar por HTTPS/443 a
 moon.zenoak.top, sun.paleoak.top o e2e.majorplay.net y terminar en .m3u8, sin credenciales ni
 fragmento. El servidor fija Referer/Origin por proveedor, ignorando los del cliente. Nunca

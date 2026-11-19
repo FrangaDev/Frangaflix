@@ -43,7 +43,7 @@ const stream = () =>
     sources: [{ url: PROXIED, type: 'hls' }, { url: 'https://direct.test/movie.mp4' }],
   });
 const streamRequest = (headers = {}) =>
-  new Request(ORIGIN + '/api/frame/stream?id=1&type=movie&provider=miner', { headers });
+  new Request(ORIGIN + '/api/frame/stream?id=1&type=movie&provider=giant', { headers });
 
 describe('transporte firmado de video', () => {
   it('FIR-P01 comparte HMAC concurrente sin mezclar orígenes ni encabezados', async () => {

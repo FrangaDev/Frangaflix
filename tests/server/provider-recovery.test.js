@@ -81,50 +81,5 @@ describe('provider-recovery', () => {
     } finally {
       globalThis.fetch = original;
     }
-    // Exercise the public adapter: recover failed extraction and rewrite media locally.
-    const { frameRoute } = await import('../../src/server/routes/frame.js');
-    globalThis.fetch = async (url) => {
-      url = String(url);
-      if (url.includes('/api/stream?'))
-        return Response.json({ success: false, error: 'no playable sources' });
-      if (url.includes('enc-vidlink')) return Response.json({ status: 200, result: 'encrypted' });
-      return Response.json({ stream: { playlist: 'https://media.example/master.m3u8' } });
-    };
-    try {
-      const response = await frameRoute(
-        new Request(
-          'https://frangaflix.test/api/frame/stream?id=603&type=movie&provider=headhunter',
-        ),
-      );
-      const data = await response.json();
-      assert.equal(data.success, true);
-      assert.ok(data.sources[0].url.startsWith('https://frangaflix.test/api/frame/media?path='));
-    } finally {
-      globalThis.fetch = original;
-    }
-    for (const failure of ['network', 'http', 'empty']) {
-      globalThis.fetch = async (url) => {
-        url = String(url);
-        if (url.includes('/api/stream?')) {
-          if (failure === 'network') throw Error('network');
-          return failure === 'http'
-            ? new Response('', { status: 502 })
-            : Response.json({ success: true, sources: [] });
-        }
-        if (url.includes('enc-vidlink')) return Response.json({ status: 200, result: 'encrypted' });
-        return Response.json({ stream: { playlist: 'https://media.example/master.m3u8' } });
-      };
-      try {
-        const response = await frameRoute(
-          new Request(
-            'https://frangaflix.test/api/frame/stream?id=603&type=movie&provider=headhunter',
-          ),
-        );
-        assert.equal((await response.json()).success, true, failure);
-      } finally {
-        globalThis.fetch = original;
-      }
-    }
-    console.log('Provider adapter: recovery on empty payload, HTTP and network failures passed');
   });
 });

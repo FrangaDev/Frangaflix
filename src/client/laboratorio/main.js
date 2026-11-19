@@ -1,5 +1,6 @@
 // @ts-check
 import { createSources, createExtractors } from '../features/player/index.js';
+import { createOpenSubtitles } from '../features/subtitles/index.js';
 import { createSourceLab } from '../features/source-lab/index.js';
 import '../styles/source-lab.css';
 
@@ -23,7 +24,14 @@ async function start() {
   }
   access.hidden = true;
   document.getElementById('lab-content').hidden = false;
-  const sources = createSources({ extractors: null, servers: null, sourceHealth: null });
+  const subtitles = createOpenSubtitles();
+  const sources = createSources({
+    extractors: null,
+    servers: null,
+    sourceHealth: null,
+    identify: (media, signal) =>
+      media.title ? subtitles.identify(media, signal) : Promise.resolve(null),
+  });
   const fallback = createSources({
     extractors: createExtractors(),
     servers: null,
@@ -32,12 +40,34 @@ async function start() {
   });
   // No inicia cuentas, biblioteca, historial, Cast ni el reproductor habitual.
   const lab = createSourceLab({ sources, fallback });
+  const addons = new AbortController();
+  void fetch('/api/account/addons', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.any([addons.signal, AbortSignal.timeout(10000)]),
+  })
+    .then(async (response) => {
+      if (!response.ok) return;
+      const { connected } = await response.json();
+      if (!addons.signal.aborted && Array.isArray(connected)) lab.setConnectedAddons(connected);
+    })
+    .catch(() => {
+      // El estado queda sin verificar. El servidor todavía valida la consulta del complemento.
+    });
   const script = document.createElement('script');
   script.src = '/vendor/hls.min.js';
   script.onload = () => lab.ready();
   script.onerror = () => lab.unavailable();
   document.head.append(script);
-  window.addEventListener('pagehide', () => lab.destroy(), { once: true });
+  window.addEventListener(
+    'pagehide',
+    () => {
+      addons.abort();
+      lab.destroy();
+    },
+    { once: true },
+  );
 }
 
 start();

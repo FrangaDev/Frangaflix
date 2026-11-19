@@ -3,7 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { passwordHash, randomHex, PASSWORD_ITERATIONS } from '../../src/server/lib/auth.js';
 export async function database() {
   const sqlite = new DatabaseSync(':memory:');
-  for (const name of ['0001_user_library.sql', '0002_accounts.sql', '0003_app_settings.sql'])
+  for (const name of [
+    '0001_user_library.sql',
+    '0002_accounts.sql',
+    '0003_app_settings.sql',
+    '0004_account_addons.sql',
+    '0005_production_addons.sql',
+  ])
     sqlite.exec(await readFile(new URL('../../migrations/' + name, import.meta.url), 'utf8'));
   const DB = {
     prepare(sql) {

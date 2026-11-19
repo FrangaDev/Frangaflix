@@ -60,13 +60,13 @@ function harness({ additional, attachStatus = 200, pending = false } = {}) {
     },
     host,
   );
-  sources.setProviders([{ id: 'miner', category: 'movie_tv', status: 'available' }]);
+  sources.setProviders([{ id: 'barbarian', category: 'movie_tv', status: 'available' }]);
   const controller = new AbortController();
   const resolve = () =>
     sources.resolve(
       { id: '1', type: 'movie' },
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       controller.signal,
       () => {},
     );
@@ -86,7 +86,7 @@ describe('transporte del extractor de respaldo', () => {
     const result = await h.resolve();
     const uhd = result.sources.find((s) => s.quality === '2160p');
     assert.equal(h.calls.length, 1);
-    assert.equal(h.calls[0].provider, 'miner');
+    assert.equal(h.calls[0].provider, 'barbarian');
     assert.deepEqual(Object.keys(h.calls[0].sources[0]), ['url']);
     assert.equal(uhd.transports[0].kind, 'signed');
     assert.equal(result.sources.length, 2);

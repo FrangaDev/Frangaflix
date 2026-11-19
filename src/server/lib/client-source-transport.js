@@ -33,7 +33,7 @@ export async function attachSourceTransport(request) {
     !data ||
     typeof data !== 'object' ||
     Object.keys(data).some((key) => !['provider', 'sources'].includes(key)) ||
-    !['movy', 'miner', 'valkyrie', 'barbarian'].includes(data.provider) ||
+    !['movy', 'barbarian'].includes(data.provider) ||
     !Array.isArray(data.sources) ||
     data.sources.length > 32 ||
     data.sources.some(

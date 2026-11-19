@@ -7,7 +7,15 @@ import { createSourceHealth } from '../../src/client/features/player/health.js';
 
 // Casos de docs/test-specs/fuentes-rendimiento.md con reloj virtual: sin hora real ni red.
 
-const PROVIDERS = ['miner', 'valkyrie', 'headhunter', 'lavahound', 'super_barbarian', 'hog_rider'];
+const PROVIDERS = [
+  'barbarian',
+  'super_pekka',
+  'royal_champion',
+  'giant',
+  'super_barbarian',
+  'goblin',
+  'dragon_rider',
+];
 const MEDIA = { id: '27205', type: 'movie', title: 'Prueba', year: '2010' };
 const EPISODE = { season: 1, episode: 1 };
 const TIMEOUT_MESSAGE =
@@ -140,7 +148,7 @@ const hangUntilAbort = (_provider, _media, _episode, signal) =>
 describe('rendimiento de fuentes', () => {
   it('PERF-H01 arranca con la API rápida sin esperar la cobertura de 800 ms', async () => {
     const { sources, clock, extractorCalls } = harness({
-      miner: { after: 100, sources: hls('miner') },
+      barbarian: { after: 100, sources: hls('barbarian') },
     });
     const result = track(
       sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}),
@@ -148,30 +156,34 @@ describe('rendimiento de fuentes', () => {
     await clock.advance(99);
     assert.equal(result.settled, false);
     await clock.advance(1);
-    assert.equal(result.value?.provider, 'miner');
-    assert.equal(extractorCalls('miner'), 0, 'el extractor no se inicia si la API respondió antes');
+    assert.equal(result.value?.provider, 'barbarian');
+    assert.equal(
+      extractorCalls('barbarian'),
+      0,
+      'el extractor no se inicia si la API respondió antes',
+    );
   });
 
   it('REC-H01 cancela proveedores pendientes sin darlos por agotados', async () => {
     const { sources, clock, inFlight } = harness({
-      miner: 'hang',
-      valkyrie: { after: 200, sources: hls('fast') },
-      headhunter: 'hang',
+      barbarian: 'hang',
+      super_pekka: { after: 200, sources: hls('fast') },
+      royal_champion: 'hang',
     });
     const result = track(
       sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}),
     );
     await clock.advance(200);
-    assert.equal(result.value.provider, 'valkyrie');
-    assert.deepEqual(result.value.exhaustedProviders, ['valkyrie']);
+    assert.equal(result.value.provider, 'super_pekka');
+    assert.deepEqual(result.value.exhaustedProviders, ['super_pekka']);
     assert.equal(inFlight(), 0);
   });
 
   it('REC-S01 permite reconsultar los proveedores cancelados tras fallar el elegido', async () => {
     const { sources, clock, calls } = harness({
-      miner: 'hang',
-      valkyrie: { after: 100, sources: hls('first') },
-      headhunter: 'hang',
+      barbarian: 'hang',
+      super_pekka: { after: 100, sources: hls('first') },
+      royal_champion: 'hang',
     });
     const first = track(
       sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}),
@@ -190,7 +202,7 @@ describe('rendimiento de fuentes', () => {
       ),
     );
     await clock.advance(1);
-    assert.equal(calls.filter((name) => name === 'miner').length, 2);
+    assert.equal(calls.filter((name) => name === 'barbarian').length, 2);
     controller.abort();
   });
 
@@ -200,12 +212,12 @@ describe('rendimiento de fuentes', () => {
       finish = resolve;
     });
     const { sources, clock } = harness(
-      { headhunter: 'hang' },
+      { royal_champion: 'hang' },
       { extractor: async () => ({ success: true, sources: hls('early'), additional: more }) },
     );
     const controller = new AbortController();
     const result = track(
-      sources.resolve(MEDIA, EPISODE, 'headhunter', controller.signal, () => {}),
+      sources.resolve(MEDIA, EPISODE, 'royal_champion', controller.signal, () => {}),
     );
     await clock.advance(800);
     assert.equal(result.settled, true);
@@ -231,12 +243,14 @@ describe('rendimiento de fuentes', () => {
   });
 
   it('PERF-B01 no inicia el extractor a los 799 ms y lo inicia a los 800 ms', async () => {
-    const { sources, clock, extractorCalls } = harness({ headhunter: 'hang' });
-    track(sources.resolve(MEDIA, EPISODE, 'headhunter', new AbortController().signal, () => {}));
+    const { sources, clock, extractorCalls } = harness({ royal_champion: 'hang' });
+    track(
+      sources.resolve(MEDIA, EPISODE, 'royal_champion', new AbortController().signal, () => {}),
+    );
     await clock.advance(799);
-    assert.equal(extractorCalls('headhunter'), 0);
+    assert.equal(extractorCalls('royal_champion'), 0);
     await clock.advance(1);
-    assert.equal(extractorCalls('headhunter'), 1);
+    assert.equal(extractorCalls('royal_champion'), 1);
   });
 
   it('PERF-B02 Automático sigue buscando a los 59.999 ms y corta a los 60.000 ms', async () => {
@@ -263,14 +277,14 @@ describe('rendimiento de fuentes', () => {
 
   it('PERF-S01 un proveedor colgado no retrasa a los siguientes', async () => {
     const { sources, clock } = harness({
-      miner: 'hang',
-      valkyrie: { after: 200, sources: hls('valkyrie') },
+      barbarian: 'hang',
+      super_pekka: { after: 200, sources: hls('super_pekka') },
     });
     const result = track(
       sources.resolve(MEDIA, EPISODE, '', new AbortController().signal, () => {}),
     );
     await clock.advance(1000);
-    assert.equal(result.value?.provider, 'valkyrie', 'la primera fuente llega antes de 1 s');
+    assert.equal(result.value?.provider, 'super_pekka', 'la primera fuente llega antes de 1 s');
   });
 
   it('PERF-B03 consulta hasta 3 proveedores a la vez, nunca más', async () => {
@@ -285,9 +299,9 @@ describe('rendimiento de fuentes', () => {
   });
 
   it('PERF-N02 la selección manual nunca queda cargando más de 60 s', async () => {
-    const { sources, clock } = harness({ miner: 'hang' }, { extractor: hangUntilAbort });
+    const { sources, clock } = harness({ barbarian: 'hang' }, { extractor: hangUntilAbort });
     const result = track(
-      sources.resolve(MEDIA, EPISODE, 'miner', new AbortController().signal, () => {}),
+      sources.resolve(MEDIA, EPISODE, 'barbarian', new AbortController().signal, () => {}),
     );
     await clock.advance(60000);
     assert.equal(result.settled, true, 'termina con una causa en lugar de quedar cargando');
@@ -295,7 +309,7 @@ describe('rendimiento de fuentes', () => {
   });
 
   it('PERF-S02 cancelar la carga aborta todas las consultas en curso', async () => {
-    const { sources, clock, inFlight } = harness({ miner: 'hang' });
+    const { sources, clock, inFlight } = harness({ barbarian: 'hang' });
     const controller = new AbortController();
     const result = track(sources.resolve(MEDIA, EPISODE, '', controller.signal, () => {}));
     await clock.advance(10);
@@ -380,9 +394,9 @@ describe('entrega incremental de ciudades del extractor', () => {
 });
 
 describe('resolución por el mismo origen', () => {
-  it('SRV-H03 Miner espera Pages y no inicia consultas externas en paralelo', async () => {
+  it('SRV-H03 Barbarian espera Pages y no inicia consultas externas en paralelo', async () => {
     const { sources, clock, extractorCalls } = harness({
-      miner: {
+      barbarian: {
         after: 1800,
         sources: [
           { url: 'https://media.test/video.m3u8', signedUrl: '/api/frame/direct?t=test&u=video' },
@@ -390,7 +404,7 @@ describe('resolución por el mismo origen', () => {
       },
     });
     const result = track(
-      sources.resolve(MEDIA, EPISODE, 'miner', new AbortController().signal, () => {}),
+      sources.resolve(MEDIA, EPISODE, 'barbarian', new AbortController().signal, () => {}),
     );
     await clock.advance(800);
     expectNoExternal();
@@ -399,7 +413,7 @@ describe('resolución por el mismo origen', () => {
     assert.equal(result.settled, true);
     assert.ok(result.value.sources[0].transports.some((layer) => layer.kind === 'signed'));
     function expectNoExternal() {
-      assert.equal(extractorCalls('miner'), 0);
+      assert.equal(extractorCalls('barbarian'), 0);
     }
   });
 });

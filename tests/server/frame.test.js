@@ -4,6 +4,60 @@ import assert from 'node:assert/strict';
 import { frameRoute } from '../../src/server/routes/frame.js';
 
 describe('frame', () => {
+  it('FGX-082 omite las 17 fuentes retiradas aunque FrameXTV las anuncie como disponibles', async () => {
+    const retired = [
+      'miner',
+      'valkyrie',
+      'headhunter',
+      'electro_wizard',
+      'lavahound',
+      'hog_rider',
+      'golem',
+      'witch',
+      'dragon',
+      'pekka',
+      'archer',
+      'wizard',
+      'mini_pekka',
+      'wall_breaker',
+      'yeti',
+      'super_dragon',
+      'ice_golem',
+    ];
+    const kept = ['dragon_rider', 'super_pekka', 'royal_champion', 'electro_dragon'];
+    const base = 'https://frangaflix.test/api/frame';
+    const originalFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (address) => {
+      const target = new URL(address);
+      calls.push(target.pathname);
+      return Response.json({
+        providers: [...retired, ...kept].map((id) => ({
+          id,
+          category: 'movie_tv',
+          status: 'available',
+        })),
+      });
+    };
+    try {
+      const response = await frameRoute(new Request(base + '/providers'));
+      assert.equal(response.status, 200);
+      const ids = (await response.json()).providers.map(({ id }) => id);
+      assert.deepEqual(ids, [...kept, 'movy', 'barbarian', 'super_barbarian']);
+      for (const path of ['/stream', '/api/stream']) {
+        for (const provider of retired) {
+          const response = await frameRoute(
+            new Request(base + path + '?id=1&type=movie&provider=' + provider),
+          );
+          assert.equal(response.status, 404, provider);
+        }
+      }
+      assert.deepEqual(calls, ['/api/providers']);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it('conserva los casos de regresión existentes', async () => {
     const originalFetch = globalThis.fetch;
     const calls = [];
@@ -50,7 +104,7 @@ describe('frame', () => {
     try {
       const response = await frameRoute(
         new Request(
-          'https://frangaflix.test/api/frame/stream?id=1084244&type=movie&provider=headhunter&title=Toy+Story+5&year=2026',
+          'https://frangaflix.test/api/frame/stream?id=1084244&type=movie&provider=giant&title=Toy+Story+5&year=2026',
         ),
       );
       assert.equal(response.status, 200);
@@ -61,7 +115,7 @@ describe('frame', () => {
         'https://cdn.test/video.mp4',
         'external media server URL unchanged',
       );
-      assert.equal(calls[0].u.searchParams.get('provider'), 'headhunter');
+      assert.equal(calls[0].u.searchParams.get('provider'), 'giant');
       const master = await frameRoute(new Request(data.sources[0].url));
       const text = await master.text();
       const segmentUrl = text.trim().split('\n').at(-1);
@@ -156,7 +210,7 @@ describe('frame', () => {
       globalThis.fetch = originalFetch;
     }
     console.log(
-      'Pasó Frame en Cloudflare: Headhunter, origen, rutas fijas, URLs externas, listas HLS y rangos de video.',
+      'Pasó Frame en Cloudflare: Giant, origen, rutas fijas, URLs externas, listas HLS y rangos de video.',
     );
     // Fixed season endpoint: validate IDs and the existing playback season range.
     const oldSeasonFetch = globalThis.fetch;

@@ -1,3 +1,4 @@
+import { isRetiredFrameProvider } from '../../shared/frame-providers.js';
 import { attachSourceTransport } from '../lib/client-source-transport.js';
 import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
@@ -6,6 +7,9 @@ import { resolveServerStream } from '../lib/stream-recovery.js';
 import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
 import { discoveryRoute } from '../lib/discovery.js';
 import { extractionText } from '../lib/extracted-sources.js';
+import { listAddons, readAddon } from '../lib/account-addons.js';
+import { lookupAddon } from '../lib/addon-streams.js';
+import { isPersonalAddon, personalAddons } from '../../shared/personal-addons.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -13,12 +17,7 @@ const MAX_PLAYLIST_LENGTH = 2000000;
 const routes = new Set(['home', 'search', 'providers', 'stream', 'details', 'season']);
 const recoverableProviders = [
   ['movy', 'Movy'],
-  ['miner', 'Miner XIX'],
-  ['valkyrie', 'Valkyrie VI'],
   ['barbarian', 'Barbarian I'],
-  ['headhunter', 'Headhunter XXXI'],
-  ['hog_rider', 'Hog Rider XX'],
-  ['lavahound', 'Lava Hound XII'],
   ['super_barbarian', 'Super Barbarian XVI'],
 ];
 // Formatos de fuentes directas que también entregan medios mediante el proxy de FrameXTV.
@@ -58,9 +57,16 @@ function rewrite(data, origin) {
     return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, rewrite(v, origin)]));
   return data;
 }
-function catalogProviders(data) {
+function catalogProviders(data, personal) {
   const providers = Array.isArray(data?.providers) ? data.providers : [];
-  const byId = new Map(providers.filter((provider) => provider?.id).map((p) => [p.id, p]));
+  const byId = new Map(
+    providers
+      .filter(
+        (provider) =>
+          provider?.id && !isPersonalAddon(provider.id) && !isRetiredFrameProvider(provider.id),
+      )
+      .map((p) => [p.id, p]),
+  );
   for (const [id, name] of recoverableProviders) {
     const existing = byId.get(id);
     if (id !== 'movy' && existing?.status === 'available') continue;
@@ -72,6 +78,8 @@ function catalogProviders(data) {
       status: id === 'movy' ? 'available' : 'unknown',
     });
   }
+  for (const id of personal)
+    byId.set(id, { id, name: personalAddons[id].name, category: 'movie_tv', status: 'available' });
   return { ...data, providers: [...byId.values()] };
 }
 function mediaPath(path) {
@@ -256,7 +264,7 @@ async function directRoute(request, incoming) {
     );
   }
 }
-export async function frameRoute(request, env = {}) {
+export async function frameRoute(request, env = {}, user = null) {
   const incoming = new URL(request.url),
     route = incoming.pathname.split('/').at(-1);
   const download = incoming.searchParams.get('download');
@@ -300,7 +308,7 @@ export async function frameRoute(request, env = {}) {
         home: [],
         providers: [],
         search: ['q', 'type', 'page'],
-        stream: ['id', 'type', 'season', 'episode', 'provider', 'title', 'year'],
+        stream: ['id', 'type', 'season', 'episode', 'provider', 'title', 'year', 'imdb'],
       }[route];
       for (const [key, value] of incoming.searchParams) {
         if (!allowed.includes(key) || value.length > 300)
@@ -327,6 +335,31 @@ export async function frameRoute(request, env = {}) {
       )
         return json({ success: false, error: 'Título o proveedor no válido' }, 400);
     }
+    if (route === 'stream') {
+      const provider = target.searchParams.get('provider');
+      if (isRetiredFrameProvider(provider))
+        return json({ success: false, error: 'Este proveedor fue retirado.' }, 404);
+      if (isPersonalAddon(provider)) {
+        try {
+          const config = await readAddon(env, user, provider);
+          if (!config)
+            return json(
+              { success: false, error: 'Conectá este complemento desde Tu cuenta.' },
+              403,
+            );
+          const data = await lookupAddon(provider, config, target.searchParams, request.signal);
+          return json(await streamPayload(data, request, incoming.origin, env));
+        } catch (error) {
+          if (error.status)
+            return json(
+              { success: false, error: error.message, ...(error.code ? { code: error.code } : {}) },
+              error.status,
+            );
+          throw error;
+        }
+      }
+      target.searchParams.delete('imdb');
+    }
     if (route === 'stream' && target.searchParams.get('provider') === 'movy') {
       if (
         target.searchParams.get('type') === 'tv' &&
@@ -343,10 +376,7 @@ export async function frameRoute(request, env = {}) {
       );
       return json(await streamPayload(data, request, incoming.origin, env));
     }
-    if (
-      route === 'stream' &&
-      ['miner', 'valkyrie', 'barbarian'].includes(target.searchParams.get('provider'))
-    ) {
+    if (route === 'stream' && target.searchParams.get('provider') === 'barbarian') {
       const data = await resolveServerStream(target, request.signal);
       return json(await streamPayload(data, request, incoming.origin, env));
     }
@@ -394,7 +424,10 @@ export async function frameRoute(request, env = {}) {
     }
     if (route !== 'media') {
       const data = JSON.parse(await extractionText(response, 5_000_000));
-      if (route === 'providers') return json(rewrite(catalogProviders(data), incoming.origin));
+      if (route === 'providers') {
+        const personal = await listAddons(env, user).catch(() => []);
+        return json(rewrite(catalogProviders(data, personal), incoming.origin));
+      }
       if (
         route === 'stream' &&
         (data.success === false || (data.success === true && !data.sources?.length))

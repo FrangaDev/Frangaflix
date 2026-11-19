@@ -15,6 +15,11 @@ fallas. Aparecen como «Sin comprobar» hasta consultarlos. Un servidor que Fram
 fallas y que depende de su API se puede elegir manualmente. En Automático se prueba después de
 los demás candidatos. Bowler sigue siendo manual.
 
+`src/shared/frame-providers.js` define el catálogo de respaldo y los proveedores retirados.
+Pages y el cliente filtran los retirados aunque FrameXTV los anuncie como disponibles. Sus
+consultas devuelven 404. Al reanudar con un proveedor retirado, el reproductor elige Automático
+y conserva la posición y los ajustes guardados.
+
 La calidad declarada reconoce alturas (`1080p`, `1440p`), dimensiones (`3840x1600`) y
 etiquetas comerciales (`2K`/`QHD`, `4K`/`UHD`). Para ordenar, 2K/QHD equivale a 1440 y
 4K/UHD a 2160; es una estimación a partir de la etiqueta, no una medición del video. Los campos
@@ -53,7 +58,7 @@ proveedor y origen durante esa reproducción. Se conservan todas las capas como 
 preferencia sólo vive en memoria y se borra al iniciar otra reproducción. Una cabecera o una
 lista descargada no alcanza para aprender esa preferencia.
 
-La recuperación de Miner/Valkyrie/Barbarian puede ejecutarse en Pages usando protocolos de
+La recuperación de Barbarian puede ejecutarse en Pages usando protocolos de
 `src/shared/provider-extractors.js`. No acepta una URL del cliente: sólo ID, tipo, episodio y un
 proveedor conocido. Sus respuestas reciben las mismas capas directa/firmada/FrameXTV que la API.
 Las consultas salientes de extracción tienen lista fija de orígenes/rutas, no siguen redirecciones,
@@ -82,12 +87,11 @@ que el servidor entregue el video: puede responder 403, 404 o límites temporale
 Movy usa el reproductor propio, sin embed. Consulta los 18 servidores publicados mediante
 `api.wecollege.net` usando el ID TMDB, sin depender de descargar el HTML de `www.movy.sx`.
 Nombre y año son pistas opcionales; el laboratorio puede consultar sólo por ID.
-Comparte el descifrador mvm1 con Miner, pero reúne su lista completa independientemente
-de FrameXTV. Las series conservan temporada y episodio, sin sustituir otro título.
-Movy aparece justo después de Miner en los selectores de proveedor y servidor.
+El descifrador mvm1 reúne la lista de Movy independientemente de FrameXTV. Las series conservan
+temporada y episodio, sin sustituir otro título. Movy encabeza el orden base de proveedores.
 
 La consulta de clave temporal permite un único reintento ante HTTP 429, compartiendo la
-misma regla con los extractores de Miner/Valkyrie. Respeta `Retry-After` en segundos o fecha
+misma regla con el extractor de Barbarian. Respeta `Retry-After` en segundos o fecha
 HTTP cuando exige hasta cinco segundos; sin cabecera espera un segundo. Una espera mayor
 o inválida conserva el rechazo sin reintentar anticipadamente. Cancelar interrumpe la espera.
 No se reintentan otros rechazos mediante esta regla ni se agregan solicitudes por segmento.
@@ -191,7 +195,7 @@ Los casos de políticas retiradas no se reactivaron.
 ## Huecos conocidos
 
 Un proveedor puede devolver un video incorrecto o un idioma mal etiquetado. No se realiza validación
-visual del contenido. Ver también [recuperación](../provider-recovery.md).
+visual del contenido.
 
 Cuando se usa el extractor del navegador, las fuentes HLS conocidas reciben transporte firmado
 por lotes mediante /api/frame/attach, incluso las ciudades adicionales. La validación cerrada y

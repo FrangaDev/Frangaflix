@@ -33,11 +33,13 @@ describe('account-sync', () => {
       document.createElement = (tag) => {
         const node = create(tag);
         created.push(node);
-        Object.defineProperties(node, {
-          offsetWidth: { value: 320 },
-          offsetHeight: { value: 300 },
-        });
-        node.getBoundingClientRect = () => ({ right: 900, bottom: 70 });
+        if (['button', 'dialog'].includes(tag)) {
+          Object.defineProperties(node, {
+            offsetWidth: { value: 320 },
+            offsetHeight: { value: 300 },
+          });
+          node.getBoundingClientRect = () => ({ right: 900, bottom: 70 });
+        }
         return node;
       };
       const listen = document.addEventListener.bind(document);

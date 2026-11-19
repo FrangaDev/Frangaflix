@@ -72,3 +72,35 @@
   border-color: var(--accent);
   background: #ffffff12;
 }
+
+#account-addons {
+  margin: 8px 0 12px;
+}
+
+.account-addon {
+  padding: 12px 0;
+  border-top: 1px solid #ffffff26;
+}
+
+.account-addon-heading,
+.account-addon-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-addon-heading {
+  justify-content: space-between;
+}
+
+.account-addon-actions a {
+  color: #ffd3de;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#account-dialog .account-addon-actions button {
+  width: auto;
+  min-height: 44px;
+}

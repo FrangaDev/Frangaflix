@@ -25,7 +25,7 @@ describe('cloudflare', () => {
       for (const path of ['/api/frame/stream', '/api/frame/api/stream']) {
         const response = await frame({
           request: new Request(
-            'https://frangaflix.pages.dev' + path + '?id=1&type=movie&provider=miner',
+            'https://frangaflix.pages.dev' + path + '?id=1&type=movie&provider=giant',
           ),
         });
         assert.equal(response.status, 200);

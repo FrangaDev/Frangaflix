@@ -1,4 +1,5 @@
 // @ts-check
+import { fallbackFrameProviders } from '../../../shared/frame-providers.js';
 import { browserEnvironment } from '../../core/environment.js';
 
 /**
@@ -11,31 +12,7 @@ export function createSourceHealth(host = globalThis) {
 
   const providerStorage = 'frangaflix-source-health-v4',
     qoeStorage = 'frangaflix-source-qoe-v1',
-    defaults = [
-      'miner',
-      'valkyrie',
-      'headhunter',
-      'barbarian',
-      'super_barbarian',
-      'electro_wizard',
-      'super_pekka',
-      'pekka',
-      'golem',
-      'lavahound',
-      'super_dragon',
-      'archer',
-      'goblin',
-      'wizard',
-      'witch',
-      'dragon',
-      'mini_pekka',
-      'giant',
-      'wall_breaker',
-      'yeti',
-      'hog_rider',
-      'ice_golem',
-      'bowler',
-    ];
+    defaults = Object.keys(fallbackFrameProviders);
   function readKey(key) {
     try {
       return JSON.parse(environment.localStorage.getItem(key)) || {};
