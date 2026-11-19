@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { mountAddons } from './addons.js';
 
 /**
  * Crea una instancia aislada de Account.
@@ -156,6 +157,8 @@ export function createAccount(dependencies, host = globalThis) {
     state.records = {};
     state.pending = {};
     state.message = 'Iniciá sesión para recuperar tu biblioteca.';
+    addons?.close();
+    providersChanged();
     notify();
   }
   async function sync(keepalive = false) {
@@ -238,6 +241,7 @@ export function createAccount(dependencies, host = globalThis) {
       state.records = cached?.records || {};
       state.pending = cached?.pending || {};
       state.mode = 'account';
+      providersChanged();
       state.message = 'Recuperando biblioteca…';
       await flush();
     } catch (error) {
@@ -258,7 +262,9 @@ export function createAccount(dependencies, host = globalThis) {
     if (state.mode === 'locked' && !dialog.open) openAccount();
     return state.mode;
   }
-  let dialog, button;
+  let dialog, button, addons;
+  const providersChanged = () =>
+    environment.window.dispatchEvent(new environment.Event('frangaflix:providers-updated'));
   function positionAccount() {
     if (!dialog.open) return;
     const rect = button.getBoundingClientRect(),
@@ -310,6 +316,7 @@ export function createAccount(dependencies, host = globalThis) {
   }
   function closeAccount(focus = false) {
     resetPasswordForm();
+    addons.close();
     dialog.close();
     button.setAttribute('aria-expanded', 'false');
     if (focus) button.focus();
@@ -332,6 +339,7 @@ export function createAccount(dependencies, host = globalThis) {
         : 'Usuario'
       : '';
     dialog.querySelector('[data-account-profile]').hidden = !signedIn;
+    dialog.querySelector('[data-account-addons]').hidden = !signedIn;
     const stats = dialog.querySelector('[data-account-stats]');
     stats.hidden = !(signedIn || state.mode === 'local');
     if (!stats.hidden)
@@ -357,11 +365,16 @@ export function createAccount(dependencies, host = globalThis) {
     dialog = environment.document.createElement('dialog');
     dialog.id = 'account-dialog';
     dialog.innerHTML =
-      '<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><div class="account-profile" data-account-profile hidden><span class="account-avatar" data-account-avatar aria-hidden="true"></span><div><p data-account-username></p><p class="account-role" data-account-role></p></div></div><dl class="account-stats" data-account-stats hidden><div><dt>Mi lista</dt><dd data-stat="favorites">0</dd></div><div><dt>Seguir viendo</dt><dd data-stat="history">0</dd></div><div><dt>Vistos</dt><dd data-stat="watched">0</dd></div></dl><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-change-password hidden>Cambiar contraseña</button><form data-account-password hidden>' +
+      '<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><div class="account-profile" data-account-profile hidden><span class="account-avatar" data-account-avatar aria-hidden="true"></span><div><p data-account-username></p><p class="account-role" data-account-role></p></div></div><dl class="account-stats" data-account-stats hidden><div><dt>Mi lista</dt><dd data-stat="favorites">0</dd></div><div><dt>Seguir viendo</dt><dd data-stat="history">0</dd></div><div><dt>Vistos</dt><dd data-stat="watched">0</dd></div></dl><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-addons hidden>Administrar complementos</button><button type="button" data-account-change-password hidden>Cambiar contraseña</button><form data-account-password hidden>' +
       dependencies.passwords.field('currentPassword', 'Contraseña actual', 'current-password', 1) +
       dependencies.passwords.field('password', 'Nueva contraseña') +
       dependencies.passwords.field('confirmPassword', 'Repetir nueva contraseña') +
       '<p class="fine">Mínimo 6 caracteres. Al guardar, tendrás que volver a ingresar en tus dispositivos.</p><button type="submit" class="primary">Guardar contraseña</button><button type="button" data-account-password-cancel>Cancelar</button><p data-account-password-status role="status" aria-live="polite"></p></form><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
+    addons = mountAddons(dialog, {
+      api,
+      owner: () => (state.mode === 'account' ? state.user.id : null),
+      changed: providersChanged,
+    });
     environment.document.body.append(dialog);
     button.setAttribute('aria-controls', 'account-dialog');
     button.setAttribute('aria-haspopup', 'dialog');
@@ -416,7 +429,10 @@ export function createAccount(dependencies, host = globalThis) {
       else resetPasswordForm();
     };
     dialog.querySelector('[data-account-password-cancel]').onclick = resetPasswordForm;
-    dialog.addEventListener('close', resetPasswordForm);
+    dialog.addEventListener('close', () => {
+      resetPasswordForm();
+      addons.close();
+    });
     passwordForm.onsubmit = async (event) => {
       event.preventDefault();
       if (state.mode !== 'account' || !dependencies.passwords.matches(passwordForm)) return;

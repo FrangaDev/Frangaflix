@@ -3,10 +3,11 @@ import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
 import { createQueryPool } from './query-pool.js';
+import { isPersonalAddon } from '../../../shared/personal-addons.js';
 
 /**
  * Crea una instancia aislada de Sources.
- * @param {{extractors: any, servers: any, sourceHealth: any, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
+ * @param {{extractors: any, servers: any, sourceHealth: any, identify?: Function, automaticTimeout?: number, browserEnrichment?: boolean}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -157,7 +158,10 @@ export function createSources(dependencies, host = globalThis) {
     // Una fuente envuelta puede exigir Referer o bloquear el acceso/CORS desde el navegador.
     if (['royal_champion', 'movy'].includes(provider) && frame && transportPolicy.frameProxy)
       layers.unshift(layers.pop());
-    else if ((frame || source.provider === 'movy') && directRank(source) > 0)
+    else if (
+      (frame || source.provider === 'movy' || isPersonalAddon(source.provider)) &&
+      directRank(source) > 0
+    )
       layers.unshift(layers.splice(1, 1)[0]);
     const seen = new Set();
     return layers.filter((layer) => layer.url && !seen.has(layer.url) && seen.add(layer.url));
@@ -316,6 +320,8 @@ export function createSources(dependencies, host = globalThis) {
       title: media.title || '',
       year: media.year || '',
     });
+    const personal = isPersonalAddon(provider);
+    if (personal && /^tt\d{1,12}$/.test(media.imdb || '')) query.set('imdb', media.imdb);
     const apiSignal = environment.AbortSignal.any([
       parent,
       environment.AbortSignal.timeout(
@@ -328,13 +334,35 @@ export function createSources(dependencies, host = globalThis) {
         const response = await environment.fetch(API + '/api/stream?' + query, {
           signal,
         });
-        if (provider !== 'movy' && attempt === 0 && [502, 503, 504].includes(response.status)) {
+        if (
+          !personal &&
+          provider !== 'movy' &&
+          attempt === 0 &&
+          [502, 503, 504].includes(response.status)
+        ) {
           await response.body?.cancel();
           continue;
         }
         if (!response.ok) {
           const error = new Error('Consulta HTTP ' + response.status);
           error.status = movyHttpStatus(response.status);
+          if (personal) {
+            const detail = await response.json().catch(() => null);
+            if (detail?.code === 'ADDON_NEEDS_IMDB' && attempt === 0 && !query.has('imdb')) {
+              const id = (await dependencies.identify?.(media, signal))?.match?.id;
+              if (/^tt\d{1,12}$/.test(id || '')) {
+                query.set('imdb', id);
+                continue;
+              }
+            }
+            error.message =
+              {
+                403: 'Conectá este complemento desde Tu cuenta.',
+                422: 'Revisá el enlace o la identificación del título.',
+                502: 'El complemento no respondió. Reintentá más tarde.',
+                503: 'Volvé a conectar el complemento desde Tu cuenta.',
+              }[response.status] || error.message;
+          }
           if (provider === 'movy') {
             // El diagnóstico sólo conserva códigos conocidos, nunca mensajes del servidor.
             const detail = await response.json().catch(() => null);
@@ -390,7 +418,7 @@ export function createSources(dependencies, host = globalThis) {
     };
     try {
       const api = queryApi();
-      if (queryMode === 'pages') return pack(await api);
+      if (queryMode === 'pages' || personal) return pack(await api);
       if (provider === 'movy') {
         try {
           return pack(await api);
@@ -490,7 +518,7 @@ export function createSources(dependencies, host = globalThis) {
       available = [...new Set(selectable.map((item) => item.id))];
       reportedDown = new Set(selectable.filter((item) => item.status === 'down').map((p) => p.id));
       for (const { id, name } of selectable) names[id] = name;
-    }
+    } else available = available.filter((id) => !isPersonalAddon(id));
     return [...available];
   }
   function providerList() {

@@ -2364,7 +2364,9 @@ export function createPlayer(dependencies, host = globalThis) {
     if (video) autoCaptions(generation, video);
   };
   subtitleLanguageOptions();
-  (async () => {
+  let providerInventory = 0;
+  async function refreshProviders() {
+    const generation = ++providerInventory;
     const fallback = [
       'miner',
       'movy',
@@ -2397,8 +2399,9 @@ export function createPlayer(dependencies, host = globalThis) {
         signal: environment.AbortSignal.timeout(15000),
       });
       if (!response.ok) throw Error('Sin proveedores');
-      const data = await response.json(),
-        ids = dependencies.sources.setProviders?.(data.providers || []) || fallback,
+      const data = await response.json();
+      if (generation !== providerInventory) return;
+      const ids = dependencies.sources.setProviders?.(data.providers || []) || fallback,
         byId = new Map((data.providers || []).map((p) => [p.id, p.name]));
       options(el('provider-select'), [
         ['', 'Automático'],
@@ -2410,7 +2413,11 @@ export function createPlayer(dependencies, host = globalThis) {
       restoreProvider();
       dependencies.servers?.refresh?.();
     } catch {
-      const ids = dependencies.sources.providerList?.() || fallback;
+      if (generation !== providerInventory) return;
+      const ids =
+        dependencies.sources.setProviders?.([]) ||
+        dependencies.sources.providerList?.() ||
+        fallback;
       options(el('provider-select'), [
         ['', 'Automático'],
         ...ids.map((id) => [
@@ -2420,7 +2427,9 @@ export function createPlayer(dependencies, host = globalThis) {
       ]);
       restoreProvider();
     }
-  })();
+  }
+  environment.window.addEventListener?.('frangaflix:providers-updated', refreshProviders);
+  void refreshProviders();
   async function selectProvider(provider) {
     if (
       provider !== '' &&

@@ -6,7 +6,7 @@ import { accountRoute, sanitizeOperation } from '../../src/server/routes/account
 import { protectProviders } from '../../src/server/index.js';
 const middleware = async ({ request, env, next }) => {
   let response;
-  const blocked = await protectProviders({ req: { raw: request }, env }, async () => {
+  const blocked = await protectProviders({ req: { raw: request }, env, set() {} }, async () => {
     response = await next();
   });
   return blocked || response;

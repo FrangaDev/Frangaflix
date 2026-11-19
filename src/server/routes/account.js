@@ -2,6 +2,9 @@ import { sanitizePlaybackState } from '../lib/resume-state.js';
 import { authenticate, login, logout, changePassword } from '../lib/auth.js';
 import { adminRoute, adminSettingsRoute } from '../lib/account-admin.js';
 import { readSettings } from '../lib/settings.js';
+import { addonsEnabled, listAddons, saveAddon } from '../lib/account-addons.js';
+import { validateAddon } from '../lib/addon-streams.js';
+import { isPersonalAddon } from '../../shared/personal-addons.js';
 const collections = new Set(['favorites', 'history', 'watched']);
 const plain = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const text = (value, limit = 300) => (typeof value === 'string' ? value.slice(0, limit) : '');
@@ -149,6 +152,7 @@ export async function accountRoute(request, env, options) {
         '/api/account/login',
         '/api/account/logout',
         '/api/account/password',
+        '/api/account/addons',
         '/api/account/admin/users',
         '/api/account/admin/settings',
       ].includes(route)
@@ -195,6 +199,33 @@ export async function accountRoute(request, env, options) {
       return await adminRoute(request, env, await authenticate(request, env, options));
     if (route === '/api/account/admin/settings')
       return await adminSettingsRoute(request, env, await authenticate(request, env, options));
+    if (route === '/api/account/addons') {
+      const user = await authenticate(request, env, options);
+      if (!addonsEnabled(env))
+        return reply({ error: 'Los complementos están pendientes de configuración.' }, 503);
+      if (request.method === 'GET') return reply({ connected: await listAddons(env, user) });
+      if (request.method !== 'PUT') return reply({ error: 'Método no permitido.' }, 405);
+      if (request.headers.get('Origin') !== url.origin)
+        return reply({ error: 'Origen no permitido.' }, 403);
+      if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))
+        return reply({ error: 'Se requiere JSON.' }, 415);
+      let input;
+      try {
+        input = JSON.parse(new TextDecoder().decode(await readBody(request, 4096)));
+      } catch {
+        return reply({ error: 'Solicitud no válida.' }, 400);
+      }
+      if (
+        !isPersonalAddon(input?.provider) ||
+        !(input.url === null || typeof input.url === 'string')
+      )
+        return reply({ error: 'Complemento o enlace no válido.' }, 400);
+      const config =
+        input.url === null ? null : await validateAddon(input.provider, input.url, request.signal);
+      request.signal.throwIfAborted();
+      await saveAddon(env, user, input.provider, config);
+      return reply({ connected: await listAddons(env, user) });
+    }
     if (
       request.method !== 'GET' &&
       !(route === '/api/account/library' && request.method === 'PATCH')
