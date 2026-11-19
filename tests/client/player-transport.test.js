@@ -791,11 +791,11 @@ describe('orden y capas de las fuentes', () => {
         fetch: async () => Response.json(payload),
       },
     );
-    sources.setProviders([{ id: 'miner', category: 'movie_tv', status: 'available' }]);
+    sources.setProviders([{ id: 'barbarian', category: 'movie_tv', status: 'available' }]);
     return sources.resolve(
       { id: '1', type: 'movie' },
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );

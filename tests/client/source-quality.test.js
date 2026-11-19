@@ -38,7 +38,7 @@ describe('calidad declarada de fuentes', () => {
     const result = await sources.resolve(
       media,
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );
@@ -59,7 +59,7 @@ describe('calidad declarada de fuentes', () => {
         browserEnrichment: true,
         extractors: {
           async resolve(provider) {
-            expect(provider).toBe('miner');
+            expect(provider).toBe('barbarian');
             return {
               success: true,
               sources: [{ url: wrapped, server: 'Miner · Miami', quality: '4K', type: 'hls' }],
@@ -87,7 +87,7 @@ describe('calidad declarada de fuentes', () => {
     const result = await sources.resolve(
       media,
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );
@@ -126,7 +126,7 @@ describe('calidad declarada de fuentes', () => {
     const result = await sources.resolve(
       media,
       { season: 1, episode: 1 },
-      'miner',
+      'barbarian',
       new AbortController().signal,
       () => {},
     );

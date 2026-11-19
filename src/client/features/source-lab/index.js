@@ -114,7 +114,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       ),
     ),
   );
-  get('provider').value = providers.includes('miner') ? 'miner' : providers[0];
+  get('provider').value = providers[0];
   on(get('provider'), 'change', updateProvider);
   updateProvider();
   function setConnectedAddons(ids) {

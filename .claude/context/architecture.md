@@ -128,7 +128,7 @@ puente firmado y la compatibilidad con el worker anterior.
 
 La prioridad declarada de fuentes reconoce 2K/QHD, 4K/UHD y dimensiones explícitas, sin confundir
 la calidad concreta con el nombre comercial del servidor. No acredita resolución efectiva.
-El extractor de Miner/Valkyrie entrega la primera ciudad con fuentes y publica las restantes de
+El extractor de Barbarian entrega la primera ciudad con fuentes y publica las restantes de
 forma incremental. Sources cancela proveedores perdedores sin agotarlos, y publica alternativas y
 subtítulos sólo para la búsqueda vigente. El player reutiliza la conexión que reprodujo para el
 mismo proveedor/origen durante la sesión. Bytes nuevos renuevan el plazo inicial de 8/15 s, hasta
@@ -146,9 +146,9 @@ pausa ni Cast; otros perfiles conservan la reproducción y sólo agregan alterna
 
 FGX-020: src/shared/provider-extractors.js contiene los protocolos puros compartidos; el wrapper
 client/player usa browserEnvironment y el servidor usa una capa de red con orígenes/rutas fijos,
-redirecciones desactivadas, límites y cancelación. Pages recupera Miner/Valkyrie/Barbarian a los
+redirecciones desactivadas, límites y cancelación. Pages recupera Barbarian a los
 800 ms si la API tarda; las fuentes pasan por streamPayload y reciben signedUrl de la sesión.
-Para esos proveedores el navegador espera Pages antes de usar el extractor externo como último
+Para Barbarian el navegador espera Pages antes de usar el extractor externo como último
 respaldo. No se cambia autenticación, transporte de Cast, D1 ni solicitudes por segmento.
 
 FGX-021: las fuentes envueltas con pase propio usan Pages firmado primero, conservando
@@ -224,7 +224,7 @@ normaliza sus metadatos. Comparte caché, autenticación y respaldo público de 
 
 ## Movy nativo
 
-`player/sources.js` ubica Movy después de Miner en el orden base de proveedores y permite
+`player/sources.js` prioriza Movy en el orden base de proveedores y permite
 hasta tres consultas concurrentes. `src/shared/provider-extractors.js` delega su protocolo
 a `src/shared/movy-sources.js` y comparte la decodificación de `movy-codec.js` entre cliente
 y servidor. Pages se consulta primero; el navegador conserva un respaldo si no obtiene fuentes.

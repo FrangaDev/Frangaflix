@@ -135,9 +135,9 @@ describe('player', () => {
       resolve: async (m, e, p, signal, status, excluded) => {
         resolveCalls.push(excluded ? Array.from(excluded) : []);
         return {
-          provider: excluded ? 'headhunter' : 'bowler',
-          attemptedProviders: excluded ? ['headhunter'] : ['miner', 'valkyrie', 'bowler'],
-          exhaustedProviders: excluded ? ['headhunter'] : ['miner', 'valkyrie', 'bowler'],
+          provider: excluded ? 'royal_champion' : 'bowler',
+          attemptedProviders: excluded ? ['royal_champion'] : ['miner', 'valkyrie', 'bowler'],
+          exhaustedProviders: excluded ? ['royal_champion'] : ['miner', 'valkyrie', 'bowler'],
           sources: (excluded
             ? ['https://video.test/3']
             : ['https://video.test/1', 'https://video.test/2']
@@ -920,8 +920,8 @@ describe('player', () => {
 
     // Quick provider selection preserves the live remote minute and synchronizes both existing selectors.
     const providerOption = create('option');
-    providerOption.value = 'headhunter';
-    providerOption.textContent = 'Headhunter XXXI';
+    providerOption.value = 'royal_champion';
+    providerOption.textContent = 'Royal Champion I';
     get('provider-select').append(providerOption);
     get('control-provider-select').append(providerOption.cloneNode(true));
     context.FxCast.target = () => ({ currentTime: 231 });
@@ -932,11 +932,11 @@ describe('player', () => {
       () => {},
     );
     assert.equal(await context.DirectPlayer.selectProvider('invalid/provider'), false);
-    assert.equal(await context.DirectPlayer.selectProvider('headhunter'), true);
+    assert.equal(await context.DirectPlayer.selectProvider('royal_champion'), true);
     assert.equal(castPayload.start, 231);
-    assert.equal(get('provider-select').value, 'headhunter');
-    assert.equal(get('control-provider-select').value, 'headhunter');
-    assert.equal(preferences.provider, 'headhunter');
+    assert.equal(get('provider-select').value, 'royal_champion');
+    assert.equal(get('control-provider-select').value, 'royal_champion');
+    assert.equal(preferences.provider, 'royal_champion');
     context.DirectPlayer.stop();
     console.log(
       'Passed quick provider switch: remote position, preference and both settings selectors stay synchronized.',
@@ -957,7 +957,7 @@ describe('player', () => {
       };
     };
     const savedResume = {
-      provider: 'headhunter',
+      provider: 'royal_champion',
       subtitle: { enabled: false },
       subtitlePreference: 'es',
       autoSubtitles: false,
@@ -978,7 +978,7 @@ describe('player', () => {
     video.emit('loadedmetadata');
     await new Promise((r) => setImmediate(r));
     assert.equal(video.currentTime, 222);
-    assert.equal(providersUsed[0], 'headhunter');
+    assert.equal(providersUsed[0], 'royal_champion');
     assert.equal(get('subtitle-select').value, '');
     assert.equal(get('subtitle-offset').value, '3');
     assert.equal(get('subtitle-rate').value, '104');
@@ -1018,7 +1018,7 @@ describe('player', () => {
     assert.equal(video.track.cues[0].text, 'Restaurado');
     // Preferred provider failure falls back at the same minute instead of hanging.
     context.NativeSources.resolve = async (m, e, p) => {
-      if (p === 'headhunter') throw Error('sin fuente');
+      if (p === 'royal_champion') throw Error('sin fuente');
       return {
         provider: 'miner',
         sources: [{ url: 'https://video.test/fallback', type: 'hls' }],
@@ -1037,6 +1037,26 @@ describe('player', () => {
     video.emit('loadedmetadata');
     assert.equal(video.currentTime, 333);
     assert.equal(context.DirectPlayer.getPlaybackState().provider, 'miner');
+    context.DirectPlayer.stop();
+    const retiredProviderLookups = [];
+    context.NativeSources.resolve = async (m, e, p) => {
+      retiredProviderLookups.push(p);
+      return { provider: 'giant', sources: [{ url: 'https://video.test/retired-resume' }] };
+    };
+    await context.DirectPlayer.play(
+      { id: '905', type: 'movie', title: 'Resume retired provider' },
+      { season: 1, episode: 1 },
+      334,
+      () => {},
+      { resume: { ...savedResume, provider: 'miner' } },
+    );
+    video = get('player').children[0];
+    video.duration = 1000;
+    video.emit('loadedmetadata');
+    assert.equal(video.currentTime, 334);
+    assert.deepEqual(retiredProviderLookups, ['']);
+    assert.equal(await context.DirectPlayer.selectProvider('miner'), false);
+    assert.equal(preferences.provider, '');
     context.DirectPlayer.stop();
     console.log(
       'Passed resume integration: exact position/provider, subtitles Off, saved style/timing, manual Cat restoration and expired-provider fallback.',

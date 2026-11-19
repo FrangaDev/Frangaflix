@@ -76,7 +76,7 @@ describe('api-auth-contract', () => {
       }
 
       const attachBody = JSON.stringify({
-        provider: 'miner',
+        provider: 'barbarian',
         sources: [
           {
             url:

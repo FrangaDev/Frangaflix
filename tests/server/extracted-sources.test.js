@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const params = (query = {}) =>
-  new URLSearchParams({ id: '1083381', type: 'movie', provider: 'valkyrie', ...query });
+  new URLSearchParams({ id: '1083381', type: 'movie', provider: 'barbarian', ...query });
 function providers(api = 'empty') {
   const calls = [];
   globalThis.fetch = async (address, options = {}) => {
@@ -23,6 +23,9 @@ function providers(api = 'empty') {
             once: true,
           }),
         );
+      if (api === 'network') throw Error('Red interrumpida');
+      if (api === 'http') return new Response('', { status: 502 });
+      if (api === 'no-sources') return Response.json({ success: true, sources: [] });
       if (api === 'fast')
         return Response.json({
           success: true,
@@ -69,6 +72,17 @@ describe('extracción desde Pages', () => {
     }
     expect(calls.some((call) => call.host === 'api.wecollege.net')).toBe(true);
   });
+  it.each(['network', 'http', 'no-sources'])(
+    'recupera Barbarian cuando FrameXTV responde %s',
+    async (failure) => {
+      providers(failure);
+      const response = await frameRoute(
+        new Request('https://frangaflix.test/api/frame/stream?' + params()),
+      );
+      expect(response.status).toBe(200);
+      expect((await response.json()).sources[0].url).toContain('/api/frame/media?');
+    },
+  );
   it('SRV-H02 no espera a una API pendiente y cancela esa consulta', async () => {
     vi.useFakeTimers();
     const calls = providers('pending');

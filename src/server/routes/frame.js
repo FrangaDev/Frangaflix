@@ -1,3 +1,4 @@
+import { isRetiredFrameProvider } from '../../shared/frame-providers.js';
 import { attachSourceTransport } from '../lib/client-source-transport.js';
 import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
@@ -16,12 +17,7 @@ const MAX_PLAYLIST_LENGTH = 2000000;
 const routes = new Set(['home', 'search', 'providers', 'stream', 'details', 'season']);
 const recoverableProviders = [
   ['movy', 'Movy'],
-  ['miner', 'Miner XIX'],
-  ['valkyrie', 'Valkyrie VI'],
   ['barbarian', 'Barbarian I'],
-  ['headhunter', 'Headhunter XXXI'],
-  ['hog_rider', 'Hog Rider XX'],
-  ['lavahound', 'Lava Hound XII'],
   ['super_barbarian', 'Super Barbarian XVI'],
 ];
 // Formatos de fuentes directas que también entregan medios mediante el proxy de FrameXTV.
@@ -65,7 +61,10 @@ function catalogProviders(data, personal) {
   const providers = Array.isArray(data?.providers) ? data.providers : [];
   const byId = new Map(
     providers
-      .filter((provider) => provider?.id && !isPersonalAddon(provider.id))
+      .filter(
+        (provider) =>
+          provider?.id && !isPersonalAddon(provider.id) && !isRetiredFrameProvider(provider.id),
+      )
       .map((p) => [p.id, p]),
   );
   for (const [id, name] of recoverableProviders) {
@@ -338,6 +337,8 @@ export async function frameRoute(request, env = {}, user = null) {
     }
     if (route === 'stream') {
       const provider = target.searchParams.get('provider');
+      if (isRetiredFrameProvider(provider))
+        return json({ success: false, error: 'Este proveedor fue retirado.' }, 404);
       if (isPersonalAddon(provider)) {
         try {
           const config = await readAddon(env, user, provider);
@@ -375,10 +376,7 @@ export async function frameRoute(request, env = {}, user = null) {
       );
       return json(await streamPayload(data, request, incoming.origin, env));
     }
-    if (
-      route === 'stream' &&
-      ['miner', 'valkyrie', 'barbarian'].includes(target.searchParams.get('provider'))
-    ) {
+    if (route === 'stream' && target.searchParams.get('provider') === 'barbarian') {
       const data = await resolveServerStream(target, request.signal);
       return json(await streamPayload(data, request, incoming.origin, env));
     }

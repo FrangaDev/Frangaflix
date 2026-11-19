@@ -2,6 +2,7 @@
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
+import { fallbackFrameProviders, isRetiredFrameProvider } from '../../../shared/frame-providers.js';
 import { createQueryPool } from './query-pool.js';
 import { isPersonalAddon, personalAddonErrors } from '../../../shared/personal-addons.js';
 
@@ -26,60 +27,8 @@ export function createSources(dependencies, host = globalThis) {
     'Bowler no devolvió fuentes identificadas en inglés o español para este título.';
   let transportPolicy = { frameProxy: true };
   let browserQueryMode = dependencies.browserEnrichment ? 'fallback' : 'recovery';
-  const preferred = [
-    'miner',
-    'movy',
-    'royal_champion',
-    'valkyrie',
-    'headhunter',
-    'barbarian',
-    'electro_wizard',
-    'super_pekka',
-    'pekka',
-    'golem',
-    'lavahound',
-    'super_dragon',
-    'archer',
-    'goblin',
-    'wizard',
-    'witch',
-    'dragon',
-    'mini_pekka',
-    'giant',
-    'wall_breaker',
-    'yeti',
-    'super_barbarian',
-    'hog_rider',
-    'ice_golem',
-    'bowler',
-  ];
-  const names = {
-    movy: 'Movy',
-    royal_champion: 'Royal Champion I',
-    barbarian: 'Barbarian I',
-    archer: 'Archer II',
-    goblin: 'Goblin III',
-    pekka: 'P.E.K.K.A IV',
-    wizard: 'Wizard V',
-    valkyrie: 'Valkyrie VI',
-    golem: 'Golem VII',
-    witch: 'Witch VIII',
-    dragon: 'Dragon IX',
-    mini_pekka: 'Pekka X',
-    giant: 'Giant XI',
-    lavahound: 'Lava Hound XII',
-    super_dragon: 'Super Dragon XIII',
-    wall_breaker: 'Wall Breaker XIV',
-    yeti: 'Yeti XV',
-    super_barbarian: 'Super Barbarian XVI',
-    super_pekka: 'Super PEKKA XVII',
-    miner: 'Miner XIX',
-    hog_rider: 'Hog Rider XX',
-    headhunter: 'Headhunter XXXI',
-    electro_wizard: 'Electro Wizard XXXII',
-    ice_golem: 'Ice Golem',
-    bowler: 'Bowler XVIII',
-  };
+  const preferred = Object.keys(fallbackFrameProviders);
+  const names = { ...fallbackFrameProviders };
   let available = [...preferred],
     catalog = [],
     reportedDown = new Set();
@@ -324,9 +273,7 @@ export function createSources(dependencies, host = globalThis) {
     if (personal && /^tt\d{1,12}$/.test(media.imdb || '')) query.set('imdb', media.imdb);
     const apiSignal = environment.AbortSignal.any([
       parent,
-      environment.AbortSignal.timeout(
-        ['movy', 'headhunter', 'hog_rider', 'lavahound'].includes(provider) ? 45000 : 25000,
-      ),
+      environment.AbortSignal.timeout(provider === 'movy' ? 45000 : 25000),
     ]);
     let hedgeTimer;
     const requestApi = async (signal) => {
@@ -457,7 +404,7 @@ export function createSources(dependencies, host = globalThis) {
           }
         }
       }
-      const apiFirst = ['miner', 'valkyrie', 'barbarian'].includes(provider);
+      const apiFirst = provider === 'barbarian';
       const early = apiFirst
         ? await api.then(
             (data) => ({ data }),
@@ -504,7 +451,12 @@ export function createSources(dependencies, host = globalThis) {
 
   function setProviders(list = []) {
     catalog = list
-      .filter((item) => item?.category === 'movie_tv' && /^[a-z0-9_]{1,50}$/.test(item.id))
+      .filter(
+        (item) =>
+          item?.category === 'movie_tv' &&
+          /^[a-z0-9_]{1,50}$/.test(item.id) &&
+          !isRetiredFrameProvider(item.id),
+      )
       .map(({ id, name, status, tagline }) => ({
         id,
         name: name || names[id] || id,
@@ -586,6 +538,7 @@ export function createSources(dependencies, host = globalThis) {
     });
   }
   async function resolve(media, episode, selected, parent, onStatus, excluded = new Set()) {
+    if (isRetiredFrameProvider(selected)) throw Error('Este proveedor fue retirado.');
     const automatic = available.filter((provider) => provider !== 'bowler');
     const ranked = dependencies.sourceHealth?.order(automatic) || automatic;
     const ordered = selected

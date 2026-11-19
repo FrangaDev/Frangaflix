@@ -62,7 +62,7 @@ beforeEach(() => {
     cancelVideoFrameCallback: { configurable: true, value: vi.fn() },
   });
   resolver = {
-    providerList: () => ['miner', 'valkyrie'],
+    providerList: () => ['movy', 'barbarian'],
     providerName: (id) => id,
     resolve: vi.fn(async () => ({ sources: [source] })),
   };
@@ -90,8 +90,8 @@ describe('Laboratorio experimental de fuentes', () => {
     lab.ready();
     lab.setConnectedAddons(['nuve', 'addon_latam']);
     expect([...get('provider').options].map((option) => option.textContent)).toEqual([
-      'miner',
-      'valkyrie',
+      'movy',
+      'barbarian',
       'Nuve+',
       'Addon Latam',
     ]);
@@ -280,12 +280,22 @@ describe('Laboratorio experimental de fuentes', () => {
       }),
     );
     const sources = createSources({ extractors: null, servers: null, sourceHealth: null }, host);
+    sources.setProviders([
+      { id: 'miner', category: 'movie_tv', status: 'available' },
+      { id: 'valkyrie', category: 'movie_tv', status: 'down' },
+    ]);
     lab = createSourceLab({ sources, fallback: sources }, host);
     lab.ready();
+    const ids = [...get('provider').options].map((option) => option.value);
+    expect(ids).toContain('movy');
+    expect(ids).toContain('nuve');
+    expect(ids).toContain('addon_latam');
+    expect(ids).not.toContain('miner');
+    expect(ids).not.toContain('valkyrie');
     await query();
     expect(host.fetch.mock.calls[0][0]).toContain('/api/frame/api/stream?');
-    expect(host.fetch.mock.calls[0][0]).toContain('provider=miner');
-    expect(get('source').options).toHaveLength(1);
+    expect(host.fetch.mock.calls[0][0]).toContain('provider=movy');
+    await vi.waitFor(() => expect(get('source').options.length).toBe(1));
     expect(get('transport').value).toBe('direct');
     expect(get('play').disabled).toBe(false);
   });

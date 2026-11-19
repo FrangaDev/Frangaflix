@@ -27,7 +27,6 @@ Hasta migrarla a esta carpeta, esta documentación describe el comportamiento vi
 | --------------------------------------------------- | -------------------------------------------------- |
 | [cloudflare-accounts.md](../cloudflare-accounts.md) | Cuentas, sesiones, administración de usuarios y D1 |
 | [cloudflare-cast.md](../cloudflare-cast.md)         | Cast: pases firmados, proxy de medios y subtítulos |
-| [provider-recovery.md](../provider-recovery.md)     | Recuperación de fuentes cuando falla un proveedor  |
 | [subtitle-selection.md](../subtitle-selection.md)   | Búsqueda y elección de subtítulos                  |
 | [sagas.md](../sagas.md)                             | Agrupación de películas en sagas                   |
 

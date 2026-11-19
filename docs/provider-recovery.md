@@ -1,4 +1,7 @@
-# Recuperación de Headhunter, Hog Rider y Lava Hound
+# Recuperación histórica de Headhunter, Hog Rider y Lava Hound
+
+FGX-082 retiró estos proveedores del catálogo y la reproducción. Los detalles siguientes
+registran los protocolos y las verificaciones previas a su retiro.
 
 Cuando `/api/stream` responde `success: false`, el adaptador intenta una extracción alternativa en `server/provider-recovery.js`. Una respuesta válida de la API conserva su ruta habitual.
 

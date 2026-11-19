@@ -20,21 +20,22 @@ const request = (body, headers = {}, method = 'POST') =>
     headers: { Origin: ORIGIN, Cookie: COOKIE, 'Content-Type': 'application/json', ...headers },
     ...(method === 'GET' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
   });
-const payload = (sources = [{ url: URL_UHD }]) => ({ provider: 'miner', sources });
+const payload = (sources = [{ url: URL_UHD }]) => ({ provider: 'barbarian', sources });
 describe('firma del respaldo del navegador', () => {
-  it('FIR-H01 firma los tres proveedores sin fetch y fija los encabezados', async () => {
+  it('FIR-H01 firma Barbarian y Movy sin fetch y fija los encabezados', async () => {
     let calls = 0;
     globalThis.fetch = async () => {
       calls++;
       throw Error('No hay preflight');
     };
-    for (const provider of ['miner', 'valkyrie', 'barbarian']) {
-      const req = request({ ...payload(), provider });
+    for (const provider of ['barbarian', 'movy']) {
+      const url = provider === 'movy' ? 'https://moon.zenoak.top/hls/uhd.m3u8' : URL_UHD;
+      const req = request({ provider, sources: [{ url }] });
       const response = await frameRoute(req);
       assert.equal(response.status, 200);
       const data = await response.json();
       assert.equal(data.sources.length, 1);
-      assert.equal(data.sources[0].url, URL_UHD);
+      assert.equal(data.sources[0].url, url);
       assert.equal(data.sources[0].directUrl, 'https://moon.zenoak.top/hls/uhd.m3u8');
       const signed = new URL(data.sources[0].signedUrl, ORIGIN);
       const pass = await verifyPass(
@@ -42,7 +43,7 @@ describe('firma del respaldo del navegador', () => {
         signed.searchParams.get('t'),
         new URL(signed.searchParams.get('u')),
       );
-      const origin = provider === 'miner' ? 'https://www.movy.bz' : 'https://player.videasy.to';
+      const origin = provider === 'movy' ? 'https://www.movy.sx' : 'https://player.videasy.to';
       assert.equal(pass.referer, origin + '/');
       assert.equal(pass.requestOrigin, origin);
     }
@@ -79,6 +80,8 @@ describe('firma del respaldo del navegador', () => {
       '{',
       'null',
       { ...payload(), provider: 'constructor' },
+      { ...payload(), provider: 'miner' },
+      { ...payload(), provider: 'valkyrie' },
       { ...payload(), extra: true },
       payload(null),
       payload([null]),
