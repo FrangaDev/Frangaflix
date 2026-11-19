@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import app from '../../src/server/index.js';
 import { database } from '../fixtures/d1-fixture.mjs';
 import { SESSION_COOKIE, hash } from '../../src/server/lib/auth.js';
+import { listAddons, readAddon, saveAddon } from '../../src/server/lib/account-addons.js';
 
 const origin = 'https://frangaflix.test';
 const nuve = 'https://api.nuvehub.app/fixture-personal-key/manifest.json?auth=fixture-value';
@@ -36,6 +37,33 @@ async function fixture() {
   return { request, sqlite };
 }
 describe('complementos privados de la cuenta', () => {
+  it('conserva las conexiones de preview y producción con claves distintas en la misma D1', async () => {
+    const { env, user } = await database();
+    await user('alice', 'alice');
+    const account = { id: 'alice' };
+    const preview = { ...env, ADDONS_ENCRYPTION_KEY: 'a1'.repeat(32) };
+    const production = {
+      ...env,
+      ADDONS_ENCRYPTION_KEY: 'a2'.repeat(32),
+      ADDONS_STORAGE_SCOPE: 'production',
+    };
+    const testConfig = { url: latam };
+    const productionConfig = {
+      url: 'https://addonlatam.duckdns.org/production-fixture/manifest.json',
+    };
+
+    await saveAddon(preview, account, 'addon_latam', testConfig);
+    expect(await listAddons(production, account)).toEqual([]);
+    expect(await readAddon(production, account, 'addon_latam')).toBeNull();
+    await saveAddon(production, account, 'addon_latam', productionConfig);
+    expect(await listAddons(production, account)).toEqual(['addon_latam']);
+    expect(await readAddon(production, account, 'addon_latam')).toEqual(productionConfig);
+    expect(await readAddon(preview, account, 'addon_latam')).toEqual(testConfig);
+    await saveAddon(production, account, 'addon_latam', null);
+    expect(await listAddons(production, account)).toEqual([]);
+    expect(await readAddon(preview, account, 'addon_latam')).toEqual(testConfig);
+  });
+
   it('conecta, cifra, aísla y desconecta Nuve+ y Addon Latam por usuario', async () => {
     const { request, sqlite } = await fixture();
     const upstream = vi.fn(async (input, options) => {

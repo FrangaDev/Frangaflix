@@ -28,10 +28,11 @@ proveedor. La exportación de la biblioteca no incluye complementos.
 
 ## Configuración
 
-Aplicar `0004_account_addons.sql` a la base del entorno y configurar
-`ADDONS_ENCRYPTION_KEY` como secreto de 32 bytes en hexadecimal. Mantener la misma
-clave para todos los despliegues que deban leer las conexiones de la misma base.
-Si se cambia la clave, los enlaces anteriores deben volver a conectarse.
+Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.
+Pages configura `ADDONS_ENCRYPTION_KEY` como secreto de 32 bytes en hexadecimal en
+cada entorno. `ADDONS_STORAGE_SCOPE=production` usa la tabla de producción. Las
+previews conservan la tabla original. Cada entorno mantiene su propia clave y sus
+conexiones. Si se cambia la clave de un entorno, se deben volver a conectar sus enlaces.
 
 ## Huecos conocidos
 

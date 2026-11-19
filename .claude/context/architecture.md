@@ -237,3 +237,6 @@ observa la renovación del seed. Pages reutiliza durante 60 s los resultados sin
 caché propia separada por origen e ID. `frameRoute` firma después para cada sesión. El cliente
 agrupa consultas pendientes por instancia y conserva la cancelación independiente. Los límites
 y el alcance de ambas conexiones están en `docs/specs/fuentes.md`.
+
+La preview y producción comparten cuentas en D1. Los complementos personales usan tablas
+y claves de cifrado propias de cada entorno mediante `ADDONS_STORAGE_SCOPE`.
