@@ -30,6 +30,14 @@ reproducía, queda disponible como respaldo si la mejora falla. No cambia autom�
 fuente o resolución elegida manualmente, un video pausado ni una sesión Cast. En Equilibrado/Estable, las
 alternativas se agregan al selector sin interrumpir el video.
 
+En Royal Champion I, el menú **Ajustes → Calidad** reúne los niveles de la lista HLS actual
+y las resoluciones anunciadas por hasta seis listas maestras alternativas. El reproductor consulta
+esas listas en el mismo origen después de cargar la lista inicial. Conserva los resultados durante
+la reproducción y ofrece una opción por resolución. Si el nivel elegido está en otro servidor de
+Royal Champion I, cambia a ese servidor, aplica el nivel y conserva el segundo de reproducción.
+Automática sigue usando la adaptación HLS del servidor activo. Las opciones dependen del título
+y de los manifiestos que respondan. En navegadores con HLS nativo, el navegador gestiona la calidad.
+
 Los enlaces de `api.framextv.tech/api/proxy` se convierten en `/api/frame/media`. Esa ruta reescribe
 también las referencias de listas HLS maestras y variantes, segmentos y claves, para que el
 navegador no tenga que acceder al dominio bloqueado. La ruta conserva autenticación y validación
