@@ -5,11 +5,14 @@
   max-height: min(520px, calc(100% - 110px));
   padding: 10px;
   overflow: auto;
-  border: 1px solid var(--glass-rim, #e8edff36);
-  border-radius: 15px;
-  background: #181a23f5;
-  box-shadow: 0 18px 60px #000c;
-  backdrop-filter: blur(20px);
+  border: 1px solid var(--fx-rim);
+  border-radius: 21px;
+  background: var(--fx-liquid-light), var(--fx-liquid-menu);
+  box-shadow:
+    var(--fx-liquid-edge),
+    0 15px 40px #0009;
+  -webkit-backdrop-filter: var(--fx-liquid-filter);
+  backdrop-filter: var(--fx-liquid-filter);
 }
 #player-shell.custom-player #player-settings-panel .player-panel-head {
   top: -10px;
