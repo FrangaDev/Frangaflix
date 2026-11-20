@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { playerIcon } from './player-icons.js';
 
 /**
  * Crea una instancia aislada de Settings.
@@ -13,6 +14,7 @@ export function createSettings(dependencies, host = globalThis) {
   const el = (id) => environment.document.getElementById(id),
     panel = el('player-settings-panel');
   if (!panel) return { showHub() {}, showPane() {}, refresh() {} };
+  el('player-panel-close').innerHTML = playerIcon('close');
   const extras = panel.querySelector('.playback-extras'),
     direct = el('direct-controls'),
     subtitleTools = el('subtitle-tools');
@@ -33,14 +35,14 @@ export function createSettings(dependencies, host = globalThis) {
   const definitions = [
     {
       id: 'source',
-      icon: '⌁',
+      icon: 'servers',
       title: 'Fuente',
       summary: () => selectedText('control-provider-select'),
       nodes: [providerLabel, sourceLabel, streamInfo],
     },
     {
       id: 'quality',
-      icon: '☷',
+      icon: 'quality',
       title: 'Calidad',
       summary: () =>
         dependencies.cast?.isRemote?.() ? 'Automática · TV' : selectedText('quality-select'),
@@ -48,21 +50,21 @@ export function createSettings(dependencies, host = globalThis) {
     },
     {
       id: 'speed',
-      icon: '▷',
+      icon: 'play',
       title: 'Velocidad',
       summary: () => selectedText('playback-speed'),
       nodes: [speedLabel],
     },
     {
       id: 'audio',
-      icon: '◉',
+      icon: 'volume',
       title: 'Audio',
       summary: () => selectedText('audio-select'),
       nodes: [audioLabel],
     },
     {
       id: 'subtitles',
-      icon: '▤',
+      icon: 'subtitles',
       title: 'Subtítulos',
       summary: subtitleSummary,
       nodes: [
@@ -77,21 +79,21 @@ export function createSettings(dependencies, host = globalThis) {
     },
     {
       id: 'subtitle-style',
-      icon: 'Aa',
+      icon: 'type',
       title: 'Estilo de subtítulos',
       summary: styleSummary,
       nodes: [appearance],
     },
     {
       id: 'aspect-ratio',
-      icon: '▭',
+      icon: 'aspect',
       title: 'Relación de aspecto',
       summary: () => dependencies.aspectRatio?.label() || 'Auto (original)',
       nodes: [aspectChoices],
     },
     {
       id: 'download',
-      icon: '↓',
+      icon: 'download',
       title: 'Descargar',
       summary: () => {
         const count =
@@ -118,7 +120,7 @@ export function createSettings(dependencies, host = globalThis) {
     button.type = 'button';
     button.className = 'settings-category';
     button.dataset.settingsCategory = definition.id;
-    button.innerHTML = `<span class="settings-category-icon" aria-hidden="true">${definition.icon}</span><strong>${definition.title}</strong><span class="settings-category-value"></span><span aria-hidden="true">›</span>`;
+    button.innerHTML = `<span class="settings-category-icon" aria-hidden="true">${playerIcon(definition.icon)}</span><strong>${definition.title}</strong><span class="settings-category-value"></span><span class="settings-category-arrow">${playerIcon('chevron')}</span>`;
     button.onclick = () => showPane(definition.id);
     hub.append(button);
     summaryNodes.set(definition.id, button.querySelector('.settings-category-value'));

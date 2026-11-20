@@ -1,6 +1,8 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 
+import { playerIcon as icon } from './player-icons.js';
+
 /**
  * Crea una instancia aislada de Controls.
  * @param {{captions: any, cast: any, preferences: any, settings: any}} dependencies Contratos suministrados desde main.
@@ -31,7 +33,45 @@ export function createControls(dependencies, host = globalThis) {
       stage = el('player');
     const root = environment.document.createElement('div');
     root.className = 'fx-chrome';
-    root.innerHTML = `<div class="fx-surface" aria-hidden="true"></div><div class="fx-shade"></div><div class="fx-resume" hidden><span>▶ Reanudado en <strong class="fx-resume-time"></strong></span><span aria-hidden="true">•</span><button class="fx-restart">↻ Empezar desde el principio</button><button class="fx-resume-close" aria-label="Cerrar aviso de reanudación">×</button></div><div class="fx-top"><div><span class="fx-label">ESTÁS VIENDO</span><strong class="fx-title"></strong></div></div><div class="fx-center"><button class="fx-back" aria-label="Retroceder diez segundos">↶<small>10</small></button><button class="fx-toggle fx-main-play" aria-label="Reproducir">▶</button><button class="fx-forward" aria-label="Avanzar diez segundos">↷<small>10</small></button></div><div class="fx-busy" hidden><span class="fx-spinner"></span><span class="fx-busy-text">Cargando video…</span></div><div class="fx-feedback" role="status" hidden></div><div class="fx-bottom"><div class="fx-seek-row"><output class="fx-seek-preview" hidden></output><input class="fx-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Posición del video" disabled></div><div class="fx-button-row"><button class="fx-toggle fx-small-play" aria-label="Reproducir">▶</button><button class="fx-mute" aria-label="Silenciar">🔊</button><input class="fx-volume" type="range" min="0" max="100" step="1" aria-label="Volumen"><button class="fx-time" aria-label="Mostrar tiempo restante">0:00 / 0:00</button><span class="fx-flex"></span><button class="fx-next" aria-label="Siguiente episodio">⏭</button><button class="fx-menu" aria-label="Calidad, audio y subtítulos" aria-controls="player-settings-panel" aria-expanded="false">⚙</button><button class="fx-cinema" aria-label="Modo cine" title="Modo cine"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18"/></svg></button><button class="fx-cast" aria-label="Transmitir a TV" title="Transmitir a TV"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7V5h16v14h-5M3 11a10 10 0 0 1 10 10M3 16a5 5 0 0 1 5 5"/><circle cx="3.5" cy="20.5" r=".5" fill="currentColor" stroke="none"/></svg></button><button class="fx-pip" aria-label="Imagen en imagen" title="Imagen en imagen" hidden><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor" stroke="none"/></svg></button><button class="fx-fullscreen" aria-label="Pantalla completa" title="Pantalla completa"><svg class="fx-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg></button></div></div>`;
+    const playIcons = icon('play') + icon('pause');
+    root.innerHTML = `
+      <div class="fx-surface" aria-hidden="true"></div>
+      <div class="fx-shade"></div>
+      <div class="fx-resume" hidden>
+        <span>Reanudado en <strong class="fx-resume-time"></strong></span>
+        <span aria-hidden="true">•</span>
+        <button class="fx-restart">Empezar desde el principio</button>
+        <button class="fx-resume-close" aria-label="Cerrar aviso de reanudación">${icon('close')}</button>
+      </div>
+      <div class="fx-top"><strong class="fx-title"></strong></div>
+      <div class="fx-center">
+        <button class="fx-back" aria-label="Retroceder diez segundos">${icon('back')}<small aria-hidden="true">10</small></button>
+        <button class="fx-toggle fx-main-play" aria-label="Reproducir">${playIcons}</button>
+        <button class="fx-forward" aria-label="Avanzar diez segundos">${icon('forward')}<small aria-hidden="true">10</small></button>
+      </div>
+      <div class="fx-busy" hidden><span class="fx-spinner"></span><span class="fx-busy-text">Cargando video…</span></div>
+      <div class="fx-feedback" role="status" hidden></div>
+      <div class="fx-bottom">
+        <div class="fx-seek-row">
+          <div class="fx-track"><output class="fx-seek-preview" hidden></output><input class="fx-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Posición del video" disabled></div>
+          <button class="fx-time" aria-label="Mostrar tiempo restante">0:00 / 0:00</button>
+        </div>
+        <div class="fx-button-row">
+          <div class="fx-transport">
+            <button class="fx-toggle fx-small-play" aria-label="Reproducir">${playIcons}</button>
+            <button class="fx-mute" aria-label="Silenciar">${icon('volume')}${icon('mute')}</button>
+            <input class="fx-volume" type="range" min="0" max="100" step="1" aria-label="Volumen">
+          </div>
+          <div class="fx-tools">
+            <button class="fx-next" aria-label="Siguiente episodio" title="Siguiente episodio">${icon('next')}</button>
+            <button class="fx-menu" aria-label="Calidad, audio y subtítulos" title="Ajustes" aria-controls="player-settings-panel" aria-expanded="false">${icon('settings')}</button>
+            <button class="fx-cinema" aria-label="Modo cine" title="Modo cine">${icon('cinema')}</button>
+            <button class="fx-cast" aria-label="Transmitir a TV" title="Transmitir a TV">${icon('cast')}</button>
+            <button class="fx-pip" aria-label="Imagen en imagen" title="Imagen en imagen" hidden>${icon('pip')}</button>
+            <button class="fx-fullscreen" aria-label="Pantalla completa" title="Pantalla completa">${icon('fullscreen')}</button>
+          </div>
+        </div>
+      </div>`;
     stage.append(root);
     shell.classList.add('custom-player');
     v.controls = false;
@@ -136,8 +176,9 @@ export function createControls(dependencies, host = globalThis) {
     }
     function updateVolume() {
       q('.fx-volume').value = Math.round((playback().muted ? 0 : playback().volume) * 100);
-      q('.fx-mute').textContent = playback().muted || playback().volume === 0 ? '🔇' : '🔊';
-      q('.fx-mute').setAttribute('aria-label', playback().muted ? 'Activar sonido' : 'Silenciar');
+      const muted = playback().muted || playback().volume === 0;
+      q('.fx-mute').toggleAttribute('data-muted', muted);
+      q('.fx-mute').setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar');
     }
     function layoutCaptions() {
       const vertical = Number(dependencies.captions?.getVertical?.() ?? 84);
@@ -171,14 +212,14 @@ export function createControls(dependencies, host = globalThis) {
       }
       const played = duration ? clamp((time / duration) * 100, 0, 100) : 0,
         loaded = duration ? clamp((buffered / duration) * 100, played, 100) : 0;
-      q('.fx-seek').style.background =
-        `linear-gradient(to right,#e11d48 0%,#e11d48 ${played}%,#7c7c84 ${played}%,#7c7c84 ${loaded}%,#ffffff35 ${loaded}%,#ffffff35 100%)`;
+      q('.fx-seek').style.setProperty('--fx-played', played + '%');
+      q('.fx-seek').style.setProperty('--fx-loaded', loaded + '%');
       q('.fx-time').textContent =
         clock(time) +
         ' / ' +
         (remaining ? '-' + clock(Math.max(0, duration - time)) : clock(duration));
       for (const button of root.querySelectorAll('.fx-toggle')) {
-        button.textContent = playback().paused ? '▶' : '❚❚';
+        button.toggleAttribute('data-playing', !playback().paused);
         button.setAttribute('aria-label', playback().paused ? 'Reproducir' : 'Pausar');
       }
       q('.fx-pip').hidden =

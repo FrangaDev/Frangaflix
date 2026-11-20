@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { playerIcon } from './player-icons.js';
 
 /**
  * Crea una instancia aislada de Servers.
@@ -39,7 +40,8 @@ export function createServers(dependencies, host = globalThis) {
   label.className = 'server-toggle-label';
   const icon = environment.document.createElement('span');
   icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '☷';
+  icon.className = 'server-trigger-icon';
+  icon.innerHTML = playerIcon('chevron');
   trigger.append(dot, label, icon);
   const card = environment.document.createElement('div');
   card.id = 'server-connection';
@@ -67,7 +69,7 @@ export function createServers(dependencies, host = globalThis) {
   heading.textContent = 'Elegir servidor';
   const close = environment.document.createElement('button');
   close.type = 'button';
-  close.textContent = '×';
+  close.innerHTML = playerIcon('close');
   close.setAttribute('aria-label', 'Cerrar servidores');
   head.append(heading, close);
   const rows = environment.document.createElement('div');
@@ -201,6 +203,7 @@ export function createServers(dependencies, host = globalThis) {
     if (!active) return;
     attach();
     label.textContent = providerName(current);
+    trigger.setAttribute('aria-label', `Elegir servidor. Ahora se usa ${label.textContent}.`);
     trigger.dataset.state = connecting ? 'loading' : states.get(current) || 'unknown';
     title.textContent = current
       ? 'Conectando con ' + providerName(current)

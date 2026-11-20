@@ -451,27 +451,6 @@ dialog#detail::backdrop {
 #player {
   border-radius: 9px;
 }
-.fx-shade {
-  background: linear-gradient(180deg, #000a, transparent 27%, transparent 57%, #000f);
-}
-.fx-label:before {
-  color: #12b981;
-}
-.fx-chrome .fx-main-play {
-  width: 66px;
-  height: 66px;
-  background: #08080bc9;
-  border-color: #ffffff80;
-}
-.fx-seek {
-  height: 4px;
-}
-.fx-seek::-webkit-slider-thumb {
-  background: #ff174e;
-}
-.fx-seek::-moz-range-thumb {
-  background: #ff174e;
-}
 .fx-top .fx-lock {
   border-radius: 18px;
 }
@@ -482,8 +461,8 @@ dialog#detail::backdrop {
   border-radius: 5px;
 }
 #player-status {
-  font-family: var(--font-label) !important;
-  color: #c9c9cf;
+  font-family: var(--font-ui);
+  color: #c8ccdc;
 }
 body.route-watch #detail-info,
 body.route-watch #extended-info,
