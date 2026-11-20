@@ -14,20 +14,39 @@
   right: var(--fx-inset, 18px);
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   pointer-events: auto;
-  padding: 7px 12px;
-  min-height: 38px;
-  max-width: min(200px, 39%);
+  padding: 7px 12px 7px 13px;
+  min-height: 44px;
+  max-width: var(--fx-server-width, 210px);
   border-radius: 999px;
   border: 1px solid var(--fx-rim, #e8edff36);
-  background: var(--fx-liquid-light), var(--fx-liquid-tint);
-  box-shadow: var(--fx-liquid-edge);
+  background: var(--fx-liquid-light), var(--fx-liquid-menu);
+  box-shadow:
+    var(--fx-liquid-edge),
+    0 4px 14px #090a1360;
   -webkit-backdrop-filter: var(--fx-liquid-filter);
   backdrop-filter: var(--fx-liquid-filter);
-  color: #e7e7ec;
-  font-size: 12px;
-  line-height: 1.2;
+  color: #f6f7ff;
+  font: 650 13px/1.25 var(--font-ui);
+}
+.server-toggle:hover,
+.server-toggle[aria-expanded='true'] {
+  border-color: #e8edff91;
+  background: var(--fx-liquid-light), var(--fx-liquid-menu);
+}
+.server-toggle:focus-visible {
+  outline: 2px solid #ff97ae;
+  outline-offset: 2px;
+}
+.server-trigger-icon {
+  flex: none;
+  color: #dce3f6;
+  transform: rotate(90deg);
+  transition: transform 160ms var(--glass-ease, ease);
+}
+.server-toggle[aria-expanded='true'] .server-trigger-icon {
+  transform: rotate(-90deg);
 }
 .server-trigger-icon .fx-icon,
 .server-popup-head .fx-icon {
@@ -40,6 +59,7 @@
   place-items: center;
 }
 .server-toggle-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -117,7 +137,7 @@
   display: none !important;
 }
 #player:has(#server-ui:not([hidden])) .fx-title {
-  max-width: min(65ch, 58%);
+  max-width: min(65ch, calc(100% - var(--fx-server-width, 210px) - 8px));
 }
 #server-popup {
   position: fixed;
@@ -260,10 +280,21 @@
 }
 @media (max-width: 700px) {
   .server-toggle {
-    font-size: 11px;
-    padding: 5px 8px;
-    min-height: 38px;
-    gap: 5px;
+    font-size: 12px;
+    padding: 6px 9px;
+    gap: 6px;
+  }
+  .server-toggle-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .server-trigger-icon .fx-icon {
+    width: 14px;
+    height: 14px;
   }
   .server-connection {
     padding: 14px 12px;
@@ -282,7 +313,6 @@
 }
 body.tv-mode .server-toggle {
   font-size: 16px;
-  max-width: 260px;
 }
 body.tv-mode #server-popup {
   width: 420px;
@@ -297,6 +327,9 @@ body.tv-mode .server-option-status {
   font-size: 13px;
 }
 @media (prefers-reduced-motion: reduce) {
+  .server-trigger-icon {
+    transition: none;
+  }
   .server-connection-mark::before {
     animation: none;
   }

@@ -2,6 +2,7 @@
 #player {
   container-type: inline-size;
   --fx-inset: 18px;
+  --fx-server-width: min(210px, 49cqw);
   --fx-glass: #191b24e8;
   --fx-muted: #c8ccdc;
   --fx-accent: #fb426d;
@@ -61,7 +62,7 @@
   inset: var(--fx-inset) var(--fx-inset) auto;
   display: flex;
   align-items: center;
-  min-height: 38px;
+  min-height: 44px;
   pointer-events: none;
 }
 .fx-title {

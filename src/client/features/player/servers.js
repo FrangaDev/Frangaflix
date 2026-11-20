@@ -41,7 +41,7 @@ export function createServers(dependencies, host = globalThis) {
   const icon = environment.document.createElement('span');
   icon.setAttribute('aria-hidden', 'true');
   icon.className = 'server-trigger-icon';
-  icon.innerHTML = playerIcon('servers');
+  icon.innerHTML = playerIcon('chevron');
   trigger.append(dot, label, icon);
   const card = environment.document.createElement('div');
   card.id = 'server-connection';
@@ -203,6 +203,7 @@ export function createServers(dependencies, host = globalThis) {
     if (!active) return;
     attach();
     label.textContent = providerName(current);
+    trigger.setAttribute('aria-label', `Elegir servidor. Ahora se usa ${label.textContent}.`);
     trigger.dataset.state = connecting ? 'loading' : states.get(current) || 'unknown';
     title.textContent = current
       ? 'Conectando con ' + providerName(current)
