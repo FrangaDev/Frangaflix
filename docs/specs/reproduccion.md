@@ -1,5 +1,10 @@
 # Reproducción y recuperación de fuentes
 
+El reproductor propio muestra una barra flotante con la línea de tiempo y el
+reloj en la primera fila. Los controles de reproducción se agrupan a la izquierda
+y las herramientas a la derecha. El título, Ajustes y el selector de servidor
+comparten el estilo glass de Frangaflix y sus controles se adaptan a pantallas angostas.
+
 ## Flujo
 
 Al elegir una película o un episodio, el reproductor propio inicia la consulta de fuentes por

@@ -1,13 +1,13 @@
 /* Ajustes compactos y categorizados dentro del reproductor. */
 #player-shell.custom-player #player-settings-panel {
-  inset: auto 10px 62px auto;
+  inset: auto 18px 96px auto;
   width: min(390px, calc(100% - 20px));
-  max-height: min(520px, calc(100% - 76px));
+  max-height: min(520px, calc(100% - 110px));
   padding: 10px;
   overflow: auto;
-  border: 1px solid #3a3a40;
-  border-radius: 10px;
-  background: #0a0a0df2;
+  border: 1px solid var(--glass-rim, #e8edff36);
+  border-radius: 15px;
+  background: #181a23f5;
   box-shadow: 0 18px 60px #000c;
   backdrop-filter: blur(20px);
 }
@@ -16,24 +16,17 @@
   margin: -2px 0 2px;
   padding: 7px 6px 9px;
   border-bottom: 1px solid #29292e;
-  background: #0a0a0df7;
+  background: #181a23;
 }
 #player-shell.custom-player #player-settings-panel .player-panel-head strong {
-  font: 700 12px var(--font-ui);
-  letter-spacing: 0.2px;
-  text-transform: uppercase;
-}
-#player-shell.custom-player #player-settings-panel .player-panel-head strong:before {
-  content: '⚙';
-  margin-right: 8px;
-  color: #ff174e;
+  font: 650 15px var(--font-ui);
 }
 #player-shell.custom-player #player-settings-panel .player-panel-head button {
   min-height: 32px;
   padding: 5px 9px;
   background: transparent;
   border: 0;
-  color: #888892;
+  color: #c8ccdc;
 }
 .settings-hub {
   display: grid;
@@ -42,7 +35,7 @@
 }
 .settings-category {
   display: grid;
-  grid-template-columns: 22px minmax(88px, 1fr) minmax(0, 1.15fr) 12px;
+  grid-template-columns: 20px minmax(88px, 1fr) minmax(0, 1.15fr) 13px;
   align-items: center;
   gap: 8px;
   width: 100%;
@@ -53,21 +46,30 @@
   border-radius: 5px;
   background: transparent;
   text-align: left;
-  font: 600 12px var(--font-ui);
+  font: 600 13px var(--font-ui);
 }
 .settings-category:hover {
   background: #19191d;
   border-color: #28282d;
 }
+.settings-category-icon .fx-icon,
+.settings-category-arrow .fx-icon,
+#player-panel-close .fx-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
 .settings-category-icon {
-  color: #b7b7c0;
-  text-align: center;
-  font-size: 15px;
+  color: #c8ccdc;
+}
+.settings-category-arrow .fx-icon {
+  width: 13px;
+  height: 13px;
 }
 .settings-category-value {
   overflow: hidden;
-  color: #aaaab3;
-  font: 500 10px var(--font-ui);
+  color: #b9becd;
+  font: 500 11px var(--font-ui);
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -85,7 +87,7 @@
   z-index: 2;
   margin: 0 0 8px;
   padding: 4px 0 7px;
-  background: #0a0a0df7;
+  background: #181a23;
   border-bottom: 1px solid #26262b;
 }
 .settings-back {
@@ -251,9 +253,9 @@
 }
 @media (max-width: 700px) {
   #player-shell.custom-player #player-settings-panel {
-    inset: auto 5px 48px auto;
-    width: calc(100% - 10px);
-    max-height: calc(100% - 56px);
+    inset: auto 8px 76px auto;
+    width: calc(100% - 16px);
+    max-height: calc(100% - 84px);
     padding: 8px;
   }
   .settings-category {

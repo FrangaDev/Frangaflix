@@ -10,21 +10,32 @@
 }
 .server-toggle {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: var(--fx-inset, 18px);
+  right: var(--fx-inset, 18px);
   display: flex;
   align-items: center;
   gap: 7px;
   pointer-events: auto;
   padding: 7px 12px;
-  min-height: 32px;
-  max-width: 220px;
-  border-radius: 20px;
-  border: 1px solid #ffffff25;
-  background: #09090de8;
+  min-height: 38px;
+  max-width: min(200px, 39%);
+  border-radius: 12px;
+  border: 1px solid var(--fx-rim, #e8edff36);
+  background: #141620de;
+  backdrop-filter: blur(12px) saturate(125%);
   color: #e7e7ec;
   font-size: 12px;
   line-height: 1.2;
+}
+.server-trigger-icon .fx-icon,
+.server-popup-head .fx-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.server-popup-head button {
+  display: grid;
+  place-items: center;
 }
 .server-toggle-label {
   overflow: hidden;
@@ -104,7 +115,7 @@
   display: none !important;
 }
 #player:has(#server-ui:not([hidden])) .fx-title {
-  max-width: calc(100cqw - 260px);
+  max-width: min(65ch, 58%);
 }
 #server-popup {
   position: fixed;
@@ -112,9 +123,9 @@
   margin: 0;
   width: min(340px, calc(100vw - 24px));
   padding: 12px;
-  border: 1px solid #33333d;
-  border-radius: 13px;
-  background: #101013fa;
+  border: 1px solid var(--fx-rim, #e8edff36);
+  border-radius: 15px;
+  background: #181a23f5;
   color: #fff;
   box-shadow: 0 18px 70px #000b;
   z-index: 100;
@@ -140,9 +151,7 @@
   border-bottom: 1px solid #ffffff12;
 }
 .server-popup-head strong {
-  font: 600 11px var(--font-label);
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  font: 650 14px var(--font-ui);
   color: #bdbdc8;
 }
 .server-popup-head button {
@@ -246,12 +255,9 @@
 }
 @media (max-width: 700px) {
   .server-toggle {
-    top: 11px;
-    right: 11px;
-    font-size: 10px;
-    max-width: 150px;
-    padding: 6px 8px;
-    min-height: 28px;
+    font-size: 11px;
+    padding: 5px 8px;
+    min-height: 38px;
     gap: 5px;
   }
   .server-connection {
@@ -267,9 +273,6 @@
   }
   .server-connection p {
     font-size: 9px;
-  }
-  #player:has(#server-ui:not([hidden])) .fx-title {
-    max-width: calc(100cqw - 210px);
   }
 }
 body.tv-mode .server-toggle {
@@ -340,9 +343,6 @@ body.tv-mode .server-option-status {
   }
 }
 @media (max-width: 370px) {
-  .server-toggle {
-    max-width: 100px;
-  }
   #player:has(#server-ui:not([hidden])) .fx-resume {
     max-width: calc(100% - 166px);
   }
