@@ -1,6 +1,7 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 
+import { captionFontSize } from './caption-wrap.js';
 import { playerIcon as icon } from './player-icons.js';
 
 /**
@@ -81,6 +82,8 @@ export function createControls(dependencies, host = globalThis) {
       controller = new environment.AbortController(),
       listen = (target, name, handler, options = {}) =>
         target.addEventListener(name, handler, { ...options, signal: controller.signal });
+    const toolbar = q('.fx-bottom'),
+      center = q('.fx-center');
     let hideTimer = null,
       feedbackTimer = null,
       resumeTimer = null,
@@ -181,19 +184,68 @@ export function createControls(dependencies, host = globalThis) {
       q('.fx-mute').setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar');
     }
     function layoutCaptions() {
+      const tracks = Array.from(v.textTracks || []).filter(
+        (track) => track.mode === 'showing' && track.cues?.length,
+      );
+      if (!tracks.length) {
+        root.classList.remove('fx-caption-over-center');
+        return;
+      }
       const vertical = Number(dependencies.captions?.getVertical?.() ?? 84);
-      for (const track of Array.from(v.textTracks || [])) {
-        if (track.mode !== 'showing') continue;
-        for (const cue of Array.from(track.cues || [])) {
+      const preferredLine = clamp(vertical, 8, 88);
+      const preferredAlign = vertical >= 70 ? 'end' : vertical <= 30 ? 'start' : 'center';
+      let safeLine = Infinity;
+      let lineHeight = 0;
+      let centerTop = Infinity;
+      let centerBottom = -Infinity;
+      const videoBox = v.getBoundingClientRect();
+      if (videoBox.height > 0 && videoBox.width > 0) {
+        const size = dependencies.captions?.getAppearance?.().size ?? 26;
+        const font = Math.max(16, captionFontSize(videoBox.width, size));
+        lineHeight = ((font * 1.4) / videoBox.height) * 100;
+        safeLine = 100 - (4 / videoBox.height) * 100;
+        if (!shell.classList.contains('fx-idle')) {
+          const barBox = toolbar.getBoundingClientRect();
+          if (barBox.height > 0 && barBox.top < videoBox.bottom) {
+            safeLine = Math.min(
+              safeLine,
+              ((barBox.top - 8 - videoBox.top) / videoBox.height) * 100,
+            );
+            const centerBox = center.getBoundingClientRect();
+            centerTop = ((centerBox.top - videoBox.top) / videoBox.height) * 100;
+            centerBottom = ((centerBox.bottom - videoBox.top) / videoBox.height) * 100;
+          }
+        }
+      }
+      let captionsOverCenter = false;
+      for (const track of tracks) {
+        const activeCues = Array.from(track.activeCues || []);
+        let relayoutActiveCues = false;
+        for (const cue of Array.from(track.cues)) {
+          // Chromium puede usar la línea porcentual como borde superior aun con lineAlign=end.
+          const height = lineHeight ? lineHeight * (cue.text?.split('\n').length ?? 1) : 0;
+          const line = Math.min(preferredLine, Math.max(0, safeLine - height));
+          const lineAlign = line === preferredLine ? preferredAlign : 'start';
+          if (activeCues.includes(cue)) {
+            if (line !== cue.line || lineAlign !== cue.lineAlign) relayoutActiveCues = true;
+            if (line < preferredLine && line < centerBottom && line + height > centerTop)
+              captionsOverCenter = true;
+          }
           cue.snapToLines = false;
-          cue.line = clamp(vertical, 8, 88);
-          cue.lineAlign = vertical >= 70 ? 'end' : vertical <= 30 ? 'start' : 'center';
+          cue.line = line;
+          cue.lineAlign = lineAlign;
           cue.position = 50;
           cue.positionAlign = 'center';
           cue.size = 88;
           cue.align = 'center';
         }
+        // Chromium puede conservar la posición anterior de un subtítulo que ya está en pantalla.
+        if (relayoutActiveCues) {
+          track.mode = 'hidden';
+          track.mode = 'showing';
+        }
       }
+      root.classList.toggle('fx-caption-over-center', captionsOverCenter);
     }
     function update() {
       layoutCaptions();
@@ -474,6 +526,11 @@ export function createControls(dependencies, host = globalThis) {
         announce('Iniciá el video y volvé a probar imagen en imagen.');
       }
     }
+    const captionResize = environment.ResizeObserver
+      ? new environment.ResizeObserver(layoutCaptions)
+      : null;
+    captionResize?.observe(v);
+    captionResize?.observe(toolbar);
     syncProvider();
     const api = {
       video: v,
@@ -494,6 +551,7 @@ export function createControls(dependencies, host = globalThis) {
       destroy() {
         disposed = true;
         controller.abort();
+        captionResize?.disconnect();
         environment.clearTimeout(hideTimer);
         environment.clearTimeout(feedbackTimer);
         environment.clearTimeout(resumeTimer);

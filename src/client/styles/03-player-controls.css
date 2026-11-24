@@ -124,6 +124,9 @@
   align-items: center;
   gap: clamp(12px, 2.2cqw, 24px);
 }
+.fx-caption-over-center .fx-center:not(:focus-within) {
+  visibility: hidden;
+}
 .fx-chrome .fx-main-play,
 .fx-chrome .fx-back,
 .fx-chrome .fx-forward {
