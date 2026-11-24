@@ -39,6 +39,10 @@ export function wrapCaptionText(text, maxCharacters) {
 /** Usa el ancho y tamaño actuales para fijar un máximo conservador por línea. */
 export function captionLineLimit(width, size) {
   const pixels = width > 0 ? width : 960;
-  const font = Math.max(14, Math.min(size * 1.5, (size * pixels) / 960));
+  const font = captionFontSize(pixels, size);
   return Math.max(16, Math.min(42, Math.floor((pixels * 0.82) / (font * 0.6))));
+}
+
+export function captionFontSize(width, size) {
+  return Math.max(14, Math.min(size * 1.5, (size * width) / 960));
 }

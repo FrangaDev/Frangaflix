@@ -6,6 +6,10 @@ y las herramientas a la derecha. El título aparece como texto monoespaciado sob
 el video. La barra, Ajustes y el selector de servidor comparten el estilo glass de
 Frangaflix y sus controles se adaptan a pantallas angostas.
 
+Si la barra flotante coincide con los subtítulos, el reproductor los acomoda
+por encima. Cuando se ocultan los controles, los subtítulos vuelven a la
+posición configurada, limitada por el borde inferior del video.
+
 ## Flujo
 
 Al elegir una película o un episodio, el reproductor propio inicia la consulta de fuentes por

@@ -63,7 +63,7 @@ describe('controls', () => {
       volume: 1,
       muted: false,
       buffered: { length: 1, start: () => 0, end: () => 120 },
-      textTracks: [{ mode: 'showing', cues: [{}] }],
+      textTracks: [{ mode: 'showing', cues: [{ text: 'Primera línea\nSegunda línea' }] }],
       readyState: 4,
     });
     video.play = async () => {
@@ -167,9 +167,30 @@ describe('controls', () => {
     captionVertical = 44;
     api.update();
     assert.equal(video.textTracks[0].cues[0].line, 44);
+    const cue = video.textTracks[0].cues[0];
+    video.getBoundingClientRect = () => ({ top: 100, width: 640, height: 360, bottom: 460 });
+    const toolbar = q('.fx-bottom');
+    toolbar.getBoundingClientRect = () => ({ top: 360, height: 80 });
+    q('.fx-center').getBoundingClientRect = () => ({ top: 280, bottom: 330 });
+    video.textTracks[0].activeCues = [cue];
+    captionVertical = 84;
+    api.show();
+    assert.ok(
+      Math.abs(cue.line - 56.52) < 0.01,
+      'visible controls leave room for both caption lines above the toolbar',
+    );
+    assert.equal(cue.lineAlign, 'start');
+    assert.equal(root.classList.contains('fx-caption-over-center'), true);
+    captionVertical = 20;
+    api.update();
+    assert.equal(cue.line, 20, 'a caption already above the toolbar stays in place');
+    assert.equal(cue.lineAlign, 'start');
+    assert.equal(root.classList.contains('fx-caption-over-center'), false);
+    captionVertical = 84;
     await video.play();
     [...timers.values()].at(-1)();
     assert.equal(el('player-shell').classList.contains('fx-idle'), true);
+    assert.equal(cue.line, 84, 'the configured position returns when controls hide');
     for (const event of [
       { key: 'AudioVolumeUp' },
       { key: 'AudioVolumeDown' },
