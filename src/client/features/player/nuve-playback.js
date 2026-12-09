@@ -42,6 +42,8 @@ export function mountNuve(video, address, initialTime, callbacks) {
   if (!globalThis.MediaSource && globalThis.ManagedMediaSource) video.disableRemotePlayback = true;
   let playing, subtitles, captionJob, activeCaption, selectedAudio, preferredFormat;
   let preparing = false;
+  let prioritizingDestination = false;
+  let internalPosition = null;
   let destination = initialTime;
   let seekTimer;
   let captionFrom = 0;
@@ -67,6 +69,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
       );
       return;
     }
+    if (prioritizingDestination) return;
     const job = new AbortController();
     captionJob = job;
     const at = captionTime();
@@ -121,8 +124,10 @@ export function mountNuve(video, address, initialTime, callbacks) {
     playing = job;
     destination = at;
     preparing = true;
+    prioritizingDestination = seeking;
     callbacks.preparing(at, seeking);
-    updateSubtitles(at);
+    if (seeking && activeCaption?.supported) selectSubtitle(activeCaption);
+    else updateSubtitles(at);
     void audio
       .play(video, at, job.signal, {
         audioTrack,
@@ -140,8 +145,13 @@ export function mountNuve(video, address, initialTime, callbacks) {
         },
         onReady(time) {
           if (job.signal.aborted) return;
-          video.currentTime = time;
+          if (video.currentTime !== time) {
+            internalPosition = time;
+            video.currentTime = time;
+          }
           preparing = false;
+          prioritizingDestination = false;
+          if (seeking) updateSubtitles(time);
           callbacks.ready(autoplay);
         },
         onFailure(detail) {
@@ -156,13 +166,12 @@ export function mountNuve(video, address, initialTime, callbacks) {
   video.addEventListener(
     'seeking',
     () => {
+      const at = video.currentTime;
+      const internal = internalPosition !== null && Math.abs(internalPosition - at) < 0.05;
+      internalPosition = null;
+      if (internal) return;
       cancelNearbySeek();
       if (preparing) return;
-      const at = video.currentTime;
-      if (containsTime(video, at)) {
-        updateSubtitles(at);
-        return;
-      }
       const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : null;
       const diagnostic = (modo) =>
         callbacks.diagnostic?.('nuve_salto', {
@@ -170,6 +179,11 @@ export function mountNuve(video, address, initialTime, callbacks) {
           destino: Math.round(at * 10) / 10,
           finBufer: end === null ? null : Math.round(end * 10) / 10,
         });
+      if (containsTime(video, at)) {
+        diagnostic('en_bufer');
+        updateSubtitles(at);
+        return;
+      }
       const restart = () => {
         diagnostic('reiniciar_conversion');
         run(at, !video.paused, selectedAudio, true);

@@ -42,8 +42,9 @@ de red, un tiempo de espera agotado o una entrega incompleta. Los rangos y las r
 validan en Pages y no se guardan en caché persistente.
 
 Cuando se conoce el tamaño del archivo, el respaldo puede solicitar en paralelo dos tramos de
-un mismo bloque. El lector limita ese solapamiento a un bloque por fuente y conserva el reintento
-por tramo. El tiempo acumulado de las solicitudes incluye las que transcurren en paralelo.
+lectura cuando anticipa el siguiente. Tras reducir el tamaño a 1 MiB, cada bloque se puede
+usar apenas llega, con su propio reintento. El tiempo acumulado de las solicitudes incluye las
+que transcurren en paralelo.
 
 El reproductor conserva el video comprimido cuando el navegador admite su códec. Puede empaquetarlo
 en MP4 fragmentado o WebM. Si la pista original no se puede usar, el reproductor puede convertirla
@@ -74,6 +75,10 @@ a la conversión en curso. Para destinos más lejanos o para retrocesos fuera de
 conversión desde el fotograma clave anterior al destino. Al reiniciar por un salto, reanuda con
 dos segundos de reserva si está convirtiendo el video, o con el final disponible para un salto
 cerca del cierre del archivo.
+
+Cuando se abre una nueva posición, el reproductor prepara el video y el audio del destino antes
+de reanudar la lectura de subtítulos integrados. El laboratorio mide el tiempo transcurrido hasta
+el primer cuadro presentado en el destino y el tráfico total del lector durante ese intervalo.
 
 Al sustituir una conversión que ya estaba lista, el demuxer deja de esperar las lecturas del
 tramo anterior. Las solicitudes en curso pueden terminar y sus bloques quedan disponibles para

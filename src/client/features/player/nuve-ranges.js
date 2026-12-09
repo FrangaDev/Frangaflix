@@ -3,7 +3,7 @@
 const MIB = 1024 * 1024;
 const FIRST_BLOCK = MIB / 4;
 const BLOCK_SIZE = 2 * MIB;
-const MAX_BLOCKS = 12;
+const MAX_CACHE_BYTES = 12 * BLOCK_SIZE;
 const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
 
 class RangeErrorHTTP extends Error {
@@ -65,9 +65,9 @@ export function createNuveRanges(address, signal) {
   };
   let total,
     useBlocks = false,
-    overlappingChunks = false,
+    cachedBytes = 0,
     prefetching = false,
-    lastDemand = null;
+    nextDemand = null;
 
   async function fetchRange(start, end, block) {
     const response = await fetch(block ? fallback : url, {
@@ -173,58 +173,51 @@ export function createNuveRanges(address, signal) {
       }
     }
     if (end - start <= MIB) return requestSmallChunk(start, end);
-    if (stats.limiteBloqueBytes === BLOCK_SIZE) {
-      try {
-        return await request(start, end, true);
-      } catch (error) {
-        signal.throwIfAborted();
-        if (!canRetry(error)) throw error;
-        // Conserva la alineación del caché y limita las siguientes solicitudes al origen.
-        stats.limiteBloqueBytes = MIB;
-      }
+    if (stats.limiteBloqueBytes === MIB) return null;
+    try {
+      return await request(start, end, true);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!canRetry(error)) throw error;
+      // Cada lector vuelve a ubicar los bytes en la cuadrícula de 1 MiB.
+      stats.limiteBloqueBytes = MIB;
+      return null;
     }
-    const middle = start + MIB;
-    let head, tail;
-    if (total === undefined || overlappingChunks) {
-      head = await requestSmallChunk(start, middle);
-      if (total <= middle) return head;
-      tail = await requestSmallChunk(middle, Math.min(end, total));
-    } else {
-      overlappingChunks = true;
-      try {
-        // Solo un bloque por fuente puede solapar sus tramos, incluso durante la precarga.
-        const [left, right] = await Promise.allSettled([
-          requestSmallChunk(start, middle),
-          requestSmallChunk(middle, Math.min(end, total)),
-        ]);
-        if (left.status === 'rejected') throw left.reason;
-        if (right.status === 'rejected') throw right.reason;
-        head = left.value;
-        tail = right.value;
-      } finally {
-        overlappingChunks = false;
-      }
-    }
-    const bytes = new Uint8Array(head.length + tail.length);
-    bytes.set(head);
-    bytes.set(tail, head.length);
-    return bytes;
   }
 
-  const blockSize = (first) => (first === 0 ? FIRST_BLOCK : BLOCK_SIZE);
-  function blockAt(first, anticipated = false) {
-    const cached = blocks.get(first);
-    blocks.delete(first);
-    const entry = cached || {
-      pending: fetchBlock(first, Math.min(total ?? Infinity, first + blockSize(first))),
-      anticipated,
-    };
-    blocks.set(first, entry);
-    if (!cached)
-      entry.pending.catch(() => {
-        if (blocks.get(first) === entry) blocks.delete(first);
-      });
-    if (blocks.size > MAX_BLOCKS) blocks.delete(blocks.keys().next().value);
+  const keyOf = (first, size) => `${first}:${size}`;
+  const aligned = (at, size) => FIRST_BLOCK + Math.floor((at - FIRST_BLOCK) / size) * size;
+  function forget(key, entry) {
+    if (blocks.get(key) !== entry) return;
+    blocks.delete(key);
+    cachedBytes -= entry.size;
+  }
+
+  function blockAt(first, size, anticipated = false) {
+    const key = keyOf(first, size);
+    let entry = blocks.get(key);
+    if (entry) blocks.delete(key);
+    else {
+      entry = { size, anticipated, bytes: null, pending: null };
+      cachedBytes += size;
+      entry.pending = fetchBlock(first, Math.min(total ?? Infinity, first + size)).then(
+        (bytes) => {
+          entry.bytes = bytes;
+          if (!bytes) forget(key, entry);
+          return bytes;
+        },
+        (error) => {
+          forget(key, entry);
+          throw error;
+        },
+      );
+      entry.pending.catch(() => {});
+    }
+    blocks.set(key, entry);
+    while (cachedBytes > MAX_CACHE_BYTES) {
+      const [oldest, oldestEntry] = blocks.entries().next().value;
+      forget(oldest, oldestEntry);
+    }
     if (!anticipated && entry.anticipated) {
       entry.anticipated = false;
       stats.aprovechados++;
@@ -233,19 +226,28 @@ export function createNuveRanges(address, signal) {
   }
 
   function anticipate(next) {
-    if (prefetching || total === undefined || next >= total || blocks.has(next)) return;
+    const size = stats.limiteBloqueBytes;
+    const larger = blocks.get(keyOf(aligned(next, BLOCK_SIZE), BLOCK_SIZE));
+    if (
+      prefetching ||
+      total === undefined ||
+      next >= total ||
+      blocks.has(keyOf(next, size)) ||
+      larger?.bytes
+    )
+      return;
     prefetching = true;
     stats.anticipados++;
     // Un solo rango por delante y el mismo caché que usa la lectura bajo demanda.
     const finished = () => {
       prefetching = false;
     };
-    void blockAt(next, true).then(finished, finished);
+    void blockAt(next, size, true).then(finished, finished);
   }
 
   return {
     async size() {
-      if (total === undefined) await blockAt(0);
+      if (total === undefined) await blockAt(0, FIRST_BLOCK);
       return total;
     },
     async read(start, end, active = null) {
@@ -255,16 +257,16 @@ export function createNuveRanges(address, signal) {
       for (let at = start; at < end; ) {
         signal.throwIfAborted();
         active?.throwIfAborted();
-        const first =
-          at < FIRST_BLOCK
-            ? 0
-            : FIRST_BLOCK + Math.floor((at - FIRST_BLOCK) / BLOCK_SIZE) * BLOCK_SIZE;
-        const next = first + blockSize(first);
-        const pending = blockAt(first);
-        const consecutive = lastDemand !== null && first === lastDemand + blockSize(lastDemand);
-        if (consecutive || Math.min(end, next) - first >= blockSize(first) / 2) anticipate(next);
-        lastDemand = first;
+        const large = blocks.get(keyOf(aligned(at, BLOCK_SIZE), BLOCK_SIZE));
+        const size =
+          at < FIRST_BLOCK ? FIRST_BLOCK : large?.bytes ? BLOCK_SIZE : stats.limiteBloqueBytes;
+        const first = at < FIRST_BLOCK ? 0 : aligned(at, size);
+        const next = first + size;
+        const pending = blockAt(first, size);
+        if (first === nextDemand || Math.min(end, next) - first >= size / 2) anticipate(next);
+        nextDemand = next;
         const block = await waitForBlock(pending, active);
+        if (!block) continue;
         const bytes = block.subarray(at - first, end - first);
         if (!bytes.length) throw Error('Rango de Nuve+ incompleto');
         result.set(bytes, at - start);

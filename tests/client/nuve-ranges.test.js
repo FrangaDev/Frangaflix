@@ -50,7 +50,7 @@ describe('lectura de rangos de Nuve+', () => {
     });
   });
 
-  it('solapa los tramos que conoce y reintenta únicamente la parte que falló', async () => {
+  it('reduce el bloque y reintenta únicamente los tramos solicitados que fallan', async () => {
     const mib = 1024 * 1024;
     const first = mib / 4;
     const total = first + 3 * mib + 13;
@@ -79,13 +79,15 @@ describe('lectura de rangos de Nuve+', () => {
 
     expect(await ranges.size()).toBe(total);
     expect(await ranges.read(first, first + 1)).toEqual(Uint8Array.of(1));
+    expect(await ranges.read(first + mib - 1, first + mib + 1)).toEqual(Uint8Array.of(1, 1));
+    expect(await ranges.read(first + 2 * mib, first + 2 * mib + 1)).toEqual(Uint8Array.of(1));
     expect(await ranges.read(total - 1, total)).toEqual(Uint8Array.of(1));
     expect(chunks).toEqual([
       [0, first - 1],
       [first, first + 2 * mib - 1],
       [first, first + mib - 1],
-      [first + mib, first + 2 * mib - 1],
       [first, first + mib - 1],
+      [first + mib, first + 2 * mib - 1],
       [first + mib, first + 2 * mib - 1],
       [first + 2 * mib, total - 14],
       [total - 13, total - 1],
@@ -101,6 +103,37 @@ describe('lectura de rangos de Nuve+', () => {
         ultimoFallo: 'incompleto',
       },
     });
+  });
+
+  it('en un salto usa el tramo que contiene el dato sin pedir la mitad anterior', async () => {
+    const mib = 1024 * 1024;
+    const first = mib / 4;
+    const total = first + 2 * mib;
+    const starts = [];
+    vi.stubGlobal('fetch', async (url, { headers }) => {
+      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      if (!url.searchParams.has('inspect'))
+        return new Response(null, {
+          status: 206,
+          headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+        });
+      starts.push(start);
+      if (end - start >= mib) return new Response(null, { status: 504 });
+      return Response.json({
+        start,
+        end,
+        total,
+        bytes: Buffer.alloc(end - start + 1, 7).toString('base64'),
+      });
+    });
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+    await ranges.size();
+
+    const target = first + mib + 8;
+    expect(await ranges.read(target, target + 1)).toEqual(Uint8Array.of(7));
+    expect(starts).toEqual([0, first, first + mib]);
+    expect(await ranges.read(target + 1, target + 2)).toEqual(Uint8Array.of(7));
+    expect(starts).toHaveLength(3);
   });
 
   it('deja de pedir bloques si el origen rechaza el acceso', async () => {

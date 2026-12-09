@@ -12,7 +12,7 @@ vi.mock('../../src/client/features/player/nuve-subtitles.js', () => ({
   openNuveSubtitles: vi.fn(),
 }));
 
-function fixture(subtitles = { tracks: [] }) {
+function fixture(subtitles = { tracks: [] }, deferSeek = false) {
   let last = 28;
   const video = Object.assign(new EventTarget(), {
     currentTime: 24,
@@ -22,7 +22,7 @@ function fixture(subtitles = { tracks: [] }) {
   });
   const play = vi.fn((_video, at, _signal, events) => {
     events.onTracks([], { number: 2 });
-    events.onReady(at);
+    if (!deferSeek || !events.seeking) events.onReady(at);
     return Promise.resolve();
   });
   vi.mocked(createNuveAudio).mockReturnValue({ play, dispose: vi.fn() });
@@ -44,6 +44,10 @@ function fixture(subtitles = { tracks: [] }) {
     play,
     diagnostic,
     replaceCues,
+    readySeek() {
+      const [, at, , events] = play.mock.lastCall;
+      events.onReady(at);
+    },
     seek(at) {
       video.currentTime = at;
       video.dispatchEvent(new Event('seeking'));
@@ -58,6 +62,23 @@ function fixture(subtitles = { tracks: [] }) {
 afterEach(() => vi.useRealTimers());
 
 describe('saltos de Nuve+', () => {
+  it('reanuda los subtítulos en el destino una vez preparado el video', async () => {
+    const track = { number: 3, supported: true };
+    const cues = vi.fn(async function* (_track, _at, signal) {
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+    });
+    const { playback, seek, readySeek } = fixture({ tracks: [track], cues }, true);
+    await Promise.resolve();
+    playback.subtitle(3);
+    expect(cues).toHaveBeenCalledTimes(1);
+    seek(78);
+    expect(cues.mock.calls[0][2].aborted).toBe(true);
+    expect(cues).toHaveBeenCalledTimes(1);
+    readySeek();
+    expect(cues).toHaveBeenLastCalledWith(track, 78, expect.anything());
+    playback.dispose();
+  });
+
   it('publica un texto disponible sin tener que esperar al próximo cluster', async () => {
     const track = { number: 3, supported: true };
     const cue = { start: 30, end: 35, text: 'Subtítulo integrado' };

@@ -334,6 +334,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     const start = finite(get('start').value);
     const nuveFile = signedNuveFile(source, transport, environment);
     let usesNuvePlayback = false;
+    let jump;
     stopPlayback(false);
     playbackController = new environment.AbortController();
     const signal = playbackController.signal;
@@ -372,12 +373,26 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('status').textContent = 'Falló esta conexión. Consultá el diagnóstico y probá otra.';
     });
     if (typeof video.requestVideoFrameCallback === 'function') {
-      const presented = () => {
+      const presented = (now, metadata) => {
         if (signal.aborted) return;
         frames++;
         if (frames === 1) {
           record('primer_cuadro_presentado');
           metrics();
+        }
+        const time = metadata?.mediaTime;
+        if (jump && time >= jump.destino - 0.35 && Math.abs(time - video.currentTime) < 0.6) {
+          const ranges = nuvePlayback?.rangeStats?.();
+          if (!ranges) return;
+          record('nuve_salto_primer_cuadro', {
+            destino: jump.destino,
+            modo: jump.modo,
+            segundoVideo: Math.round(time * 10) / 10,
+            ms: Math.max(0, Math.round(now - jump.started)),
+            solicitudes: ranges.binario.solicitudes + ranges.bloques.solicitudes - jump.requests,
+            bytes: ranges.binario.bytes + ranges.bloques.bytes - jump.bytes,
+          });
+          jump = null;
         }
         frameCallback = video.requestVideoFrameCallback(presented);
       };
@@ -438,6 +453,23 @@ export function createSourceLab(dependencies, host = globalThis) {
               });
             },
             diagnostic(event, values) {
+              if (event === 'nuve_salto') {
+                const ranges = nuvePlayback?.rangeStats?.();
+                if (
+                  ranges &&
+                  jump?.destino === values.destino &&
+                  jump.modo === 'esperar_conversion'
+                ) {
+                  jump.modo = values.modo;
+                } else if (ranges) {
+                  jump = {
+                    ...values,
+                    started: environment.performance.now(),
+                    requests: ranges.binario.solicitudes + ranges.bloques.solicitudes,
+                    bytes: ranges.binario.bytes + ranges.bloques.bytes,
+                  };
+                }
+              }
               if (event === 'nuve_video_compatible')
                 get('status').textContent = 'Convirtiendo el video HEVC para este navegador…';
               if (
