@@ -50,6 +50,7 @@ export function createNuveRanges(address, signal) {
   };
   let total,
     useBlocks = false,
+    overlappingChunks = false,
     prefetching = false,
     lastDemand = null;
 
@@ -168,9 +169,27 @@ export function createNuveRanges(address, signal) {
       }
     }
     const middle = start + MIB;
-    const head = await requestSmallChunk(start, middle);
-    if (total <= middle) return head;
-    const tail = await requestSmallChunk(middle, Math.min(end, total));
+    let head, tail;
+    if (total === undefined || overlappingChunks) {
+      head = await requestSmallChunk(start, middle);
+      if (total <= middle) return head;
+      tail = await requestSmallChunk(middle, Math.min(end, total));
+    } else {
+      overlappingChunks = true;
+      try {
+        // Solo un bloque por fuente puede solapar sus tramos, incluso durante la precarga.
+        const [left, right] = await Promise.allSettled([
+          requestSmallChunk(start, middle),
+          requestSmallChunk(middle, Math.min(end, total)),
+        ]);
+        if (left.status === 'rejected') throw left.reason;
+        if (right.status === 'rejected') throw right.reason;
+        head = left.value;
+        tail = right.value;
+      } finally {
+        overlappingChunks = false;
+      }
+    }
     const bytes = new Uint8Array(head.length + tail.length);
     bytes.set(head);
     bytes.set(tail, head.length);

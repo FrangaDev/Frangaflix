@@ -37,6 +37,10 @@ ese límite para la fuente abierta. Cada tramo pequeño admite un reintento ante
 de red, un tiempo de espera agotado o una entrega incompleta. Los rangos y las redirecciones se
 validan en Pages y no se guardan en caché persistente.
 
+Cuando se conoce el tamaño del archivo, el respaldo puede solicitar en paralelo dos tramos de
+un mismo bloque. El lector limita ese solapamiento a un bloque por fuente y conserva el reintento
+por tramo. El tiempo acumulado de las solicitudes incluye las que transcurren en paralelo.
+
 El reproductor conserva el video comprimido cuando el navegador admite su códec. Puede empaquetarlo
 en MP4 fragmentado o WebM. Si la pista original no se puede usar, el reproductor puede convertirla
 a Opus o AAC estéreo según el soporte del navegador. En MP4, comprueba HEVC con el identificador

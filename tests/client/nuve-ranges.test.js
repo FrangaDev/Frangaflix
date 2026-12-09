@@ -50,11 +50,12 @@ describe('lectura de rangos de Nuve+', () => {
     });
   });
 
-  it('reduce el rango de respaldo y reintenta únicamente la parte que falló', async () => {
+  it('solapa los tramos que conoce y reintenta únicamente la parte que falló', async () => {
     const mib = 1024 * 1024;
     const first = mib / 4;
     const total = first + 3 * mib + 13;
     const chunks = [];
+    const attempted = new Set();
     const fetch = vi.fn(async (url, { headers }) => {
       const [start, end] = headers.Range.slice(6).split('-').map(Number);
       if (!url.searchParams.has('inspect'))
@@ -64,8 +65,13 @@ describe('lectura de rangos de Nuve+', () => {
         });
       chunks.push([start, end]);
       if (end - start >= mib) return new Response(null, { status: 504 });
-      if (chunks.length === 3) throw new DOMException('Tiempo agotado', 'TimeoutError');
-      const bytes = Buffer.alloc(chunks.length === 5 ? 1 : end - start + 1, start ? 1 : 2);
+      const retry = attempted.has(start);
+      attempted.add(start);
+      if (start === first && !retry) throw new DOMException('Tiempo agotado', 'TimeoutError');
+      const bytes = Buffer.alloc(
+        start === first + mib && !retry ? 1 : end - start + 1,
+        start ? 1 : 2,
+      );
       return Response.json({ start, end, total, bytes: bytes.toString('base64') });
     });
     vi.stubGlobal('fetch', fetch);
@@ -78,8 +84,8 @@ describe('lectura de rangos de Nuve+', () => {
       [0, first - 1],
       [first, first + 2 * mib - 1],
       [first, first + mib - 1],
-      [first, first + mib - 1],
       [first + mib, first + 2 * mib - 1],
+      [first, first + mib - 1],
       [first + mib, first + 2 * mib - 1],
       [first + 2 * mib, total - 14],
       [total - 13, total - 1],
