@@ -1,6 +1,11 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
-import { inspectNuveFile, nuvePlaybackFailure, signedNuveFile } from '../../core/nuve-format.js';
+import {
+  inspectNuveFile,
+  nuvePlaybackFailure,
+  preferredNuveSubtitle,
+  signedNuveFile,
+} from '../../core/nuve-format.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
@@ -72,6 +77,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     unsubscribe,
     playbackController,
     nuvePlayback,
+    nuveCaptionTrack,
     hls,
     frameCallback,
     hlsReady = false,
@@ -186,6 +192,11 @@ export function createSourceLab(dependencies, host = globalThis) {
     if (nuvePlayback?.rangeStats) attempt.rangosNuve = nuvePlayback.rangeStats();
     nuvePlayback?.dispose();
     nuvePlayback = null;
+    if (nuveCaptionTrack) {
+      nuveCaptionTrack.mode = 'hidden';
+      for (const cue of Array.from(nuveCaptionTrack.cues || [])) nuveCaptionTrack.removeCue(cue);
+      nuveCaptionTrack.mode = 'disabled';
+    }
     if (frameCallback != null) video.cancelVideoFrameCallback?.(frameCallback);
     frameCallback = null;
     hls?.destroy();
@@ -408,6 +419,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       }
       usesNuvePlayback = source.type === 'mkv' || ['mkv', 'webm'].includes(format.format);
       if (usesNuvePlayback && dependencies.loadNuve) {
+        let subtitleReported = false;
         const failed = (stage) => {
           if (signal.aborted) return;
           record('reproduccion_nuve_fallida', { etapa: stage });
@@ -446,9 +458,29 @@ export function createSourceLab(dependencies, host = globalThis) {
             },
             subtitleTracks(tracks) {
               record('pistas_subtitulos_nuve', { cantidad: tracks.length });
+              const track = preferredNuveSubtitle(tracks);
+              if (track) {
+                record('subtitulo_nuve_elegido', { pista: track.number, idioma: track.lang });
+                nuvePlayback?.subtitle(track.number);
+              }
             },
-            subtitleStatus() {},
-            replaceCues() {},
+            subtitleStatus(_message, failed) {
+              if (failed) record('subtitulo_nuve_fallido');
+            },
+            replaceCues(cues) {
+              if (signal.aborted || (!cues.length && !nuveCaptionTrack)) return;
+              nuveCaptionTrack ??= video.addTextTrack('subtitles', 'Nuve+');
+              nuveCaptionTrack.mode = 'hidden';
+              for (const cue of Array.from(nuveCaptionTrack.cues || []))
+                nuveCaptionTrack.removeCue(cue);
+              for (const { start, end, text } of cues)
+                nuveCaptionTrack.addCue(new environment.VTTCue(start, end, text));
+              nuveCaptionTrack.mode = cues.length ? 'showing' : 'disabled';
+              if (cues.length && !subtitleReported) {
+                subtitleReported = true;
+                record('primer_subtitulo_nuve_listo');
+              }
+            },
             preparing() {
               get('status').textContent = 'Preparando video y audio de Nuve+…';
             },

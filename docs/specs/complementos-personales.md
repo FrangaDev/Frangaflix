@@ -53,6 +53,12 @@ elegir las pistas disponibles, incluido español latino e inglés cuando el arch
 **Subtítulos** permite elegir o apagar las pistas de texto integradas y seguir usando los
 subtítulos externos. Los subtítulos de imagen se muestran como formatos sin soporte.
 
+Al iniciar un archivo de Nuve+, la selección automática prioriza una pista integrada de texto,
+según el idioma preferido y con prioridad para una pista completa. Se respetan los subtítulos
+desactivados y la versión externa guardada explícitamente. Al empezar desde el inicio, el lector
+puede mostrar los primeros textos sin descargar el índice del final del archivo. El laboratorio
+también activa una pista integrada e informa cuándo quedó listo el primer texto.
+
 Si el navegador no acepta una salida que conserve HEVC, Frangaflix puede convertir el video
 localmente a H.264 o VP8 con WebCodecs. Si falta el decodificador HEVC nativo, la alternativa
 usa un worker WebAssembly para perfiles Main y Main 10 compatibles. La conversión se limita a

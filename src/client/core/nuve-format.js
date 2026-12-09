@@ -2,6 +2,25 @@
 const formats = new Set(['mkv', 'webm', 'mp4', 'hls', 'html', 'desconocido']);
 const httpStatus = (value) => (Number.isInteger(value) && value >= 100 && value <= 599 ? value : 0);
 
+export function preferredNuveSubtitle(tracks, preference = 'es-419') {
+  if (preference === 'off') return null;
+  const language = (track) =>
+    (track.lang || '')
+      .toLowerCase()
+      .replace(/^spa\b/, 'es')
+      .replace(/^eng\b/, 'en');
+  const base = preference.split('-')[0];
+  const rank = (track) => {
+    const tag = language(track);
+    return (
+      (tag === preference ? 0 : tag.split('-')[0] === base ? 2 : 8) +
+      (track.forced ? 4 : 0) +
+      Number(!track.default)
+    );
+  };
+  return tracks.filter(({ supported }) => supported).sort((a, b) => rank(a) - rank(b))[0] || null;
+}
+
 export function signedNuveFile(source, transport, environment) {
   if (source.provider !== 'nuve' || source.type === 'hls' || transport?.kind !== 'signed')
     return null;

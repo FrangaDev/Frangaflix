@@ -160,6 +160,60 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
+  it('Nuve+ elige la pista integrada completa y respeta que se la apague', async () => {
+    const url = ORIGIN + '/api/frame/direct?n=fixture';
+    const nuve = { url, provider: 'nuve', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    let callbacks;
+    const subtitle = vi.fn();
+    vi.mocked(mountNuve).mockImplementation((_video, _address, _start, events) => {
+      callbacks = events;
+      return { subtitle, dispose() {} };
+    });
+    const search = vi.fn();
+    const { player, preferences, video, get, host } = harness(
+      [],
+      async () => ({ provider: 'nuve', sources: [nuve], subtitles: [] }),
+      { openSubtitles: { search } },
+    );
+    host.VTTCue = class {
+      constructor(start, end, text) {
+        Object.assign(this, { startTime: start, endTime: end, text });
+      }
+    };
+    preferences.autoSubtitles = true;
+    preferences.subtitle = 'es-419';
+    await play(player);
+    await vi.dynamicImportSettled();
+    video().readyState = 1;
+    video().emit('loadedmetadata');
+    assert.equal(search.mock.calls.length, 0);
+
+    const tracks = [
+      { number: 1, lang: 'es-419', label: 'Forzados', supported: true, forced: true },
+      { number: 2, lang: 'es-419', label: 'Español latino', supported: false },
+      { number: 3, lang: 'spa', label: 'Español', supported: true },
+      { number: 4, lang: 'eng', label: 'Inglés', supported: true },
+    ];
+    callbacks.subtitleTracks(tracks);
+    assert.equal(get('subtitle-select').value, 'nuve:3');
+    assert.equal(subtitle.mock.lastCall[0], 3);
+    assert.equal(search.mock.calls.length, 0);
+    callbacks.replaceCues([{ start: 1, end: 3, text: 'Texto integrado' }]);
+    assert.equal(video().track.mode, 'showing');
+    assert.equal(video().track.cues[0].text, 'Texto integrado');
+
+    get('subtitle-select').value = 'nuve:4';
+    get('subtitle-select').onchange();
+    assert.equal(subtitle.mock.lastCall[0], 4);
+    get('subtitle-select').value = '';
+    get('subtitle-select').onchange();
+    assert.equal(subtitle.mock.lastCall[0], null);
+    callbacks.subtitleTracks(tracks);
+    assert.equal(get('subtitle-select').value, '');
+    assert.equal(video().track.mode, 'disabled');
+    player.stop();
+  });
+
   it('conserva Nuve+ al vencer un salto y reintenta en el minuto buscado', async () => {
     const url = ORIGIN + '/api/frame/direct?n=fixture';
     const nuve = { url, provider: 'nuve', type: 'mkv', transports: [{ kind: 'signed', url }] };

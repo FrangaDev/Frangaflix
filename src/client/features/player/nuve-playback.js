@@ -5,6 +5,7 @@ import { openNuveSubtitles } from './nuve-subtitles.js';
 
 const NEARBY_SEEK_SECONDS = 12;
 const NEARBY_SEEK_TIMEOUT_MS = 9000;
+const CAPTION_AHEAD = 15;
 
 function waitForTime(video, signal) {
   signal.throwIfAborted();
@@ -43,6 +44,9 @@ export function mountNuve(video, address, initialTime, callbacks) {
   let preparing = false;
   let destination = initialTime;
   let seekTimer;
+  let captionFrom = 0;
+  let captionThrough = 0;
+  const captionTime = () => (preparing ? destination : video.currentTime);
 
   function cancelNearbySeek() {
     if (seekTimer === undefined) return;
@@ -52,7 +56,9 @@ export function mountNuve(video, address, initialTime, callbacks) {
 
   function selectSubtitle(track) {
     captionJob?.abort();
+    captionJob = null;
     activeCaption = track;
+    callbacks.replaceCues?.([]);
     if (!track) return;
     if (!track.supported) {
       callbacks.subtitleStatus(
@@ -63,35 +69,49 @@ export function mountNuve(video, address, initialTime, callbacks) {
     }
     const job = new AbortController();
     captionJob = job;
-    const at = preparing ? destination : video.currentTime;
-    callbacks.replaceCues([]);
+    const at = captionTime();
+    captionFrom = Math.max(0, at - 2);
+    captionThrough = at;
+    callbacks.subtitleStatus('Cargando subtítulos integrados…');
     void (async () => {
       let cues = [];
-      let dirty = false;
-      const publish = () => {
-        const now = video.currentTime || at;
-        cues = cues.filter((cue) => cue.end >= now - 30);
-        if (dirty) callbacks.replaceCues([...cues]);
-        dirty = false;
-      };
+      let first = true;
       try {
         for await (const cue of subtitles.cues(track, at, job.signal)) {
           job.signal.throwIfAborted();
           if ('time' in cue) {
-            publish();
-            while (cue.time > (video.currentTime || at) + 35) await waitForTime(video, job.signal);
+            captionThrough = cue.time;
+            while (cue.time > captionTime() + CAPTION_AHEAD) await waitForTime(video, job.signal);
           } else {
+            captionFrom = Math.max(captionFrom, captionTime() - 30);
+            cues = cues.filter((entry) => entry.end >= captionFrom);
             cues.push(cue);
-            dirty = true;
-            if (cue.start <= (video.currentTime || at) + 4) publish();
+            callbacks.replaceCues([...cues]);
+            if (first) {
+              callbacks.subtitleStatus('Subtítulos integrados listos.');
+              first = false;
+            }
           }
         }
-        publish();
+        if (!job.signal.aborted) {
+          captionThrough = Infinity;
+          if (first) callbacks.subtitleStatus('Esta pista no contiene texto en este tramo.');
+        }
       } catch {
-        if (!job.signal.aborted)
+        if (!job.signal.aborted) {
+          captionJob = null;
           callbacks.subtitleStatus('No se pudo leer esta pista de subtítulos integrada.', true);
+        }
       }
     })();
+  }
+
+  function updateSubtitles(at) {
+    if (
+      activeCaption?.supported &&
+      (!captionJob || at < captionFrom || at > captionThrough + CAPTION_AHEAD)
+    )
+      selectSubtitle(activeCaption);
   }
 
   function run(at, autoplay, audioTrack = selectedAudio, seeking = false) {
@@ -102,7 +122,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
     destination = at;
     preparing = true;
     callbacks.preparing(at, seeking);
-    if (activeCaption?.supported) selectSubtitle(activeCaption);
+    updateSubtitles(at);
     void audio
       .play(video, at, job.signal, {
         audioTrack,
@@ -140,7 +160,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
       if (preparing) return;
       const at = video.currentTime;
       if (containsTime(video, at)) {
-        if (activeCaption?.supported) selectSubtitle(activeCaption);
+        updateSubtitles(at);
         return;
       }
       const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : null;
@@ -172,7 +192,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
     () => {
       if (seekTimer === undefined || !containsTime(video, video.currentTime)) return;
       cancelNearbySeek();
-      if (activeCaption?.supported) selectSubtitle(activeCaption);
+      updateSubtitles(video.currentTime);
     },
     { signal },
   );
@@ -184,8 +204,10 @@ export function mountNuve(video, address, initialTime, callbacks) {
       callbacks.subtitleTracks(result.tracks);
     })
     .catch(() => {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         callbacks.subtitleStatus('No se pudieron identificar los subtítulos integrados.', true);
+        callbacks.subtitleTracks([]);
+      }
     });
 
   return {

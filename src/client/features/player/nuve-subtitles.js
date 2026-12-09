@@ -86,13 +86,13 @@ export async function openNuveSubtitles(ranges, signal) {
   const size = await ranges.size();
   async function header(at, limit, active = signal) {
     active.throwIfAborted();
-    const bytes = await ranges.read(at, Math.min(at + 12, limit));
+    const bytes = await ranges.read(at, Math.min(at + 12, limit), active);
     active.throwIfAborted();
     return element(bytes, 0, at, limit);
   }
-  async function data(item, max = 4 * 1024 * 1024) {
+  async function data(item, max = 4 * 1024 * 1024, active = signal) {
     if (item.end - item.start > max) throw Error('Metadatos Matroska demasiado grandes');
-    return ranges.read(item.start, item.end);
+    return ranges.read(item.start, item.end, active);
   }
 
   let at = 0;
@@ -137,13 +137,26 @@ export async function openNuveSubtitles(ranges, signal) {
             return [];
           const codec = text(fields.get(0x86));
           const candidate = text(fields.get(0x22b59d) || fields.get(0x22b59c));
-          const lang = /^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/i.test(candidate) ? candidate : 'und';
           const label = text(fields.get(0x536e)).trim().slice(0, 80);
+          let lang = /^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/i.test(candidate)
+            ? candidate.toLowerCase()
+            : 'und';
+          if (
+            /^(?:spa|es)-(?:419|mx|ar|cl|co|pe|uy|ve|ec|bo|py|cr|gt|do|pa|sv|ni|pr|cu)$/.test(
+              lang,
+            ) ||
+            (/^(?:und|spa|es)$/.test(lang) &&
+              /\b(?:latin[oa]\w*|latam|latin american)\b/i.test(label))
+          )
+            lang = 'es-419';
           return [
             {
               number,
               codec,
               lang,
+              default: fields.has(0x88) && integer(fields.get(0x88)) === 1,
+              forced:
+                integer(fields.get(0x55aa)) === 1 || /\b(?:forced|forzad[oa]s?)\b/i.test(label),
               label: label || languageLabel(lang) || `Pista ${number}`,
               supported: /^(S_TEXT\/(UTF8|ASS|SSA|WEBVTT)|D_WEBVTT\/(SUBTITLES|CAPTIONS))$/.test(
                 codec,
@@ -185,7 +198,7 @@ export async function openNuveSubtitles(ranges, signal) {
   }
 
   async function readCue(block, duration, time, track, active) {
-    const prefix = await ranges.read(block.start, Math.min(block.start + 12, block.end));
+    const prefix = await ranges.read(block.start, Math.min(block.start + 12, block.end), active);
     active.throwIfAborted();
     const number = vint(prefix, 0);
     if (number.value !== track.number || prefix.length < number.length + 3) return null;
@@ -194,7 +207,7 @@ export async function openNuveSubtitles(ranges, signal) {
     const start = Math.max(0, (time + (relative > 32767 ? relative - 65536 : relative)) * scale);
     const offset = block.start + number.length + 3;
     if (block.end - offset > 65536) return null;
-    const content = text(await ranges.read(offset, block.end));
+    const content = text(await ranges.read(offset, block.end, active));
     return {
       start,
       end: start + (duration ? duration * scale : 3),
@@ -206,10 +219,18 @@ export async function openNuveSubtitles(ranges, signal) {
     tracks,
     async *cues(track, start, active) {
       if (!firstCluster || !track.supported) return;
-      index ??= readIndex();
       const floor = Math.max(0, start - 20);
-      const cue = (await index).findLast((item) => item.time <= floor);
-      let address = cue?.address || firstCluster;
+      let address = firstCluster;
+      if (floor > 0) {
+        // El índice suele estar al final del archivo. En el arranque alcanza el primer cluster.
+        index ??= readIndex().catch((error) => {
+          index = undefined;
+          throw error;
+        });
+        const points = await index;
+        active.throwIfAborted();
+        address = points.findLast((item) => item.time <= floor)?.address || firstCluster;
+      }
       while (address < segment.end) {
         const cluster = await header(address, segment.end, active);
         address = cluster.end;
@@ -223,7 +244,7 @@ export async function openNuveSubtitles(ranges, signal) {
           }
           itemAt = item.end;
           if (item.id === 0xe7) {
-            time = integer(await data(item, 8));
+            time = integer(await data(item, 8, active));
             if (!cluster.unknown && time * scale < floor - 15) break;
             // El consumidor decide cuándo seguir leyendo clusters futuros.
             yield { time: time * scale };
@@ -238,7 +259,7 @@ export async function openNuveSubtitles(ranges, signal) {
               const field = await header(fieldAt, item.end, active);
               fieldAt = field.end;
               if (field.id === 0xa1) block = field;
-              if (field.id === 0x9b) duration = integer(await data(field, 8));
+              if (field.id === 0x9b) duration = integer(await data(field, 8, active));
             }
           }
           const entry =

@@ -2,16 +2,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNuveAudio } from '../../src/client/features/player/nuve-audio.js';
 import { mountNuve } from '../../src/client/features/player/nuve-playback.js';
+import { openNuveSubtitles } from '../../src/client/features/player/nuve-subtitles.js';
 
 vi.mock('../../src/client/features/player/nuve-audio.js', () => ({ createNuveAudio: vi.fn() }));
 vi.mock('../../src/client/features/player/nuve-ranges.js', () => ({
   createNuveRanges: () => ({}),
 }));
 vi.mock('../../src/client/features/player/nuve-subtitles.js', () => ({
-  openNuveSubtitles: async () => ({ tracks: [] }),
+  openNuveSubtitles: vi.fn(),
 }));
 
-function fixture() {
+function fixture(subtitles = { tracks: [] }) {
   let last = 28;
   const video = Object.assign(new EventTarget(), {
     currentTime: 24,
@@ -25,19 +26,24 @@ function fixture() {
     return Promise.resolve();
   });
   vi.mocked(createNuveAudio).mockReturnValue({ play, dispose: vi.fn() });
+  vi.mocked(openNuveSubtitles).mockResolvedValue(subtitles);
   const diagnostic = vi.fn();
+  const replaceCues = vi.fn();
   const playback = mountNuve(video, '/api/frame/direct?n=fixture', 24, {
     language: () => 'es-419',
     preparing: vi.fn(),
     ready: vi.fn(),
     audioTracks: vi.fn(),
     subtitleTracks: vi.fn(),
+    subtitleStatus: vi.fn(),
+    replaceCues,
     diagnostic,
   });
   return {
     playback,
     play,
     diagnostic,
+    replaceCues,
     seek(at) {
       video.currentTime = at;
       video.dispatchEvent(new Event('seeking'));
@@ -52,6 +58,22 @@ function fixture() {
 afterEach(() => vi.useRealTimers());
 
 describe('saltos de Nuve+', () => {
+  it('publica un texto disponible sin tener que esperar al próximo cluster', async () => {
+    const track = { number: 3, supported: true };
+    const cue = { start: 30, end: 35, text: 'Subtítulo integrado' };
+    const { playback, replaceCues } = fixture({
+      tracks: [track],
+      async *cues(_track, _at, signal) {
+        yield cue;
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+      },
+    });
+    await Promise.resolve();
+    playback.subtitle(3);
+    await vi.waitFor(() => expect(replaceCues).toHaveBeenLastCalledWith([cue]));
+    playback.dispose();
+  });
+
   it('reutiliza el búfer anterior y espera un salto cercano por delante sin reiniciar', () => {
     vi.useFakeTimers();
     const { playback, play, diagnostic, seek, complete } = fixture();

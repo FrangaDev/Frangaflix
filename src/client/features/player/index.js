@@ -1,5 +1,10 @@
 // @ts-check
-import { inspectNuveFile, nuvePlaybackFailure, signedNuveFile } from '../../core/nuve-format.js';
+import {
+  inspectNuveFile,
+  nuvePlaybackFailure,
+  preferredNuveSubtitle,
+  signedNuveFile,
+} from '../../core/nuve-format.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 import {
@@ -385,6 +390,28 @@ export function createPlayer(dependencies, host = globalThis) {
       ? 'Activo: ' + (sub.label || sub.language || sub.lang || 'Subtítulos de la fuente')
       : 'Subtítulos desactivados';
     dependencies.settings?.refresh?.();
+  }
+  function selectNuveSubtitle(track) {
+    automaticStarted = true;
+    restoringChoice = false;
+    captionFlow++;
+    subtitleSearchAbort?.abort();
+    captionAbort?.abort();
+    captionAbort = null;
+    pendingSubtitle = null;
+    catAbort?.abort();
+    activateSubtitle(null);
+    nuveSubtitle = 'nuve:' + track.number;
+    el('subtitle-select').value = nuveSubtitle;
+    el('subtitle-active').textContent = track.label + ' · Integrado';
+    nuvePlayback?.subtitle(track.number);
+  }
+  function autoNuveSubtitles() {
+    if (!nuvePlayback || !dependencies.preferences.get('autoSubtitles')) return false;
+    const track = preferredNuveSubtitle(nuveSubtitles, dependencies.preferences.get('subtitle'));
+    if (!track) return false;
+    if (nuveSubtitle !== 'nuve:' + track.number) selectNuveSubtitle(track);
+    return true;
   }
   function addSubtitleCat(result) {
     const url = 'subtitlecat:' + result.path;
@@ -831,6 +858,9 @@ export function createPlayer(dependencies, host = globalThis) {
     environment.clearInterval(watchdogTimer);
     watchdogTimer = null;
     const preservedCues = nuveSubtitle ? [] : [...captionCues];
+    const previousNuveSubtitle = nuveSubtitles.find(
+      ({ number }) => nuveSubtitle === 'nuve:' + number,
+    );
     sourceGeneration++;
     const sourceTicket = sourceGeneration;
     playingSince = 0;
@@ -1191,20 +1221,12 @@ export function createPlayer(dependencies, host = globalThis) {
     el('subtitle-select').onchange = () => {
       const selected = el('subtitle-select').value;
       if (selected.startsWith('nuve:')) {
-        automaticStarted = true;
-        restoringChoice = false;
-        captionFlow++;
-        subtitleSearchAbort?.abort();
-        captionAbort?.abort();
-        captionAbort = null;
-        pendingSubtitle = null;
-        catAbort?.abort();
-        activateSubtitle(null);
-        nuveSubtitle = selected;
-        el('subtitle-select').value = selected;
-        clearCaptions();
-        subStatus('Subtítulo integrado seleccionado.');
-        nuvePlayback?.subtitle(Number(selected.slice(5)));
+        const track = nuveSubtitles.find(({ number }) => selected === 'nuve:' + number);
+        if (track) {
+          subtitleChoice = null;
+          selectNuveSubtitle(track);
+          notifySettings();
+        }
         return;
       }
       restoringChoice = false;
@@ -1230,17 +1252,29 @@ export function createPlayer(dependencies, host = globalThis) {
       restoringChoice = true;
       automaticStarted = false;
     }
+    let waitingForNuveSubtitles = isNuveMkv;
+    let subtitleMetadataReady = v.readyState >= 1;
+    const beginCaptions = () => {
+      if (!current() || automaticStarted || waitingForNuveSubtitles) return;
+      if (!restoringChoice && autoNuveSubtitles()) return;
+      if (subtitleMetadataReady) {
+        automaticStarted = true;
+        void resumeCaptions(token, v);
+      }
+    };
     if (preservedCues.length) installCues(preservedCues, v);
     else if (!automaticStarted) {
-      const begin = () => {
-        if (current() && !automaticStarted) {
-          automaticStarted = true;
-          resumeCaptions(token, v);
-        }
-      };
-      if (v.readyState >= 1) begin();
-      else v.addEventListener('loadedmetadata', begin, { once: true });
-    } else captions(el('subtitle-select').value, token, v);
+      beginCaptions();
+      if (!subtitleMetadataReady)
+        v.addEventListener(
+          'loadedmetadata',
+          () => {
+            subtitleMetadataReady = true;
+            beginCaptions();
+          },
+          { once: true },
+        );
+    } else if (!previousNuveSubtitle) captions(el('subtitle-select').value, token, v);
     v.addEventListener('ended', () => {
       if (current()) {
         recordQoE(true);
@@ -1273,8 +1307,18 @@ export function createPlayer(dependencies, host = globalThis) {
               dependencies.settings?.refresh?.();
             },
             subtitleTracks(tracks) {
+              if (!current() || failed) return;
               nuveSubtitles = tracks;
+              waitingForNuveSubtitles = false;
               subtitleOptions();
+              const previous =
+                previousNuveSubtitle &&
+                tracks.find(
+                  ({ label, lang }) =>
+                    label === previousNuveSubtitle.label && lang === previousNuveSubtitle.lang,
+                );
+              if (previous) selectNuveSubtitle(previous);
+              else beginCaptions();
             },
             subtitleStatus: subStatus,
             replaceCues(cues) {
@@ -2175,6 +2219,7 @@ export function createPlayer(dependencies, host = globalThis) {
       dependencies.preferences.get('subtitle') === 'off'
     )
       return;
+    if (autoNuveSubtitles()) return;
     subStatus('Buscando subtítulos automáticamente…');
     const saved = dependencies.subtitleMemory?.get(activeMedia, activeEpisode);
     if (saved?.source === 'subtitlecat' && saved.path) {
@@ -2557,6 +2602,8 @@ export function createPlayer(dependencies, host = globalThis) {
     subtitleSearchAbort?.abort();
     catAbort?.abort();
     captionAbort?.abort();
+    nuveSubtitle = '';
+    nuvePlayback?.subtitle(null);
     clearCaptions();
     activateSubtitle(null);
     if (video) autoCaptions(generation, video);
