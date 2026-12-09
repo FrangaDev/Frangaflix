@@ -1,0 +1,115 @@
+// @ts-check
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createNuveRanges } from '../../src/client/features/player/nuve-ranges.js';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('lectura de rangos de Nuve+', () => {
+  it('mantiene una sola lectura anticipada y reutiliza sus bytes al avanzar', async () => {
+    const first = 256 * 1024;
+    const block = 2 * 1024 * 1024;
+    const total = first + 4 * block;
+    const pending = new Map();
+    const fetch = vi.fn((_url, { headers }) => {
+      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      return new Promise((resolve) => {
+        pending.set(start, () =>
+          resolve(
+            new Response(new Uint8Array(end - start + 1).fill(start ? 1 : 2), {
+              status: 206,
+              headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+            }),
+          ),
+        );
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const signal = new AbortController().signal;
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', signal);
+
+    const size = ranges.size();
+    expect([...pending.keys()]).toEqual([0]);
+    pending.get(0)();
+    expect(await size).toBe(total);
+
+    const head = ranges.read(0, 1);
+    expect(await head).toEqual(new Uint8Array([2]));
+    const read = ranges.read(first, first + 1);
+    expect([...pending.keys()]).toEqual([0, first, first + block]);
+    pending.get(first)();
+    expect(await read).toEqual(new Uint8Array([1]));
+
+    const prefetched = ranges.read(first + block, first + block + 1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    pending.get(first + block)();
+    expect(await prefetched).toEqual(new Uint8Array([1]));
+    expect(ranges.stats()).toMatchObject({
+      anticipados: 1,
+      aprovechados: 1,
+      binario: { solicitudes: 3, bytes: first + 2 * block, fallos: 0 },
+    });
+  });
+
+  it('reduce el rango de respaldo y reintenta únicamente la parte que falló', async () => {
+    const mib = 1024 * 1024;
+    const first = mib / 4;
+    const total = first + 3 * mib + 13;
+    const chunks = [];
+    const fetch = vi.fn(async (url, { headers }) => {
+      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      if (!url.searchParams.has('inspect'))
+        return new Response(null, {
+          status: 206,
+          headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+        });
+      chunks.push([start, end]);
+      if (end - start >= mib) return new Response(null, { status: 504 });
+      if (chunks.length === 3) throw new DOMException('Tiempo agotado', 'TimeoutError');
+      const bytes = Buffer.alloc(chunks.length === 5 ? 1 : end - start + 1, start ? 1 : 2);
+      return Response.json({ start, end, total, bytes: bytes.toString('base64') });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+
+    expect(await ranges.size()).toBe(total);
+    expect(await ranges.read(first, first + 1)).toEqual(Uint8Array.of(1));
+    expect(await ranges.read(total - 1, total)).toEqual(Uint8Array.of(1));
+    expect(chunks).toEqual([
+      [0, first - 1],
+      [first, first + 2 * mib - 1],
+      [first, first + mib - 1],
+      [first, first + mib - 1],
+      [first + mib, first + 2 * mib - 1],
+      [first + mib, first + 2 * mib - 1],
+      [first + 2 * mib, total - 14],
+      [total - 13, total - 1],
+    ]);
+    expect(ranges.stats()).toMatchObject({
+      limiteBloqueBytes: mib,
+      binario: { solicitudes: 1, fallos: 1, ultimoFallo: 'incompleto' },
+      bloques: {
+        solicitudes: 8,
+        bytes: total,
+        fallos: 3,
+        reintentos: 2,
+        ultimoFallo: 'incompleto',
+      },
+    });
+  });
+
+  it('deja de pedir bloques si el origen rechaza el acceso', async () => {
+    const fetch = vi.fn((url) =>
+      Promise.resolve(
+        url.searchParams.has('inspect')
+          ? Response.json({ upstreamStatus: 403 }, { status: 502 })
+          : new Response(null, { status: 502 }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+
+    await expect(ranges.size()).rejects.toMatchObject({ status: 403 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(ranges.stats().bloques).toMatchObject({ ultimoFallo: 'http_403', reintentos: 0 });
+  });
+});

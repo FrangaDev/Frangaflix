@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { inspectNuveFile, nuvePlaybackFailure, signedNuveFile } from '../../core/nuve-format.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
@@ -54,7 +55,7 @@ const safeCodec = (value) =>
 
 /**
  * Prueba fuentes sin escribir historial ni cambiar de conexión automáticamente.
- * @param {{sources: any, fallback: any}} dependencies Resolutores independientes.
+ * @param {{sources: any, fallback: any, loadNuve?: Function}} dependencies Resolutores independientes.
  * @param {any} host APIs de navegador o de prueba.
  * @returns {{ready: Function, unavailable: Function, destroy: Function, setConnectedAddons: Function}} Ciclo de vida.
  */
@@ -70,6 +71,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   let queryController,
     unsubscribe,
     playbackController,
+    nuvePlayback,
     hls,
     frameCallback,
     hlsReady = false,
@@ -124,7 +126,15 @@ export function createSourceLab(dependencies, host = globalThis) {
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-034', consulta: identity, prueba: attempt, eventos: events },
+      {
+        version: 'FGX-106',
+        consulta: identity,
+        prueba: {
+          ...attempt,
+          ...(nuvePlayback?.rangeStats ? { rangosNuve: nuvePlayback.rangeStats() } : {}),
+        },
+        eventos: events,
+      },
       null,
       2,
     );
@@ -173,6 +183,9 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('start').value = String(Math.floor(video.currentTime));
     playbackController?.abort();
     playbackController = null;
+    if (nuvePlayback?.rangeStats) attempt.rangosNuve = nuvePlayback.rangeStats();
+    nuvePlayback?.dispose();
+    nuvePlayback = null;
     if (frameCallback != null) video.cancelVideoFrameCallback?.(frameCallback);
     frameCallback = null;
     hls?.destroy();
@@ -204,7 +217,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('source').append(
         option(
           found.length - 1,
-          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : 'MP4'}`,
+          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : source.type === 'mkv' ? 'MKV' : source.provider === 'nuve' ? 'Archivo' : 'MP4'}`,
         ),
       );
     }
@@ -302,12 +315,14 @@ export function createSourceLab(dependencies, host = globalThis) {
       });
     }
   }
-  function play() {
+  async function play() {
     const sourceIndex = Number(get('source').value);
     const source = found[sourceIndex];
     const transport = source?.transports?.find((item) => item.kind === get('transport').value);
     if (!transport || !hlsReady) return;
     const start = finite(get('start').value);
+    const nuveFile = signedNuveFile(source, transport, environment);
+    let usesNuvePlayback = false;
     stopPlayback(false);
     playbackController = new environment.AbortController();
     const signal = playbackController.signal;
@@ -320,7 +335,8 @@ export function createSourceLab(dependencies, host = globalThis) {
         ? { servidorMovy: source.server.match(MOVY_SERVER)[1].toLowerCase() }
         : {}),
       conexion: transport.kind,
-      tipo: source.type === 'hls' ? 'hls' : 'mp4',
+      tipo:
+        source.type === 'hls' || source.type === 'mkv' ? source.type : nuveFile ? 'archivo' : 'mp4',
       inicio: start,
     };
     record('prueba_iniciada', attempt);
@@ -333,7 +349,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       });
     listen('timeupdate', metrics);
     listen('loadedmetadata', () => {
-      if (start > 0)
+      if (start > 0 && !usesNuvePlayback)
         video.currentTime = Number.isFinite(video.duration)
           ? Math.min(start, Math.max(0, video.duration - 0.1))
           : start;
@@ -367,6 +383,86 @@ export function createSourceLab(dependencies, host = globalThis) {
         }
       }
     };
+    if (nuveFile) {
+      get('status').textContent = 'Identificando el formato de la fuente de Nuve+…';
+      const format = await inspectNuveFile(nuveFile, signal, environment).catch(() => null);
+      if (!format || signal.aborted) return;
+      attempt.tipo = format.format === 'desconocido' ? attempt.tipo : format.format;
+      record('formato_nuve', {
+        formato: format.format,
+        bytes: format.bytes,
+        http: format.http,
+        httpProveedor: format.upstreamStatus,
+        ...(format.failure ? { fallo: format.failure } : {}),
+      });
+      if (format.format === 'html') {
+        get('status').textContent =
+          'El servidor devolvió una página en lugar del archivo de video.';
+        stopPlayback();
+        return;
+      }
+      if (format.upstreamStatus >= 400) {
+        get('status').textContent = `El servidor de Nuve+ respondió HTTP ${format.upstreamStatus}.`;
+        stopPlayback();
+        return;
+      }
+      usesNuvePlayback = source.type === 'mkv' || ['mkv', 'webm'].includes(format.format);
+      if (usesNuvePlayback && dependencies.loadNuve) {
+        const failed = (stage) => {
+          if (signal.aborted) return;
+          record('reproduccion_nuve_fallida', { etapa: stage });
+          get('status').textContent = nuvePlaybackFailure(stage);
+          stopPlayback();
+        };
+        try {
+          const { mountNuve } = await dependencies.loadNuve();
+          if (signal.aborted) return;
+          nuvePlayback = mountNuve(video, transport.url, start, {
+            language: () => 'en',
+            audioTracks(tracks, selected) {
+              record('pistas_audio_nuve', {
+                pistas: tracks.map(({ number, language }) => ({ pista: number, idioma: language })),
+                pistaElegida: selected.number,
+              });
+            },
+            diagnostic(event, values) {
+              if (event === 'nuve_video_compatible')
+                get('status').textContent = 'Convirtiendo el video HEVC para este navegador…';
+              if (
+                [
+                  'nuve_codecs_entrada',
+                  'nuve_video_compatible',
+                  'nuve_formatos_salida',
+                  'nuve_audio_preparado',
+                  'nuve_audio_bufer_listo',
+                  'nuve_audio_respaldo',
+                  'nuve_salto',
+                ].includes(event)
+              ) {
+                record(event, values);
+              }
+            },
+            subtitleTracks(tracks) {
+              record('pistas_subtitulos_nuve', { cantidad: tracks.length });
+            },
+            subtitleStatus() {},
+            replaceCues() {},
+            preparing() {
+              get('status').textContent = 'Preparando video y audio de Nuve+…';
+            },
+            ready(autoplay) {
+              get('status').textContent = 'Video y audio de Nuve+ preparados.';
+              if (autoplay) void requestPlay();
+            },
+            failed,
+          });
+        } catch {
+          failed('modulo');
+        }
+        return;
+      }
+      get('status').textContent = 'Probando reproducción nativa de esta fuente de Nuve+…';
+    }
     if (source.type === 'hls' && environment.Hls?.isSupported()) {
       const instance = new environment.Hls(
         movyHlsConfig(source, {

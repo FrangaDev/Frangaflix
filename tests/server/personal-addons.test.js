@@ -21,13 +21,14 @@ async function fixture() {
       .prepare('INSERT INTO account_sessions VALUES (?, ?, ?)')
       .run(await hash(token), name, Date.now() + 60000);
   }
-  function request(path, owner, body) {
+  function request(path, owner, body, range) {
     return app.fetch(
       new Request(origin + path, {
         method: body ? 'PUT' : 'GET',
         headers: {
           ...(owner ? { Cookie: SESSION_COOKIE + '=' + tokens[owner] } : {}),
           ...(body ? { Origin: origin, 'Content-Type': 'application/json' } : {}),
+          ...(range ? { Range: range } : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
       }),
@@ -118,7 +119,7 @@ describe('complementos privados de la cuenta', () => {
       code: 'ADDON_NEEDS_IMDB',
     });
     const nuveResult = await (await request(movie + '&imdb=tt0133093', 'alice')).json();
-    expect(nuveResult.sources).toHaveLength(1);
+    expect(nuveResult.sources).toHaveLength(2);
     expect(nuveResult.sources[0]).toMatchObject({ type: 'hls', quality: '4K', language: 'es' });
     expect(nuveResult.sources[0].signedUrl).toMatch(/^\/api\/frame\/direct\?/);
     expect(JSON.stringify(nuveResult)).not.toMatch(/fixture-|manifest\.json/);
@@ -185,12 +186,98 @@ describe('complementos privados de la cuenta', () => {
       (await request('/api/account/addons', 'alice', { provider: 'nuve', url: nuve })).status,
     ).toBe(200);
     const result = await (await request(movie + '&imdb=tt0133093', 'alice')).json();
-    expect(result.sources).toHaveLength(1);
+    expect(result.sources).toHaveLength(2);
+    expect(result.sources[1].url).toMatch(/^\/api\/frame\/direct\?n=/);
     expect(seen).toEqual([
       nuve,
       canonical,
       'https://plus.nuvehub.app/fixture-canonical-key/stream/movie/tt0133093.json',
     ]);
+  });
+
+  it('devuelve un MKV privado de Nuve+ y entrega sus rangos solo a la sesión que lo pidió', async () => {
+    const { request } = await fixture();
+    const media = 'https://media.example/fixture-personal-key/fuente.mkv';
+    const final = 'https://cdn.example/fuente';
+    const content = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3);
+    const upstream = vi.fn(async (input, options) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('/manifest.json'))
+        return Response.json({ name: 'Nuve+', resources: ['stream'] });
+      if (url.hostname === 'api.nuvehub.app')
+        return Response.json({
+          streams: [
+            {
+              url: media,
+              behaviorHints: { proxyHeaders: { request: { 'User-Agent': 'FixturePlayer' } } },
+            },
+          ],
+        });
+      expect(options.redirect).toBe('manual');
+      expect(options.headers.Range).toBe('bytes=0-3');
+      if (url.href === media) {
+        expect(options.headers['User-Agent']).toBe('FixturePlayer');
+        return new Response(null, { status: 307, headers: { Location: final } });
+      }
+      expect(url.href).toBe(final);
+      expect(options.headers['User-Agent']).toBeUndefined();
+      return new Response(content, {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-3/26', 'Content-Type': 'application/octet-stream' },
+      });
+    });
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'nuve', url: nuve })).status,
+    ).toBe(200);
+    const result = await (await request(movie + '&imdb=tt0133093', 'alice')).json();
+    expect(result.sources).toHaveLength(1);
+    expect(result.sources[0]).toMatchObject({ type: 'mkv', mime: 'video/x-matroska' });
+    expect(JSON.stringify(result)).not.toMatch(/fixture-personal-key|FixturePlayer|media\.example/);
+    const address = result.sources[0].signedUrl;
+    const beforeDenied = upstream.mock.calls.length;
+    expect((await request(address, 'bob', null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-')).status).toBe(400);
+    expect(upstream.mock.calls.length).toBe(beforeDenied);
+    const binary = await request(address, 'alice', null, 'bytes=0-3');
+    expect(binary.status).toBe(206);
+    expect(binary.headers.get('Content-Type')).toBe('video/x-matroska');
+    expect(new Uint8Array(await binary.arrayBuffer())).toEqual(content);
+    const block = await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-3');
+    expect(block.status).toBe(200);
+    expect(await block.json()).toMatchObject({ start: 0, end: 3, total: 26, bytes: 'GkXfow==' });
+    upstream.mockRejectedValueOnce(new DOMException('Tiempo agotado', 'TimeoutError'));
+    expect((await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-3')).status).toBe(
+      504,
+    );
+  });
+
+  it('inspecciona el prefijo de un archivo Nuve+ sin extensión aunque el origen ignore Range', async () => {
+    const { request } = await fixture();
+    const content = new Uint8Array(8192);
+    content.set([0x1a, 0x45, 0xdf, 0xa3]);
+    const upstream = vi.fn(async (input, options) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('/manifest.json'))
+        return Response.json({ name: 'Nuve+', resources: ['stream'] });
+      if (url.hostname === 'api.nuvehub.app')
+        return Response.json({ streams: [{ url: 'https://media.example/opaque' }] });
+      expect(options.headers.Range).toBe('bytes=0-4095');
+      return new Response(content, { headers: { 'Content-Type': 'application/octet-stream' } });
+    });
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'nuve', url: nuve })).status,
+    ).toBe(200);
+    const { sources } = await (await request(movie + '&imdb=tt0133093', 'alice')).json();
+    expect(sources[0].type).toBe('mp4');
+    const address = sources[0].signedUrl + '&inspect=prefix';
+    const beforeDenied = upstream.mock.calls.length;
+    expect((await request(address, 'bob')).status).toBe(403);
+    expect((await request(address, 'alice', null, 'bytes=5-9')).status).toBe(400);
+    expect(upstream.mock.calls.length).toBe(beforeDenied);
+    const inspected = await request(address, 'alice');
+    expect(await inspected.json()).toEqual({ format: 'mkv', bytes: 4096, upstreamStatus: 200 });
   });
 
   it('detiene redirecciones ajenas y diferencia una página HTML de un fallo de red', async () => {

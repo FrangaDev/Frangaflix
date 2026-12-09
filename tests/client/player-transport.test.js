@@ -1,10 +1,14 @@
 // @ts-check
-import { describe, it } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { createPlayer } from '../../src/client/features/player/index.js';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { createTiming, createSubtitleMatch } from '../../src/client/features/subtitles/index.js';
+import { createPlaybackState } from '../../src/client/core/playback-state.js';
+import { mountNuve } from '../../src/client/features/player/nuve-playback.js';
 import { browserFixture } from '../helpers/browser.js';
+
+vi.mock('../../src/client/features/player/nuve-playback.js', () => ({ mountNuve: vi.fn() }));
 
 // Casos PERF-H03/H04/S03/S04/N03/E02 de docs/test-specs/fuentes-rendimiento.md.
 const ORIGIN = 'https://frangaflix.test';
@@ -156,6 +160,66 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
+  it('conserva Nuve+ al vencer un salto y reintenta en el minuto buscado', async () => {
+    const url = ORIGIN + '/api/frame/direct?n=fixture';
+    const nuve = { url, provider: 'nuve', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    const royal = { ...layered('royal'), provider: 'royal_champion' };
+    const resolve = vi.fn(async (_media, _episode, provider) =>
+      provider === 'nuve'
+        ? { provider, sources: [nuve, royal], subtitles: [] }
+        : { provider: 'royal_champion', sources: [royal], subtitles: [] },
+    );
+    let callbacks;
+    const dispose = vi.fn();
+    vi.mocked(mountNuve).mockImplementation((_video, _address, initial, events) => {
+      callbacks = events;
+      events.preparing(initial, false);
+      return { dispose };
+    });
+    const fixture = harness([], resolve, { resume: createPlaybackState() });
+    const { player, get, video, instances, pendingDelays } = fixture;
+    await new Promise(setImmediate);
+    const provider = get('provider-select');
+    const option = provider.ownerDocument.createElement('option');
+    option.value = 'nuve';
+    provider.append(option);
+    await player.play({ id: '1', type: 'movie' }, null, 20, () => {}, {
+      resume: { provider: 'nuve' },
+    });
+    await vi.dynamicImportSettled();
+    assert.equal(player.sourceChoices().provider, 'nuve');
+    callbacks.ready(true);
+    video().emit('playing');
+    callbacks.preparing(309.2, true);
+    callbacks.diagnostic('nuve_video_compatible');
+    video().paused = false;
+    video().readyState = 2;
+    video().emit('waiting');
+    video().emit('timeupdate');
+    assert.deepEqual(pendingDelays(), [90000]);
+    fixture.advance(45000);
+    assert.equal(dispose.mock.calls.length, 0);
+    assert.equal(resolve.mock.calls.length, 1);
+    fixture.advance(45000);
+    assert.equal(dispose.mock.calls.length, 1);
+    assert.equal(instances.length, 0, 'no intenta reproducir Royal');
+    assert.match(get('diagnostic-message').textContent, /Nuve\+ sigue seleccionado/);
+
+    get('diagnostic-retry').click();
+    await new Promise(setImmediate);
+    await vi.dynamicImportSettled();
+    assert.equal(resolve.mock.calls.at(-1)[2], 'nuve');
+    assert.equal(vi.mocked(mountNuve).mock.lastCall[2], 309.2);
+    callbacks.failed('lectura');
+    get('diagnostic-alternative').click();
+    await new Promise(setImmediate);
+    assert.equal(resolve.mock.calls.at(-1)[2], '');
+    assert.ok(resolve.mock.calls.at(-1)[5].has('nuve'));
+    assert.equal(player.sourceChoices().provider, 'royal_champion');
+    assert.equal(instances[0].config.startPosition, 309.2);
+    player.stop();
+  });
+
   it('Royal Champion combina calidades de otros manifiestos y conserva el segundo al elegir', async () => {
     const alpha = { ...layered('alpha'), server: 'Royal Champion I · Alpha' };
     const alternate = { ...layered('server2'), server: 'Royal Champion I · Server 2' };

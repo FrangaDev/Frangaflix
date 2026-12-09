@@ -9,6 +9,11 @@ import { discoveryRoute } from '../lib/discovery.js';
 import { extractionText } from '../lib/extracted-sources.js';
 import { listAddons, readAddon } from '../lib/account-addons.js';
 import { lookupAddon } from '../lib/addon-streams.js';
+import { fetchSignedMedia } from '../lib/signed-media.js';
+import { nuveMediaBody } from '../lib/nuve-media-body.js';
+import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
+import { nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
+import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
 import { isPersonalAddon, personalAddons } from '../../shared/personal-addons.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
@@ -127,8 +132,33 @@ async function streamPayload(data, request, origin, env) {
     signer = Array.isArray(data?.sources) ? await passSigner(request) : null;
   out.transport = { frameProxy };
   if (!Array.isArray(data?.sources)) return out;
+  const nuve = data.provider === 'nuve';
+  const issue = nuve ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY) : null;
   out.sources = await Promise.all(
     data.sources.map(async (source, index) => {
+      if (issue) {
+        const { headers, url, type, mime, quality, language, provider, server } = source;
+        const { referer, origin: requestOrigin, ...extra } = headers;
+        const signedUrl = await issue(
+          url,
+          {
+            ...extra,
+            ...(referer ? { Referer: referer } : {}),
+            ...(requestOrigin ? { Origin: requestOrigin } : {}),
+          },
+          type !== 'hls',
+        );
+        return {
+          type,
+          mime,
+          quality,
+          language,
+          provider,
+          server,
+          url: source.privateMedia ? signedUrl : url,
+          signedUrl,
+        };
+      }
       const normalized = out.sources[index];
       if (normalized && typeof normalized === 'object') delete normalized.frameUrl;
       const target = upstreamTarget(source);
@@ -211,40 +241,89 @@ function mediaHeaders(response) {
  * Capa firmada: Pages pide el recurso al servidor del video, sin pasar por FrameXTV.
  * @param {Request} request Request autenticado.
  * @param {URL} incoming URL recibida.
+ * @param {object} env Bindings de Pages.
  * @returns {Promise<Response>}
  */
-async function directRoute(request, incoming) {
-  let target, pass;
+async function directRoute(request, incoming, env) {
+  let target, pass, opened;
+  const ticket = incoming.searchParams.get('n');
+  const inspection = incoming.searchParams.get('inspect');
+  const chunkRequested = inspection === 'chunk';
+  const prefixRequested = inspection === 'prefix';
   try {
-    target = mediaTarget(incoming.searchParams.get('u') || '');
-    pass = await verifyPass(request, incoming.searchParams.get('t') || '', target);
+    if (ticket !== null) {
+      if (
+        (inspection !== null && !chunkRequested && !prefixRequested) ||
+        [...incoming.searchParams].length !== (inspection === null ? 1 : 2)
+      )
+        throw Error('Pase no válido');
+      opened = await readNuveTicket(request, ticket, env.ADDONS_ENCRYPTION_KEY);
+      target = opened.target;
+      pass = { redirects: 3 };
+    } else {
+      if (incoming.searchParams.has('inspect')) throw Error('Pase no válido');
+      target = mediaTarget(incoming.searchParams.get('u') || '');
+      pass = await verifyPass(request, incoming.searchParams.get('t') || '', target);
+    }
   } catch {
     return json({ success: false, error: 'Enlace de video no válido o vencido' }, 403);
   }
-  const headers = { Accept: '*/*' };
+  const headers = { Accept: '*/*', ...opened?.headers };
+  if (opened) headers['Accept-Encoding'] = 'identity';
   if (pass.referer) headers.Referer = pass.referer;
   if (pass.requestOrigin) headers.Origin = pass.requestOrigin;
   if (!rangeHeader(request, headers))
     return json({ success: false, error: 'Rango no válido' }, 400);
+  if (inspection !== null && !opened?.ranges)
+    return json({ success: false, error: 'Inspección no permitida' }, 403);
+  if (prefixRequested) {
+    if (headers.Range) return json({ success: false, error: 'Rango no válido' }, 400);
+    headers.Range = `bytes=0-${NUVE_PREFIX_BYTES - 1}`;
+  }
+  const chunk = chunkRequested ? nuveChunkRange(headers.Range) : null;
+  if (chunkRequested && !chunk)
+    return json({ success: false, error: 'Bloque de video no válido' }, 400);
+  const timeout = AbortSignal.timeout(prefixRequested ? 7000 : chunk ? 12000 : MEDIA_TIMEOUT_MS);
   try {
-    const response = await fetch(target, {
+    const result = await fetchSignedMedia(target, {
       headers,
-      redirect: 'manual',
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(MEDIA_TIMEOUT_MS)]),
+      pass,
+      signal: AbortSignal.any([request.signal, timeout]),
     });
+    const { response } = result;
+    target = result.target;
     if (!response.ok) {
       await response.body?.cancel();
+      if (chunk || prefixRequested)
+        return json({ success: false, upstreamStatus: response.status }, 502);
       return upstreamFailure(response);
     }
+    if (prefixRequested) return json(await inspectNuvePrefix(response));
     const outHeaders = mediaHeaders(response);
-    if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname))
-      return new Response(response.body, { status: response.status, headers: outHeaders });
-    const text = await response.text();
+    if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
+    if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {
+      if (!opened)
+        return new Response(response.body, { status: response.status, headers: outHeaders });
+      outHeaders.set('Content-Security-Policy', "sandbox; default-src 'none'");
+      for (const name of ['Content-Length', 'Content-Encoding'])
+        if (response.headers.has(name)) outHeaders.set(name, response.headers.get(name));
+      return await nuveMediaBody(response, outHeaders);
+    }
+    const text = opened
+      ? await extractionText(response, MAX_PLAYLIST_LENGTH)
+      : await response.text();
     if (!text.trimStart().startsWith('#EXTM3U') || text.length > MAX_PLAYLIST_LENGTH)
       return json({ success: false, error: 'Lista multimedia no válida' }, 502);
-    const signer = await passSigner(request);
+    const issue = opened ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY) : null;
+    const signer = issue ? null : await passSigner(request);
     const rewritten = await rewritePlaylist(text, (value) => {
       const child = new URL(value, target);
+      if (issue) {
+        const childHeaders = child.origin === target.origin ? { ...result.headers } : {};
+        delete childHeaders.Range;
+        delete childHeaders['Accept-Encoding'];
+        return issue(child.href, childHeaders);
+      }
       // Una referencia al proxy de FrameXTV sigue su propio transporte y su interruptor.
       if (child.origin === UPSTREAM && child.pathname === '/api/proxy')
         return address(child.href, incoming.origin);
@@ -254,15 +333,15 @@ async function directRoute(request, incoming) {
     outHeaders.delete('Content-Range');
     return new Response(rewritten, { status: 200, headers: outHeaders });
   } catch (error) {
+    const timedOut = timeout.aborted || error.name === 'TimeoutError';
     return json(
       {
         success: false,
-        error:
-          error.name === 'TimeoutError'
-            ? 'El servidor del video tardó demasiado'
-            : 'No se pudo consultar el servidor del video',
+        error: timedOut
+          ? 'El servidor del video tardó demasiado'
+          : 'No se pudo consultar el servidor del video',
       },
-      502,
+      chunk && timedOut ? 504 : 502,
     );
   }
 }
@@ -282,7 +361,7 @@ export async function frameRoute(request, env = {}, user = null) {
   if (request.method !== 'GET') return json({ success: false, error: 'Método no permitido' }, 405);
   if (request.headers.get('Origin') && request.headers.get('Origin') !== incoming.origin)
     return json({ success: false, error: 'Origen no permitido' }, 403);
-  if (route === 'direct') return directRoute(request, incoming);
+  if (route === 'direct') return directRoute(request, incoming, env);
   if (route === 'discovery') return discoveryRoute(request);
   try {
     let target;

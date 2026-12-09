@@ -776,7 +776,7 @@ export function createToggleWatched(dependencies, catalogState, host = globalThi
  */
 export function createPlay(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
-  function play(route = true) {
+  function play(route = true, provider = undefined) {
     if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode)) {
       dependencies.dom.toast('Iniciá sesión para reproducir.');
       return;
@@ -820,7 +820,10 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         start,
         (time, duration) => dependencies.catalog.recordProgress(m, nums, time, duration),
         {
-          resume: same ? old?.playback : null,
+          resume:
+            same && old?.playback
+              ? { ...old.playback, provider: provider ?? old.playback.provider }
+              : null,
           onEpisodeEnded: (next) => dependencies.catalog.queueNextEpisode(m, nums, next),
           onSettings: (state) => {
             const entry = dependencies.store.playbackHistory[dependencies.media.key(m)];

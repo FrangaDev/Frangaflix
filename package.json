@@ -35,6 +35,9 @@
     "vitest": "5.0.5"
   },
   "dependencies": {
-    "hono": "4.13.13"
+    "@hevcjs/mediabunny-plugin": "0.1.5",
+    "@mediabunny/ac3": "1.66.2",
+    "hono": "4.13.13",
+    "mediabunny": "1.66.2"
   }
 }

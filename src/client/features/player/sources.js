@@ -141,6 +141,7 @@ export function createSources(dependencies, host = globalThis) {
     return browserQueryMode;
   }
   function kind(source) {
+    if (String(source.type).toLowerCase() === 'mkv') return 'mkv';
     if (['mp4', 'file'].includes(String(source.type).toLowerCase())) return 'mp4';
     if (String(source.type).toLowerCase() === 'hls') return 'hls';
     return /\.mp4(?:[?#]|$)/i.test(source.url) ? 'mp4' : 'hls';

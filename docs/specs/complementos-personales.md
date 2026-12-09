@@ -26,6 +26,47 @@ proveedor. La exportación de la biblioteca no incluye complementos.
   respuestas con torrents o acciones de apertura externa sin URL de video no
   representan fuentes reproducibles en el navegador.
 
+## Matroska de Nuve+
+
+El reproductor local puede abrir Matroska y WebM por su conexión firmada. En archivos que
+Nuve+ no identifica como MKV, Pages compara los primeros 4 KiB con la firma del contenedor.
+Una firma Matroska o WebM habilita la misma reproducción aunque la URL no indique el formato. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
+Si la entrega binaria no proporciona un rango válido, el reproductor usa bloques autenticados de
+hasta 2 MiB. Si uno falla por un problema temporal, lo divide en tramos de hasta 1 MiB y mantiene
+ese límite para la fuente abierta. Cada tramo pequeño admite un reintento ante una falla temporal
+de red, un tiempo de espera agotado o una entrega incompleta. Los rangos y las redirecciones se
+validan en Pages y no se guardan en caché persistente.
+
+El reproductor conserva el video comprimido cuando el navegador admite su códec. Puede empaquetarlo
+en MP4 fragmentado o WebM. Si la pista original no se puede usar, el reproductor puede convertirla
+a Opus o AAC estéreo según el soporte del navegador. En MP4, comprueba HEVC con el identificador
+`hvc1` que escribe el muxer. **Audio** permite
+elegir las pistas disponibles, incluido español latino e inglés cuando el archivo las identifica.
+**Subtítulos** permite elegir o apagar las pistas de texto integradas y seguir usando los
+subtítulos externos. Los subtítulos de imagen se muestran como formatos sin soporte.
+
+Si el navegador no acepta una salida que conserve HEVC, Frangaflix puede convertir el video
+localmente a H.264 o VP8 con WebCodecs. Si falta el decodificador HEVC nativo, la alternativa
+usa un worker WebAssembly para perfiles Main y Main 10 compatibles. La conversión se limita a
+1920 × 1080 a 24 fps, sin ampliar la resolución de una fuente más chica. Conserva 1280 × 720
+como respaldo si no se puede iniciar a la resolución mayor. El rendimiento depende del equipo y
+de la conexión. Cuando se convierte el
+video, el arranque espera hasta tener seis segundos de búfer o hasta que termine el archivo. El
+lector puede anticipar un bloque a la vez durante la lectura secuencial.
+
+Los saltos dentro del búfer usan los fragmentos que ya están en el reproductor. Si el destino
+queda hasta 12 segundos por delante del final del búfer, el reproductor da hasta nueve segundos
+a la conversión en curso. Para destinos más lejanos o para retrocesos fuera del búfer, abre la
+conversión desde el fotograma clave anterior al destino. Al reiniciar por un salto, reanuda con
+dos segundos de reserva si está convirtiendo el video, o con el final disponible para un salto
+cerca del cierre del archivo.
+
+Cuando se convierten el video y el audio, el reproductor decodifica los cuadros previos que
+necesita y empieza a codificar en el destino. El reproductor principal da hasta 90 segundos a
+la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene ese proveedor
+ante un fallo. **Reintentar** vuelve a consultar Nuve+ en el minuto solicitado. **Cambiar
+fuente** permite buscar otro proveedor desde el mismo minuto.
+
 ## Configuración
 
 Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.
