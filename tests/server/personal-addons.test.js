@@ -246,6 +246,10 @@ describe('complementos privados de la cuenta', () => {
     const block = await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-3');
     expect(block.status).toBe(200);
     expect(await block.json()).toMatchObject({ start: 0, end: 3, total: 26, bytes: 'GkXfow==' });
+    upstream.mockRejectedValueOnce(new DOMException('Tiempo agotado', 'TimeoutError'));
+    expect((await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-3')).status).toBe(
+      504,
+    );
   });
 
   it('inspecciona el prefijo de un archivo Nuve+ sin extensión aunque el origen ignore Range', async () => {

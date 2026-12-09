@@ -283,14 +283,12 @@ async function directRoute(request, incoming, env) {
   const chunk = chunkRequested ? nuveChunkRange(headers.Range) : null;
   if (chunkRequested && !chunk)
     return json({ success: false, error: 'Bloque de video no válido' }, 400);
+  const timeout = AbortSignal.timeout(prefixRequested ? 7000 : chunk ? 12000 : MEDIA_TIMEOUT_MS);
   try {
     const result = await fetchSignedMedia(target, {
       headers,
       pass,
-      signal: AbortSignal.any([
-        request.signal,
-        AbortSignal.timeout(prefixRequested ? 7000 : chunk ? 12000 : MEDIA_TIMEOUT_MS),
-      ]),
+      signal: AbortSignal.any([request.signal, timeout]),
     });
     const { response } = result;
     target = result.target;
@@ -335,15 +333,15 @@ async function directRoute(request, incoming, env) {
     outHeaders.delete('Content-Range');
     return new Response(rewritten, { status: 200, headers: outHeaders });
   } catch (error) {
+    const timedOut = timeout.aborted || error.name === 'TimeoutError';
     return json(
       {
         success: false,
-        error:
-          error.name === 'TimeoutError'
-            ? 'El servidor del video tardó demasiado'
-            : 'No se pudo consultar el servidor del video',
+        error: timedOut
+          ? 'El servidor del video tardó demasiado'
+          : 'No se pudo consultar el servidor del video',
       },
-      502,
+      chunk && timedOut ? 504 : 502,
     );
   }
 }

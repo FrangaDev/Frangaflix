@@ -32,7 +32,10 @@ El reproductor local puede abrir Matroska y WebM por su conexión firmada. En ar
 Nuve+ no identifica como MKV, Pages compara los primeros 4 KiB con la firma del contenedor.
 Una firma Matroska o WebM habilita la misma reproducción aunque la URL no indique el formato. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
 Si la entrega binaria no proporciona un rango válido, el reproductor usa bloques autenticados de
-hasta 2 MiB. Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
+hasta 2 MiB. Si uno falla por un problema temporal, lo divide en tramos de hasta 1 MiB y mantiene
+ese límite para la fuente abierta. Cada tramo pequeño admite un reintento ante una falla temporal
+de red, un tiempo de espera agotado o una entrega incompleta. Los rangos y las redirecciones se
+validan en Pages y no se guardan en caché persistente.
 
 El reproductor conserva el video comprimido cuando el navegador admite su códec. Puede empaquetarlo
 en MP4 fragmentado o WebM. Si la pista original no se puede usar, el reproductor puede convertirla

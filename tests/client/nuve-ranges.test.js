@@ -49,4 +49,67 @@ describe('lectura de rangos de Nuve+', () => {
       binario: { solicitudes: 3, bytes: first + 2 * block, fallos: 0 },
     });
   });
+
+  it('reduce el rango de respaldo y reintenta únicamente la parte que falló', async () => {
+    const mib = 1024 * 1024;
+    const first = mib / 4;
+    const total = first + 3 * mib + 13;
+    const chunks = [];
+    const fetch = vi.fn(async (url, { headers }) => {
+      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      if (!url.searchParams.has('inspect'))
+        return new Response(null, {
+          status: 206,
+          headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+        });
+      chunks.push([start, end]);
+      if (end - start >= mib) return new Response(null, { status: 504 });
+      if (chunks.length === 3) throw new DOMException('Tiempo agotado', 'TimeoutError');
+      const bytes = Buffer.alloc(chunks.length === 5 ? 1 : end - start + 1, start ? 1 : 2);
+      return Response.json({ start, end, total, bytes: bytes.toString('base64') });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+
+    expect(await ranges.size()).toBe(total);
+    expect(await ranges.read(first, first + 1)).toEqual(Uint8Array.of(1));
+    expect(await ranges.read(total - 1, total)).toEqual(Uint8Array.of(1));
+    expect(chunks).toEqual([
+      [0, first - 1],
+      [first, first + 2 * mib - 1],
+      [first, first + mib - 1],
+      [first, first + mib - 1],
+      [first + mib, first + 2 * mib - 1],
+      [first + mib, first + 2 * mib - 1],
+      [first + 2 * mib, total - 14],
+      [total - 13, total - 1],
+    ]);
+    expect(ranges.stats()).toMatchObject({
+      limiteBloqueBytes: mib,
+      binario: { solicitudes: 1, fallos: 1, ultimoFallo: 'incompleto' },
+      bloques: {
+        solicitudes: 8,
+        bytes: total,
+        fallos: 3,
+        reintentos: 2,
+        ultimoFallo: 'incompleto',
+      },
+    });
+  });
+
+  it('deja de pedir bloques si el origen rechaza el acceso', async () => {
+    const fetch = vi.fn((url) =>
+      Promise.resolve(
+        url.searchParams.has('inspect')
+          ? Response.json({ upstreamStatus: 403 }, { status: 502 })
+          : new Response(null, { status: 502 }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+
+    await expect(ranges.size()).rejects.toMatchObject({ status: 403 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(ranges.stats().bloques).toMatchObject({ ultimoFallo: 'http_403', reintentos: 0 });
+  });
 });

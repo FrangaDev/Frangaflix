@@ -4,12 +4,29 @@ const MIB = 1024 * 1024;
 const FIRST_BLOCK = MIB / 4;
 const BLOCK_SIZE = 2 * MIB;
 const MAX_BLOCKS = 12;
+const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
 
 class RangeErrorHTTP extends Error {
   constructor(status) {
     super('No se pudo leer el rango de Nuve+');
     this.status = status;
   }
+}
+
+class IncompleteRange extends Error {}
+
+function transportFailure(error) {
+  if (error instanceof RangeErrorHTTP) return `http_${error.status}`;
+  if (error instanceof IncompleteRange) return 'incompleto';
+  if (error?.name === 'TimeoutError') return 'tiempo_agotado';
+  if (error instanceof TypeError) return 'red';
+  return 'respuesta_invalida';
+}
+
+function canRetry(error) {
+  return error instanceof RangeErrorHTTP
+    ? RETRYABLE_STATUS.includes(error.status)
+    : ['incompleto', 'tiempo_agotado', 'red'].includes(transportFailure(error));
 }
 
 /** Lector acotado que comparte los rangos entre audio, video y subtítulos. */
@@ -25,8 +42,9 @@ export function createNuveRanges(address, signal) {
   fallback.searchParams.set('inspect', 'chunk');
   const blocks = new Map();
   const stats = {
-    binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0 },
-    bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0 },
+    binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null },
+    bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, reintentos: 0 },
+    limiteBloqueBytes: BLOCK_SIZE,
     anticipados: 0,
     aprovechados: 0,
   };
@@ -46,9 +64,12 @@ export function createNuveRanges(address, signal) {
       const status = response.status;
       if (block && status === 502) {
         const data = await response.json().catch(() => null);
-        throw new RangeErrorHTTP(data?.upstreamStatus || status);
+        const upstream = data?.upstreamStatus;
+        throw new RangeErrorHTTP(
+          Number.isInteger(upstream) && upstream >= 300 && upstream <= 599 ? upstream : status,
+        );
       }
-      await response.body?.cancel();
+      await response.body?.cancel().catch(() => {});
       throw new RangeErrorHTTP(status);
     }
     const payload = block ? await response.json() : null;
@@ -87,9 +108,10 @@ export function createNuveRanges(address, signal) {
         if (length !== expected) await reader?.cancel().catch(() => {});
         reader?.releaseLock();
       }
-      if (length !== expected) throw Error('El rango de Nuve+ llegó incompleto');
+      if (length !== expected) throw new IncompleteRange('El rango de Nuve+ llegó incompleto');
     }
-    if (bytes.byteLength !== expected) throw Error('El bloque de Nuve+ llegó incompleto');
+    if (bytes.byteLength !== expected)
+      throw new IncompleteRange('El bloque de Nuve+ llegó incompleto');
     total = size;
     return bytes;
   }
@@ -103,10 +125,24 @@ export function createNuveRanges(address, signal) {
       counters.bytes += bytes.length;
       return bytes;
     } catch (error) {
-      if (!signal.aborted) counters.fallos++;
+      if (!signal.aborted) {
+        counters.fallos++;
+        counters.ultimoFallo = transportFailure(error);
+      }
       throw error;
     } finally {
       counters.ms += Math.round(performance.now() - started);
+    }
+  }
+
+  async function requestSmallChunk(start, end) {
+    try {
+      return await request(start, end, true);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!canRetry(error)) throw error;
+      stats.bloques.reintentos++;
+      return request(start, end, true);
     }
   }
 
@@ -116,22 +152,29 @@ export function createNuveRanges(address, signal) {
         return await request(start, end, false);
       } catch (error) {
         signal.throwIfAborted();
-        if ([401, 403].includes(error.status)) throw error;
+        if ([400, 401, 403, 404, 416].includes(error.status)) throw error;
         useBlocks = true;
       }
     }
-    try {
-      return await request(start, end, true);
-    } catch (error) {
-      signal.throwIfAborted();
-      if (![502, 503, 504].includes(error.status)) throw error;
-      if (end - start <= MIB) return request(start, end, true);
-      const bytes = new Uint8Array(end - start);
-      bytes.set(await request(start, start + MIB, true));
-      const tail = await request(start + MIB, end, true);
-      bytes.set(tail, MIB);
-      return bytes.subarray(0, MIB + tail.length);
+    if (end - start <= MIB) return requestSmallChunk(start, end);
+    if (stats.limiteBloqueBytes === BLOCK_SIZE) {
+      try {
+        return await request(start, end, true);
+      } catch (error) {
+        signal.throwIfAborted();
+        if (!canRetry(error)) throw error;
+        // Conserva la alineación del caché y limita las siguientes solicitudes al origen.
+        stats.limiteBloqueBytes = MIB;
+      }
     }
+    const middle = start + MIB;
+    const head = await requestSmallChunk(start, middle);
+    if (total <= middle) return head;
+    const tail = await requestSmallChunk(middle, Math.min(end, total));
+    const bytes = new Uint8Array(head.length + tail.length);
+    bytes.set(head);
+    bytes.set(tail, head.length);
+    return bytes;
   }
 
   const blockSize = (first) => (first === 0 ? FIRST_BLOCK : BLOCK_SIZE);
