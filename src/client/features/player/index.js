@@ -8,6 +8,7 @@ import {
   isRetiredFrameProvider,
 } from '../../../shared/frame-providers.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
+import { personalAddonErrors } from '../../../shared/personal-addons.js';
 import { readRoyalLevels, royalResolution } from './royal-quality.js';
 
 /**
@@ -1794,6 +1795,10 @@ export function createPlayer(dependencies, host = globalThis) {
       listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
+      if (nuvePinned && error?.code === 'ADDON_UHD_ONLY') {
+        status(personalAddonErrors.ADDON_UHD_ONLY, true);
+        return;
+      }
       status(
         nuvePinned
           ? 'Nuve+ no entregó una fuente disponible. Podés reintentar o elegir otro proveedor.'

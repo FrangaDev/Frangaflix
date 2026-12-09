@@ -28,6 +28,10 @@ proveedor. La exportación de la biblioteca no incluye complementos.
 
 ## Matroska de Nuve+
 
+Frangaflix excluye las fuentes que Nuve+ publica como 4K, UHD o 2160p antes de crear los
+pases de reproducción. Cuando todas las opciones compatibles son 4K, el selector y el
+laboratorio informan que Nuve+ no ofreció una fuente compatible fuera de esa resolución.
+
 El reproductor local puede abrir Matroska y WebM por su conexión firmada. En archivos que
 Nuve+ no identifica como MKV, Pages compara los primeros 4 KiB con la firma del contenedor.
 Una firma Matroska o WebM habilita la misma reproducción aunque la URL no indique el formato. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
