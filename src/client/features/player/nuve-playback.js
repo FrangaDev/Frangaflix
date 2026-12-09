@@ -34,6 +34,8 @@ export function mountNuve(video, address, initialTime, callbacks) {
   const { signal } = lifetime;
   const ranges = createNuveRanges(address, signal);
   const audio = createNuveAudio(ranges);
+  const remotePlaybackDisabled = video.disableRemotePlayback;
+  if (!globalThis.MediaSource && globalThis.ManagedMediaSource) video.disableRemotePlayback = true;
   let playing, subtitles, captionJob, activeCaption, selectedAudio, preferredFormat;
   let preparing = false;
   let destination = initialTime;
@@ -102,6 +104,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
         },
         onEvent(event, values) {
           if (event === 'nuve_audio_bufer_listo') preferredFormat = values.formato;
+          if (!job.signal.aborted) callbacks.diagnostic?.(event, values);
         },
         onReady(time) {
           if (job.signal.aborted) return;
@@ -152,6 +155,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
       playing?.abort();
       captionJob?.abort();
       audio.dispose();
+      video.disableRemotePlayback = remotePlaybackDisabled;
     },
   };
 }

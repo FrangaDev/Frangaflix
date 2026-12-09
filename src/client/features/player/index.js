@@ -1,5 +1,5 @@
 // @ts-check
-import { inspectNuveFile, signedNuveFile } from '../../core/nuve-format.js';
+import { inspectNuveFile, nuvePlaybackFailure, signedNuveFile } from '../../core/nuve-format.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 import {
@@ -1279,11 +1279,7 @@ export function createPlayer(dependencies, host = globalThis) {
               else status('Pista de audio preparada.');
             },
             failed(stage) {
-              fail(
-                stage === 'lectura'
-                  ? 'No se pudieron leer los datos de Nuve+.'
-                  : 'Este dispositivo no pudo preparar el video y el audio de Nuve+.',
-              );
+              fail(nuvePlaybackFailure(stage));
             },
           });
         })

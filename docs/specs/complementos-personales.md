@@ -35,7 +35,9 @@ Si la entrega binaria no proporciona un rango válido, el reproductor usa bloque
 hasta 2 MiB. Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
 
 El reproductor conserva el video comprimido cuando el navegador admite su códec. Puede empaquetarlo
-en MP4 fragmentado o WebM y convertir a Opus estéreo la pista de audio elegida. **Audio** permite
+en MP4 fragmentado o WebM. Si la pista original no se puede usar, el reproductor puede convertirla
+a Opus o AAC estéreo según el soporte del navegador. En MP4, comprueba HEVC con el identificador
+`hvc1` que escribe el muxer. **Audio** permite
 elegir las pistas disponibles, incluido español latino e inglés cuando el archivo las identifica.
 **Subtítulos** permite elegir o apagar las pistas de texto integradas y seguir usando los
 subtítulos externos. Los subtítulos de imagen se muestran como formatos sin soporte.

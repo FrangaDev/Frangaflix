@@ -2,6 +2,7 @@
 /*! Mediabunny y FFmpeg: licencias y fuentes en /vendor/NUVE-AUDIO-LICENSES.txt */
 import {
   AppendOnlyStreamTarget,
+  canEncodeAudio,
   Conversion,
   CustomSource,
   EncodedPacketSink,
@@ -17,8 +18,38 @@ const BUFFER_AHEAD = 45;
 const BUFFER_BEHIND = 30;
 const BUFFER_TARGET_BYTES = 48 * 1024 * 1024;
 const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]{1,12}){0,10}$/;
+const STEREO = { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 };
+const AUDIO_PARAMETER = /^[a-z0-9-]{1,16}(?:\.[a-z0-9]{1,12}){0,6}$/i;
+const ENCODED_AUDIO = { opus: 'opus', aac: 'mp4a.40.2' };
 const languageNames = new Intl.DisplayNames('es-AR', { type: 'language', fallback: 'none' });
 let ac3Decoder;
+
+/** Devuelve las combinaciones que el navegador admite con el códec emitido por el muxer. */
+export function nuveOutputFormats(videoCodec, parameter, audioCodec, audioParameter, supported) {
+  const containers = [
+    { name: 'webm', format: new WebMOutputFormat({ appendOnly: true }) },
+    { name: 'mp4', format: new Mp4OutputFormat({ fastStart: 'fragmented' }) },
+  ];
+  return containers.flatMap((container) => {
+    if (!container.format.getSupportedVideoCodecs().includes(videoCodec)) return [];
+    // El demuxer indica hev1 en Matroska. El muxer MP4 de Mediabunny escribe hvc1.
+    const outputVideo =
+      container.name === 'mp4' ? parameter.replace(/^hev1\./, 'hvc1.') : parameter;
+    const supportedAudio = container.format.getSupportedAudioCodecs();
+    const audio = [
+      ...(AUDIO_PARAMETER.test(audioParameter || '') && supportedAudio.includes(audioCodec)
+        ? [{ outputAudio: audioParameter, encodeAudio: null }]
+        : []),
+      ...Object.entries(ENCODED_AUDIO)
+        .filter(([codec]) => supportedAudio.includes(codec))
+        .map(([encodeAudio, outputAudio]) => ({ outputAudio, encodeAudio })),
+    ];
+    return audio.map((choice) => {
+      const mime = `video/${container.name}; codecs="${outputVideo},${choice.outputAudio}"`;
+      return { ...container, ...choice, mime, outputVideo, supported: supported(mime) };
+    });
+  });
+}
 
 async function describeAudio(track) {
   const tag = (await track.getLanguageCode()).toLowerCase();
@@ -74,14 +105,14 @@ function failureStage(error, stage) {
     )
   )
     return 'decodificar_ac3';
-  if (error?.name === 'EncodingError' || message.includes('AudioEncoder')) return 'codificar_opus';
+  if (error?.name === 'EncodingError' || message.includes('AudioEncoder')) return 'codificar_audio';
   return stage;
 }
 
 async function playContainer(video, tracks, container, timing, signal, events) {
-  const { input, videoTrack, audioTrack, isReadError } = tracks;
+  const { input, videoTrack, audioTrack, isReadError, MediaPipeline } = tracks;
   const { start, offset, duration, bufferAhead } = timing;
-  const media = new MediaSource();
+  const media = new MediaPipeline();
   const objectUrl = URL.createObjectURL(media);
   let conversion;
   let cancellation;
@@ -147,9 +178,9 @@ async function playContainer(video, tracks, container, timing, signal, events) {
       ...(offset ? { trim: { start: offset } } : {}),
       audio: (track) =>
         track === audioTrack
-          ? container.copyAudio
-            ? {}
-            : { codec: 'opus', numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 }
+          ? container.encodeAudio
+            ? { codec: container.encodeAudio, ...STEREO }
+            : {}
           : { discard: true },
       tags: {},
       showWarnings: false,
@@ -162,7 +193,12 @@ async function playContainer(video, tracks, container, timing, signal, events) {
     )
       throw Error('No se pudieron preparar las dos pistas');
 
-    events.onEvent('nuve_audio_preparado', { formato: container.name });
+    events.onEvent('nuve_audio_preparado', {
+      formato: container.name,
+      codecVideo: container.outputVideo,
+      codecAudio: container.outputAudio,
+      audioConvertido: Boolean(container.encodeAudio),
+    });
     stage = 'convertir';
     await conversion.execute();
     signal.throwIfAborted();
@@ -180,7 +216,14 @@ async function playContainer(video, tracks, container, timing, signal, events) {
     return {
       etapa,
       probarOtroFormato:
-        !buffered && ['agregar_al_bufer', 'iniciar_bufer', 'convertir'].includes(etapa),
+        !buffered &&
+        [
+          'agregar_al_bufer',
+          'iniciar_bufer',
+          'preparar_pistas',
+          'codificar_audio',
+          'convertir',
+        ].includes(etapa),
     };
   } finally {
     signal.removeEventListener('abort', cancel);
@@ -226,65 +269,90 @@ export function createNuveAudio(ranges) {
 }
 
 async function playNuveAudio(video, input, isReadError, start, signal, events) {
-  if (typeof MediaSource === 'undefined') {
-    events.onFailure({ etapa: 'formato_no_admitido' });
-    return;
-  }
+  const MediaPipeline = globalThis.MediaSource ?? globalThis.ManagedMediaSource;
   let stage = 'leer_pistas';
   try {
     const videoTrack = await input.getPrimaryVideoTrack();
     const primaryAudio = await input.getPrimaryAudioTrack();
     const allAudio = await input.getAudioTracks();
-    const codecs = await Promise.all(allAudio.map((track) => track.getCodec()));
-    if (codecs.some((codec) => codec === 'ac3' || codec === 'eac3'))
-      await (ac3Decoder ??= import('@mediabunny/ac3').then(({ registerAc3Decoder }) =>
-        registerAc3Decoder(),
-      ));
-    signal.throwIfAborted();
-    const candidates = await Promise.all(
-      allAudio.map(async (track) =>
-        (await track.canDecode()) ? { track, detail: await describeAudio(track) } : null,
-      ),
+    const inputVideo = await videoTrack?.getCodecParameterString();
+    const codec = VIDEO_CODEC.test(inputVideo || '') ? inputVideo : '';
+    const videoCodec = await videoTrack?.getCodec();
+    const audio = await Promise.all(
+      allAudio.map(async (track) => ({
+        track,
+        detail: await describeAudio(track),
+        codec: await track.getCodec(),
+        parameter: await track.getCodecParameterString(),
+      })),
     );
-    const audioTracks = candidates.filter(Boolean);
+    signal.throwIfAborted();
+    events.onEvent('nuve_codecs_entrada', {
+      codecVideo: codec || videoCodec || 'desconocido',
+      codecsAudio: [...new Set(audio.map((item) => item.codec || 'desconocido'))],
+      mediaSource: globalThis.MediaSource ? 'estandar' : MediaPipeline ? 'administrado' : 'ausente',
+    });
+    if (!MediaPipeline) {
+      events.onFailure({ etapa: 'mediasource_no_disponible' });
+      return;
+    }
+    if (!codec || !audio.length) {
+      events.onFailure({ etapa: 'pistas_incompatibles' });
+      return;
+    }
+    const supported = (mime) => MediaPipeline.isTypeSupported(mime);
+    const choices = audio.map((item) => ({
+      ...item,
+      formats: nuveOutputFormats(videoCodec, codec, item.codec, item.parameter, supported),
+    }));
+    const checked = new Map();
+    for (const { formats } of choices) for (const item of formats) checked.set(item.mime, item);
+    events.onEvent('nuve_formatos_salida', {
+      opciones: [...checked.values()].map((item) => ({
+        contenedor: item.name,
+        codecVideo: item.outputVideo,
+        codecAudio: item.outputAudio,
+        admitido: item.supported,
+      })),
+    });
+
+    const encode = new Map();
+    async function isPlayable(item, format) {
+      if (!format.supported) return false;
+      if (!format.encodeAudio) return true;
+      if (!encode.has(format.encodeAudio))
+        encode.set(format.encodeAudio, canEncodeAudio(format.encodeAudio, STEREO));
+      if (!(await encode.get(format.encodeAudio))) return false;
+      if (item.codec === 'ac3' || item.codec === 'eac3')
+        await (ac3Decoder ??= import('@mediabunny/ac3').then(({ registerAc3Decoder }) =>
+          registerAc3Decoder(),
+        ));
+      item.decodes ??= item.track.canDecode();
+      return item.decodes;
+    }
+    const candidates = await Promise.all(
+      choices.map(async (item) => {
+        const playable = await Promise.all(item.formats.map((format) => isPlayable(item, format)));
+        return { ...item, formats: item.formats.filter((_, index) => playable[index]) };
+      }),
+    );
+    signal.throwIfAborted();
+    const audioTracks = candidates.filter((item) => item.formats.length);
     const selected =
       audioTracks.find(({ detail }) => detail.number === events.audioTrack) ||
       audioTracks.find(({ detail }) => detail.language === events.language) ||
       audioTracks.find(({ detail }) => detail.language === 'en') ||
       audioTracks.find(({ track }) => track === primaryAudio) ||
       audioTracks[0];
-    const audioTrack = selected?.track;
-    const codec = await videoTrack?.getCodecParameterString();
-    const videoCodec = await videoTrack?.getCodec();
-    const audioCodec = await audioTrack?.getCodec();
-    if (!VIDEO_CODEC.test(codec || '') || !audioTrack || !audioCodec) {
-      events.onFailure({ etapa: 'pistas_incompatibles' });
+    if (!selected) {
+      events.onFailure({
+        etapa: [...checked.values()].some((item) => item.supported)
+          ? 'audio_no_disponible'
+          : 'formato_no_admitido',
+      });
       return;
     }
-    const audioParameter = await audioTrack.getCodecParameterString();
-    const formats = [
-      { name: 'webm', format: new WebMOutputFormat({ appendOnly: true }) },
-      { name: 'mp4', format: new Mp4OutputFormat({ fastStart: 'fragmented' }) },
-    ]
-      .filter(({ format }) => format.getSupportedVideoCodecs().includes(videoCodec))
-      .flatMap((container) =>
-        [
-          ...(audioParameter && container.format.getSupportedAudioCodecs().includes(audioCodec)
-            ? [{ parameter: audioParameter, copyAudio: true }]
-            : []),
-          { parameter: 'opus', copyAudio: false },
-        ].map(({ parameter, copyAudio }) => ({
-          ...container,
-          copyAudio,
-          mime: `video/${container.name}; codecs="${codec},${parameter}"`,
-        })),
-      )
-      .filter(({ mime }) => MediaSource.isTypeSupported(mime));
-    if (!formats.length) {
-      events.onFailure({ etapa: 'formato_no_admitido' });
-      return;
-    }
-    signal.throwIfAborted();
+    const { track: audioTrack, formats } = selected;
     events.onTracks(
       audioTracks.map(({ detail }) => detail),
       selected.detail,
@@ -293,15 +361,9 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       events.preferredFormat || (videoCodec === 'av1' ? 'mp4' : formats[0].name);
     formats.sort(
       (a, b) =>
-        Number(b.copyAudio) - Number(a.copyAudio) ||
+        Number(Boolean(a.encodeAudio)) - Number(Boolean(b.encodeAudio)) ||
         Number(b.name === preferredFormat) - Number(a.name === preferredFormat),
     );
-    events.onEvent('nuve_audio_entrada', {
-      codecVideo: codec,
-      codecAudio: audioCodec,
-      canales: await audioTrack.getNumberOfChannels(),
-      frecuencia: await audioTrack.getSampleRate(),
-    });
     const duration = await input.getDurationFromMetadata([videoTrack, audioTrack]);
     const size = await input.source.getSizeOrNull();
     const bufferAhead =
@@ -312,7 +374,7 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       ? await new EncodedPacketSink(videoTrack).getKeyPacket(start, { verifyKeyPackets: true })
       : null;
     const offset = Math.max(0, key?.timestamp || 0);
-    const tracks = { input, videoTrack, audioTrack, isReadError };
+    const tracks = { input, videoTrack, audioTrack, isReadError, MediaPipeline };
     const timing = { start, offset, duration, bufferAhead };
     stage = 'convertir';
     for (const [index, container] of formats.entries()) {

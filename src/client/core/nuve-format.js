@@ -46,3 +46,18 @@ export async function inspectNuveFile(url, signal, environment) {
     };
   }
 }
+
+export function nuvePlaybackFailure(stage) {
+  switch (stage) {
+    case 'lectura':
+      return 'No se pudieron leer los rangos de Nuve+.';
+    case 'mediasource_no_disponible':
+      return 'Este navegador no permite preparar la reproducción de este archivo MKV.';
+    case 'formato_no_admitido':
+      return 'Este navegador rechazó las combinaciones de video y audio de esta fuente de Nuve+.';
+    case 'audio_no_disponible':
+      return 'Este navegador no pudo conservar ni convertir el audio de esta fuente de Nuve+.';
+    default:
+      return 'No se pudo preparar el video y el audio de Nuve+.';
+  }
+}

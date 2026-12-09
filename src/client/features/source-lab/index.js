@@ -1,6 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
-import { inspectNuveFile, signedNuveFile } from '../../core/nuve-format.js';
+import { inspectNuveFile, nuvePlaybackFailure, signedNuveFile } from '../../core/nuve-format.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
@@ -402,10 +402,7 @@ export function createSourceLab(dependencies, host = globalThis) {
         const failed = (stage) => {
           if (signal.aborted) return;
           record('reproduccion_nuve_fallida', { etapa: stage });
-          get('status').textContent =
-            stage === 'lectura'
-              ? 'No se pudieron leer los rangos de Nuve+.'
-              : 'No se pudo preparar el video y el audio de Nuve+.';
+          get('status').textContent = nuvePlaybackFailure(stage);
           stopPlayback();
         };
         try {
@@ -418,6 +415,18 @@ export function createSourceLab(dependencies, host = globalThis) {
                 pistas: tracks.map(({ number, language }) => ({ pista: number, idioma: language })),
                 pistaElegida: selected.number,
               });
+            },
+            diagnostic(event, values) {
+              if (
+                [
+                  'nuve_codecs_entrada',
+                  'nuve_formatos_salida',
+                  'nuve_audio_preparado',
+                  'nuve_audio_respaldo',
+                ].includes(event)
+              ) {
+                record(event, values);
+              }
             },
             subtitleTracks(tracks) {
               record('pistas_subtitulos_nuve', { cantidad: tracks.length });
