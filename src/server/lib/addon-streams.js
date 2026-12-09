@@ -2,7 +2,7 @@
 import { personalAddons } from '../../shared/personal-addons.js';
 import { addonError } from './account-addons.js';
 import { extractionText } from './extracted-sources.js';
-import { mediaTarget } from './media-pass.js';
+import { redirectMediaTarget } from './media-pass.js';
 
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
 
@@ -143,27 +143,51 @@ export async function validateAddon(provider, value, signal) {
   };
 }
 
-function publicMedia(value, secrets) {
+function exposesSecret(value, secrets) {
+  const decoded = decodeURIComponent(value);
+  return secrets.some((part) => decoded.includes(part));
+}
+
+function mediaAddress(value) {
   try {
-    const url = mediaTarget(value);
-    if (url.port || url.hash || /\.(?:local|internal|localhost)$/.test(url.hostname)) return '';
-    const address = decodeURIComponent(url.href);
-    return secrets.some((part) => address.includes(part)) ? '' : url.href;
+    const url = redirectMediaTarget(value);
+    decodeURIComponent(url.href);
+    return url.href;
   } catch {
     return '';
   }
 }
 
-function streamHeaders(raw, secrets) {
+const extraNuveHeaders = {
+  accept: 'Accept',
+  'accept-language': 'Accept-Language',
+  'user-agent': 'User-Agent',
+};
+
+function streamHeaders(raw, secrets, nuve) {
   const request = raw?.behaviorHints?.proxyHeaders?.request;
-  if (!request || typeof request !== 'object') return {};
+  if (request == null) return {};
+  if (typeof request !== 'object' || Array.isArray(request)) return null;
   const headers = {};
   for (const [key, value] of Object.entries(request)) {
     const name = key.toLowerCase();
-    if (name !== 'referer' && name !== 'origin') return null;
-    if (typeof value !== 'string' || !publicMedia(value, secrets)) return null;
-    const url = new URL(value);
-    headers[name] = name === 'origin' ? url.origin : url.href;
+    if (name === 'referer' || name === 'origin') {
+      if (
+        typeof value !== 'string' ||
+        !mediaAddress(value) ||
+        (!nuve && exposesSecret(value, secrets))
+      )
+        return null;
+      const url = new URL(value);
+      headers[name] = name === 'origin' ? url.origin : url.href;
+    } else if (
+      nuve &&
+      Object.hasOwn(extraNuveHeaders, name) &&
+      typeof value === 'string' &&
+      /^[\x20-\x7e]{1,512}$/.test(value)
+    ) {
+      headers[extraNuveHeaders[name]] = value;
+    } else return null;
   }
   return headers;
 }
@@ -201,20 +225,32 @@ export async function lookupAddon(provider, config, params, signal) {
     '/stream/' + (tv ? 'series' : 'movie') + '/' + videoId + '.json',
   );
   const { data } = await fetchAddon(provider, query, signal, 512_000, 14000);
+  const nuve = provider === 'nuve';
   const sources = [],
     seen = new Set();
   for (const raw of (Array.isArray(data?.streams) ? data.streams : []).slice(0, 48)) {
-    const url = publicMedia(raw?.url, secrets);
+    const url = mediaAddress(raw?.url);
     if (!url || seen.has(url)) continue;
-    const headers = streamHeaders(raw, secrets);
+    const urlHasSecret = exposesSecret(url, secrets);
+    if (!nuve && urlHasSecret) continue;
+    const headers = streamHeaders(raw, secrets, nuve);
     if (!headers) continue;
     const presentation = [raw.name, raw.title, raw.description, raw.behaviorHints?.filename]
       .filter((value) => typeof value === 'string')
       .join(' ')
       .slice(0, 700);
     const path = new URL(url).pathname;
-    if (/\.(?:mkv|avi|torrent|html?)$/i.test(path) || raw.externalUrl) continue;
-    const type = /\.m3u8(?:\b|$)|\bhls\b/i.test(path + ' ' + presentation) ? 'hls' : 'mp4';
+    const mkv =
+      /\.mkv$/i.test(path) ||
+      (nuve &&
+        (raw.type === 'mkv' ||
+          /\.mkv\b|\bmatroska\b/i.test(presentation + ' ' + (raw.mimeType || ''))));
+    if (/\.(?:avi|torrent|html?)$/i.test(path) || (mkv && !nuve) || (!nuve && raw.externalUrl))
+      continue;
+    const hls =
+      /\.m3u8(?:\b|$)|\bhls\b/i.test(path + ' ' + presentation) ||
+      (nuve && (raw.type === 'hls' || /mpegurl/i.test(raw.mimeType || '')));
+    const type = hls ? 'hls' : mkv ? 'mkv' : 'mp4';
     const quality =
       presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
       'Auto';
@@ -227,12 +263,22 @@ export async function lookupAddon(provider, config, params, signal) {
     sources.push({
       url,
       type,
+      ...(type === 'mkv' ? { mime: 'video/x-matroska' } : {}),
       quality,
       language,
       headers,
+      ...(nuve && (urlHasSecret || Object.keys(headers).length) ? { privateMedia: true } : {}),
       provider,
       server: personalAddons[provider].name,
     });
   }
+  if (nuve && !sources.length)
+    throw diagnosis(
+      'ADDON_NO_STREAMS',
+      data?.streams?.length
+        ? 'Nuve+ no devolvió una fuente de video HTTPS admitida.'
+        : 'Nuve+ no devolvió fuentes para este título.',
+      422,
+    );
   return { success: sources.length > 0, provider, sources };
 }

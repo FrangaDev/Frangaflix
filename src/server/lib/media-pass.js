@@ -23,6 +23,18 @@ function fromBase64url(value) {
     .padEnd(Math.ceil(value.length / 4) * 4, '=');
   return new TextDecoder().decode(Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)));
 }
+/** Valida cada destino de la cadena autorizada por un pase de Nuve+. */
+export function redirectMediaTarget(value) {
+  const target = mediaTarget(value);
+  if (
+    target.port ||
+    target.hash ||
+    /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa)\.?$/i.test(target.hostname)
+  )
+    throw Error('Destino multimedia no válido');
+  return target;
+}
+
 const hex = (buffer) =>
   [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 

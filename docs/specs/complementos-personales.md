@@ -26,6 +26,19 @@ proveedor. La exportación de la biblioteca no incluye complementos.
   respuestas con torrents o acciones de apertura externa sin URL de video no
   representan fuentes reproducibles en el navegador.
 
+## Matroska de Nuve+
+
+Cuando Nuve+ identifica una fuente como MKV, el reproductor local puede abrirla por su conexión
+firmada. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
+Si la entrega binaria no proporciona un rango válido, el reproductor usa bloques autenticados de
+hasta 2 MiB. Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
+
+El reproductor conserva el video comprimido cuando el navegador admite su códec. Puede empaquetarlo
+en MP4 fragmentado o WebM y convertir a Opus estéreo la pista de audio elegida. **Audio** permite
+elegir las pistas disponibles, incluido español latino e inglés cuando el archivo las identifica.
+**Subtítulos** permite elegir o apagar las pistas de texto integradas y seguir usando los
+subtítulos externos. Los subtítulos de imagen se muestran como formatos sin soporte.
+
 ## Configuración
 
 Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.
