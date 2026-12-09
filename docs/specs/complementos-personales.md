@@ -45,7 +45,9 @@ subtítulos externos. Los subtítulos de imagen se muestran como formatos sin so
 Si el navegador no acepta una salida que conserve HEVC, Frangaflix puede convertir el video
 localmente a H.264 o VP8 con WebCodecs. Si falta el decodificador HEVC nativo, la alternativa
 usa un worker WebAssembly para perfiles Main y Main 10 compatibles. La conversión se limita a
-1280 × 720 a 24 fps y su rendimiento depende del equipo y de la conexión. Cuando se convierte el
+1920 × 1080 a 24 fps, sin ampliar la resolución de una fuente más chica. Conserva 1280 × 720
+como respaldo si no se puede iniciar a la resolución mayor. El rendimiento depende del equipo y
+de la conexión. Cuando se convierte el
 video, el arranque espera hasta tener seis segundos de búfer o hasta que termine el archivo. El
 lector puede anticipar un bloque a la vez durante la lectura secuencial.
 

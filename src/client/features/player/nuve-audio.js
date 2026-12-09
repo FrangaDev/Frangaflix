@@ -208,6 +208,9 @@ async function playContainer(video, tracks, container, timing, signal, events) {
       codecAudio: container.outputAudio,
       audioConvertido: Boolean(container.encodeAudio),
       videoConvertido: Boolean(container.convertVideo),
+      ...(container.convertVideo
+        ? { ancho: container.convertVideo.width, alto: container.convertVideo.height }
+        : {}),
     });
     stage = 'convertir';
     await conversion.execute();
@@ -285,25 +288,37 @@ async function compatibleVideoOptions(videoTrack, audio, supported, signal, even
     videoTrack.getDisplayHeight(),
   ]);
   if (!width || !height) return [];
-  const ratio = Math.min(1, 1280 / width, 720 / height);
-  const size = {
-    width: Math.max(2, Math.floor((width * ratio) / 2) * 2),
-    height: Math.max(2, Math.floor((height * ratio) / 2) * 2),
-    frameRate: 24,
-    bitrate: 2400000,
-  };
-  const plans = [
-    { codec: 'avc', parameter: 'avc1.64001f' },
-    { codec: 'vp8', parameter: 'vp8' },
+  const profiles = [
+    { maxWidth: 1920, maxHeight: 1080, bitrate: 4000000, avc: 'avc1.640028' },
+    { maxWidth: 1280, maxHeight: 720, bitrate: 2400000, avc: 'avc1.64001f' },
   ];
   const accepted = [];
-  for (const plan of plans) {
-    const formats = audio.map((item) =>
-      nuveOutputFormats(plan.codec, plan.parameter, item.codec, item.parameter, supported),
-    );
-    if (!formats.some((list) => list.some((format) => format.supported))) continue;
-    if (!(await canEncodeVideo(plan.codec, size))) continue;
-    accepted.push({ ...plan, formats });
+  let previousSize;
+  for (const profile of profiles) {
+    const ratio = Math.min(1, profile.maxWidth / width, profile.maxHeight / height);
+    const size = {
+      width: Math.max(2, Math.floor((width * ratio) / 2) * 2),
+      height: Math.max(2, Math.floor((height * ratio) / 2) * 2),
+      frameRate: 24,
+      bitrate: profile.bitrate,
+    };
+    if (previousSize?.width === size.width && previousSize.height === size.height) continue;
+    previousSize = size;
+    const plans = [
+      {
+        codec: 'avc',
+        parameter: size.width > 1280 || size.height > 720 ? profile.avc : profiles[1].avc,
+      },
+      { codec: 'vp8', parameter: 'vp8' },
+    ];
+    for (const plan of plans) {
+      const formats = audio.map((item) =>
+        nuveOutputFormats(plan.codec, plan.parameter, item.codec, item.parameter, supported),
+      );
+      if (!formats.some((list) => list.some((format) => format.supported))) continue;
+      if (!(await canEncodeVideo(plan.codec, size))) continue;
+      accepted.push({ ...plan, formats, size });
+    }
   }
   if (!accepted.length) return [];
   signal.throwIfAborted();
@@ -322,14 +337,14 @@ async function compatibleVideoOptions(videoTrack, audio, supported, signal, even
   signal.throwIfAborted();
   events.onEvent('nuve_video_compatible', {
     decodificador: native ? 'nativo' : 'wasm',
-    ancho: size.width,
-    alto: size.height,
-    fps: size.frameRate,
-    codecs: accepted.map(({ codec }) => codec),
+    ancho: accepted[0].size.width,
+    alto: accepted[0].size.height,
+    fps: accepted[0].size.frameRate,
+    codecs: [...new Set(accepted.map(({ codec }) => codec))],
   });
   return audio.map((item, index) => ({
     ...item,
-    formats: accepted.flatMap(({ codec, formats }) =>
+    formats: accepted.flatMap(({ codec, formats, size }) =>
       formats[index].map((format) => ({
         ...format,
         convertVideo: { ...size, codec, fit: 'contain', keyFrameInterval: 1, forceTranscode: true },
@@ -446,7 +461,9 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
     formats.sort(
       (a, b) =>
         (a.convertVideo && b.convertVideo
-          ? Number(b.convertVideo.codec === 'avc') - Number(a.convertVideo.codec === 'avc')
+          ? b.convertVideo.height - a.convertVideo.height ||
+            b.convertVideo.width - a.convertVideo.width ||
+            Number(b.convertVideo.codec === 'avc') - Number(a.convertVideo.codec === 'avc')
           : 0) ||
         Number(Boolean(a.encodeAudio)) - Number(Boolean(b.encodeAudio)) ||
         Number(b.name === preferredFormat) - Number(a.name === preferredFormat),
