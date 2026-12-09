@@ -38,6 +38,8 @@ export function createPlayer(dependencies, host = globalThis) {
     captionTrack = null,
     nuvePlayback = null,
     nuveProbe = null,
+    nuvePinned = false,
+    nuveFailureTime = null,
     nuveSubtitles = [],
     nuveSubtitle = '',
     captionCues = [],
@@ -74,12 +76,14 @@ export function createPlayer(dependencies, host = globalThis) {
   const DIRECT_LOAD_TIMEOUT_MS = 8000;
   const SOURCE_LOAD_TIMEOUT_MS = 15000;
   const MAX_STARTUP_MS = 45000;
+  const NUVE_SEEK_TIMEOUT_MS = 90000;
   const LAYER_NAMES = {
     direct: 'directa',
     signed: 'Frangaflix',
     frame: 'FrameXTV',
   };
   const el = (id) => environment.document.getElementById(id);
+  const keepsNuve = () => nuvePinned || (currentProvider === 'nuve' && manualSourceChoice);
   const announceSources = () =>
     environment.window.dispatchEvent?.(new environment.Event('frangaflix:player-sources'));
   function sourceChoices() {
@@ -591,6 +595,8 @@ export function createPlayer(dependencies, host = globalThis) {
     subtitleChoice = null;
     restoringChoice = false;
     resumeProvider = false;
+    nuvePinned = false;
+    nuveFailureTime = null;
     dependencies.servers?.clear?.();
     recoveryCause = '';
     lastSourceFailure = '';
@@ -818,6 +824,7 @@ export function createPlayer(dependencies, host = globalThis) {
   }
   async function mount(index, start, token, onProgress, layer = 0, previousLayers = null) {
     if (token !== generation) return;
+    nuveFailureTime = null;
     environment.clearTimeout(stallTimer);
     environment.clearTimeout(loadTimer);
     environment.clearInterval(watchdogTimer);
@@ -928,6 +935,7 @@ export function createPlayer(dependencies, host = globalThis) {
     streamInfo();
     let failed = false,
       lastPosition = start,
+      nuveSeeking = false,
       lastMovementAt = environment.Date.now(),
       lastObservedTime = null,
       connectionRestarted = false;
@@ -997,9 +1005,9 @@ export function createPlayer(dependencies, host = globalThis) {
       streamInfo();
       environment.clearInterval(watchdogTimer);
       watchdogTimer = null;
+      const time = !nuveSeeking && v.currentTime > 0 ? v.currentTime : lastPosition;
       if (layers && layer + 1 < layers.length) {
         // Otra capa de la misma fuente, en el mismo minuto, antes de cambiar de fuente.
-        const time = v.currentTime > 0 ? v.currentTime : lastPosition;
         status(
           'La conexión ' +
             LAYER_NAMES[transport.kind] +
@@ -1012,13 +1020,14 @@ export function createPlayer(dependencies, host = globalThis) {
       }
       recordQoE(false);
       recoveryCause = failureReason;
+      if (keepsNuve()) nuveFailureTime = time;
       status(recoveryCause + ' Probando otra fuente…');
       recover(index, lastPosition, token, onProgress);
     };
     const armStartupTimeout = (delay) => {
       environment.clearTimeout(loadTimer);
       loadTimer = environment.setTimeout(() => {
-        if (current() && !failed && v.readyState < 2)
+        if (current() && !failed && (nuveSeeking || v.readyState < 2))
           fail('La fuente no pudo cargar el video a tiempo.');
       }, delay);
     };
@@ -1038,7 +1047,7 @@ export function createPlayer(dependencies, host = globalThis) {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
       const now = environment.Date.now(),
         time = v.currentTime;
-      if (v.paused || v.seeking || v.ended || environment.document.hidden) {
+      if (nuveSeeking || v.paused || v.seeking || v.ended || environment.document.hidden) {
         lastMovementAt = now;
         lastObservedTime = null;
         connectionRestarted = false;
@@ -1086,7 +1095,7 @@ export function createPlayer(dependencies, host = globalThis) {
         v.pause();
         return;
       }
-      if (!current() || failed) return;
+      if (!current() || failed || nuveSeeking) return;
       if (transport?.kind && transportHost(source))
         workingTransports.set(transportHost(source), transport.kind);
       dependencies.servers?.connected?.(currentProvider, source);
@@ -1119,10 +1128,16 @@ export function createPlayer(dependencies, host = globalThis) {
       }
       playingSince = 0;
       if (!current()) return;
+      if (isNuveMkv && (nuveSeeking || v.seeking)) {
+        status('Buscando el minuto en Nuve+…');
+        return;
+      }
       status(
-        el('quality-select').value === '-1'
-          ? 'Cargando buffer… Ajustando la calidad para continuar.'
-          : 'Cargando buffer… Se mantiene la calidad elegida.',
+        isNuveMkv
+          ? 'Cargando video de Nuve+…'
+          : el('quality-select').value === '-1'
+            ? 'Cargando buffer… Ajustando la calidad para continuar.'
+            : 'Cargando buffer… Se mantiene la calidad elegida.',
       );
       if (hls) {
         const level = Number(hls.currentLevel);
@@ -1146,13 +1161,13 @@ export function createPlayer(dependencies, host = globalThis) {
       }
       environment.clearTimeout(stallTimer);
       stallTimer = environment.setTimeout(() => {
-        if (current() && !v.paused) fail();
+        if (current() && !v.paused && (!isNuveMkv || (!nuveSeeking && !v.seeking))) fail();
       }, 30000);
     });
     if (!isNuveMkv) v.addEventListener('error', fail);
     v.addEventListener('timeupdate', () => {
       if (dependencies.cast?.isRemote?.(v)) return;
-      if (current() && !failed && Number.isFinite(v.currentTime)) {
+      if (current() && !failed && !nuveSeeking && Number.isFinite(v.currentTime)) {
         if (!v.seeking) lastPosition = v.currentTime;
         if (v.readyState >= 2) environment.clearTimeout(loadTimer);
         if (!v.seeking && v.readyState >= 3) environment.clearTimeout(stallTimer);
@@ -1265,24 +1280,32 @@ export function createPlayer(dependencies, host = globalThis) {
               if (nuveSubtitle) installCues(cues, v);
             },
             diagnostic(event) {
-              if (event === 'nuve_video_compatible' && current()) {
+              if (event === 'nuve_video_compatible' && current() && !nuveSeeking) {
                 armStartupTimeout(signedStartupTimeout);
                 status('Convirtiendo el video de Nuve+ para este navegador…');
               }
             },
-            preparing(position) {
+            preparing(position, seeking) {
+              nuveSeeking = seeking;
               lastPosition = position;
               environment.clearTimeout(stallTimer);
-              armStartupTimeout(signedStartupTimeout);
-              status('Preparando video y audio de Nuve+…');
+              armStartupTimeout(seeking ? NUVE_SEEK_TIMEOUT_MS : signedStartupTimeout);
+              status(
+                seeking ? 'Buscando el minuto en Nuve+…' : 'Preparando video y audio de Nuve+…',
+              );
             },
             ready(autoplay) {
+              const wasSeeking = nuveSeeking;
+              nuveSeeking = false;
               environment.clearTimeout(loadTimer);
               if (autoplay)
                 v.play().catch(() => {
                   if (current()) status('Video listo. Tocá ▶ en el reproductor para empezar.');
                 });
-              else status('Pista de audio preparada.');
+              else
+                status(
+                  wasSeeking ? 'Video listo. Reproducción en pausa.' : 'Pista de audio preparada.',
+                );
             },
             failed(stage) {
               fail(nuvePlaybackFailure(stage));
@@ -1679,6 +1702,8 @@ export function createPlayer(dependencies, host = globalThis) {
     restoringChoice = !!saved?.subtitle;
     resumeProvider = !!saved?.provider;
     restoreSettings(saved);
+    const requestedProvider = el('provider-select').value;
+    nuvePinned = requestedProvider === 'nuve';
     requestedStart = Math.max(0, Number(start) || 0);
     progressCallback = onProgress;
     el('player-shell').hidden = false;
@@ -1696,14 +1721,14 @@ export function createPlayer(dependencies, host = globalThis) {
         data = await dependencies.sources.resolve(
           media,
           episode,
-          el('provider-select').value,
+          requestedProvider,
           controller.signal,
           (message) => {
             if (token === generation) status(message);
           },
         );
       } catch (error) {
-        if (!resumeProvider || controller.signal.aborted) throw error;
+        if (!resumeProvider || nuvePinned || controller.signal.aborted) throw error;
         const previous = el('provider-select').value;
         el('provider-select').value = '';
         el('control-provider-select').value = '';
@@ -1770,10 +1795,12 @@ export function createPlayer(dependencies, host = globalThis) {
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
       status(
-        error?.message ===
-          'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.'
-          ? error.message
-          : 'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
+        nuvePinned
+          ? 'Nuve+ no entregó una fuente disponible. Podés reintentar o elegir otro proveedor.'
+          : error?.message ===
+              'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.'
+            ? error.message
+            : 'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
         true,
       );
     }
@@ -2186,11 +2213,18 @@ export function createPlayer(dependencies, host = globalThis) {
     environment.clearTimeout(stallTimer);
     const recoveringSource = sourceGeneration;
     const lookup = ++sourceLookup;
-    const time = castFailure ? start : video?.currentTime > 0 ? video.currentTime : start;
+    const pinned = keepsNuve();
+    const time = castFailure
+      ? start
+      : (nuveFailureTime ?? (video?.currentTime > 0 ? video.currentTime : start));
     const next =
       sources
         .map((source, index) => ({ source, index }))
-        .filter((item) => !triedSources.has(item.source.url))
+        .filter(
+          ({ source }) =>
+            !triedSources.has(source.url) &&
+            (!pinned || (source.provider || currentProvider) === 'nuve'),
+        )
         .sort((a, b) =>
           castFailure
             ? (dependencies.cast?.compatibilityRank?.(a.source) || 0) -
@@ -2202,10 +2236,19 @@ export function createPlayer(dependencies, host = globalThis) {
       mount(next, time, token, onProgress);
       return true;
     }
-    if (!failedProviders.has(currentProvider)) {
+    if (currentProvider && !failedProviders.has(currentProvider)) {
       failedProviders.add(currentProvider);
       dependencies.servers?.providerState?.(currentProvider, 'failed');
       dependencies.sourceHealth?.record(currentProvider, false);
+    }
+    if (pinned) {
+      nuveFailureTime = time;
+      status(
+        (recoveryCause ? recoveryCause + ' ' : '') +
+          'Nuve+ sigue seleccionado. Podés reintentar en este minuto o elegir otro proveedor.',
+        true,
+      );
+      return false;
     }
     if (el('provider-select').value && !resumeProvider) {
       status(
@@ -2409,8 +2452,23 @@ export function createPlayer(dependencies, host = globalThis) {
       ? '⛶ Salir'
       : '⛶ Pantalla completa';
   });
-  el('diagnostic-retry').onclick = () => el('play').click();
+  el('diagnostic-retry').onclick = () => {
+    if (activeMedia && keepsNuve()) void selectProvider('nuve', nuveFailureTime ?? requestedStart);
+    else el('play').click();
+  };
   el('diagnostic-alternative').onclick = () => {
+    if (activeMedia && keepsNuve()) {
+      nuvePinned = false;
+      manualSourceChoice = false;
+      resumeProvider = false;
+      el('provider-select').value = '';
+      el('control-provider-select').value = '';
+      dependencies.preferences.set('provider', '');
+      triedProviders.add('nuve');
+      for (const source of sources) triedSources.add(source.url);
+      void recover(-1, nuveFailureTime ?? requestedStart, generation, progressCallback);
+      return;
+    }
     if (!activeMedia) {
       el('provider-select').value = '';
       el('play').click();
@@ -2539,7 +2597,7 @@ export function createPlayer(dependencies, host = globalThis) {
   }
   environment.window.addEventListener?.('frangaflix:providers-updated', refreshProviders);
   void refreshProviders();
-  async function selectProvider(provider) {
+  async function selectProvider(provider, at = null) {
     if (isRetiredFrameProvider(provider)) return false;
     if (
       provider !== '' &&
@@ -2559,7 +2617,7 @@ export function createPlayer(dependencies, host = globalThis) {
     if (copy) copy.value = provider;
     if (!activeMedia) return false;
     const target = dependencies.cast?.target?.(video) || video,
-      time = Number.isFinite(target?.currentTime) ? target.currentTime : requestedStart;
+      time = at ?? (Number.isFinite(target?.currentTime) ? target.currentTime : requestedStart);
     const state = getPlaybackState();
     if (state) state.provider = provider;
     await play(activeMedia, activeEpisode, time, progressCallback, {

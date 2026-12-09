@@ -480,15 +480,20 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       duration > 0 && size
         ? Math.min(BUFFER_AHEAD, Math.max(12, (BUFFER_TARGET_BYTES * duration) / size))
         : 24;
-    const key = start
-      ? await new EncodedPacketSink(videoTrack).getKeyPacket(start, { verifyKeyPackets: true })
-      : null;
-    const offset = Math.max(0, key?.timestamp || 0);
     const tracks = { input, videoTrack, audioTrack, isReadError, MediaPipeline };
-    const timing = { start, offset, duration, bufferAhead, seeking: events.seeking };
+    let keyTime;
     stage = 'convertir';
     for (const [index, container] of formats.entries()) {
       signal.throwIfAborted();
+      let offset = start;
+      if (start && (!container.convertVideo || !container.encodeAudio)) {
+        const sink = new EncodedPacketSink(videoTrack);
+        keyTime ??= (await sink.getKeyPacket(start, { verifyKeyPackets: true }))?.timestamp || 0;
+        offset = Math.max(0, keyTime);
+      }
+      // Cuando se convierten ambas pistas, Mediabunny decodifica desde el fotograma clave
+      // y entrega al codificador solo las muestras a partir del destino.
+      const timing = { start, offset, duration, bufferAhead, seeking: events.seeking };
       const error = await playContainer(video, tracks, container, timing, signal, events);
       if (!error) return;
       const details = { formato: container.name, etapa: error.etapa };

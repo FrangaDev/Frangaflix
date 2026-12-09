@@ -101,7 +101,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
     playing = job;
     destination = at;
     preparing = true;
-    callbacks.preparing(at);
+    callbacks.preparing(at, seeking);
     if (activeCaption?.supported) selectSubtitle(activeCaption);
     void audio
       .play(video, at, job.signal, {

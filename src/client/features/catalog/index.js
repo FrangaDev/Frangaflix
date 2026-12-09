@@ -122,12 +122,13 @@ export function createCatalog(dependencies, host = globalThis) {
     if (!dependencies.dom.$('player').hidden) controller.play();
   };
   dependencies.dom.$('provider-select').onchange = () => {
-    dependencies.preferences.set('provider', dependencies.dom.$('provider-select').value);
+    const provider = dependencies.dom.$('provider-select').value;
+    dependencies.preferences.set('provider', provider);
     if (
       !dependencies.dom.$('player').hidden &&
       dependencies.dom.$('playback-mode').value === 'direct'
     )
-      controller.play();
+      controller.play(true, provider);
   };
   dependencies.dom.$('play').onclick = controller.play;
   dependencies.dom.$('apply').onclick = controller.play;

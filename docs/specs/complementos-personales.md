@@ -61,6 +61,12 @@ conversión desde el fotograma clave anterior al destino. Al reiniciar por un sa
 dos segundos de reserva si está convirtiendo el video, o con el final disponible para un salto
 cerca del cierre del archivo.
 
+Cuando se convierten el video y el audio, el reproductor decodifica los cuadros previos que
+necesita y empieza a codificar en el destino. El reproductor principal da hasta 90 segundos a
+la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene ese proveedor
+ante un fallo. **Reintentar** vuelve a consultar Nuve+ en el minuto solicitado. **Cambiar
+fuente** permite buscar otro proveedor desde el mismo minuto.
+
 ## Configuración
 
 Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.
