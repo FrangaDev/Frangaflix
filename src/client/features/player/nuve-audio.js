@@ -3,6 +3,7 @@
 import {
   AppendOnlyStreamTarget,
   canEncodeAudio,
+  canEncodeVideo,
   Conversion,
   CustomSource,
   EncodedPacketSink,
@@ -23,6 +24,7 @@ const AUDIO_PARAMETER = /^[a-z0-9-]{1,16}(?:\.[a-z0-9]{1,12}){0,6}$/i;
 const ENCODED_AUDIO = { opus: 'opus', aac: 'mp4a.40.2' };
 const languageNames = new Intl.DisplayNames('es-AR', { type: 'language', fallback: 'none' });
 let ac3Decoder;
+let hevcDecoder;
 
 /** Devuelve las combinaciones que el navegador admite con el códec emitido por el muxer. */
 export function nuveOutputFormats(videoCodec, parameter, audioCodec, audioParameter, supported) {
@@ -174,7 +176,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
       input,
       output,
       tracks: 'all',
-      video: (track) => ({ discard: track !== videoTrack }),
+      video: (track) => (track === videoTrack ? container.convertVideo || {} : { discard: true }),
       ...(offset ? { trim: { start: offset } } : {}),
       audio: (track) =>
         track === audioTrack
@@ -198,6 +200,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
       codecVideo: container.outputVideo,
       codecAudio: container.outputAudio,
       audioConvertido: Boolean(container.encodeAudio),
+      videoConvertido: Boolean(container.convertVideo),
     });
     stage = 'convertir';
     await conversion.execute();
@@ -268,6 +271,69 @@ export function createNuveAudio(ranges) {
   };
 }
 
+async function compatibleVideoOptions(videoTrack, audio, supported, signal, events) {
+  const [width, height] = await Promise.all([
+    videoTrack.getDisplayWidth(),
+    videoTrack.getDisplayHeight(),
+  ]);
+  if (!width || !height) return [];
+  const ratio = Math.min(1, 1280 / width, 720 / height);
+  const size = {
+    width: Math.max(2, Math.floor((width * ratio) / 2) * 2),
+    height: Math.max(2, Math.floor((height * ratio) / 2) * 2),
+    frameRate: 24,
+    bitrate: 2400000,
+  };
+  const plans = [
+    { codec: 'avc', parameter: 'avc1.64001f' },
+    { codec: 'vp8', parameter: 'vp8' },
+  ];
+  const accepted = [];
+  for (const plan of plans) {
+    const formats = audio.map((item) =>
+      nuveOutputFormats(plan.codec, plan.parameter, item.codec, item.parameter, supported),
+    );
+    if (!formats.some((list) => list.some((format) => format.supported))) continue;
+    if (!(await canEncodeVideo(plan.codec, size))) continue;
+    accepted.push({ ...plan, formats });
+  }
+  if (!accepted.length) return [];
+  signal.throwIfAborted();
+  const native = !hevcDecoder && (await videoTrack.canDecode());
+  if (!native) {
+    if (!globalThis.Worker || !globalThis.WebAssembly || !globalThis.VideoFrame) return [];
+    hevcDecoder ??= import('./nuve-hevc-decoder.js')
+      .then(({ enableNuveHevcDecoder }) => enableNuveHevcDecoder())
+      .catch((error) => {
+        hevcDecoder = null;
+        throw error;
+      });
+    await hevcDecoder;
+    if (!(await videoTrack.canDecode())) return [];
+  }
+  signal.throwIfAborted();
+  events.onEvent('nuve_video_compatible', {
+    decodificador: native ? 'nativo' : 'wasm',
+    ancho: size.width,
+    alto: size.height,
+    fps: size.frameRate,
+    codecs: accepted.map(({ codec }) => codec),
+  });
+  return audio.map((item, index) => ({
+    ...item,
+    formats: accepted.flatMap(({ codec, formats }) =>
+      formats[index].map((format) => ({
+        ...format,
+        convertVideo: { ...size, codec, fit: 'contain', keyFrameInterval: 1, forceTranscode: true },
+        format:
+          format.name === 'mp4'
+            ? new Mp4OutputFormat({ fastStart: 'fragmented', minimumFragmentDuration: 1 })
+            : new WebMOutputFormat({ appendOnly: true, minimumClusterDuration: 1 }),
+      })),
+    ),
+  }));
+}
+
 async function playNuveAudio(video, input, isReadError, start, signal, events) {
   const MediaPipeline = globalThis.MediaSource ?? globalThis.ManagedMediaSource;
   let stage = 'leer_pistas';
@@ -330,14 +396,24 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       item.decodes ??= item.track.canDecode();
       return item.decodes;
     }
-    const candidates = await Promise.all(
-      choices.map(async (item) => {
-        const playable = await Promise.all(item.formats.map((format) => isPlayable(item, format)));
-        return { ...item, formats: item.formats.filter((_, index) => playable[index]) };
-      }),
-    );
-    signal.throwIfAborted();
-    const audioTracks = candidates.filter((item) => item.formats.length);
+    async function playableTracks(items) {
+      const candidates = await Promise.all(
+        items.map(async (item) => {
+          const playable = await Promise.all(
+            item.formats.map((format) => isPlayable(item, format)),
+          );
+          return { ...item, formats: item.formats.filter((_, index) => playable[index]) };
+        }),
+      );
+      signal.throwIfAborted();
+      return candidates.filter((item) => item.formats.length);
+    }
+    let audioTracks = await playableTracks(choices);
+    if (!audioTracks.length && videoCodec === 'hevc') {
+      stage = 'preparar_video_compatible';
+      const converted = await compatibleVideoOptions(videoTrack, audio, supported, signal, events);
+      audioTracks = await playableTracks(converted);
+    }
     const selected =
       audioTracks.find(({ detail }) => detail.number === events.audioTrack) ||
       audioTracks.find(({ detail }) => detail.language === events.language) ||
@@ -361,6 +437,9 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       events.preferredFormat || (videoCodec === 'av1' ? 'mp4' : formats[0].name);
     formats.sort(
       (a, b) =>
+        (a.convertVideo && b.convertVideo
+          ? Number(b.convertVideo.codec === 'avc') - Number(a.convertVideo.codec === 'avc')
+          : 0) ||
         Number(Boolean(a.encodeAudio)) - Number(Boolean(b.encodeAudio)) ||
         Number(b.name === preferredFormat) - Number(a.name === preferredFormat),
     );

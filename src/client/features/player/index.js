@@ -1264,6 +1264,12 @@ export function createPlayer(dependencies, host = globalThis) {
             replaceCues(cues) {
               if (nuveSubtitle) installCues(cues, v);
             },
+            diagnostic(event) {
+              if (event === 'nuve_video_compatible' && current()) {
+                armStartupTimeout(signedStartupTimeout);
+                status('Convirtiendo el video de Nuve+ para este navegador…');
+              }
+            },
             preparing(position) {
               lastPosition = position;
               environment.clearTimeout(stallTimer);

@@ -42,6 +42,11 @@ elegir las pistas disponibles, incluido español latino e inglés cuando el arch
 **Subtítulos** permite elegir o apagar las pistas de texto integradas y seguir usando los
 subtítulos externos. Los subtítulos de imagen se muestran como formatos sin soporte.
 
+Si el navegador no acepta una salida que conserve HEVC, Frangaflix puede convertir el video
+localmente a H.264 o VP8 con WebCodecs. Si falta el decodificador HEVC nativo, la alternativa
+usa un worker WebAssembly para perfiles Main y Main 10 compatibles. La conversión se limita a
+1280 × 720 a 24 fps y su rendimiento depende del equipo y de la conexión.
+
 ## Configuración
 
 Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.

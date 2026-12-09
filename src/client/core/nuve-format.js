@@ -55,6 +55,8 @@ export function nuvePlaybackFailure(stage) {
       return 'Este navegador no permite preparar la reproducción de este archivo MKV.';
     case 'formato_no_admitido':
       return 'Este navegador rechazó las combinaciones de video y audio de esta fuente de Nuve+.';
+    case 'preparar_video_compatible':
+      return 'No se pudo iniciar la conversión del video HEVC en este navegador.';
     case 'audio_no_disponible':
       return 'Este navegador no pudo conservar ni convertir el audio de esta fuente de Nuve+.';
     default:

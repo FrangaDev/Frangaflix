@@ -417,9 +417,12 @@ export function createSourceLab(dependencies, host = globalThis) {
               });
             },
             diagnostic(event, values) {
+              if (event === 'nuve_video_compatible')
+                get('status').textContent = 'Convirtiendo el video HEVC para este navegador…';
               if (
                 [
                   'nuve_codecs_entrada',
+                  'nuve_video_compatible',
                   'nuve_formatos_salida',
                   'nuve_audio_preparado',
                   'nuve_audio_respaldo',
