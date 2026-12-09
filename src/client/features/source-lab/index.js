@@ -436,6 +436,7 @@ export function createSourceLab(dependencies, host = globalThis) {
                   'nuve_audio_preparado',
                   'nuve_audio_bufer_listo',
                   'nuve_audio_respaldo',
+                  'nuve_salto',
                 ].includes(event)
               ) {
                 record(event, values);

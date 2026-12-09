@@ -1,0 +1,104 @@
+// @ts-check
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createNuveAudio } from '../../src/client/features/player/nuve-audio.js';
+import { mountNuve } from '../../src/client/features/player/nuve-playback.js';
+
+vi.mock('../../src/client/features/player/nuve-audio.js', () => ({ createNuveAudio: vi.fn() }));
+vi.mock('../../src/client/features/player/nuve-ranges.js', () => ({
+  createNuveRanges: () => ({}),
+}));
+vi.mock('../../src/client/features/player/nuve-subtitles.js', () => ({
+  openNuveSubtitles: async () => ({ tracks: [] }),
+}));
+
+function fixture() {
+  let last = 28;
+  const video = Object.assign(new EventTarget(), {
+    currentTime: 24,
+    duration: 120,
+    paused: false,
+    buffered: { length: 1, start: () => 10, end: () => last },
+  });
+  const play = vi.fn((_video, at, _signal, events) => {
+    events.onTracks([], { number: 2 });
+    events.onReady(at);
+    return Promise.resolve();
+  });
+  vi.mocked(createNuveAudio).mockReturnValue({ play, dispose: vi.fn() });
+  const diagnostic = vi.fn();
+  const playback = mountNuve(video, '/api/frame/direct?n=fixture', 24, {
+    language: () => 'es-419',
+    preparing: vi.fn(),
+    ready: vi.fn(),
+    audioTracks: vi.fn(),
+    subtitleTracks: vi.fn(),
+    diagnostic,
+  });
+  return {
+    playback,
+    play,
+    diagnostic,
+    seek(at) {
+      video.currentTime = at;
+      video.dispatchEvent(new Event('seeking'));
+    },
+    complete(end) {
+      last = end;
+      video.dispatchEvent(new Event('seeked'));
+    },
+  };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('saltos de Nuve+', () => {
+  it('reutiliza el búfer anterior y espera un salto cercano por delante sin reiniciar', () => {
+    vi.useFakeTimers();
+    const { playback, play, diagnostic, seek, complete } = fixture();
+    seek(14);
+    expect(play).toHaveBeenCalledTimes(1);
+    seek(34);
+    expect(diagnostic).toHaveBeenCalledWith('nuve_salto', {
+      modo: 'esperar_conversion',
+      destino: 34,
+      finBufer: 28,
+    });
+    vi.advanceTimersByTime(1000);
+    complete(36);
+    vi.advanceTimersByTime(9000);
+    expect(play).toHaveBeenCalledTimes(1);
+    playback.dispose();
+  });
+
+  it('reinicia la conversión si el destino cercano no llega a tiempo', () => {
+    vi.useFakeTimers();
+    const { playback, play, seek } = fixture();
+    seek(34);
+    vi.advanceTimersByTime(8999);
+    expect(play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(play).toHaveBeenLastCalledWith(
+      expect.anything(),
+      34,
+      expect.anything(),
+      expect.objectContaining({ seeking: true, audioTrack: 2 }),
+    );
+    playback.dispose();
+  });
+
+  it('reemplaza el salto pendiente cuando se elige un destino lejano', () => {
+    vi.useFakeTimers();
+    const { playback, play, seek } = fixture();
+    seek(34);
+    seek(78);
+    expect(play).toHaveBeenLastCalledWith(
+      expect.anything(),
+      78,
+      expect.anything(),
+      expect.objectContaining({ seeking: true, audioTrack: 2 }),
+    );
+    vi.advanceTimersByTime(10000);
+    expect(play).toHaveBeenCalledTimes(2);
+    playback.dispose();
+  });
+});

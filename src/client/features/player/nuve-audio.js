@@ -17,6 +17,7 @@ import {
 
 const BUFFER_AHEAD = 45;
 const CONVERTED_START_BUFFER = 6;
+const CONVERTED_SEEK_BUFFER = 2;
 const BUFFER_BEHIND = 30;
 const BUFFER_TARGET_BYTES = 48 * 1024 * 1024;
 const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]{1,12}){0,10}$/;
@@ -114,7 +115,7 @@ function failureStage(error, stage) {
 
 async function playContainer(video, tracks, container, timing, signal, events) {
   const { input, videoTrack, audioTrack, isReadError, MediaPipeline } = tracks;
-  const { start, offset, duration, bufferAhead } = timing;
+  const { start, offset, duration, bufferAhead, seeking } = timing;
   const media = new MediaPipeline();
   const objectUrl = URL.createObjectURL(media);
   let conversion;
@@ -131,7 +132,12 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   let buffer;
   function startWhenBuffered(complete = false) {
     if (buffered) return;
-    const target = container.convertVideo && !complete ? CONVERTED_START_BUFFER : 0;
+    const target =
+      container.convertVideo && !complete
+        ? seeking
+          ? CONVERTED_SEEK_BUFFER
+          : CONVERTED_START_BUFFER
+        : 0;
     for (let i = 0; i < buffer.buffered.length; i++) {
       const first = buffer.buffered.start(i);
       const end = buffer.buffered.end(i);
@@ -479,7 +485,7 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       : null;
     const offset = Math.max(0, key?.timestamp || 0);
     const tracks = { input, videoTrack, audioTrack, isReadError, MediaPipeline };
-    const timing = { start, offset, duration, bufferAhead };
+    const timing = { start, offset, duration, bufferAhead, seeking: events.seeking };
     stage = 'convertir';
     for (const [index, container] of formats.entries()) {
       signal.throwIfAborted();

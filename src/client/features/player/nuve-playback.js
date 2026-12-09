@@ -3,6 +3,9 @@ import { createNuveAudio } from './nuve-audio.js';
 import { createNuveRanges } from './nuve-ranges.js';
 import { openNuveSubtitles } from './nuve-subtitles.js';
 
+const NEARBY_SEEK_SECONDS = 12;
+const NEARBY_SEEK_TIMEOUT_MS = 9000;
+
 function waitForTime(video, signal) {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -39,6 +42,13 @@ export function mountNuve(video, address, initialTime, callbacks) {
   let playing, subtitles, captionJob, activeCaption, selectedAudio, preferredFormat;
   let preparing = false;
   let destination = initialTime;
+  let seekTimer;
+
+  function cancelNearbySeek() {
+    if (seekTimer === undefined) return;
+    clearTimeout(seekTimer);
+    seekTimer = undefined;
+  }
 
   function selectSubtitle(track) {
     captionJob?.abort();
@@ -84,7 +94,8 @@ export function mountNuve(video, address, initialTime, callbacks) {
     })();
   }
 
-  function run(at, autoplay, audioTrack = selectedAudio) {
+  function run(at, autoplay, audioTrack = selectedAudio, seeking = false) {
+    cancelNearbySeek();
     playing?.abort();
     const job = new AbortController();
     playing = job;
@@ -97,6 +108,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
         audioTrack,
         language: callbacks.language(),
         preferredFormat,
+        seeking,
         onTracks(available, selected) {
           if (job.signal.aborted) return;
           selectedAudio = selected.number;
@@ -124,9 +136,43 @@ export function mountNuve(video, address, initialTime, callbacks) {
   video.addEventListener(
     'seeking',
     () => {
+      cancelNearbySeek();
       if (preparing) return;
-      if (!containsTime(video, video.currentTime)) run(video.currentTime, !video.paused);
-      else if (activeCaption?.supported) selectSubtitle(activeCaption);
+      const at = video.currentTime;
+      if (containsTime(video, at)) {
+        if (activeCaption?.supported) selectSubtitle(activeCaption);
+        return;
+      }
+      const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : null;
+      const diagnostic = (modo) =>
+        callbacks.diagnostic?.('nuve_salto', {
+          modo,
+          destino: Math.round(at * 10) / 10,
+          finBufer: end === null ? null : Math.round(end * 10) / 10,
+        });
+      const restart = () => {
+        diagnostic('reiniciar_conversion');
+        run(at, !video.paused, selectedAudio, true);
+      };
+      if (end === null || at < end || at - end > NEARBY_SEEK_SECONDS || at >= video.duration) {
+        restart();
+        return;
+      }
+      diagnostic('esperar_conversion');
+      // Al llegar los fragmentos al destino, el navegador completa el salto sobre este búfer.
+      seekTimer = setTimeout(() => {
+        cancelNearbySeek();
+        if (!containsTime(video, at)) restart();
+      }, NEARBY_SEEK_TIMEOUT_MS);
+    },
+    { signal },
+  );
+  video.addEventListener(
+    'seeked',
+    () => {
+      if (seekTimer === undefined || !containsTime(video, video.currentTime)) return;
+      cancelNearbySeek();
+      if (activeCaption?.supported) selectSubtitle(activeCaption);
     },
     { signal },
   );
@@ -152,6 +198,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
       selectSubtitle(subtitles?.tracks.find((track) => track.number === number));
     },
     dispose() {
+      cancelNearbySeek();
       lifetime.abort();
       playing?.abort();
       captionJob?.abort();

@@ -54,6 +54,13 @@ de la conexión. Cuando se convierte el
 video, el arranque espera hasta tener seis segundos de búfer o hasta que termine el archivo. El
 lector puede anticipar un bloque a la vez durante la lectura secuencial.
 
+Los saltos dentro del búfer usan los fragmentos que ya están en el reproductor. Si el destino
+queda hasta 12 segundos por delante del final del búfer, el reproductor da hasta nueve segundos
+a la conversión en curso. Para destinos más lejanos o para retrocesos fuera del búfer, abre la
+conversión desde el fotograma clave anterior al destino. Al reiniciar por un salto, reanuda con
+dos segundos de reserva si está convirtiendo el video, o con el final disponible para un salto
+cerca del cierre del archivo.
+
 ## Configuración
 
 Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.
