@@ -29,6 +29,21 @@ function canRetry(error) {
     : ['incompleto', 'tiempo_agotado', 'red'].includes(transportFailure(error));
 }
 
+async function waitForBlock(pending, signal) {
+  if (!signal) return pending;
+  signal.throwIfAborted();
+  let canceled;
+  const abort = new Promise((_, reject) => {
+    canceled = () => reject(signal.reason);
+    signal.addEventListener('abort', canceled, { once: true });
+  });
+  try {
+    return await Promise.race([pending, abort]);
+  } finally {
+    signal.removeEventListener('abort', canceled);
+  }
+}
+
 /** Lector acotado que comparte los rangos entre audio, video y subtítulos. */
 export function createNuveRanges(address, signal) {
   const url = new URL(address, location.href);
@@ -233,12 +248,13 @@ export function createNuveRanges(address, signal) {
       if (total === undefined) await blockAt(0);
       return total;
     },
-    async read(start, end) {
+    async read(start, end, active = null) {
       if (start < 0 || end < start || end - start > 32 * MIB)
         throw Error('Rango de lectura de Nuve+ fuera de límite');
       const result = new Uint8Array(end - start);
       for (let at = start; at < end; ) {
         signal.throwIfAborted();
+        active?.throwIfAborted();
         const first =
           at < FIRST_BLOCK
             ? 0
@@ -248,7 +264,7 @@ export function createNuveRanges(address, signal) {
         const consecutive = lastDemand !== null && first === lastDemand + blockSize(lastDemand);
         if (consecutive || Math.min(end, next) - first >= blockSize(first) / 2) anticipate(next);
         lastDemand = first;
-        const block = await pending;
+        const block = await waitForBlock(pending, active);
         const bytes = block.subarray(at - first, end - first);
         if (!bytes.length) throw Error('Rango de Nuve+ incompleto');
         result.set(bytes, at - start);

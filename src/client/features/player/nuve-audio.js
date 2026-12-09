@@ -252,17 +252,17 @@ async function playContainer(video, tracks, container, timing, signal, events) {
 }
 
 export function createNuveAudio(ranges) {
-  let readError;
-  const isReadError = (error) => Boolean(readError) && error === readError;
+  let activeRead;
   const input = new Input({
     formats: [MATROSKA, WEBM],
     source: new CustomSource({
       getSize: ranges.size,
       async read(start, end) {
+        const job = activeRead;
         try {
-          return await ranges.read(start, end);
+          return await ranges.read(start, end, job?.signal);
         } catch (error) {
-          readError = error;
+          if (job) job.error = error;
           throw error;
         }
       },
@@ -275,11 +275,32 @@ export function createNuveAudio(ranges) {
   let previous = Promise.resolve();
   return {
     play(video, start, signal, events) {
-      // Los lectores de la conversión anterior deben salir antes de mover al demuxer.
-      const next = previous.then(() => {
+      const queuedAt = performance.now();
+      const next = previous.then(async () => {
         signal.throwIfAborted();
-        readError = undefined;
-        return playNuveAudio(video, input, isReadError, start, signal, events);
+        const reads = new AbortController();
+        const job = { signal: reads.signal, error: null };
+        activeRead = job;
+        let ready = false;
+        const cancelReads = () => {
+          // El demuxer conserva los metadatos iniciales. Se interrumpen solo las lecturas
+          // de una conversión que ya estaba lista, manteniendo los bloques en el caché.
+          if (ready) reads.abort(signal.reason);
+        };
+        signal.addEventListener('abort', cancelReads, { once: true });
+        try {
+          if (events.seeking)
+            events.onEvent('nuve_salto_cola', { ms: Math.round(performance.now() - queuedAt) });
+          await playNuveAudio(video, input, (error) => job.error === error, start, signal, {
+            ...events,
+            onReady(time) {
+              ready = true;
+              events.onReady(time);
+            },
+          });
+        } finally {
+          signal.removeEventListener('abort', cancelReads);
+        }
       });
       previous = next.catch(() => {});
       return next;
@@ -486,11 +507,19 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
     for (const [index, container] of formats.entries()) {
       signal.throwIfAborted();
       let offset = start;
-      if (start && (!container.convertVideo || !container.encodeAudio)) {
+      if (start && (!container.convertVideo || !container.encodeAudio) && keyTime === undefined) {
+        const lookupStarted = performance.now();
         const sink = new EncodedPacketSink(videoTrack);
-        keyTime ??= (await sink.getKeyPacket(start, { verifyKeyPackets: true }))?.timestamp || 0;
-        offset = Math.max(0, keyTime);
+        const key = await sink.getKeyPacket(start, { verifyKeyPackets: true });
+        keyTime = Math.max(0, key?.timestamp || 0);
+        if (events.seeking) {
+          events.onEvent('nuve_salto_fotograma', {
+            ms: Math.round(performance.now() - lookupStarted),
+            fotograma: Math.round(keyTime * 10) / 10,
+          });
+        }
       }
+      if (!container.convertVideo || !container.encodeAudio) offset = keyTime ?? 0;
       // Cuando se convierten ambas pistas, Mediabunny decodifica desde el fotograma clave
       // y entrega al codificador solo las muestras a partir del destino.
       const timing = { start, offset, duration, bufferAhead, seeking: events.seeking };

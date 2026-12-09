@@ -65,6 +65,10 @@ conversión desde el fotograma clave anterior al destino. Al reiniciar por un sa
 dos segundos de reserva si está convirtiendo el video, o con el final disponible para un salto
 cerca del cierre del archivo.
 
+Al sustituir una conversión que ya estaba lista, el demuxer deja de esperar las lecturas del
+tramo anterior. Las solicitudes en curso pueden terminar y sus bloques quedan disponibles para
+las lecturas que los necesiten.
+
 Cuando se convierten el video y el audio, el reproductor decodifica los cuadros previos que
 necesita y empieza a codificar en el destino. El reproductor principal da hasta 90 segundos a
 la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene ese proveedor

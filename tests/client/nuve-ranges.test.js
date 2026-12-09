@@ -118,4 +118,39 @@ describe('lectura de rangos de Nuve+', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(ranges.stats().bloques).toMatchObject({ ultimoFallo: 'http_403', reintentos: 0 });
   });
+
+  it('cancela la espera de un lector y comparte el bloque pendiente con el siguiente', async () => {
+    const first = 256 * 1024;
+    const total = first + 2 * 1024 * 1024;
+    let release;
+    let downloadSignal;
+    const fetch = vi.fn((_url, { headers, signal }) => {
+      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      const response = () =>
+        new Response(new Uint8Array(end - start + 1).fill(7), {
+          status: 206,
+          headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+        });
+      if (!start) return Promise.resolve(response());
+      downloadSignal = signal;
+      return new Promise((resolve) => {
+        release = () => resolve(response());
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const life = new AbortController();
+    const old = new AbortController();
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', life.signal);
+    await ranges.size();
+
+    const obsolete = ranges.read(first, first + 1, old.signal);
+    old.abort();
+    await expect(obsolete).rejects.toBe(old.signal.reason);
+    expect(downloadSignal.aborted).toBe(false);
+    const current = ranges.read(first, first + 1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    release();
+    expect(await current).toEqual(Uint8Array.of(7));
+    expect(ranges.stats().binario.fallos).toBe(0);
+  });
 });
