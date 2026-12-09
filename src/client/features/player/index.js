@@ -1,4 +1,5 @@
 // @ts-check
+import { inspectNuveFile, signedNuveFile } from '../../core/nuve-format.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 import {
@@ -36,6 +37,7 @@ export function createPlayer(dependencies, host = globalThis) {
     sourceGeneration = 0,
     captionTrack = null,
     nuvePlayback = null,
+    nuveProbe = null,
     nuveSubtitles = [],
     nuveSubtitle = '',
     captionCues = [],
@@ -552,6 +554,8 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.controls?.current?.layoutCaptions();
   }
   function releaseMedia() {
+    nuveProbe?.abort();
+    nuveProbe = null;
     nuvePlayback?.dispose();
     nuvePlayback = null;
     nuveSubtitles = [];
@@ -812,7 +816,7 @@ export function createPlayer(dependencies, host = globalThis) {
       return '';
     }
   }
-  function mount(index, start, token, onProgress, layer = 0, previousLayers = null) {
+  async function mount(index, start, token, onProgress, layer = 0, previousLayers = null) {
     if (token !== generation) return;
     environment.clearTimeout(stallTimer);
     environment.clearTimeout(loadTimer);
@@ -847,12 +851,29 @@ export function createPlayer(dependencies, host = globalThis) {
       recover(index, start, token, onProgress);
       return;
     }
+    const nuveFile = signedNuveFile(source, transport, environment);
+    const declaredMkv = source.type === 'mkv';
+    let inspected;
+    if (nuveFile && !declaredMkv) {
+      status('Identificando el formato de la fuente de Nuve+…');
+      const probe = new environment.AbortController();
+      nuveProbe = probe;
+      try {
+        inspected = await inspectNuveFile(nuveFile, probe.signal, environment);
+      } catch {
+        // Cambiar de fuente o cerrar el reproductor cancela la inspección.
+        return;
+      }
+      if (probe.signal.aborted || token !== generation || sourceTicket !== sourceGeneration) return;
+      nuveProbe = null;
+    }
     currentLayer = layer;
     currentTransport = transport?.kind || '';
     const playbackURL = transport?.url || source.url,
       direct = transport?.kind === 'direct';
-    const isNuveMkv =
-      source.provider === 'nuve' && source.type === 'mkv' && transport?.kind === 'signed';
+    const isNuveMkv = Boolean(
+      nuveFile && (declaredMkv || ['mkv', 'webm'].includes(inspected?.format)),
+    );
     subtitleOptions();
     el('player-toolbar').hidden = false;
     el('player-next').hidden = activeMedia?.type !== 'tv';
@@ -959,13 +980,17 @@ export function createPlayer(dependencies, host = globalThis) {
       const failureReason =
         typeof reason === 'string'
           ? reason
-          : code === 3
-            ? 'La fuente falló al decodificar el video.'
-            : code === 4
-              ? 'El formato de esta fuente no es compatible.'
-              : code === 2
-                ? 'Falló la descarga de esta fuente.'
-                : 'El servidor no respondió a tiempo.';
+          : inspected?.format === 'html'
+            ? 'El servidor de Nuve+ devolvió una página en lugar de un video.'
+            : inspected?.upstreamStatus >= 400
+              ? `El servidor de Nuve+ respondió HTTP ${inspected.upstreamStatus}.`
+              : code === 3
+                ? 'La fuente falló al decodificar el video.'
+                : code === 4
+                  ? 'El formato de esta fuente no es compatible.'
+                  : code === 2
+                    ? 'Falló la descarga de esta fuente.'
+                    : 'El servidor no respondió a tiempo.';
       const label = String(source.server || currentProvider || 'Fuente').slice(0, 100);
       const quality = String(source.quality || '').slice(0, 40);
       lastSourceFailure = `${label}${quality ? ' · ' + quality : ''} · conexión ${LAYER_NAMES[transport?.kind] || 'original'}: ${failureReason}`;

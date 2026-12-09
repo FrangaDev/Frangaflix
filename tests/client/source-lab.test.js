@@ -110,6 +110,56 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
+  it('detecta un MKV firmado anunciado como MP4 y prueba el reproductor de Nuve+', async () => {
+    lab.destroy();
+    const address = 'https://frangaflix.test/api/frame/direct?n=private-ticket';
+    host.fetch = vi.fn(async () =>
+      Response.json({ format: 'mkv', bytes: 4096, upstreamStatus: 206 }),
+    );
+    const dispose = vi.fn();
+    const mountNuve = vi.fn((_video, _address, _start, callbacks) => {
+      callbacks.audioTracks([{ number: 1, language: 'en' }], { number: 1 });
+      return { dispose };
+    });
+    resolver.resolve.mockResolvedValue({
+      sources: [
+        {
+          url: address,
+          provider: 'nuve',
+          type: 'mp4',
+          transports: [{ kind: 'signed', url: address }],
+        },
+      ],
+    });
+    lab = createSourceLab(
+      {
+        sources: resolver,
+        fallback: resolver,
+        loadNuve: async () => ({ mountNuve }),
+      },
+      host,
+    );
+    lab.ready();
+    get('provider').value = 'nuve';
+    await query();
+    get('play').click();
+    await vi.waitFor(() => expect(mountNuve).toHaveBeenCalledOnce());
+    expect(String(host.fetch.mock.lastCall[0])).toBe(address + '&inspect=prefix');
+    const report = JSON.parse(get('report').textContent);
+    expect(report.prueba.tipo).toBe('mkv');
+    expect(report.eventos).toContainEqual(
+      expect.objectContaining({
+        evento: 'formato_nuve',
+        formato: 'mkv',
+        bytes: 4096,
+        httpProveedor: 206,
+      }),
+    );
+    expect(JSON.stringify(report)).not.toContain('private-ticket');
+    get('stop').click();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
   it('explica una conexión faltante y conserva sólo códigos seguros en el diagnóstico', async () => {
     get('provider').value = 'nuve';
     get('provider').dispatchEvent(new Event('change'));
@@ -261,7 +311,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-034');
+    expect(report.version).toBe('FGX-106');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

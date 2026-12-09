@@ -10,6 +10,7 @@ import {
   Mp4OutputFormat,
   Output,
   WebMOutputFormat,
+  WEBM,
 } from 'mediabunny';
 
 const BUFFER_AHEAD = 45;
@@ -191,7 +192,7 @@ export function createNuveAudio(ranges) {
   let readError;
   const isReadError = (error) => Boolean(readError) && error === readError;
   const input = new Input({
-    formats: [MATROSKA],
+    formats: [MATROSKA, WEBM],
     source: new CustomSource({
       getSize: ranges.size,
       async read(start, end) {

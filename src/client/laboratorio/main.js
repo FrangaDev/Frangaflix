@@ -39,7 +39,11 @@ async function start() {
     browserEnrichment: true,
   });
   // No inicia cuentas, biblioteca, historial, Cast ni el reproductor habitual.
-  const lab = createSourceLab({ sources, fallback });
+  const lab = createSourceLab({
+    sources,
+    fallback,
+    loadNuve: () => import('../features/player/nuve-playback.js'),
+  });
   const addons = new AbortController();
   void fetch('/api/account/addons', {
     credentials: 'same-origin',

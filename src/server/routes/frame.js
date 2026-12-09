@@ -11,6 +11,7 @@ import { listAddons, readAddon } from '../lib/account-addons.js';
 import { lookupAddon } from '../lib/addon-streams.js';
 import { fetchSignedMedia } from '../lib/signed-media.js';
 import { nuveMediaBody } from '../lib/nuve-media-body.js';
+import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
 import { nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
 import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
 import { isPersonalAddon, personalAddons } from '../../shared/personal-addons.js';
@@ -246,10 +247,15 @@ function mediaHeaders(response) {
 async function directRoute(request, incoming, env) {
   let target, pass, opened;
   const ticket = incoming.searchParams.get('n');
-  const chunkRequested = incoming.searchParams.get('inspect') === 'chunk';
+  const inspection = incoming.searchParams.get('inspect');
+  const chunkRequested = inspection === 'chunk';
+  const prefixRequested = inspection === 'prefix';
   try {
     if (ticket !== null) {
-      if ([...incoming.searchParams].length !== (chunkRequested ? 2 : 1))
+      if (
+        (inspection !== null && !chunkRequested && !prefixRequested) ||
+        [...incoming.searchParams].length !== (inspection === null ? 1 : 2)
+      )
         throw Error('Pase no válido');
       opened = await readNuveTicket(request, ticket, env.ADDONS_ENCRYPTION_KEY);
       target = opened.target;
@@ -268,8 +274,12 @@ async function directRoute(request, incoming, env) {
   if (pass.requestOrigin) headers.Origin = pass.requestOrigin;
   if (!rangeHeader(request, headers))
     return json({ success: false, error: 'Rango no válido' }, 400);
-  if (chunkRequested && !opened?.ranges)
-    return json({ success: false, error: 'Bloque no permitido' }, 403);
+  if (inspection !== null && !opened?.ranges)
+    return json({ success: false, error: 'Inspección no permitida' }, 403);
+  if (prefixRequested) {
+    if (headers.Range) return json({ success: false, error: 'Rango no válido' }, 400);
+    headers.Range = `bytes=0-${NUVE_PREFIX_BYTES - 1}`;
+  }
   const chunk = chunkRequested ? nuveChunkRange(headers.Range) : null;
   if (chunkRequested && !chunk)
     return json({ success: false, error: 'Bloque de video no válido' }, 400);
@@ -279,16 +289,18 @@ async function directRoute(request, incoming, env) {
       pass,
       signal: AbortSignal.any([
         request.signal,
-        AbortSignal.timeout(chunk ? 12000 : MEDIA_TIMEOUT_MS),
+        AbortSignal.timeout(prefixRequested ? 7000 : chunk ? 12000 : MEDIA_TIMEOUT_MS),
       ]),
     });
     const { response } = result;
     target = result.target;
     if (!response.ok) {
       await response.body?.cancel();
-      if (chunk) return json({ success: false, upstreamStatus: response.status }, 502);
+      if (chunk || prefixRequested)
+        return json({ success: false, upstreamStatus: response.status }, 502);
       return upstreamFailure(response);
     }
+    if (prefixRequested) return json(await inspectNuvePrefix(response));
     const outHeaders = mediaHeaders(response);
     if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
     if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {

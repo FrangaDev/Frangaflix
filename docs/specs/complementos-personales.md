@@ -28,8 +28,9 @@ proveedor. La exportación de la biblioteca no incluye complementos.
 
 ## Matroska de Nuve+
 
-Cuando Nuve+ identifica una fuente como MKV, el reproductor local puede abrirla por su conexión
-firmada. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
+El reproductor local puede abrir Matroska y WebM por su conexión firmada. En archivos que
+Nuve+ no identifica como MKV, Pages compara los primeros 4 KiB con la firma del contenedor.
+Una firma Matroska o WebM habilita la misma reproducción aunque la URL no indique el formato. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
 Si la entrega binaria no proporciona un rango válido, el reproductor usa bloques autenticados de
 hasta 2 MiB. Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
 
