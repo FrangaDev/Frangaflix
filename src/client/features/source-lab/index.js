@@ -126,7 +126,15 @@ export function createSourceLab(dependencies, host = globalThis) {
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
-      { version: 'FGX-106', consulta: identity, prueba: attempt, eventos: events },
+      {
+        version: 'FGX-106',
+        consulta: identity,
+        prueba: {
+          ...attempt,
+          ...(nuvePlayback?.rangeStats ? { rangosNuve: nuvePlayback.rangeStats() } : {}),
+        },
+        eventos: events,
+      },
       null,
       2,
     );
@@ -175,6 +183,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('start').value = String(Math.floor(video.currentTime));
     playbackController?.abort();
     playbackController = null;
+    if (nuvePlayback?.rangeStats) attempt.rangosNuve = nuvePlayback.rangeStats();
     nuvePlayback?.dispose();
     nuvePlayback = null;
     if (frameCallback != null) video.cancelVideoFrameCallback?.(frameCallback);
@@ -425,6 +434,7 @@ export function createSourceLab(dependencies, host = globalThis) {
                   'nuve_video_compatible',
                   'nuve_formatos_salida',
                   'nuve_audio_preparado',
+                  'nuve_audio_bufer_listo',
                   'nuve_audio_respaldo',
                 ].includes(event)
               ) {

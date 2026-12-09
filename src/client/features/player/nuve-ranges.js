@@ -1,6 +1,7 @@
 // @ts-check
 
 const MIB = 1024 * 1024;
+const FIRST_BLOCK = MIB / 4;
 const BLOCK_SIZE = 2 * MIB;
 const MAX_BLOCKS = 12;
 
@@ -23,10 +24,18 @@ export function createNuveRanges(address, signal) {
   const fallback = new URL(url);
   fallback.searchParams.set('inspect', 'chunk');
   const blocks = new Map();
+  const stats = {
+    binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0 },
+    bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0 },
+    anticipados: 0,
+    aprovechados: 0,
+  };
   let total,
-    useBlocks = false;
+    useBlocks = false,
+    prefetching = false,
+    lastDemand = null;
 
-  async function request(start, end, block) {
+  async function fetchRange(start, end, block) {
     const response = await fetch(block ? fallback : url, {
       headers: { Range: `bytes=${start}-${end - 1}` },
       cache: 'no-store',
@@ -85,6 +94,22 @@ export function createNuveRanges(address, signal) {
     return bytes;
   }
 
+  async function request(start, end, block) {
+    const counters = block ? stats.bloques : stats.binario;
+    const started = performance.now();
+    counters.solicitudes++;
+    try {
+      const bytes = await fetchRange(start, end, block);
+      counters.bytes += bytes.length;
+      return bytes;
+    } catch (error) {
+      if (!signal.aborted) counters.fallos++;
+      throw error;
+    } finally {
+      counters.ms += Math.round(performance.now() - started);
+    }
+  }
+
   async function fetchBlock(start, end) {
     if (!useBlocks) {
       try {
@@ -109,24 +134,41 @@ export function createNuveRanges(address, signal) {
     }
   }
 
-  function blockAt(position) {
-    const first = position < MIB ? 0 : MIB + Math.floor((position - MIB) / BLOCK_SIZE) * BLOCK_SIZE;
+  const blockSize = (first) => (first === 0 ? FIRST_BLOCK : BLOCK_SIZE);
+  function blockAt(first, anticipated = false) {
     const cached = blocks.get(first);
     blocks.delete(first);
-    const pending =
-      cached || fetchBlock(first, Math.min(total ?? Infinity, first + (first ? BLOCK_SIZE : MIB)));
-    blocks.set(first, pending);
+    const entry = cached || {
+      pending: fetchBlock(first, Math.min(total ?? Infinity, first + blockSize(first))),
+      anticipated,
+    };
+    blocks.set(first, entry);
     if (!cached)
-      pending.catch(() => {
-        if (blocks.get(first) === pending) blocks.delete(first);
+      entry.pending.catch(() => {
+        if (blocks.get(first) === entry) blocks.delete(first);
       });
     if (blocks.size > MAX_BLOCKS) blocks.delete(blocks.keys().next().value);
-    return { first, pending };
+    if (!anticipated && entry.anticipated) {
+      entry.anticipated = false;
+      stats.aprovechados++;
+    }
+    return entry.pending;
+  }
+
+  function anticipate(next) {
+    if (prefetching || total === undefined || next >= total || blocks.has(next)) return;
+    prefetching = true;
+    stats.anticipados++;
+    // Un solo rango por delante y el mismo caché que usa la lectura bajo demanda.
+    const finished = () => {
+      prefetching = false;
+    };
+    void blockAt(next, true).then(finished, finished);
   }
 
   return {
     async size() {
-      if (total === undefined) await blockAt(0).pending;
+      if (total === undefined) await blockAt(0);
       return total;
     },
     async read(start, end) {
@@ -135,7 +177,15 @@ export function createNuveRanges(address, signal) {
       const result = new Uint8Array(end - start);
       for (let at = start; at < end; ) {
         signal.throwIfAborted();
-        const { first, pending } = blockAt(at);
+        const first =
+          at < FIRST_BLOCK
+            ? 0
+            : FIRST_BLOCK + Math.floor((at - FIRST_BLOCK) / BLOCK_SIZE) * BLOCK_SIZE;
+        const next = first + blockSize(first);
+        const pending = blockAt(first);
+        const consecutive = lastDemand !== null && first === lastDemand + blockSize(lastDemand);
+        if (consecutive || Math.min(end, next) - first >= blockSize(first) / 2) anticipate(next);
+        lastDemand = first;
         const block = await pending;
         const bytes = block.subarray(at - first, end - first);
         if (!bytes.length) throw Error('Rango de Nuve+ incompleto');
@@ -144,5 +194,6 @@ export function createNuveRanges(address, signal) {
       }
       return result;
     },
+    stats: () => ({ ...stats, binario: { ...stats.binario }, bloques: { ...stats.bloques } }),
   };
 }

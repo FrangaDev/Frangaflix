@@ -143,6 +143,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
     });
 
   return {
+    rangeStats: ranges.stats,
     audio(number) {
       if (number === selectedAudio) return;
       run(preparing ? destination : video.currentTime, !video.paused, number);

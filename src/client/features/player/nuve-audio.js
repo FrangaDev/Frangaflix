@@ -16,6 +16,7 @@ import {
 } from 'mediabunny';
 
 const BUFFER_AHEAD = 45;
+const CONVERTED_START_BUFFER = 6;
 const BUFFER_BEHIND = 30;
 const BUFFER_TARGET_BYTES = 48 * 1024 * 1024;
 const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]{1,12}){0,10}$/;
@@ -127,9 +128,28 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   let buffered = false;
   let stage = 'iniciar_bufer';
   let appendFailed = false;
+  let buffer;
+  function startWhenBuffered(complete = false) {
+    if (buffered) return;
+    const target = container.convertVideo && !complete ? CONVERTED_START_BUFFER : 0;
+    for (let i = 0; i < buffer.buffered.length; i++) {
+      const first = buffer.buffered.start(i);
+      const end = buffer.buffered.end(i);
+      const position = Math.max(first, start);
+      if (position >= end || end - position < target) continue;
+      buffered = true;
+      events.onEvent('nuve_audio_bufer_listo', {
+        formato: container.name,
+        objetivoSegundos: Math.round(bufferAhead),
+        reservaInicialSegundos: Math.round((end - position) * 10) / 10,
+      });
+      events.onReady(position);
+      return;
+    }
+  }
   try {
     await waitFor(media, 'sourceopen', signal, () => (video.src = objectUrl));
-    const buffer = media.addSourceBuffer(container.mime);
+    buffer = media.addSourceBuffer(container.mime);
     if (duration > 0) media.duration = duration;
     buffer.timestampOffset = offset;
     const output = new Output({
@@ -153,20 +173,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
               appendFailed = true;
               throw error;
             }
-            if (!buffered && buffer.buffered.length) {
-              buffered = true;
-              events.onEvent('nuve_audio_bufer_listo', {
-                formato: container.name,
-                objetivoSegundos: Math.round(bufferAhead),
-              });
-              const first = buffer.buffered.start(0);
-              const last = buffer.buffered.end(buffer.buffered.length - 1);
-              if (last > Math.max(first, start)) {
-                events.onReady(Math.max(first, start));
-              } else {
-                buffered = false;
-              }
-            }
+            startWhenBuffered();
           },
         }),
       ),
@@ -206,6 +213,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
     await conversion.execute();
     signal.throwIfAborted();
     if (media.readyState === 'open') media.endOfStream();
+    startWhenBuffered(true);
     if (!buffered) return { etapa: 'sin_muestras', probarOtroFormato: true };
     return null;
   } catch (error) {
