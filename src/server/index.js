@@ -6,7 +6,6 @@ import { castRoute } from './routes/cast.js';
 import { frameRoute } from './routes/frame.js';
 import { openSubtitlesRoute } from './routes/opensubtitles.js';
 import { subtitleCatRoute } from './routes/subtitlecat.js';
-import { vlcRoute } from './routes/vlc.js';
 
 /**
  * Conserva el alcance del middleware anterior; Cast valida sus propios pases.
@@ -45,7 +44,6 @@ app.use('/api/*', protectProviders);
 app.all('/api/frame/*', (c) => frameRoute(c.req.raw, c.env, c.get('providerUser')));
 app.all('/api/account/*', (c) => accountRoute(c.req.raw, c.env));
 app.all('/api/cast/*', (c) => castRoute(c.req.raw, c.env));
-app.all('/api/vlc/*', (c) => vlcRoute(c.req.raw, c.env));
 app.all('/api/opensubtitles/*', (c) => openSubtitlesRoute(c.req.raw));
 app.all('/api/subtitlecat/*', (c) => subtitleCatRoute(c.req.raw));
 app.notFound(() =>

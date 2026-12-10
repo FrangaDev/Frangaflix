@@ -83,47 +83,6 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
-  it('descarga la lista de VLC solo para el archivo firmado seleccionado', async () => {
-    const address = 'https://frangaflix.test/api/frame/direct?n=private-ticket';
-    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    const playlist = '#EXTM3U\nhttps://frangaflix.test/api/vlc/media?ticket=external-pass\n';
-    host.fetch = vi.fn(
-      async () => new Response(playlist, { headers: { 'Content-Type': 'audio/x-mpegurl' } }),
-    );
-    resolver.resolve.mockResolvedValue({
-      sources: [
-        source,
-        {
-          url: address,
-          type: 'mkv',
-          provider: 'nuve',
-          transports: [{ kind: 'signed', url: address }],
-        },
-      ],
-    });
-    try {
-      await query();
-      expect(get('vlc').hidden).toBe(true);
-      get('source').value = '1';
-      get('source').dispatchEvent(new Event('change'));
-      expect(get('vlc').hidden).toBe(false);
-      get('vlc').click();
-      await vi.waitFor(() => expect(download).toHaveBeenCalledOnce());
-      expect(host.fetch).toHaveBeenCalledWith(
-        '/api/vlc/prepare',
-        expect.objectContaining({
-          method: 'POST',
-          body: JSON.stringify({ ticket: 'private-ticket' }),
-        }),
-      );
-      expect(download.mock.contexts[0].download).toBe('frangaflix-vlc.m3u');
-      expect(get('vlc-status').textContent).toContain('Abrí el archivo descargado');
-      expect(get('report').textContent).not.toMatch(/private-ticket|external-pass/);
-    } finally {
-      download.mockRestore();
-    }
-  });
-
   it('lista complementos personales y fuerza Pages al consultar el IMDb', async () => {
     const browserFallback = { ...resolver, resolve: vi.fn() };
     lab.destroy();

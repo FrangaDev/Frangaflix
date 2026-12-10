@@ -3,7 +3,6 @@ import { browserEnvironment } from '../../core/environment.js';
 import {
   inspectNuveFile,
   nuvePlaybackFailure,
-  prepareVlcPlaylist,
   preferredNuveSubtitle,
   signedAddonFile,
 } from '../../core/nuve-format.js';
@@ -78,7 +77,6 @@ export function createSourceLab(dependencies, host = globalThis) {
   let queryController,
     unsubscribe,
     playbackController,
-    vlcController,
     nuvePlayback,
     nuveCaptionTrack,
     hls,
@@ -213,51 +211,6 @@ export function createSourceLab(dependencies, host = globalThis) {
     unsubscribe?.();
     unsubscribe = null;
   }
-  function selectedSource() {
-    const source = found[Number(get('source').value)];
-    return {
-      source,
-      transport: source?.transports?.find(({ kind }) => kind === get('transport').value),
-    };
-  }
-  function updateVlcOption() {
-    vlcController?.abort();
-    vlcController = null;
-    const { source, transport } = selectedSource();
-    get('vlc').hidden = !source || !signedAddonFile(source, transport, environment);
-    get('vlc').disabled = false;
-    get('vlc-status').textContent = '';
-  }
-  async function openVlc() {
-    const { source, transport } = selectedSource();
-    const file = source && signedAddonFile(source, transport, environment);
-    if (!file || vlcController) return;
-    const controller = new environment.AbortController();
-    vlcController = controller;
-    get('vlc').disabled = true;
-    get('vlc-status').textContent = 'Preparando la lista para VLC…';
-    try {
-      const playlist = await prepareVlcPlaylist(file, controller.signal, environment);
-      if (controller.signal.aborted) return;
-      const url = environment.URL.createObjectURL(playlist);
-      const link = environment.document.createElement('a');
-      link.href = url;
-      link.download = 'frangaflix-vlc.m3u';
-      link.click();
-      environment.setTimeout(() => environment.URL.revokeObjectURL(url), 1000);
-      get('vlc-status').textContent =
-        'Abrí el archivo descargado con VLC. El pase dura hasta 30 minutos.';
-    } catch {
-      if (!controller.signal.aborted)
-        get('vlc-status').textContent =
-          'No se pudo descargar la lista. Volvé a consultar la fuente y reintentá.';
-    } finally {
-      if (vlcController === controller) {
-        vlcController = null;
-        get('vlc').disabled = false;
-      }
-    }
-  }
   function connectionOptions() {
     const source = found[Number(get('source').value)];
     const connections = (source?.transports || []).filter((item) => CONNECTIONS[item.kind]);
@@ -266,7 +219,6 @@ export function createSourceLab(dependencies, host = globalThis) {
     );
     get('transport').disabled = !connections.length;
     get('play').disabled = !connections.length || !hlsReady;
-    updateVlcOption();
   }
   function addSources(batch) {
     const seen = new Set(found.map((source) => source.url));
@@ -773,19 +725,14 @@ export function createSourceLab(dependencies, host = globalThis) {
   }
   on(get('query'), 'submit', query);
   on(get('play'), 'click', play);
-  on(get('vlc'), 'click', openVlc);
   on(get('source'), 'change', () => {
     stopPlayback();
     connectionOptions();
   });
-  on(get('transport'), 'change', () => {
-    stopPlayback();
-    updateVlcOption();
-  });
+  on(get('transport'), 'change', () => stopPlayback());
   on(get('stop'), 'click', () => {
     stopQuery();
     stopPlayback();
-    updateVlcOption();
     record('detenido');
     get('status').textContent = 'Consulta y reproducción detenidas.';
   });
@@ -818,7 +765,6 @@ export function createSourceLab(dependencies, host = globalThis) {
     destroy() {
       stopQuery();
       stopPlayback(false);
-      vlcController?.abort();
       bindings.abort();
     },
   };

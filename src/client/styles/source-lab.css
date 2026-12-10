@@ -25,9 +25,7 @@ main {
 }
 #lab-content[hidden],
 #lab-imdb-field[hidden],
-#lab-addons-status[hidden],
-#lab-vlc[hidden],
-#lab-vlc-status:empty {
+#lab-addons-status[hidden] {
   display: none;
 }
 header {

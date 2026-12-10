@@ -37,14 +37,6 @@ Las fuentes y sus enlaces sólo viven en memoria durante la página. No se expor
 respuestas originales. Cambiar de consulta descarta las anteriores, incluidas respuestas tardías.
 Las ciudades adicionales se agregan sin interrumpir la conexión en reproducción.
 
-## Abrir una fuente en VLC
-
-Al seleccionar la conexión **Frangaflix firmada** de un archivo de Nuve+ o LAT-ADD,
-**Abrir en VLC** descarga una lista `.m3u` con un pase opaco para esa fuente. El pase dura
-hasta 30 minutos y requiere que la sesión administradora que lo creó siga activa. VLC puede
-solicitar rangos del archivo original, incluidas las pistas de audio y subtítulos integrados.
-El diagnóstico del laboratorio omite el pase.
-
 ## Qué acredita cada señal
 
 | Señal                    | Evidencia                                     | No acredita                                                      |
@@ -84,7 +76,8 @@ que la duración de los fragmentos agota el búfer aunque éste sea amplio.
 
 Vite construye dos páginas explícitas, con una entrada modular cada una. La validación verifica
 ambas contra el manifest y comprueba sus recursos. El laboratorio reutiliza el HLS vendorizado.
-La página reutiliza los transportes de aplicación y usa un endpoint propio para el pase de VLC.
+La página no incrusta FrameXTV ni necesita leer su iframe. No cambia endpoints, esquema D1,
+transportes de producción o proveedores.
 
 Por pedido del usuario en FGX-036, `env.preview` usa D1 `frangaflix-users` y los mismos
 administradores que producción. Los nuevos despliegues aceptan las cuentas habituales y

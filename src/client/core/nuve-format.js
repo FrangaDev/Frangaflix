@@ -68,21 +68,6 @@ export async function inspectNuveFile(url, signal, environment) {
   }
 }
 
-export async function prepareVlcPlaylist(url, signal, environment) {
-  const response = await environment.fetch('/api/vlc/prepare', {
-    method: 'POST',
-    credentials: 'same-origin',
-    cache: 'no-store',
-    redirect: 'error',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ticket: url.searchParams.get('n') }),
-    signal: environment.AbortSignal.any([signal, environment.AbortSignal.timeout(12000)]),
-  });
-  if (!response.ok || !/mpegurl/i.test(response.headers.get('Content-Type') || ''))
-    throw Error('No se pudo preparar la lista para VLC');
-  return response.blob();
-}
-
 export function nuvePlaybackFailure(stage, provider = 'Nuve+') {
   switch (stage) {
     case 'lectura':
