@@ -1,10 +1,11 @@
 // @ts-check
-import { personalAddons } from '../../shared/personal-addons.js';
+import { personalAddons, personalAddonErrors } from '../../shared/personal-addons.js';
 import { addonError } from './account-addons.js';
 import { extractionText } from './extracted-sources.js';
 import { redirectMediaTarget } from './media-pass.js';
 
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
+const NUVE_UHD = /(?:^|[^a-z0-9])(?:4k|uhd|2160p|(?:3840|4096)\s*[x×]\s*\d{3,4})(?![a-z0-9])/i;
 
 function allowedEndpoint(provider, url, path) {
   const host = url.hostname;
@@ -228,6 +229,7 @@ export async function lookupAddon(provider, config, params, signal) {
   const nuve = provider === 'nuve';
   const sources = [],
     seen = new Set();
+  let excludedUhd = false;
   for (const raw of (Array.isArray(data?.streams) ? data.streams : []).slice(0, 48)) {
     const url = mediaAddress(raw?.url);
     if (!url || seen.has(url)) continue;
@@ -240,6 +242,21 @@ export async function lookupAddon(provider, config, params, signal) {
       .join(' ')
       .slice(0, 700);
     const path = new URL(url).pathname;
+    if (nuve) {
+      const declared = [raw.quality, raw.resolution]
+        .filter((value) => typeof value === 'string' || typeof value === 'number')
+        .map(String);
+      const filename = /\.(?:mkv|mp4|m3u8|webm)$/i.test(path)
+        ? decodeURIComponent(path.split('/').at(-1))
+        : '';
+      if (
+        NUVE_UHD.test(presentation + ' ' + filename) ||
+        declared.some((value) => value.trim() === '2160' || NUVE_UHD.test(value))
+      ) {
+        excludedUhd = true;
+        continue;
+      }
+    }
     const mkv =
       /\.mkv$/i.test(path) ||
       (nuve &&
@@ -272,6 +289,8 @@ export async function lookupAddon(provider, config, params, signal) {
       server: personalAddons[provider].name,
     });
   }
+  if (nuve && !sources.length && excludedUhd)
+    throw diagnosis('ADDON_UHD_ONLY', personalAddonErrors.ADDON_UHD_ONLY, 422);
   if (nuve && !sources.length)
     throw diagnosis(
       'ADDON_NO_STREAMS',

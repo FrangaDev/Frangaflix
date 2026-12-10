@@ -112,6 +112,8 @@ describe('Laboratorio experimental de fuentes', () => {
 
   it('detecta un MKV firmado anunciado como MP4 y prueba el reproductor de Nuve+', async () => {
     lab.destroy();
+    let now = 0;
+    host.performance = { now: () => now };
     const address = 'https://frangaflix.test/api/frame/direct?n=private-ticket';
     host.fetch = vi.fn(async () =>
       Response.json({ format: 'mkv', bytes: 4096, upstreamStatus: 206 }),
@@ -156,6 +158,21 @@ describe('Laboratorio experimental de fuentes', () => {
       }),
     );
     expect(JSON.stringify(report)).not.toContain('private-ticket');
+    const video = get('video');
+    Object.defineProperty(video, 'paused', { value: false, configurable: true });
+    video.dispatchEvent(new Event('waiting'));
+    video.dispatchEvent(new Event('playing'));
+    expect(get('report').textContent).not.toContain('nuve_corte_bufer');
+    video.currentTime = 12;
+    video.dispatchEvent(new Event('waiting'));
+    now = 1800;
+    video.dispatchEvent(new Event('playing'));
+    expect(JSON.parse(get('report').textContent).eventos).toContainEqual({
+      segundo: 1.8,
+      evento: 'nuve_corte_bufer',
+      segundoVideo: 12,
+      ms: 1800,
+    });
     get('stop').click();
     expect(dispose).toHaveBeenCalledOnce();
   });

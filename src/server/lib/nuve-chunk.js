@@ -9,7 +9,7 @@ export function nuveChunkRange(range) {
   return end >= start && end - start < 2 * 1048576 ? { start, end } : null;
 }
 
-export async function nuveChunk(response, headers, requested) {
+async function readChunk(response, headers, requested) {
   const match = /^bytes (\d{1,15})-(\d{1,15})\/(\d{1,15})$/.exec(
     response.headers.get('Content-Range') || '',
   );
@@ -25,8 +25,26 @@ export async function nuveChunk(response, headers, requested) {
     await response.body?.cancel();
     throw Error('Rango de origen no válido');
   }
-  const sample = await nuveMediaBody(response, headers);
+  const sample = await nuveMediaBody(response, headers, end - start + 1);
   const bytes = new Uint8Array(await sample.arrayBuffer());
+  return { start, end, total, bytes };
+}
+
+export async function nuveBinaryChunk(response, headers, requested) {
+  const { start, end, total, bytes } = await readChunk(response, headers, requested);
+  return new Response(bytes, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(bytes.length),
+      'X-Nuve-Range': `bytes ${start}-${end}/${total}`,
+      'Cache-Control': 'private, no-store, no-transform',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+export async function nuveChunk(response, headers, requested) {
+  const { start, end, total, bytes } = await readChunk(response, headers, requested);
   let encoded;
   if (typeof bytes.toBase64 === 'function') encoded = bytes.toBase64();
   else {

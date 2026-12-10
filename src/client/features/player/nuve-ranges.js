@@ -3,7 +3,7 @@
 const MIB = 1024 * 1024;
 const FIRST_BLOCK = MIB / 4;
 const BLOCK_SIZE = 2 * MIB;
-const MAX_BLOCKS = 12;
+const MAX_CACHE_BYTES = 12 * BLOCK_SIZE;
 const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
 
 class RangeErrorHTTP extends Error {
@@ -29,6 +29,21 @@ function canRetry(error) {
     : ['incompleto', 'tiempo_agotado', 'red'].includes(transportFailure(error));
 }
 
+async function waitForBlock(pending, signal) {
+  if (!signal) return pending;
+  signal.throwIfAborted();
+  let canceled;
+  const abort = new Promise((_, reject) => {
+    canceled = () => reject(signal.reason);
+    signal.addEventListener('abort', canceled, { once: true });
+  });
+  try {
+    return await Promise.race([pending, abort]);
+  } finally {
+    signal.removeEventListener('abort', canceled);
+  }
+}
+
 /** Lector acotado que comparte los rangos entre audio, video y subtítulos. */
 export function createNuveRanges(address, signal) {
   const url = new URL(address, location.href);
@@ -38,6 +53,8 @@ export function createNuveRanges(address, signal) {
     !url.searchParams.has('n')
   )
     throw Error('Conexión de Nuve+ no válida');
+  const binary = new URL(url);
+  binary.searchParams.set('inspect', 'binary');
   const fallback = new URL(url);
   fallback.searchParams.set('inspect', 'chunk');
   const blocks = new Map();
@@ -50,19 +67,20 @@ export function createNuveRanges(address, signal) {
   };
   let total,
     useBlocks = false,
-    prefetching = false,
-    lastDemand = null;
+    cachedBytes = 0,
+    pendingPrefetches = 0,
+    nextDemand = null;
 
   async function fetchRange(start, end, block) {
-    const response = await fetch(block ? fallback : url, {
-      headers: { Range: `bytes=${start}-${end - 1}` },
+    const response = await fetch(block ? fallback : binary, {
+      headers: { [block ? 'Range' : 'X-Nuve-Range']: `bytes=${start}-${end - 1}` },
       cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     });
-    const range = response.headers.get('Content-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
-    if (!response.ok || (!block && (response.status !== 206 || !range))) {
+    const range = response.headers.get('X-Nuve-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+    if (!response.ok || (!block && (response.status !== 200 || !range))) {
       const status = response.status;
-      if (block && status === 502) {
+      if (status === 502) {
         const data = await response.json().catch(() => null);
         const upstream = data?.upstreamStatus;
         throw new RangeErrorHTTP(
@@ -91,7 +109,10 @@ export function createNuveRanges(address, signal) {
     if (block) {
       if (typeof payload.bytes !== 'string' || payload.bytes.length > 4 * Math.ceil(expected / 3))
         throw Error('Bloque de Nuve+ no válido');
-      bytes = Uint8Array.from(atob(payload.bytes), (char) => char.charCodeAt(0));
+      bytes =
+        typeof Uint8Array.fromBase64 === 'function'
+          ? Uint8Array.fromBase64(payload.bytes)
+          : Uint8Array.from(atob(payload.bytes), (char) => char.charCodeAt(0));
     } else {
       bytes = new Uint8Array(expected);
       const reader = response.body?.getReader();
@@ -153,44 +174,59 @@ export function createNuveRanges(address, signal) {
       } catch (error) {
         signal.throwIfAborted();
         if ([400, 401, 403, 404, 416].includes(error.status)) throw error;
+        if (error.status === 504 && end - start > MIB) {
+          stats.limiteBloqueBytes = MIB;
+          return null;
+        }
         useBlocks = true;
       }
     }
     if (end - start <= MIB) return requestSmallChunk(start, end);
-    if (stats.limiteBloqueBytes === BLOCK_SIZE) {
-      try {
-        return await request(start, end, true);
-      } catch (error) {
-        signal.throwIfAborted();
-        if (!canRetry(error)) throw error;
-        // Conserva la alineación del caché y limita las siguientes solicitudes al origen.
-        stats.limiteBloqueBytes = MIB;
-      }
+    if (stats.limiteBloqueBytes === MIB) return null;
+    try {
+      return await request(start, end, true);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!canRetry(error)) throw error;
+      // Cada lector vuelve a ubicar los bytes en la cuadrícula de 1 MiB.
+      stats.limiteBloqueBytes = MIB;
+      return null;
     }
-    const middle = start + MIB;
-    const head = await requestSmallChunk(start, middle);
-    if (total <= middle) return head;
-    const tail = await requestSmallChunk(middle, Math.min(end, total));
-    const bytes = new Uint8Array(head.length + tail.length);
-    bytes.set(head);
-    bytes.set(tail, head.length);
-    return bytes;
   }
 
-  const blockSize = (first) => (first === 0 ? FIRST_BLOCK : BLOCK_SIZE);
-  function blockAt(first, anticipated = false) {
-    const cached = blocks.get(first);
-    blocks.delete(first);
-    const entry = cached || {
-      pending: fetchBlock(first, Math.min(total ?? Infinity, first + blockSize(first))),
-      anticipated,
-    };
-    blocks.set(first, entry);
-    if (!cached)
-      entry.pending.catch(() => {
-        if (blocks.get(first) === entry) blocks.delete(first);
-      });
-    if (blocks.size > MAX_BLOCKS) blocks.delete(blocks.keys().next().value);
+  const keyOf = (first, size) => `${first}:${size}`;
+  const aligned = (at, size) => FIRST_BLOCK + Math.floor((at - FIRST_BLOCK) / size) * size;
+  function forget(key, entry) {
+    if (blocks.get(key) !== entry) return;
+    blocks.delete(key);
+    cachedBytes -= entry.size;
+  }
+
+  function blockAt(first, size, anticipated = false) {
+    const key = keyOf(first, size);
+    let entry = blocks.get(key);
+    if (entry) blocks.delete(key);
+    else {
+      entry = { size, anticipated, bytes: null, pending: null };
+      cachedBytes += size;
+      entry.pending = fetchBlock(first, Math.min(total ?? Infinity, first + size)).then(
+        (bytes) => {
+          entry.bytes = bytes;
+          if (!bytes) forget(key, entry);
+          return bytes;
+        },
+        (error) => {
+          forget(key, entry);
+          throw error;
+        },
+      );
+      entry.pending.catch(() => {});
+    }
+    blocks.set(key, entry);
+    while (cachedBytes > MAX_CACHE_BYTES) {
+      const [oldest, oldestEntry] = blocks.entries().next().value;
+      forget(oldest, oldestEntry);
+    }
     if (!anticipated && entry.anticipated) {
       entry.anticipated = false;
       stats.aprovechados++;
@@ -198,38 +234,48 @@ export function createNuveRanges(address, signal) {
     return entry.pending;
   }
 
-  function anticipate(next) {
-    if (prefetching || total === undefined || next >= total || blocks.has(next)) return;
-    prefetching = true;
-    stats.anticipados++;
-    // Un solo rango por delante y el mismo caché que usa la lectura bajo demanda.
-    const finished = () => {
-      prefetching = false;
-    };
-    void blockAt(next, true).then(finished, finished);
+  function anticipate(first, streaming) {
+    if (total === undefined) return;
+    const size = stats.limiteBloqueBytes;
+    // Tras un timeout los rangos se reducen a 1 MiB. Mantener hasta 4 MiB en
+    // curso evita perder capacidad por las esperas entre rangos más chicos.
+    const limit = streaming && !useBlocks ? (2 * BLOCK_SIZE) / size : 1;
+    const last = Math.min(first + limit * size, total);
+    for (let next = first; next < last && pendingPrefetches < limit; next += size) {
+      const larger = blocks.get(keyOf(aligned(next, BLOCK_SIZE), BLOCK_SIZE));
+      if (blocks.has(keyOf(next, size)) || larger?.bytes) continue;
+      pendingPrefetches++;
+      stats.anticipados++;
+      const finished = () => {
+        pendingPrefetches--;
+      };
+      void blockAt(next, size, true).then(finished, finished);
+    }
   }
 
   return {
     async size() {
-      if (total === undefined) await blockAt(0);
+      if (total === undefined) await blockAt(0, FIRST_BLOCK);
       return total;
     },
-    async read(start, end) {
+    async read(start, end, active = null, streaming = false) {
       if (start < 0 || end < start || end - start > 32 * MIB)
         throw Error('Rango de lectura de Nuve+ fuera de límite');
       const result = new Uint8Array(end - start);
       for (let at = start; at < end; ) {
         signal.throwIfAborted();
-        const first =
-          at < FIRST_BLOCK
-            ? 0
-            : FIRST_BLOCK + Math.floor((at - FIRST_BLOCK) / BLOCK_SIZE) * BLOCK_SIZE;
-        const next = first + blockSize(first);
-        const pending = blockAt(first);
-        const consecutive = lastDemand !== null && first === lastDemand + blockSize(lastDemand);
-        if (consecutive || Math.min(end, next) - first >= blockSize(first) / 2) anticipate(next);
-        lastDemand = first;
-        const block = await pending;
+        active?.throwIfAborted();
+        const large = blocks.get(keyOf(aligned(at, BLOCK_SIZE), BLOCK_SIZE));
+        const size =
+          at < FIRST_BLOCK ? FIRST_BLOCK : large?.bytes ? BLOCK_SIZE : stats.limiteBloqueBytes;
+        const first = at < FIRST_BLOCK ? 0 : aligned(at, size);
+        const next = first + size;
+        const pending = blockAt(first, size);
+        if (first === nextDemand || Math.min(end, next) - first >= size / 2)
+          anticipate(next, streaming);
+        nextDemand = next;
+        const block = await waitForBlock(pending, active);
+        if (!block) continue;
         const bytes = block.subarray(at - first, end - first);
         if (!bytes.length) throw Error('Rango de Nuve+ incompleto');
         result.set(bytes, at - start);

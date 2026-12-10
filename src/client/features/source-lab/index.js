@@ -1,6 +1,11 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
-import { inspectNuveFile, nuvePlaybackFailure, signedNuveFile } from '../../core/nuve-format.js';
+import {
+  inspectNuveFile,
+  nuvePlaybackFailure,
+  preferredNuveSubtitle,
+  signedNuveFile,
+} from '../../core/nuve-format.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
@@ -72,6 +77,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     unsubscribe,
     playbackController,
     nuvePlayback,
+    nuveCaptionTrack,
     hls,
     frameCallback,
     hlsReady = false,
@@ -186,6 +192,11 @@ export function createSourceLab(dependencies, host = globalThis) {
     if (nuvePlayback?.rangeStats) attempt.rangosNuve = nuvePlayback.rangeStats();
     nuvePlayback?.dispose();
     nuvePlayback = null;
+    if (nuveCaptionTrack) {
+      nuveCaptionTrack.mode = 'hidden';
+      for (const cue of Array.from(nuveCaptionTrack.cues || [])) nuveCaptionTrack.removeCue(cue);
+      nuveCaptionTrack.mode = 'disabled';
+    }
     if (frameCallback != null) video.cancelVideoFrameCallback?.(frameCallback);
     frameCallback = null;
     hls?.destroy();
@@ -323,6 +334,9 @@ export function createSourceLab(dependencies, host = globalThis) {
     const start = finite(get('start').value);
     const nuveFile = signedNuveFile(source, transport, environment);
     let usesNuvePlayback = false;
+    let hasPlayed = false;
+    let emptyBuffer;
+    let jump;
     stopPlayback(false);
     playbackController = new environment.AbortController();
     const signal = playbackController.signal;
@@ -344,7 +358,33 @@ export function createSourceLab(dependencies, host = globalThis) {
     const listen = (event, handler) => video.addEventListener(event, handler, { signal });
     for (const event of ['playing', 'waiting', 'stalled', 'pause', 'ended', 'seeking', 'seeked'])
       listen(event, () => {
-        record(event, { segundoVideo: snapshot().segundoVideo });
+        const { segundoVideo, bufferSegundos } = snapshot();
+        record(event, {
+          segundoVideo,
+          ...(usesNuvePlayback && event === 'waiting' ? { bufferSegundos } : {}),
+        });
+        if (usesNuvePlayback) {
+          if (event === 'playing') {
+            if (emptyBuffer)
+              record('nuve_corte_bufer', {
+                segundoVideo: emptyBuffer.position,
+                ms: Math.round(environment.performance.now() - emptyBuffer.started),
+              });
+            hasPlayed = true;
+            emptyBuffer = null;
+          } else if (event === 'pause' || event === 'seeking' || event === 'ended') {
+            emptyBuffer = null;
+          } else if (
+            event === 'waiting' &&
+            hasPlayed &&
+            !jump &&
+            !video.paused &&
+            !video.seeking &&
+            bufferSegundos <= 0.2
+          ) {
+            emptyBuffer ??= { position: segundoVideo, started: environment.performance.now() };
+          }
+        }
         metrics();
       });
     listen('timeupdate', metrics);
@@ -361,12 +401,26 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('status').textContent = 'Falló esta conexión. Consultá el diagnóstico y probá otra.';
     });
     if (typeof video.requestVideoFrameCallback === 'function') {
-      const presented = () => {
+      const presented = (now, metadata) => {
         if (signal.aborted) return;
         frames++;
         if (frames === 1) {
           record('primer_cuadro_presentado');
           metrics();
+        }
+        const time = metadata?.mediaTime;
+        if (jump && time >= jump.destino - 0.35 && Math.abs(time - video.currentTime) < 0.6) {
+          const ranges = nuvePlayback?.rangeStats?.();
+          if (!ranges) return;
+          record('nuve_salto_primer_cuadro', {
+            destino: jump.destino,
+            modo: jump.modo,
+            segundoVideo: Math.round(time * 10) / 10,
+            ms: Math.max(0, Math.round(now - jump.started)),
+            solicitudes: ranges.binario.solicitudes + ranges.bloques.solicitudes - jump.requests,
+            bytes: ranges.binario.bytes + ranges.bloques.bytes - jump.bytes,
+          });
+          jump = null;
         }
         frameCallback = video.requestVideoFrameCallback(presented);
       };
@@ -408,6 +462,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       }
       usesNuvePlayback = source.type === 'mkv' || ['mkv', 'webm'].includes(format.format);
       if (usesNuvePlayback && dependencies.loadNuve) {
+        let subtitleReported = false;
         const failed = (stage) => {
           if (signal.aborted) return;
           record('reproduccion_nuve_fallida', { etapa: stage });
@@ -426,6 +481,23 @@ export function createSourceLab(dependencies, host = globalThis) {
               });
             },
             diagnostic(event, values) {
+              if (event === 'nuve_salto') {
+                const ranges = nuvePlayback?.rangeStats?.();
+                if (
+                  ranges &&
+                  jump?.destino === values.destino &&
+                  jump.modo === 'esperar_conversion'
+                ) {
+                  jump.modo = values.modo;
+                } else if (ranges) {
+                  jump = {
+                    ...values,
+                    started: environment.performance.now(),
+                    requests: ranges.binario.solicitudes + ranges.bloques.solicitudes,
+                    bytes: ranges.binario.bytes + ranges.bloques.bytes,
+                  };
+                }
+              }
               if (event === 'nuve_video_compatible')
                 get('status').textContent = 'Convirtiendo el video HEVC para este navegador…';
               if (
@@ -437,6 +509,10 @@ export function createSourceLab(dependencies, host = globalThis) {
                   'nuve_audio_bufer_listo',
                   'nuve_audio_respaldo',
                   'nuve_salto',
+                  'nuve_salto_cola',
+                  'nuve_salto_fotograma',
+                  'nuve_salto_primer_fragmento',
+                  'nuve_salto_reserva',
                 ].includes(event)
               ) {
                 record(event, values);
@@ -444,9 +520,29 @@ export function createSourceLab(dependencies, host = globalThis) {
             },
             subtitleTracks(tracks) {
               record('pistas_subtitulos_nuve', { cantidad: tracks.length });
+              const track = preferredNuveSubtitle(tracks);
+              if (track) {
+                record('subtitulo_nuve_elegido', { pista: track.number, idioma: track.lang });
+                nuvePlayback?.subtitle(track.number);
+              }
             },
-            subtitleStatus() {},
-            replaceCues() {},
+            subtitleStatus(_message, failed) {
+              if (failed) record('subtitulo_nuve_fallido');
+            },
+            replaceCues(cues) {
+              if (signal.aborted || (!cues.length && !nuveCaptionTrack)) return;
+              nuveCaptionTrack ??= video.addTextTrack('subtitles', 'Nuve+');
+              nuveCaptionTrack.mode = 'hidden';
+              for (const cue of Array.from(nuveCaptionTrack.cues || []))
+                nuveCaptionTrack.removeCue(cue);
+              for (const { start, end, text } of cues)
+                nuveCaptionTrack.addCue(new environment.VTTCue(start, end, text));
+              nuveCaptionTrack.mode = cues.length ? 'showing' : 'disabled';
+              if (cues.length && !subtitleReported) {
+                subtitleReported = true;
+                record('primer_subtitulo_nuve_listo');
+              }
+            },
             preparing() {
               get('status').textContent = 'Preparando video y audio de Nuve+…';
             },

@@ -18,6 +18,10 @@ import {
 const BUFFER_AHEAD = 45;
 const CONVERTED_START_BUFFER = 6;
 const CONVERTED_SEEK_BUFFER = 2;
+const STREAM_CLUSTER_SECONDS = 2;
+const STREAM_START_BUFFER = 4;
+const STREAM_SEEK_BUFFER = 3;
+const SLOW_MP4_SEEK_BUFFER = 12;
 const BUFFER_BEHIND = 30;
 const BUFFER_TARGET_BYTES = 48 * 1024 * 1024;
 const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]{1,12}){0,10}$/;
@@ -28,10 +32,42 @@ const languageNames = new Intl.DisplayNames('es-AR', { type: 'language', fallbac
 let ac3Decoder;
 let hevcDecoder;
 
+class NuveWebMOutput extends WebMOutputFormat {
+  constructor() {
+    super({ appendOnly: true, minimumClusterDuration: STREAM_CLUSTER_SECONDS });
+  }
+
+  _createMuxer(output) {
+    const muxer = super._createMuxer(output);
+    // MediaSource conserva las referencias entre clusters consecutivos. El primero
+    // empieza en un fotograma clave; los siguientes pueden comenzar con un delta.
+    // Estos métodos pertenecen a la versión de Mediabunny fijada en package.json.
+    const { addBlock, startNewCluster } = muxer;
+    if (typeof addBlock !== 'function' || typeof startNewCluster !== 'function')
+      throw Error('El muxer WebM no permite la salida continua');
+    muxer.addBlock = function (track, chunk) {
+      const time = Math.round(chunk.timestamp * 1000);
+      if (
+        this.currentClusterStartMsTimestamp !== null &&
+        time > this.currentClusterMaxMsTimestamp &&
+        time - this.currentClusterStartMsTimestamp >= STREAM_CLUSTER_SECONDS * 1000
+      ) {
+        startNewCluster.call(this, time);
+      }
+      return addBlock.call(this, track, chunk);
+    };
+    return muxer;
+  }
+}
+
 /** Devuelve las combinaciones que el navegador admite con el códec emitido por el muxer. */
 export function nuveOutputFormats(videoCodec, parameter, audioCodec, audioParameter, supported) {
   const containers = [
-    { name: 'webm', format: new WebMOutputFormat({ appendOnly: true }) },
+    {
+      name: 'webm',
+      format:
+        videoCodec === 'av1' ? new NuveWebMOutput() : new WebMOutputFormat({ appendOnly: true }),
+    },
     { name: 'mp4', format: new Mp4OutputFormat({ fastStart: 'fragmented' }) },
   ];
   return containers.flatMap((container) => {
@@ -130,19 +166,31 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   let stage = 'iniciar_bufer';
   let appendFailed = false;
   let buffer;
+  let conversionStarted = 0;
+  let firstFragment = false;
+  let mp4Reserve;
+  const mp4Seek = seeking && container.name === 'mp4' && /^av01\./.test(container.outputVideo);
   function startWhenBuffered(complete = false) {
     if (buffered) return;
-    const target =
-      container.convertVideo && !complete
-        ? seeking
-          ? CONVERTED_SEEK_BUFFER
-          : CONVERTED_START_BUFFER
-        : 0;
+    let target = 0;
+    if (!complete && container.convertVideo)
+      target = seeking ? CONVERTED_SEEK_BUFFER : CONVERTED_START_BUFFER;
+    if (!complete && container.format instanceof NuveWebMOutput)
+      target = seeking ? STREAM_SEEK_BUFFER : STREAM_START_BUFFER;
     for (let i = 0; i < buffer.buffered.length; i++) {
       const first = buffer.buffered.start(i);
       const end = buffer.buffered.end(i);
       const position = Math.max(first, start);
-      if (position >= end || end - position < target) continue;
+      if (position >= end) continue;
+      if (mp4Seek && !complete && mp4Reserve === undefined) {
+        const elapsed = (performance.now() - conversionStarted) / 1000;
+        mp4Reserve = elapsed >= end - first ? SLOW_MP4_SEEK_BUFFER : STREAM_START_BUFFER;
+        if (end - position < mp4Reserve) {
+          events.onPosition(position);
+          events.onEvent('nuve_salto_reserva', { objetivoSegundos: mp4Reserve });
+        }
+      }
+      if (end - position < (complete ? 0 : (mp4Reserve ?? target))) continue;
       buffered = true;
       events.onEvent('nuve_audio_bufer_listo', {
         formato: container.name,
@@ -178,6 +226,14 @@ async function playContainer(video, tracks, container, timing, signal, events) {
             } catch (error) {
               appendFailed = true;
               throw error;
+            }
+            if (seeking && !firstFragment && buffer.buffered.length) {
+              firstFragment = true;
+              events.onEvent('nuve_salto_primer_fragmento', {
+                ms: Math.round(performance.now() - conversionStarted),
+                inicio: Math.round(buffer.buffered.start(0) * 10) / 10,
+                fin: Math.round(buffer.buffered.end(0) * 10) / 10,
+              });
             }
             startWhenBuffered();
           },
@@ -219,6 +275,8 @@ async function playContainer(video, tracks, container, timing, signal, events) {
         : {}),
     });
     stage = 'convertir';
+    conversionStarted = performance.now();
+    events.onStream(!container.convertVideo);
     await conversion.execute();
     signal.throwIfAborted();
     if (media.readyState === 'open') media.endOfStream();
@@ -252,17 +310,17 @@ async function playContainer(video, tracks, container, timing, signal, events) {
 }
 
 export function createNuveAudio(ranges) {
-  let readError;
-  const isReadError = (error) => Boolean(readError) && error === readError;
+  let activeRead;
   const input = new Input({
     formats: [MATROSKA, WEBM],
     source: new CustomSource({
       getSize: ranges.size,
       async read(start, end) {
+        const job = activeRead;
         try {
-          return await ranges.read(start, end);
+          return await ranges.read(start, end, job?.signal, job?.streaming);
         } catch (error) {
-          readError = error;
+          if (job) job.error = error;
           throw error;
         }
       },
@@ -275,11 +333,35 @@ export function createNuveAudio(ranges) {
   let previous = Promise.resolve();
   return {
     play(video, start, signal, events) {
-      // Los lectores de la conversión anterior deben salir antes de mover al demuxer.
-      const next = previous.then(() => {
+      const queuedAt = performance.now();
+      const next = previous.then(async () => {
         signal.throwIfAborted();
-        readError = undefined;
-        return playNuveAudio(video, input, isReadError, start, signal, events);
+        const reads = new AbortController();
+        const job = { signal: reads.signal, error: null, streaming: false };
+        activeRead = job;
+        let ready = false;
+        const cancelReads = () => {
+          // El demuxer conserva los metadatos iniciales. Se interrumpen solo las lecturas
+          // de una conversión que ya estaba lista, manteniendo los bloques en el caché.
+          if (ready) reads.abort(signal.reason);
+        };
+        signal.addEventListener('abort', cancelReads, { once: true });
+        try {
+          if (events.seeking)
+            events.onEvent('nuve_salto_cola', { ms: Math.round(performance.now() - queuedAt) });
+          await playNuveAudio(video, input, (error) => job.error === error, start, signal, {
+            ...events,
+            onStream(streaming) {
+              job.streaming = streaming;
+            },
+            onReady(time) {
+              ready = true;
+              events.onReady(time);
+            },
+          });
+        } finally {
+          signal.removeEventListener('abort', cancelReads);
+        }
       });
       previous = next.catch(() => {});
       return next;
@@ -462,8 +544,7 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       audioTracks.map(({ detail }) => detail),
       selected.detail,
     );
-    const preferredFormat =
-      events.preferredFormat || (videoCodec === 'av1' ? 'mp4' : formats[0].name);
+    const preferredFormat = events.preferredFormat || formats[0].name;
     formats.sort(
       (a, b) =>
         (a.convertVideo && b.convertVideo
@@ -486,11 +567,19 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
     for (const [index, container] of formats.entries()) {
       signal.throwIfAborted();
       let offset = start;
-      if (start && (!container.convertVideo || !container.encodeAudio)) {
+      if (start && (!container.convertVideo || !container.encodeAudio) && keyTime === undefined) {
+        const lookupStarted = performance.now();
         const sink = new EncodedPacketSink(videoTrack);
-        keyTime ??= (await sink.getKeyPacket(start, { verifyKeyPackets: true }))?.timestamp || 0;
-        offset = Math.max(0, keyTime);
+        const key = await sink.getKeyPacket(start, { verifyKeyPackets: true });
+        keyTime = Math.max(0, key?.timestamp || 0);
+        if (events.seeking) {
+          events.onEvent('nuve_salto_fotograma', {
+            ms: Math.round(performance.now() - lookupStarted),
+            fotograma: Math.round(keyTime * 10) / 10,
+          });
+        }
       }
+      if (!container.convertVideo || !container.encodeAudio) offset = keyTime ?? 0;
       // Cuando se convierten ambas pistas, Mediabunny decodifica desde el fotograma clave
       // y entrega al codificador solo las muestras a partir del destino.
       const timing = { start, offset, duration, bufferAhead, seeking: events.seeking };

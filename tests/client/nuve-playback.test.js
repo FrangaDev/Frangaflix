@@ -2,16 +2,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNuveAudio } from '../../src/client/features/player/nuve-audio.js';
 import { mountNuve } from '../../src/client/features/player/nuve-playback.js';
+import { openNuveSubtitles } from '../../src/client/features/player/nuve-subtitles.js';
 
 vi.mock('../../src/client/features/player/nuve-audio.js', () => ({ createNuveAudio: vi.fn() }));
 vi.mock('../../src/client/features/player/nuve-ranges.js', () => ({
   createNuveRanges: () => ({}),
 }));
 vi.mock('../../src/client/features/player/nuve-subtitles.js', () => ({
-  openNuveSubtitles: async () => ({ tracks: [] }),
+  openNuveSubtitles: vi.fn(),
 }));
 
-function fixture() {
+function fixture(subtitles = { tracks: [] }, deferSeek = false) {
   let last = 28;
   const video = Object.assign(new EventTarget(), {
     currentTime: 24,
@@ -21,23 +22,35 @@ function fixture() {
   });
   const play = vi.fn((_video, at, _signal, events) => {
     events.onTracks([], { number: 2 });
-    events.onReady(at);
+    if (!deferSeek || !events.seeking) events.onReady(at);
     return Promise.resolve();
   });
   vi.mocked(createNuveAudio).mockReturnValue({ play, dispose: vi.fn() });
+  vi.mocked(openNuveSubtitles).mockResolvedValue(subtitles);
   const diagnostic = vi.fn();
+  const replaceCues = vi.fn();
+  const ready = vi.fn();
   const playback = mountNuve(video, '/api/frame/direct?n=fixture', 24, {
     language: () => 'es-419',
     preparing: vi.fn(),
-    ready: vi.fn(),
+    ready,
     audioTracks: vi.fn(),
     subtitleTracks: vi.fn(),
+    subtitleStatus: vi.fn(),
+    replaceCues,
     diagnostic,
   });
   return {
+    video,
     playback,
     play,
     diagnostic,
+    replaceCues,
+    ready,
+    readySeek() {
+      const [, at, , events] = play.mock.lastCall;
+      events.onReady(at);
+    },
     seek(at) {
       video.currentTime = at;
       video.dispatchEvent(new Event('seeking'));
@@ -52,6 +65,55 @@ function fixture() {
 afterEach(() => vi.useRealTimers());
 
 describe('saltos de Nuve+', () => {
+  it('conserva el avance si se reproduce antes de completar la reserva', () => {
+    const { video, playback, play, seek, readySeek, ready } = fixture({ tracks: [] }, true);
+    video.paused = true;
+    seek(78);
+    const events = play.mock.lastCall[3];
+    expect(events.seeking).toBe(true);
+    events.onPosition(78);
+    video.paused = false;
+    video.currentTime = 85;
+    readySeek();
+
+    expect(video.currentTime).toBe(85);
+    expect(ready).toHaveBeenLastCalledWith(true);
+    playback.dispose();
+  });
+
+  it('reanuda los subtítulos en el destino una vez preparado el video', async () => {
+    const track = { number: 3, supported: true };
+    const cues = vi.fn(async function* (_track, _at, signal) {
+      await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+    });
+    const { playback, seek, readySeek } = fixture({ tracks: [track], cues }, true);
+    await Promise.resolve();
+    playback.subtitle(3);
+    expect(cues).toHaveBeenCalledTimes(1);
+    seek(78);
+    expect(cues.mock.calls[0][2].aborted).toBe(true);
+    expect(cues).toHaveBeenCalledTimes(1);
+    readySeek();
+    expect(cues).toHaveBeenLastCalledWith(track, 78, expect.anything());
+    playback.dispose();
+  });
+
+  it('publica un texto disponible sin tener que esperar al próximo cluster', async () => {
+    const track = { number: 3, supported: true };
+    const cue = { start: 30, end: 35, text: 'Subtítulo integrado' };
+    const { playback, replaceCues } = fixture({
+      tracks: [track],
+      async *cues(_track, _at, signal) {
+        yield cue;
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+      },
+    });
+    await Promise.resolve();
+    playback.subtitle(3);
+    await vi.waitFor(() => expect(replaceCues).toHaveBeenLastCalledWith([cue]));
+    playback.dispose();
+  });
+
   it('reutiliza el búfer anterior y espera un salto cercano por delante sin reiniciar', () => {
     vi.useFakeTimers();
     const { playback, play, diagnostic, seek, complete } = fixture();

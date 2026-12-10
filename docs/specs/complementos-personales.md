@@ -28,14 +28,24 @@ proveedor. La exportación de la biblioteca no incluye complementos.
 
 ## Matroska de Nuve+
 
+Frangaflix excluye las fuentes que Nuve+ publica como 4K, UHD o 2160p antes de crear los
+pases de reproducción. Cuando todas las opciones compatibles son 4K, el selector y el
+laboratorio informan que Nuve+ no ofreció una fuente compatible fuera de esa resolución.
+
 El reproductor local puede abrir Matroska y WebM por su conexión firmada. En archivos que
 Nuve+ no identifica como MKV, Pages compara los primeros 4 KiB con la firma del contenedor.
 Una firma Matroska o WebM habilita la misma reproducción aunque la URL no indique el formato. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
-Si la entrega binaria no proporciona un rango válido, el reproductor usa bloques autenticados de
-hasta 2 MiB. Si uno falla por un problema temporal, lo divide en tramos de hasta 1 MiB y mantiene
-ese límite para la fuente abierta. Cada tramo pequeño admite un reintento ante una falla temporal
-de red, un tiempo de espera agotado o una entrega incompleta. Los rangos y las redirecciones se
-validan en Pages y no se guardan en caché persistente.
+El lector solicita rangos binarios de hasta 2 MiB. Pages valida el rango de origen y entrega los
+bytes completos mediante una respuesta HTTP 200 con el intervalo en `X-Nuve-Range`. Si la entrega
+binaria falla, el reproductor conserva el respaldo autenticado en Base64. El lector puede reducir
+el tamaño de los bloques a 1 MiB cuando se agota el tiempo. Cada tramo pequeño en Base64 admite
+un reintento ante una falla temporal de red, un tiempo de espera agotado o una entrega incompleta.
+Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
+
+Cuando se conoce el tamaño del archivo, el respaldo puede solicitar en paralelo dos tramos de
+lectura cuando anticipa el siguiente. Tras reducir el tamaño a 1 MiB, cada bloque se puede
+usar apenas llega, con su propio reintento. El tiempo acumulado de las solicitudes incluye las
+que transcurren en paralelo.
 
 El reproductor conserva el video comprimido cuando el navegador admite su códec. Puede empaquetarlo
 en MP4 fragmentado o WebM. Si la pista original no se puede usar, el reproductor puede convertirla
@@ -45,6 +55,12 @@ elegir las pistas disponibles, incluido español latino e inglés cuando el arch
 **Subtítulos** permite elegir o apagar las pistas de texto integradas y seguir usando los
 subtítulos externos. Los subtítulos de imagen se muestran como formatos sin soporte.
 
+Al iniciar un archivo de Nuve+, la selección automática prioriza una pista integrada de texto,
+según el idioma preferido y con prioridad para una pista completa. Se respetan los subtítulos
+desactivados y la versión externa guardada explícitamente. Al empezar desde el inicio, el lector
+puede mostrar los primeros textos sin descargar el índice del final del archivo. El laboratorio
+también activa una pista integrada e informa cuándo quedó listo el primer texto.
+
 Si el navegador no acepta una salida que conserve HEVC, Frangaflix puede convertir el video
 localmente a H.264 o VP8 con WebCodecs. Si falta el decodificador HEVC nativo, la alternativa
 usa un worker WebAssembly para perfiles Main y Main 10 compatibles. La conversión se limita a
@@ -52,7 +68,19 @@ usa un worker WebAssembly para perfiles Main y Main 10 compatibles. La conversi�
 como respaldo si no se puede iniciar a la resolución mayor. El rendimiento depende del equipo y
 de la conexión. Cuando se convierte el
 video, el arranque espera hasta tener seis segundos de búfer o hasta que termine el archivo. El
-lector puede anticipar un bloque a la vez durante la lectura secuencial.
+lector puede anticipar hasta 4 MiB durante la lectura binaria secuencial si conserva el video
+original. Eso equivale a dos bloques normales o cuatro bloques cuando se reducen a 1 MiB tras
+un timeout. En las demás lecturas anticipa un bloque.
+
+Con AV1 compatible, se prefiere WebM si admite las pistas de salida. El primer fragmento comienza
+en un fotograma clave y los siguientes conservan las referencias de video dentro del mismo
+búfer. Esto permite entregar los fragmentos en intervalos de aproximadamente dos segundos.
+La reproducción espera cuatro segundos de reserva al abrir la fuente y tres al reanudar un
+salto. Para una salida AV1 en MP4, el reproductor puede mostrar la imagen del destino mientras
+completa la reserva antes de reanudar automáticamente. Espera cuatro segundos de video, o doce
+si el primer fragmento tardó en prepararse tanto como su propia duración. Si se reanuda a mano
+antes, el video conserva el avance al terminar de llenar el búfer. Cerca del final usa el video
+que queda disponible.
 
 Los saltos dentro del búfer usan los fragmentos que ya están en el reproductor. Si el destino
 queda hasta 12 segundos por delante del final del búfer, el reproductor da hasta nueve segundos
@@ -60,6 +88,16 @@ a la conversión en curso. Para destinos más lejanos o para retrocesos fuera de
 conversión desde el fotograma clave anterior al destino. Al reiniciar por un salto, reanuda con
 dos segundos de reserva si está convirtiendo el video, o con el final disponible para un salto
 cerca del cierre del archivo.
+
+Cuando se abre una nueva posición, el reproductor prepara el video y el audio del destino antes
+de reanudar la lectura de subtítulos integrados. El laboratorio mide cuándo entra al búfer el
+primer fragmento, cuánto tarda en presentarse el primer cuadro en el destino y el tráfico total
+del lector durante el salto. Durante la reproducción registra el tiempo que duró cada corte
+por falta de búfer cuando vuelve a reproducir.
+
+Al sustituir una conversión que ya estaba lista, el demuxer deja de esperar las lecturas del
+tramo anterior. Las solicitudes en curso pueden terminar y sus bloques quedan disponibles para
+las lecturas que los necesiten.
 
 Cuando se convierten el video y el audio, el reproductor decodifica los cuadros previos que
 necesita y empieza a codificar en el destino. El reproductor principal da hasta 90 segundos a

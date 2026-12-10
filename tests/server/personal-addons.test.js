@@ -21,7 +21,7 @@ async function fixture() {
       .prepare('INSERT INTO account_sessions VALUES (?, ?, ?)')
       .run(await hash(token), name, Date.now() + 60000);
   }
-  function request(path, owner, body, range) {
+  function request(path, owner, body, range, binaryRange) {
     return app.fetch(
       new Request(origin + path, {
         method: body ? 'PUT' : 'GET',
@@ -29,6 +29,7 @@ async function fixture() {
           ...(owner ? { Cookie: SESSION_COOKIE + '=' + tokens[owner] } : {}),
           ...(body ? { Origin: origin, 'Content-Type': 'application/json' } : {}),
           ...(range ? { Range: range } : {}),
+          ...(binaryRange ? { 'X-Nuve-Range': binaryRange } : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
       }),
@@ -84,6 +85,10 @@ describe('complementos privados de la cuenta', () => {
         return Response.json({
           streams: [
             { url: 'https://media.example/movie/master.m3u8', title: '4K · Latino' },
+            { url: 'https://media.example/other.mkv', description: 'UHD' },
+            { url: 'https://media.example/movie_2160p_latino.mkv' },
+            { url: 'https://media.example/opaque-uhd', resolution: '3840×1600' },
+            { url: 'https://media.example/movie/sd.m3u8', title: '1080p · Latino' },
             { url: 'https://media.example/fixture-personal-key/video.mp4' },
             { externalUrl: 'https://media.example/' },
             { infoHash: '0123456789' },
@@ -92,7 +97,10 @@ describe('complementos privados de la cuenta', () => {
       }
       expect(url.pathname).toBe('/fixture-other-key/stream/series/tmdb:1396:2:3.json');
       return Response.json({
-        streams: [{ url: 'https://media.example/movie.mp4', title: '1080p Latino' }],
+        streams: [
+          { url: 'https://media.example/movie.mp4', title: '1080p Latino' },
+          { url: 'https://media.example/latam/master.m3u8', title: '2160p' },
+        ],
       });
     });
     vi.stubGlobal('fetch', upstream);
@@ -120,15 +128,34 @@ describe('complementos privados de la cuenta', () => {
     });
     const nuveResult = await (await request(movie + '&imdb=tt0133093', 'alice')).json();
     expect(nuveResult.sources).toHaveLength(2);
-    expect(nuveResult.sources[0]).toMatchObject({ type: 'hls', quality: '4K', language: 'es' });
+    expect(nuveResult.sources[0]).toMatchObject({ type: 'hls', quality: '1080p', language: 'es' });
     expect(nuveResult.sources[0].signedUrl).toMatch(/^\/api\/frame\/direct\?/);
     expect(JSON.stringify(nuveResult)).not.toMatch(/fixture-|manifest\.json/);
     const latamResult = await (await request(episode, 'bob')).json();
     expect(latamResult.sources[0]).toMatchObject({ type: 'mp4', quality: '1080p' });
+    expect(latamResult.sources[1]).toMatchObject({ type: 'hls', quality: '2160p' });
     expect((await request(privateRoute, 'alice', { provider: 'nuve', url: null })).status).toBe(
       200,
     );
     expect(await (await request(privateRoute, 'alice')).json()).toEqual({ connected: [] });
+  });
+
+  it('informa cuando Nuve+ solo entrega opciones 4K', async () => {
+    const { request } = await fixture();
+    vi.stubGlobal('fetch', async (input) =>
+      new URL(input).pathname.endsWith('/manifest.json')
+        ? Response.json({ name: 'Nuve+', resources: ['stream'] })
+        : Response.json({ streams: [{ url: 'https://media.example/only.mkv', quality: 2160 }] }),
+    );
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'nuve', url: nuve })).status,
+    ).toBe(200);
+    const result = await request(movie + '&imdb=tt0133093', 'alice');
+    expect(result.status).toBe(422);
+    expect(await result.json()).toMatchObject({
+      code: 'ADDON_UHD_ONLY',
+      error: 'Nuve+ no devolvió ninguna fuente compatible fuera de 4K para este título.',
+    });
   });
 
   it('rechaza dominios ajenos y conserva el enlace anterior si uno nuevo falla', async () => {
@@ -235,14 +262,46 @@ describe('complementos privados de la cuenta', () => {
     expect(result.sources[0]).toMatchObject({ type: 'mkv', mime: 'video/x-matroska' });
     expect(JSON.stringify(result)).not.toMatch(/fixture-personal-key|FixturePlayer|media\.example/);
     const address = result.sources[0].signedUrl;
+    const binaryAddress = address + '&inspect=binary';
     const beforeDenied = upstream.mock.calls.length;
     expect((await request(address, 'bob', null, 'bytes=0-3')).status).toBe(403);
     expect((await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-')).status).toBe(400);
+    expect((await request(binaryAddress, 'bob', null, null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(binaryAddress, 'alice', null, null, 'bytes=0-2097152')).status).toBe(400);
+    expect((await request(binaryAddress, 'alice', null, 'bytes=0-3', 'bytes=0-3')).status).toBe(
+      400,
+    );
     expect(upstream.mock.calls.length).toBe(beforeDenied);
     const binary = await request(address, 'alice', null, 'bytes=0-3');
     expect(binary.status).toBe(206);
     expect(binary.headers.get('Content-Type')).toBe('video/x-matroska');
     expect(new Uint8Array(await binary.arrayBuffer())).toEqual(content);
+    const part = new Uint8Array(131072).fill(42);
+    const fullRange = { 'Content-Range': 'bytes 524288-786431/1048576' };
+    upstream.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(part);
+            controller.enqueue(part);
+            controller.close();
+          },
+        }),
+        { status: 206, headers: fullRange },
+      ),
+    );
+    const materialized = await request(binaryAddress, 'alice', null, null, 'bytes=524288-786431');
+    expect(upstream.mock.lastCall[1].headers.Range).toBe('bytes=524288-786431');
+    expect(materialized.status).toBe(200);
+    expect(materialized.headers.get('X-Nuve-Range')).toBe(fullRange['Content-Range']);
+    expect(materialized.headers.has('Content-Range')).toBe(false);
+    expect(new Uint8Array(await materialized.arrayBuffer())).toEqual(
+      new Uint8Array(262144).fill(42),
+    );
+    upstream.mockResolvedValueOnce(new Response(part, { status: 206, headers: fullRange }));
+    expect((await request(binaryAddress, 'alice', null, null, 'bytes=524288-786431')).status).toBe(
+      502,
+    );
     const block = await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-3');
     expect(block.status).toBe(200);
     expect(await block.json()).toMatchObject({ start: 0, end: 3, total: 26, bytes: 'GkXfow==' });
