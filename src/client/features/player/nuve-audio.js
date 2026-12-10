@@ -130,6 +130,8 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   let stage = 'iniciar_bufer';
   let appendFailed = false;
   let buffer;
+  let conversionStarted = 0;
+  let firstFragment = false;
   function startWhenBuffered(complete = false) {
     if (buffered) return;
     const target =
@@ -179,6 +181,14 @@ async function playContainer(video, tracks, container, timing, signal, events) {
               appendFailed = true;
               throw error;
             }
+            if (seeking && !firstFragment && buffer.buffered.length) {
+              firstFragment = true;
+              events.onEvent('nuve_salto_primer_fragmento', {
+                ms: Math.round(performance.now() - conversionStarted),
+                inicio: Math.round(buffer.buffered.start(0) * 10) / 10,
+                fin: Math.round(buffer.buffered.end(0) * 10) / 10,
+              });
+            }
             startWhenBuffered();
           },
         }),
@@ -219,6 +229,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
         : {}),
     });
     stage = 'convertir';
+    conversionStarted = performance.now();
     await conversion.execute();
     signal.throwIfAborted();
     if (media.readyState === 'open') media.endOfStream();

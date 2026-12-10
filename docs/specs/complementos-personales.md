@@ -35,11 +35,12 @@ laboratorio informan que Nuve+ no ofreció una fuente compatible fuera de esa re
 El reproductor local puede abrir Matroska y WebM por su conexión firmada. En archivos que
 Nuve+ no identifica como MKV, Pages compara los primeros 4 KiB con la firma del contenedor.
 Una firma Matroska o WebM habilita la misma reproducción aunque la URL no indique el formato. Los pases de Nuve+ son opacos y pertenecen a la sesión que consultó la fuente.
-Si la entrega binaria no proporciona un rango válido, el reproductor usa bloques autenticados de
-hasta 2 MiB. Si uno falla por un problema temporal, lo divide en tramos de hasta 1 MiB y mantiene
-ese límite para la fuente abierta. Cada tramo pequeño admite un reintento ante una falla temporal
-de red, un tiempo de espera agotado o una entrega incompleta. Los rangos y las redirecciones se
-validan en Pages y no se guardan en caché persistente.
+El lector solicita rangos binarios de hasta 2 MiB. Pages valida el rango de origen y entrega los
+bytes completos mediante una respuesta HTTP 200 con el intervalo en `X-Nuve-Range`. Si la entrega
+binaria falla, el reproductor conserva el respaldo autenticado en Base64. El lector puede reducir
+el tamaño de los bloques a 1 MiB cuando se agota el tiempo. Cada tramo pequeño en Base64 admite
+un reintento ante una falla temporal de red, un tiempo de espera agotado o una entrega incompleta.
+Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
 
 Cuando se conoce el tamaño del archivo, el respaldo puede solicitar en paralelo dos tramos de
 lectura cuando anticipa el siguiente. Tras reducir el tamaño a 1 MiB, cada bloque se puede
@@ -77,8 +78,9 @@ dos segundos de reserva si está convirtiendo el video, o con el final disponibl
 cerca del cierre del archivo.
 
 Cuando se abre una nueva posición, el reproductor prepara el video y el audio del destino antes
-de reanudar la lectura de subtítulos integrados. El laboratorio mide el tiempo transcurrido hasta
-el primer cuadro presentado en el destino y el tráfico total del lector durante ese intervalo.
+de reanudar la lectura de subtítulos integrados. El laboratorio mide cuándo entra al búfer el
+primer fragmento, cuánto tarda en presentarse el primer cuadro en el destino y el tráfico total
+del lector durante el salto.
 
 Al sustituir una conversión que ya estaba lista, el demuxer deja de esperar las lecturas del
 tramo anterior. Las solicitudes en curso pueden terminar y sus bloques quedan disponibles para

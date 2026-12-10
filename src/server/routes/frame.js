@@ -12,7 +12,7 @@ import { lookupAddon } from '../lib/addon-streams.js';
 import { fetchSignedMedia } from '../lib/signed-media.js';
 import { nuveMediaBody } from '../lib/nuve-media-body.js';
 import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
-import { nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
+import { nuveBinaryChunk, nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
 import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
 import { isPersonalAddon, personalAddons } from '../../shared/personal-addons.js';
 const UPSTREAM = 'https://api.framextv.tech';
@@ -249,11 +249,12 @@ async function directRoute(request, incoming, env) {
   const ticket = incoming.searchParams.get('n');
   const inspection = incoming.searchParams.get('inspect');
   const chunkRequested = inspection === 'chunk';
+  const binaryRequested = inspection === 'binary';
   const prefixRequested = inspection === 'prefix';
   try {
     if (ticket !== null) {
       if (
-        (inspection !== null && !chunkRequested && !prefixRequested) ||
+        (inspection !== null && !chunkRequested && !prefixRequested && !binaryRequested) ||
         [...incoming.searchParams].length !== (inspection === null ? 1 : 2)
       )
         throw Error('Pase no válido');
@@ -280,9 +281,14 @@ async function directRoute(request, incoming, env) {
     if (headers.Range) return json({ success: false, error: 'Rango no válido' }, 400);
     headers.Range = `bytes=0-${NUVE_PREFIX_BYTES - 1}`;
   }
-  const chunk = chunkRequested ? nuveChunkRange(headers.Range) : null;
-  if (chunkRequested && !chunk)
+  const binaryRange = request.headers.get('X-Nuve-Range');
+  const chunk =
+    chunkRequested || binaryRequested
+      ? nuveChunkRange(binaryRequested ? binaryRange : headers.Range)
+      : null;
+  if ((chunkRequested || binaryRequested) && (!chunk || (binaryRequested && headers.Range)))
     return json({ success: false, error: 'Bloque de video no válido' }, 400);
+  if (binaryRequested) headers.Range = binaryRange;
   const timeout = AbortSignal.timeout(prefixRequested ? 7000 : chunk ? 12000 : MEDIA_TIMEOUT_MS);
   try {
     const result = await fetchSignedMedia(target, {
@@ -300,6 +306,7 @@ async function directRoute(request, incoming, env) {
     }
     if (prefixRequested) return json(await inspectNuvePrefix(response));
     const outHeaders = mediaHeaders(response);
+    if (binaryRequested) return await nuveBinaryChunk(response, outHeaders, chunk);
     if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
     if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {
       if (!opened)

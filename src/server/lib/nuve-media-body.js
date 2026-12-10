@@ -32,9 +32,10 @@ function setDetectedMime(response, headers, prefix) {
  * y conserva contrapresión/cancelación. Nunca acumula el archivo entero.
  * @param {Response} response Respuesta binaria de Nuve+ sin transformar.
  * @param {Headers} headers Encabezados de salida propios.
+ * @param {number} [bufferLimit] Límite para materializar un rango cerrado y validado.
  * @returns {Promise<Response>}
  */
-export async function nuveMediaBody(response, headers) {
+export async function nuveMediaBody(response, headers, bufferLimit = BUFFER_LIMIT) {
   const encoding = response.headers.get('Content-Encoding')?.toLowerCase();
   headers.set('Cache-Control', 'private, no-store, no-transform');
   // El passthrough comprimido conserva la semántica de codificación de Workers.
@@ -54,7 +55,7 @@ export async function nuveMediaBody(response, headers) {
     if (first.done || expected === 0) throw Error('Respuesta multimedia vacía');
     if (expected !== null && first.value.byteLength > expected)
       throw Error('Respuesta multimedia excedida');
-    if (expected !== null && expected <= BUFFER_LIMIT) {
+    if (expected !== null && expected <= bufferLimit) {
       const bytes = new Uint8Array(expected);
       bytes.set(first.value);
       setDetectedMime(response, headers, first.value);

@@ -483,6 +483,7 @@ export function createSourceLab(dependencies, host = globalThis) {
                   'nuve_salto',
                   'nuve_salto_cola',
                   'nuve_salto_fotograma',
+                  'nuve_salto_primer_fragmento',
                 ].includes(event)
               ) {
                 record(event, values);

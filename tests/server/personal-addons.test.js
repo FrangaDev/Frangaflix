@@ -21,7 +21,7 @@ async function fixture() {
       .prepare('INSERT INTO account_sessions VALUES (?, ?, ?)')
       .run(await hash(token), name, Date.now() + 60000);
   }
-  function request(path, owner, body, range) {
+  function request(path, owner, body, range, binaryRange) {
     return app.fetch(
       new Request(origin + path, {
         method: body ? 'PUT' : 'GET',
@@ -29,6 +29,7 @@ async function fixture() {
           ...(owner ? { Cookie: SESSION_COOKIE + '=' + tokens[owner] } : {}),
           ...(body ? { Origin: origin, 'Content-Type': 'application/json' } : {}),
           ...(range ? { Range: range } : {}),
+          ...(binaryRange ? { 'X-Nuve-Range': binaryRange } : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
       }),
@@ -261,14 +262,46 @@ describe('complementos privados de la cuenta', () => {
     expect(result.sources[0]).toMatchObject({ type: 'mkv', mime: 'video/x-matroska' });
     expect(JSON.stringify(result)).not.toMatch(/fixture-personal-key|FixturePlayer|media\.example/);
     const address = result.sources[0].signedUrl;
+    const binaryAddress = address + '&inspect=binary';
     const beforeDenied = upstream.mock.calls.length;
     expect((await request(address, 'bob', null, 'bytes=0-3')).status).toBe(403);
     expect((await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-')).status).toBe(400);
+    expect((await request(binaryAddress, 'bob', null, null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(binaryAddress, 'alice', null, null, 'bytes=0-2097152')).status).toBe(400);
+    expect((await request(binaryAddress, 'alice', null, 'bytes=0-3', 'bytes=0-3')).status).toBe(
+      400,
+    );
     expect(upstream.mock.calls.length).toBe(beforeDenied);
     const binary = await request(address, 'alice', null, 'bytes=0-3');
     expect(binary.status).toBe(206);
     expect(binary.headers.get('Content-Type')).toBe('video/x-matroska');
     expect(new Uint8Array(await binary.arrayBuffer())).toEqual(content);
+    const part = new Uint8Array(131072).fill(42);
+    const fullRange = { 'Content-Range': 'bytes 524288-786431/1048576' };
+    upstream.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(part);
+            controller.enqueue(part);
+            controller.close();
+          },
+        }),
+        { status: 206, headers: fullRange },
+      ),
+    );
+    const materialized = await request(binaryAddress, 'alice', null, null, 'bytes=524288-786431');
+    expect(upstream.mock.lastCall[1].headers.Range).toBe('bytes=524288-786431');
+    expect(materialized.status).toBe(200);
+    expect(materialized.headers.get('X-Nuve-Range')).toBe(fullRange['Content-Range']);
+    expect(materialized.headers.has('Content-Range')).toBe(false);
+    expect(new Uint8Array(await materialized.arrayBuffer())).toEqual(
+      new Uint8Array(262144).fill(42),
+    );
+    upstream.mockResolvedValueOnce(new Response(part, { status: 206, headers: fullRange }));
+    expect((await request(binaryAddress, 'alice', null, null, 'bytes=524288-786431')).status).toBe(
+      502,
+    );
     const block = await request(address + '&inspect=chunk', 'alice', null, 'bytes=0-3');
     expect(block.status).toBe(200);
     expect(await block.json()).toMatchObject({ start: 0, end: 3, total: 26, bytes: 'GkXfow==' });

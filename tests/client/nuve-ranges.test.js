@@ -11,13 +11,16 @@ describe('lectura de rangos de Nuve+', () => {
     const total = first + 4 * block;
     const pending = new Map();
     const fetch = vi.fn((_url, { headers }) => {
-      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      const [start, end] = (headers.Range || headers['X-Nuve-Range'])
+        .slice(6)
+        .split('-')
+        .map(Number);
       return new Promise((resolve) => {
         pending.set(start, () =>
           resolve(
             new Response(new Uint8Array(end - start + 1).fill(start ? 1 : 2), {
-              status: 206,
-              headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+              status: 200,
+              headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
             }),
           ),
         );
@@ -57,11 +60,14 @@ describe('lectura de rangos de Nuve+', () => {
     const chunks = [];
     const attempted = new Set();
     const fetch = vi.fn(async (url, { headers }) => {
-      const [start, end] = headers.Range.slice(6).split('-').map(Number);
-      if (!url.searchParams.has('inspect'))
+      const [start, end] = (headers.Range || headers['X-Nuve-Range'])
+        .slice(6)
+        .split('-')
+        .map(Number);
+      if (url.searchParams.get('inspect') === 'binary')
         return new Response(null, {
-          status: 206,
-          headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+          status: 200,
+          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
         });
       chunks.push([start, end]);
       if (end - start >= mib) return new Response(null, { status: 504 });
@@ -111,11 +117,14 @@ describe('lectura de rangos de Nuve+', () => {
     const total = first + 2 * mib;
     const starts = [];
     vi.stubGlobal('fetch', async (url, { headers }) => {
-      const [start, end] = headers.Range.slice(6).split('-').map(Number);
-      if (!url.searchParams.has('inspect'))
+      const [start, end] = (headers.Range || headers['X-Nuve-Range'])
+        .slice(6)
+        .split('-')
+        .map(Number);
+      if (url.searchParams.get('inspect') === 'binary')
         return new Response(null, {
-          status: 206,
-          headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+          status: 200,
+          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
         });
       starts.push(start);
       if (end - start >= mib) return new Response(null, { status: 504 });
@@ -136,10 +145,42 @@ describe('lectura de rangos de Nuve+', () => {
     expect(starts).toHaveLength(3);
   });
 
+  it('mantiene la entrega binaria con bloques de 1 MiB ante un tiempo agotado', async () => {
+    const mib = 1024 * 1024;
+    const total = 8 * mib;
+    const calls = [];
+    vi.stubGlobal('fetch', async (url, { headers }) => {
+      expect(url.searchParams.get('inspect')).toBe('binary');
+      expect(headers.Range).toBeUndefined();
+      const [start, last] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+      const end = Math.min(last, total - 1);
+      calls.push([start, end]);
+      if (end - start >= mib) return new Response(null, { status: 504 });
+      return new Response(new Uint8Array(end - start + 1).fill(7), {
+        headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+      });
+    });
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+    expect(await ranges.size()).toBe(total);
+    const target = 2.25 * mib + 1;
+    expect(await ranges.read(target, target + 1)).toEqual(Uint8Array.of(7));
+    expect(await ranges.read(target + 1, target + 2)).toEqual(Uint8Array.of(7));
+    expect(calls).toEqual([
+      [0, mib / 4 - 1],
+      [2.25 * mib, 4.25 * mib - 1],
+      [2.25 * mib, 3.25 * mib - 1],
+    ]);
+    expect(ranges.stats()).toMatchObject({
+      limiteBloqueBytes: mib,
+      binario: { solicitudes: 3, fallos: 1, ultimoFallo: 'http_504' },
+      bloques: { solicitudes: 0 },
+    });
+  });
+
   it('deja de pedir bloques si el origen rechaza el acceso', async () => {
     const fetch = vi.fn((url) =>
       Promise.resolve(
-        url.searchParams.has('inspect')
+        url.searchParams.get('inspect') === 'chunk'
           ? Response.json({ upstreamStatus: 403 }, { status: 502 })
           : new Response(null, { status: 502 }),
       ),
@@ -158,11 +199,14 @@ describe('lectura de rangos de Nuve+', () => {
     let release;
     let downloadSignal;
     const fetch = vi.fn((_url, { headers, signal }) => {
-      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      const [start, end] = (headers.Range || headers['X-Nuve-Range'])
+        .slice(6)
+        .split('-')
+        .map(Number);
       const response = () =>
         new Response(new Uint8Array(end - start + 1).fill(7), {
-          status: 206,
-          headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+          status: 200,
+          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
         });
       if (!start) return Promise.resolve(response());
       downloadSignal = signal;

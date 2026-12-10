@@ -53,6 +53,8 @@ export function createNuveRanges(address, signal) {
     !url.searchParams.has('n')
   )
     throw Error('Conexión de Nuve+ no válida');
+  const binary = new URL(url);
+  binary.searchParams.set('inspect', 'binary');
   const fallback = new URL(url);
   fallback.searchParams.set('inspect', 'chunk');
   const blocks = new Map();
@@ -70,15 +72,15 @@ export function createNuveRanges(address, signal) {
     nextDemand = null;
 
   async function fetchRange(start, end, block) {
-    const response = await fetch(block ? fallback : url, {
-      headers: { Range: `bytes=${start}-${end - 1}` },
+    const response = await fetch(block ? fallback : binary, {
+      headers: { [block ? 'Range' : 'X-Nuve-Range']: `bytes=${start}-${end - 1}` },
       cache: 'no-store',
       signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     });
-    const range = response.headers.get('Content-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
-    if (!response.ok || (!block && (response.status !== 206 || !range))) {
+    const range = response.headers.get('X-Nuve-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+    if (!response.ok || (!block && (response.status !== 200 || !range))) {
       const status = response.status;
-      if (block && status === 502) {
+      if (status === 502) {
         const data = await response.json().catch(() => null);
         const upstream = data?.upstreamStatus;
         throw new RangeErrorHTTP(
@@ -107,7 +109,10 @@ export function createNuveRanges(address, signal) {
     if (block) {
       if (typeof payload.bytes !== 'string' || payload.bytes.length > 4 * Math.ceil(expected / 3))
         throw Error('Bloque de Nuve+ no válido');
-      bytes = Uint8Array.from(atob(payload.bytes), (char) => char.charCodeAt(0));
+      bytes =
+        typeof Uint8Array.fromBase64 === 'function'
+          ? Uint8Array.fromBase64(payload.bytes)
+          : Uint8Array.from(atob(payload.bytes), (char) => char.charCodeAt(0));
     } else {
       bytes = new Uint8Array(expected);
       const reader = response.body?.getReader();
@@ -169,6 +174,10 @@ export function createNuveRanges(address, signal) {
       } catch (error) {
         signal.throwIfAborted();
         if ([400, 401, 403, 404, 416].includes(error.status)) throw error;
+        if (error.status === 504 && end - start > MIB) {
+          stats.limiteBloqueBytes = MIB;
+          return null;
+        }
         useBlocks = true;
       }
     }
