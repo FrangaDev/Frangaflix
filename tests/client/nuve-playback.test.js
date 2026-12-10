@@ -29,10 +29,11 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
   vi.mocked(openNuveSubtitles).mockResolvedValue(subtitles);
   const diagnostic = vi.fn();
   const replaceCues = vi.fn();
+  const ready = vi.fn();
   const playback = mountNuve(video, '/api/frame/direct?n=fixture', 24, {
     language: () => 'es-419',
     preparing: vi.fn(),
-    ready: vi.fn(),
+    ready,
     audioTracks: vi.fn(),
     subtitleTracks: vi.fn(),
     subtitleStatus: vi.fn(),
@@ -40,10 +41,12 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
     diagnostic,
   });
   return {
+    video,
     playback,
     play,
     diagnostic,
     replaceCues,
+    ready,
     readySeek() {
       const [, at, , events] = play.mock.lastCall;
       events.onReady(at);
@@ -62,6 +65,22 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
 afterEach(() => vi.useRealTimers());
 
 describe('saltos de Nuve+', () => {
+  it('conserva el avance si se reproduce antes de completar la reserva', () => {
+    const { video, playback, play, seek, readySeek, ready } = fixture({ tracks: [] }, true);
+    video.paused = true;
+    seek(78);
+    const events = play.mock.lastCall[3];
+    expect(events.seeking).toBe(true);
+    events.onPosition(78);
+    video.paused = false;
+    video.currentTime = 85;
+    readySeek();
+
+    expect(video.currentTime).toBe(85);
+    expect(ready).toHaveBeenLastCalledWith(true);
+    playback.dispose();
+  });
+
   it('reanuda los subtítulos en el destino una vez preparado el video', async () => {
     const track = { number: 3, supported: true };
     const cues = vi.fn(async function* (_track, _at, signal) {

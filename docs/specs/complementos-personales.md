@@ -77,9 +77,10 @@ en un fotograma clave y los siguientes conservan las referencias de video dentro
 búfer. Esto permite entregar los fragmentos en intervalos de aproximadamente dos segundos.
 La reproducción espera cuatro segundos de reserva al abrir la fuente y tres al reanudar un
 salto. Para una salida AV1 en MP4, el reproductor puede mostrar la imagen del destino mientras
-completa la reserva antes de reanudar. Espera cuatro segundos de video, o doce si el primer
-fragmento tardó en prepararse tanto como su propia duración. Cerca del final usa el video que
-queda disponible.
+completa la reserva antes de reanudar automáticamente. Espera cuatro segundos de video, o doce
+si el primer fragmento tardó en prepararse tanto como su propia duración. Si se reanuda a mano
+antes, el video conserva el avance al terminar de llenar el búfer. Cerca del final usa el video
+que queda disponible.
 
 Los saltos dentro del búfer usan los fragmentos que ya están en el reproductor. Si el destino
 queda hasta 12 segundos por delante del final del búfer, el reproductor da hasta nueve segundos

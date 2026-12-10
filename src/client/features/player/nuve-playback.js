@@ -121,6 +121,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
     cancelNearbySeek();
     playing?.abort();
     const job = new AbortController();
+    let positioned = false;
     playing = job;
     destination = at;
     preparing = true;
@@ -148,14 +149,18 @@ export function mountNuve(video, address, initialTime, callbacks) {
           if (event === 'nuve_audio_bufer_listo') preferredFormat = values.formato;
           if (!job.signal.aborted) callbacks.diagnostic?.(event, values);
         },
-        onPosition: moveTo,
+        onPosition(time) {
+          moveTo(time);
+          positioned = true;
+        },
         onReady(time) {
           if (job.signal.aborted) return;
-          moveTo(time);
+          // La reproducción manual puede haber avanzado mientras se llenaba el búfer.
+          if (!positioned) moveTo(time);
           preparing = false;
           prioritizingDestination = false;
-          if (seeking) updateSubtitles(time);
-          callbacks.ready(autoplay);
+          if (seeking) updateSubtitles(positioned ? video.currentTime : time);
+          callbacks.ready(autoplay || (positioned && !video.paused));
         },
         onFailure(detail) {
           if (!job.signal.aborted) callbacks.failed(detail.etapa);
