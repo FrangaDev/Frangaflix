@@ -260,4 +260,70 @@ describe('lectura de rangos de Nuve+', () => {
     expect(await current).toEqual(Uint8Array.of(7));
     expect(ranges.stats().binario.fallos).toBe(0);
   });
+
+  it('libera las precargas abandonadas en un salto y conserva las lecturas solicitadas', async () => {
+    const mib = 1024 * 1024;
+    const first = mib / 4;
+    const block = 2 * mib;
+    const total = first + 9 * block;
+    const downloads = new Map();
+    const fetch = vi.fn((url, { headers, signal }) => {
+      expect(url.searchParams.get('inspect')).toBe('binary');
+      const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+      return new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        downloads.set(start, {
+          signal,
+          finish: () =>
+            resolve(
+              new Response(new Uint8Array(end - start + 1).fill(7), {
+                headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+              }),
+            ),
+        });
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const source = new AbortController().signal;
+    const oldConversion = new AbortController();
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', source);
+    const size = ranges.size();
+    downloads.get(0).finish();
+    await size;
+    await ranges.read(0, 1);
+
+    const old = ranges.read(first, first + 1, oldConversion.signal, true);
+    const needed = ranges.read(first + block, first + block + 1, source, true);
+    const abandoned = first + 2 * block;
+    const obsolete = downloads.get(abandoned);
+    oldConversion.abort();
+    ranges.cancelPrefetches();
+    await expect(old).rejects.toBe(oldConversion.signal.reason);
+    expect(obsolete.signal.aborted).toBe(true);
+    expect(downloads.get(first).signal.aborted).toBe(false);
+    expect(downloads.get(first + block).signal.aborted).toBe(false);
+
+    const target = first + 6 * block;
+    const seek = ranges.read(target, target + 1, source, true);
+    const ahead = ranges.read(target + block, target + block + 1, source, true);
+    expect(downloads.has(target + 2 * block)).toBe(true);
+    downloads.get(target).finish();
+    downloads.get(target + block).finish();
+    downloads.get(target + 2 * block).finish();
+    downloads.get(first).finish();
+    downloads.get(first + block).finish();
+    await expect(seek).resolves.toEqual(Uint8Array.of(7));
+    await expect(ahead).resolves.toEqual(Uint8Array.of(7));
+    await expect(needed).resolves.toEqual(Uint8Array.of(7));
+
+    const back = ranges.read(abandoned, abandoned + 1, source);
+    expect(downloads.get(abandoned)).not.toBe(obsolete);
+    downloads.get(abandoned).finish();
+    await expect(back).resolves.toEqual(Uint8Array.of(7));
+    expect(ranges.stats()).toMatchObject({
+      anticipadosCancelados: 1,
+      binario: { fallos: 0 },
+      bloques: { solicitudes: 0 },
+    });
+  });
 });

@@ -197,6 +197,8 @@ export function mountNuve(video, address, initialTime, callbacks) {
         run(at, !video.paused, selectedAudio, true);
       };
       if (end === null || at < end || at - end > NEARBY_SEEK_SECONDS || at >= video.duration) {
+        // Las lecturas anticipadas de la posición anterior pueden ocupar la conexión.
+        ranges.cancelPrefetches();
         restart();
         return;
       }

@@ -96,8 +96,10 @@ del lector durante el salto. Durante la reproducción registra el tiempo que dur
 por falta de búfer cuando vuelve a reproducir.
 
 Al sustituir una conversión que ya estaba lista, el demuxer deja de esperar las lecturas del
-tramo anterior. Las solicitudes en curso pueden terminar y sus bloques quedan disponibles para
-las lecturas que los necesiten.
+tramo anterior. En saltos lejanos o retrocesos fuera del búfer, se cancelan las solicitudes
+anticipadas que siguen pendientes y que todavía no pidió ningún lector. Las lecturas
+solicitadas y los bloques ya descargados se pueden reutilizar. El informe de rangos cuenta
+las solicitudes anticipadas canceladas sin registrarlas como fallos de conexión.
 
 Cuando se convierten el video y el audio, el reproductor decodifica los cuadros previos que
 necesita y empieza a codificar en el destino. El reproductor principal da hasta 90 segundos a
