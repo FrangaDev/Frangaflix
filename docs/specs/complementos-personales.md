@@ -68,14 +68,18 @@ usa un worker WebAssembly para perfiles Main y Main 10 compatibles. La conversi�
 como respaldo si no se puede iniciar a la resolución mayor. El rendimiento depende del equipo y
 de la conexión. Cuando se convierte el
 video, el arranque espera hasta tener seis segundos de búfer o hasta que termine el archivo. El
-lector puede anticipar hasta dos bloques durante la lectura binaria secuencial si conserva el
-video original. En las demás lecturas anticipa un bloque.
+lector puede anticipar hasta 4 MiB durante la lectura binaria secuencial si conserva el video
+original. Eso equivale a dos bloques normales o cuatro bloques cuando se reducen a 1 MiB tras
+un timeout. En las demás lecturas anticipa un bloque.
 
 Con AV1 compatible, se prefiere WebM si admite las pistas de salida. El primer fragmento comienza
 en un fotograma clave y los siguientes conservan las referencias de video dentro del mismo
 búfer. Esto permite entregar los fragmentos en intervalos de aproximadamente dos segundos.
 La reproducción espera cuatro segundos de reserva al abrir la fuente y tres al reanudar un
-salto. MP4 sigue disponible para navegadores o combinaciones de pistas que lo requieran.
+salto. Para una salida AV1 en MP4, el reproductor puede mostrar la imagen del destino mientras
+completa la reserva antes de reanudar. Espera cuatro segundos de video, o doce si el primer
+fragmento tardó en prepararse tanto como su propia duración. Cerca del final usa el video que
+queda disponible.
 
 Los saltos dentro del búfer usan los fragmentos que ya están en el reproductor. Si el destino
 queda hasta 12 segundos por delante del final del búfer, el reproductor da hasta nueve segundos

@@ -128,6 +128,11 @@ export function mountNuve(video, address, initialTime, callbacks) {
     callbacks.preparing(at, seeking);
     if (seeking && activeCaption?.supported) selectSubtitle(activeCaption);
     else updateSubtitles(at);
+    function moveTo(time) {
+      if (job.signal.aborted || video.currentTime === time) return;
+      internalPosition = time;
+      video.currentTime = time;
+    }
     void audio
       .play(video, at, job.signal, {
         audioTrack,
@@ -143,12 +148,10 @@ export function mountNuve(video, address, initialTime, callbacks) {
           if (event === 'nuve_audio_bufer_listo') preferredFormat = values.formato;
           if (!job.signal.aborted) callbacks.diagnostic?.(event, values);
         },
+        onPosition: moveTo,
         onReady(time) {
           if (job.signal.aborted) return;
-          if (video.currentTime !== time) {
-            internalPosition = time;
-            video.currentTime = time;
-          }
+          moveTo(time);
           preparing = false;
           prioritizingDestination = false;
           if (seeking) updateSubtitles(time);

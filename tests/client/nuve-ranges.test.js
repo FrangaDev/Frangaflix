@@ -57,6 +57,32 @@ describe('lectura de rangos de Nuve+', () => {
     });
   });
 
+  it('anticipa cuatro bloques binarios de 1 MiB al continuar después de un timeout', async () => {
+    const mib = 1024 * 1024;
+    const first = mib / 4;
+    const total = first + 9 * mib;
+    const attempted = [];
+    const fetch = vi.fn(async (url, { headers }) => {
+      expect(url.searchParams.get('inspect')).toBe('binary');
+      const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+      attempted.push(start);
+      if (end - start >= mib) return new Response(null, { status: 504 });
+      return new Response(new Uint8Array(end - start + 1).fill(7), {
+        headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const signal = new AbortController().signal;
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', signal);
+    await ranges.size();
+    const at = first + 2 * mib;
+    expect(await ranges.read(at, at + 1, signal, true)).toEqual(Uint8Array.of(7));
+    expect(attempted).toEqual([0, at, at]);
+    expect(await ranges.read(at + mib, at + mib + 1, signal, true)).toEqual(Uint8Array.of(7));
+    expect(attempted.slice(3)).toEqual(Array.from({ length: 5 }, (_, i) => at + (i + 1) * mib));
+    expect(ranges.stats()).toMatchObject({ anticipados: 4, limiteBloqueBytes: mib });
+  });
+
   it('reduce el bloque y reintenta únicamente los tramos solicitados que fallan', async () => {
     const mib = 1024 * 1024;
     const first = mib / 4;

@@ -237,7 +237,9 @@ export function createNuveRanges(address, signal) {
   function anticipate(first, streaming) {
     if (total === undefined) return;
     const size = stats.limiteBloqueBytes;
-    const limit = streaming && !useBlocks ? 2 : 1;
+    // Tras un timeout los rangos se reducen a 1 MiB. Mantener hasta 4 MiB en
+    // curso evita perder capacidad por las esperas entre rangos más chicos.
+    const limit = streaming && !useBlocks ? (2 * BLOCK_SIZE) / size : 1;
     const last = Math.min(first + limit * size, total);
     for (let next = first; next < last && pendingPrefetches < limit; next += size) {
       const larger = blocks.get(keyOf(aligned(next, BLOCK_SIZE), BLOCK_SIZE));

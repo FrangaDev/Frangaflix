@@ -21,6 +21,7 @@ const CONVERTED_SEEK_BUFFER = 2;
 const STREAM_CLUSTER_SECONDS = 2;
 const STREAM_START_BUFFER = 4;
 const STREAM_SEEK_BUFFER = 3;
+const SLOW_MP4_SEEK_BUFFER = 12;
 const BUFFER_BEHIND = 30;
 const BUFFER_TARGET_BYTES = 48 * 1024 * 1024;
 const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]{1,12}){0,10}$/;
@@ -167,6 +168,8 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   let buffer;
   let conversionStarted = 0;
   let firstFragment = false;
+  let mp4Reserve;
+  const mp4Seek = seeking && container.name === 'mp4' && /^av01\./.test(container.outputVideo);
   function startWhenBuffered(complete = false) {
     if (buffered) return;
     let target = 0;
@@ -178,7 +181,16 @@ async function playContainer(video, tracks, container, timing, signal, events) {
       const first = buffer.buffered.start(i);
       const end = buffer.buffered.end(i);
       const position = Math.max(first, start);
-      if (position >= end || end - position < target) continue;
+      if (position >= end) continue;
+      if (mp4Seek && !complete && mp4Reserve === undefined) {
+        const elapsed = (performance.now() - conversionStarted) / 1000;
+        mp4Reserve = elapsed >= end - first ? SLOW_MP4_SEEK_BUFFER : STREAM_START_BUFFER;
+        if (end - position < mp4Reserve) {
+          events.onPosition(position);
+          events.onEvent('nuve_salto_reserva', { objetivoSegundos: mp4Reserve });
+        }
+      }
+      if (end - position < (complete ? 0 : (mp4Reserve ?? target))) continue;
       buffered = true;
       events.onEvent('nuve_audio_bufer_listo', {
         formato: container.name,
