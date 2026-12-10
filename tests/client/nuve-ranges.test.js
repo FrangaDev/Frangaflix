@@ -5,7 +5,10 @@ import { createNuveRanges } from '../../src/client/features/player/nuve-ranges.j
 afterEach(() => vi.unstubAllGlobals());
 
 describe('lectura de rangos de Nuve+', () => {
-  it('mantiene una sola lectura anticipada y reutiliza sus bytes al avanzar', async () => {
+  it.each([
+    { streaming: false, depth: 1 },
+    { streaming: true, depth: 2 },
+  ])('reutiliza las lecturas anticipadas con profundidad $depth', async ({ streaming, depth }) => {
     const first = 256 * 1024;
     const block = 2 * 1024 * 1024;
     const total = first + 4 * block;
@@ -37,19 +40,20 @@ describe('lectura de rangos de Nuve+', () => {
 
     const head = ranges.read(0, 1);
     expect(await head).toEqual(new Uint8Array([2]));
-    const read = ranges.read(first, first + 1);
-    expect([...pending.keys()]).toEqual([0, first, first + block]);
+    const read = ranges.read(first, first + 1, signal, streaming);
+    const offsets = Array.from({ length: depth }, (_, index) => first + (index + 1) * block);
+    expect([...pending.keys()]).toEqual([0, first, ...offsets]);
     pending.get(first)();
     expect(await read).toEqual(new Uint8Array([1]));
 
-    const prefetched = ranges.read(first + block, first + block + 1);
-    expect(fetch).toHaveBeenCalledTimes(3);
+    const prefetched = ranges.read(first + block, first + block + 1, signal, streaming);
+    expect(fetch).toHaveBeenCalledTimes(2 + depth);
     pending.get(first + block)();
     expect(await prefetched).toEqual(new Uint8Array([1]));
     expect(ranges.stats()).toMatchObject({
-      anticipados: 1,
+      anticipados: depth,
       aprovechados: 1,
-      binario: { solicitudes: 3, bytes: first + 2 * block, fallos: 0 },
+      binario: { solicitudes: 2 + depth, bytes: first + 2 * block, fallos: 0 },
     });
   });
 

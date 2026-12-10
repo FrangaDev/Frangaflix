@@ -334,6 +334,8 @@ export function createSourceLab(dependencies, host = globalThis) {
     const start = finite(get('start').value);
     const nuveFile = signedNuveFile(source, transport, environment);
     let usesNuvePlayback = false;
+    let hasPlayed = false;
+    let emptyBuffer;
     let jump;
     stopPlayback(false);
     playbackController = new environment.AbortController();
@@ -356,7 +358,33 @@ export function createSourceLab(dependencies, host = globalThis) {
     const listen = (event, handler) => video.addEventListener(event, handler, { signal });
     for (const event of ['playing', 'waiting', 'stalled', 'pause', 'ended', 'seeking', 'seeked'])
       listen(event, () => {
-        record(event, { segundoVideo: snapshot().segundoVideo });
+        const { segundoVideo, bufferSegundos } = snapshot();
+        record(event, {
+          segundoVideo,
+          ...(usesNuvePlayback && event === 'waiting' ? { bufferSegundos } : {}),
+        });
+        if (usesNuvePlayback) {
+          if (event === 'playing') {
+            if (emptyBuffer)
+              record('nuve_corte_bufer', {
+                segundoVideo: emptyBuffer.position,
+                ms: Math.round(environment.performance.now() - emptyBuffer.started),
+              });
+            hasPlayed = true;
+            emptyBuffer = null;
+          } else if (event === 'pause' || event === 'seeking' || event === 'ended') {
+            emptyBuffer = null;
+          } else if (
+            event === 'waiting' &&
+            hasPlayed &&
+            !jump &&
+            !video.paused &&
+            !video.seeking &&
+            bufferSegundos <= 0.2
+          ) {
+            emptyBuffer ??= { position: segundoVideo, started: environment.performance.now() };
+          }
+        }
         metrics();
       });
     listen('timeupdate', metrics);

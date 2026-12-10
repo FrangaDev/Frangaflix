@@ -18,6 +18,9 @@ import {
 const BUFFER_AHEAD = 45;
 const CONVERTED_START_BUFFER = 6;
 const CONVERTED_SEEK_BUFFER = 2;
+const STREAM_CLUSTER_SECONDS = 2;
+const STREAM_START_BUFFER = 4;
+const STREAM_SEEK_BUFFER = 3;
 const BUFFER_BEHIND = 30;
 const BUFFER_TARGET_BYTES = 48 * 1024 * 1024;
 const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]{1,12}){0,10}$/;
@@ -28,10 +31,42 @@ const languageNames = new Intl.DisplayNames('es-AR', { type: 'language', fallbac
 let ac3Decoder;
 let hevcDecoder;
 
+class NuveWebMOutput extends WebMOutputFormat {
+  constructor() {
+    super({ appendOnly: true, minimumClusterDuration: STREAM_CLUSTER_SECONDS });
+  }
+
+  _createMuxer(output) {
+    const muxer = super._createMuxer(output);
+    // MediaSource conserva las referencias entre clusters consecutivos. El primero
+    // empieza en un fotograma clave; los siguientes pueden comenzar con un delta.
+    // Estos métodos pertenecen a la versión de Mediabunny fijada en package.json.
+    const { addBlock, startNewCluster } = muxer;
+    if (typeof addBlock !== 'function' || typeof startNewCluster !== 'function')
+      throw Error('El muxer WebM no permite la salida continua');
+    muxer.addBlock = function (track, chunk) {
+      const time = Math.round(chunk.timestamp * 1000);
+      if (
+        this.currentClusterStartMsTimestamp !== null &&
+        time > this.currentClusterMaxMsTimestamp &&
+        time - this.currentClusterStartMsTimestamp >= STREAM_CLUSTER_SECONDS * 1000
+      ) {
+        startNewCluster.call(this, time);
+      }
+      return addBlock.call(this, track, chunk);
+    };
+    return muxer;
+  }
+}
+
 /** Devuelve las combinaciones que el navegador admite con el códec emitido por el muxer. */
 export function nuveOutputFormats(videoCodec, parameter, audioCodec, audioParameter, supported) {
   const containers = [
-    { name: 'webm', format: new WebMOutputFormat({ appendOnly: true }) },
+    {
+      name: 'webm',
+      format:
+        videoCodec === 'av1' ? new NuveWebMOutput() : new WebMOutputFormat({ appendOnly: true }),
+    },
     { name: 'mp4', format: new Mp4OutputFormat({ fastStart: 'fragmented' }) },
   ];
   return containers.flatMap((container) => {
@@ -134,12 +169,11 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   let firstFragment = false;
   function startWhenBuffered(complete = false) {
     if (buffered) return;
-    const target =
-      container.convertVideo && !complete
-        ? seeking
-          ? CONVERTED_SEEK_BUFFER
-          : CONVERTED_START_BUFFER
-        : 0;
+    let target = 0;
+    if (!complete && container.convertVideo)
+      target = seeking ? CONVERTED_SEEK_BUFFER : CONVERTED_START_BUFFER;
+    if (!complete && container.format instanceof NuveWebMOutput)
+      target = seeking ? STREAM_SEEK_BUFFER : STREAM_START_BUFFER;
     for (let i = 0; i < buffer.buffered.length; i++) {
       const first = buffer.buffered.start(i);
       const end = buffer.buffered.end(i);
@@ -230,6 +264,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
     });
     stage = 'convertir';
     conversionStarted = performance.now();
+    events.onStream(!container.convertVideo);
     await conversion.execute();
     signal.throwIfAborted();
     if (media.readyState === 'open') media.endOfStream();
@@ -271,7 +306,7 @@ export function createNuveAudio(ranges) {
       async read(start, end) {
         const job = activeRead;
         try {
-          return await ranges.read(start, end, job?.signal);
+          return await ranges.read(start, end, job?.signal, job?.streaming);
         } catch (error) {
           if (job) job.error = error;
           throw error;
@@ -290,7 +325,7 @@ export function createNuveAudio(ranges) {
       const next = previous.then(async () => {
         signal.throwIfAborted();
         const reads = new AbortController();
-        const job = { signal: reads.signal, error: null };
+        const job = { signal: reads.signal, error: null, streaming: false };
         activeRead = job;
         let ready = false;
         const cancelReads = () => {
@@ -304,6 +339,9 @@ export function createNuveAudio(ranges) {
             events.onEvent('nuve_salto_cola', { ms: Math.round(performance.now() - queuedAt) });
           await playNuveAudio(video, input, (error) => job.error === error, start, signal, {
             ...events,
+            onStream(streaming) {
+              job.streaming = streaming;
+            },
             onReady(time) {
               ready = true;
               events.onReady(time);
@@ -494,8 +532,7 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       audioTracks.map(({ detail }) => detail),
       selected.detail,
     );
-    const preferredFormat =
-      events.preferredFormat || (videoCodec === 'av1' ? 'mp4' : formats[0].name);
+    const preferredFormat = events.preferredFormat || formats[0].name;
     formats.sort(
       (a, b) =>
         (a.convertVideo && b.convertVideo

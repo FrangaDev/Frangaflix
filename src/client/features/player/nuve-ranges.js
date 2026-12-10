@@ -68,7 +68,7 @@ export function createNuveRanges(address, signal) {
   let total,
     useBlocks = false,
     cachedBytes = 0,
-    prefetching = false,
+    pendingPrefetches = 0,
     nextDemand = null;
 
   async function fetchRange(start, end, block) {
@@ -234,24 +234,21 @@ export function createNuveRanges(address, signal) {
     return entry.pending;
   }
 
-  function anticipate(next) {
+  function anticipate(first, streaming) {
+    if (total === undefined) return;
     const size = stats.limiteBloqueBytes;
-    const larger = blocks.get(keyOf(aligned(next, BLOCK_SIZE), BLOCK_SIZE));
-    if (
-      prefetching ||
-      total === undefined ||
-      next >= total ||
-      blocks.has(keyOf(next, size)) ||
-      larger?.bytes
-    )
-      return;
-    prefetching = true;
-    stats.anticipados++;
-    // Un solo rango por delante y el mismo caché que usa la lectura bajo demanda.
-    const finished = () => {
-      prefetching = false;
-    };
-    void blockAt(next, size, true).then(finished, finished);
+    const limit = streaming && !useBlocks ? 2 : 1;
+    const last = Math.min(first + limit * size, total);
+    for (let next = first; next < last && pendingPrefetches < limit; next += size) {
+      const larger = blocks.get(keyOf(aligned(next, BLOCK_SIZE), BLOCK_SIZE));
+      if (blocks.has(keyOf(next, size)) || larger?.bytes) continue;
+      pendingPrefetches++;
+      stats.anticipados++;
+      const finished = () => {
+        pendingPrefetches--;
+      };
+      void blockAt(next, size, true).then(finished, finished);
+    }
   }
 
   return {
@@ -259,7 +256,7 @@ export function createNuveRanges(address, signal) {
       if (total === undefined) await blockAt(0, FIRST_BLOCK);
       return total;
     },
-    async read(start, end, active = null) {
+    async read(start, end, active = null, streaming = false) {
       if (start < 0 || end < start || end - start > 32 * MIB)
         throw Error('Rango de lectura de Nuve+ fuera de límite');
       const result = new Uint8Array(end - start);
@@ -272,7 +269,8 @@ export function createNuveRanges(address, signal) {
         const first = at < FIRST_BLOCK ? 0 : aligned(at, size);
         const next = first + size;
         const pending = blockAt(first, size);
-        if (first === nextDemand || Math.min(end, next) - first >= size / 2) anticipate(next);
+        if (first === nextDemand || Math.min(end, next) - first >= size / 2)
+          anticipate(next, streaming);
         nextDemand = next;
         const block = await waitForBlock(pending, active);
         if (!block) continue;
