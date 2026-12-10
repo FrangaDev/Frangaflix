@@ -110,7 +110,7 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
-  it('detecta un MKV firmado anunciado como MP4 y prueba el reproductor de Nuve+', async () => {
+  it.each(['nuve', 'addon_latam'])('detecta el MKV firmado de %s', async (provider) => {
     lab.destroy();
     let now = 0;
     host.performance = { now: () => now };
@@ -127,7 +127,7 @@ describe('Laboratorio experimental de fuentes', () => {
       sources: [
         {
           url: address,
-          provider: 'nuve',
+          provider,
           type: 'mp4',
           transports: [{ kind: 'signed', url: address }],
         },
@@ -142,12 +142,13 @@ describe('Laboratorio experimental de fuentes', () => {
       host,
     );
     lab.ready();
-    get('provider').value = 'nuve';
+    get('provider').value = provider;
     await query();
     get('play').click();
     await vi.waitFor(() => expect(mountNuve).toHaveBeenCalledOnce());
     expect(String(host.fetch.mock.lastCall[0])).toBe(address + '&inspect=prefix');
     const report = JSON.parse(get('report').textContent);
+    expect(report.consulta.provider).toBe(provider);
     expect(report.prueba.tipo).toBe('mkv');
     expect(report.eventos).toContainEqual(
       expect.objectContaining({

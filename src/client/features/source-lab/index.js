@@ -4,7 +4,7 @@ import {
   inspectNuveFile,
   nuvePlaybackFailure,
   preferredNuveSubtitle,
-  signedNuveFile,
+  signedAddonFile,
 } from '../../core/nuve-format.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
@@ -228,7 +228,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('source').append(
         option(
           found.length - 1,
-          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : source.type === 'mkv' ? 'MKV' : source.provider === 'nuve' ? 'Archivo' : 'MP4'}`,
+          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : source.type === 'mkv' ? (source.mime === 'video/webm' ? 'WebM' : 'MKV') : isPersonalAddon(source.provider) ? 'Archivo' : 'MP4'}`,
         ),
       );
     }
@@ -332,7 +332,8 @@ export function createSourceLab(dependencies, host = globalThis) {
     const transport = source?.transports?.find((item) => item.kind === get('transport').value);
     if (!transport || !hlsReady) return;
     const start = finite(get('start').value);
-    const nuveFile = signedNuveFile(source, transport, environment);
+    const nuveFile = signedAddonFile(source, transport, environment);
+    const addonName = personalAddons[source.provider]?.name || 'Nuve+';
     let usesNuvePlayback = false;
     let hasPlayed = false;
     let emptyBuffer;
@@ -438,7 +439,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       }
     };
     if (nuveFile) {
-      get('status').textContent = 'Identificando el formato de la fuente de Nuve+…';
+      get('status').textContent = `Identificando el formato de la fuente de ${addonName}…`;
       const format = await inspectNuveFile(nuveFile, signal, environment).catch(() => null);
       if (!format || signal.aborted) return;
       attempt.tipo = format.format === 'desconocido' ? attempt.tipo : format.format;
@@ -456,7 +457,8 @@ export function createSourceLab(dependencies, host = globalThis) {
         return;
       }
       if (format.upstreamStatus >= 400) {
-        get('status').textContent = `El servidor de Nuve+ respondió HTTP ${format.upstreamStatus}.`;
+        get('status').textContent =
+          `El servidor de ${addonName} respondió HTTP ${format.upstreamStatus}.`;
         stopPlayback();
         return;
       }
@@ -466,7 +468,7 @@ export function createSourceLab(dependencies, host = globalThis) {
         const failed = (stage) => {
           if (signal.aborted) return;
           record('reproduccion_nuve_fallida', { etapa: stage });
-          get('status').textContent = nuvePlaybackFailure(stage);
+          get('status').textContent = nuvePlaybackFailure(stage, addonName);
           stopPlayback();
         };
         try {
@@ -531,7 +533,7 @@ export function createSourceLab(dependencies, host = globalThis) {
             },
             replaceCues(cues) {
               if (signal.aborted || (!cues.length && !nuveCaptionTrack)) return;
-              nuveCaptionTrack ??= video.addTextTrack('subtitles', 'Nuve+');
+              nuveCaptionTrack ??= video.addTextTrack('subtitles', addonName);
               nuveCaptionTrack.mode = 'hidden';
               for (const cue of Array.from(nuveCaptionTrack.cues || []))
                 nuveCaptionTrack.removeCue(cue);
@@ -544,10 +546,10 @@ export function createSourceLab(dependencies, host = globalThis) {
               }
             },
             preparing() {
-              get('status').textContent = 'Preparando video y audio de Nuve+…';
+              get('status').textContent = `Preparando video y audio de ${addonName}…`;
             },
             ready(autoplay) {
-              get('status').textContent = 'Video y audio de Nuve+ preparados.';
+              get('status').textContent = `Video y audio de ${addonName} preparados.`;
               if (autoplay) void requestPlay();
             },
             failed,
@@ -557,7 +559,7 @@ export function createSourceLab(dependencies, host = globalThis) {
         }
         return;
       }
-      get('status').textContent = 'Probando reproducción nativa de esta fuente de Nuve+…';
+      get('status').textContent = `Probando reproducción nativa de esta fuente de ${addonName}…`;
     }
     if (source.type === 'hls' && environment.Hls?.isSupported()) {
       const instance = new environment.Hls(

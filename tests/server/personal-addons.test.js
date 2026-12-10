@@ -133,11 +133,69 @@ describe('complementos privados de la cuenta', () => {
     expect(JSON.stringify(nuveResult)).not.toMatch(/fixture-|manifest\.json/);
     const latamResult = await (await request(episode, 'bob')).json();
     expect(latamResult.sources[0]).toMatchObject({ type: 'mp4', quality: '1080p' });
+    expect(latamResult.sources[0].signedUrl).toMatch(/^\/api\/frame\/direct\?n=/);
     expect(latamResult.sources[1]).toMatchObject({ type: 'hls', quality: '2160p' });
+    expect(latamResult.sources[1].signedUrl).not.toMatch(/[?&]n=/);
     expect((await request(privateRoute, 'alice', { provider: 'nuve', url: null })).status).toBe(
       200,
     );
     expect(await (await request(privateRoute, 'alice')).json()).toEqual({ connected: [] });
+  });
+
+  it('entrega los archivos de Addon Latam por rangos privados sin exponer el enlace', async () => {
+    const { request } = await fixture();
+    const media = 'https://media.example/fixture-other-key/opaque';
+    const ebml = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3);
+    const upstream = vi.fn(async (input, options) => {
+      const url = new URL(input);
+      if (url.href === latam)
+        return Response.json({
+          name: 'Addon Latam',
+          resources: [{ name: 'stream', idPrefixes: ['tmdb:'] }],
+        });
+      if (url.hostname === 'addonlatam.duckdns.org')
+        return Response.json({
+          streams: [
+            {
+              url: media,
+              behaviorHints: { proxyHeaders: { request: { 'User-Agent': 'FixturePlayer' } } },
+            },
+            { url: 'https://media.example/regular.mkv' },
+            { url: 'https://media.example/regular.webm' },
+          ],
+        });
+      expect(url.href).toBe(media);
+      expect(options.headers['User-Agent']).toBe('FixturePlayer');
+      expect(options.headers.Range).toMatch(/^bytes=0-(?:3|4095)$/);
+      return new Response(ebml, { status: 206, headers: { 'Content-Range': 'bytes 0-3/4' } });
+    });
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'addon_latam', url: latam }))
+        .status,
+    ).toBe(200);
+    const result = await (await request(episode, 'alice')).json();
+    expect(result.sources).toMatchObject([
+      { type: 'mp4', provider: 'addon_latam' },
+      { type: 'mkv', mime: 'video/x-matroska' },
+      { type: 'mkv', mime: 'video/webm' },
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/fixture-other-key|FixturePlayer|\/opaque/);
+    const { url, signedUrl } = result.sources[0];
+    expect(url).toBe(signedUrl);
+    expect(await (await request(url + '&inspect=prefix', 'alice')).json()).toEqual({
+      format: 'mkv',
+      bytes: 4,
+      upstreamStatus: 206,
+    });
+    const binary = url + '&inspect=binary';
+    const before = upstream.mock.calls.length;
+    expect((await request(binary, 'bob', null, null, 'bytes=0-3')).status).toBe(403);
+    expect(upstream).toHaveBeenCalledTimes(before);
+    const part = await request(binary, 'alice', null, null, 'bytes=0-3');
+    expect(part.status).toBe(200);
+    expect(part.headers.get('X-Nuve-Range')).toBe('bytes 0-3/4');
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(ebml);
   });
 
   it('informa cuando Nuve+ solo entrega opciones 4K', async () => {

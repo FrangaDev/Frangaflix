@@ -105,6 +105,15 @@ la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene es
 ante un fallo. **Reintentar** vuelve a consultar Nuve+ en el minuto solicitado. **Cambiar
 fuente** permite buscar otro proveedor desde el mismo minuto.
 
+## Archivos de Addon Latam
+
+La rama experimental permite que los archivos de Addon Latam usen la misma reproducción
+por rangos que Nuve+. Pages reconoce Matroska y WebM por sus datos de origen o por la firma
+del archivo. Ambos contenedores habilitan el reproductor compatible, las pistas de audio y
+los subtítulos integrados. Los MP4 usan reproducción nativa y las listas HLS siguen por el
+transporte firmado de Addon Latam. Si el archivo necesita encabezados de origen o su URL
+incluye la clave de instalación, el navegador recibe solo un pase opaco limitado a la sesión.
+
 ## Configuración
 
 Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.

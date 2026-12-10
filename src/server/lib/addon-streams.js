@@ -159,13 +159,13 @@ function mediaAddress(value) {
   }
 }
 
-const extraNuveHeaders = {
+const personalMediaHeaders = {
   accept: 'Accept',
   'accept-language': 'Accept-Language',
   'user-agent': 'User-Agent',
 };
 
-function streamHeaders(raw, secrets, nuve) {
+function streamHeaders(raw, secrets, usePrivateMedia) {
   const request = raw?.behaviorHints?.proxyHeaders?.request;
   if (request == null) return {};
   if (typeof request !== 'object' || Array.isArray(request)) return null;
@@ -176,18 +176,18 @@ function streamHeaders(raw, secrets, nuve) {
       if (
         typeof value !== 'string' ||
         !mediaAddress(value) ||
-        (!nuve && exposesSecret(value, secrets))
+        (!usePrivateMedia && exposesSecret(value, secrets))
       )
         return null;
       const url = new URL(value);
       headers[name] = name === 'origin' ? url.origin : url.href;
     } else if (
-      nuve &&
-      Object.hasOwn(extraNuveHeaders, name) &&
+      usePrivateMedia &&
+      Object.hasOwn(personalMediaHeaders, name) &&
       typeof value === 'string' &&
       /^[\x20-\x7e]{1,512}$/.test(value)
     ) {
-      headers[extraNuveHeaders[name]] = value;
+      headers[personalMediaHeaders[name]] = value;
     } else return null;
   }
   return headers;
@@ -233,15 +233,21 @@ export async function lookupAddon(provider, config, params, signal) {
   for (const raw of (Array.isArray(data?.streams) ? data.streams : []).slice(0, 48)) {
     const url = mediaAddress(raw?.url);
     if (!url || seen.has(url)) continue;
-    const urlHasSecret = exposesSecret(url, secrets);
-    if (!nuve && urlHasSecret) continue;
-    const headers = streamHeaders(raw, secrets, nuve);
-    if (!headers) continue;
     const presentation = [raw.name, raw.title, raw.description, raw.behaviorHints?.filename]
       .filter((value) => typeof value === 'string')
       .join(' ')
       .slice(0, 700);
     const path = new URL(url).pathname;
+    if (/\.(?:avi|torrent|html?)$/i.test(path) || (!nuve && raw.externalUrl)) continue;
+    const hls =
+      /\.m3u8(?:\b|$)|\bhls\b/i.test(path + ' ' + presentation) ||
+      raw.type === 'hls' ||
+      /mpegurl/i.test(raw.mimeType || '');
+    const usePrivateMedia = nuve || !hls;
+    const urlHasSecret = exposesSecret(url, secrets);
+    if (!usePrivateMedia && urlHasSecret) continue;
+    const headers = streamHeaders(raw, secrets, usePrivateMedia);
+    if (!headers) continue;
     if (nuve) {
       const declared = [raw.quality, raw.resolution]
         .filter((value) => typeof value === 'string' || typeof value === 'number')
@@ -257,16 +263,13 @@ export async function lookupAddon(provider, config, params, signal) {
         continue;
       }
     }
+    const webm =
+      /\.webm$/i.test(path) || raw.type === 'webm' || /video\/webm/i.test(raw.mimeType || '');
     const mkv =
+      webm ||
       /\.mkv$/i.test(path) ||
-      (nuve &&
-        (raw.type === 'mkv' ||
-          /\.mkv\b|\bmatroska\b/i.test(presentation + ' ' + (raw.mimeType || ''))));
-    if (/\.(?:avi|torrent|html?)$/i.test(path) || (mkv && !nuve) || (!nuve && raw.externalUrl))
-      continue;
-    const hls =
-      /\.m3u8(?:\b|$)|\bhls\b/i.test(path + ' ' + presentation) ||
-      (nuve && (raw.type === 'hls' || /mpegurl/i.test(raw.mimeType || '')));
+      raw.type === 'mkv' ||
+      /\.mkv\b|\bmatroska\b/i.test(presentation + ' ' + (raw.mimeType || ''));
     const type = hls ? 'hls' : mkv ? 'mkv' : 'mp4';
     const quality =
       presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
@@ -280,11 +283,13 @@ export async function lookupAddon(provider, config, params, signal) {
     sources.push({
       url,
       type,
-      ...(type === 'mkv' ? { mime: 'video/x-matroska' } : {}),
+      ...(type === 'mkv' ? { mime: webm ? 'video/webm' : 'video/x-matroska' } : {}),
       quality,
       language,
       headers,
-      ...(nuve && (urlHasSecret || Object.keys(headers).length) ? { privateMedia: true } : {}),
+      ...(usePrivateMedia && (urlHasSecret || Object.keys(headers).length)
+        ? { privateMedia: true }
+        : {}),
       provider,
       server: personalAddons[provider].name,
     });
