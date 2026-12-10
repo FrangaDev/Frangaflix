@@ -78,12 +78,17 @@ export async function authenticate(request, env, { now = Date.now() } = {}) {
   const token = sessionToken(request);
   if (!token)
     throw Object.assign(new Error('Iniciá sesión para acceder a tu biblioteca.'), { status: 401 });
+  return authenticateSessionHash(await hash(token), env, now);
+}
+
+export async function authenticateSessionHash(tokenHash, env, now = Date.now()) {
+  ensureConfigured(env);
   const user = await env.DB.prepare(
     `SELECT accounts.id, accounts.username FROM account_sessions
     JOIN accounts ON accounts.id = account_sessions.user_id
     WHERE account_sessions.token_hash = ? AND account_sessions.expires_at > ? AND accounts.active = 1`,
   )
-    .bind(await hash(token), now)
+    .bind(tokenHash, now)
     .first();
   if (!user) throw Object.assign(new Error('Tu sesión venció. Volvé a ingresar.'), { status: 401 });
   return publicUser(user, env);
