@@ -14,7 +14,7 @@ import { nuveMediaBody } from '../lib/nuve-media-body.js';
 import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
 import { nuveBinaryChunk, nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
 import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
-import { isPersonalAddon, personalAddons } from '../../shared/personal-addons.js';
+import { isPersonalAddon, personalAddons, usesAddonRanges } from '../../shared/personal-addons.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -132,14 +132,12 @@ async function streamPayload(data, request, origin, env, personalProvider = null
     signer = Array.isArray(data?.sources) ? await passSigner(request) : null;
   out.transport = { frameProxy };
   if (!Array.isArray(data?.sources)) return out;
-  const privateHls = personalProvider === 'nuve';
-  const issue =
-    personalProvider && data.sources.some(({ type }) => privateHls || type !== 'hls')
-      ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY)
-      : null;
+  const issue = usesAddonRanges(personalProvider)
+    ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY)
+    : null;
   out.sources = await Promise.all(
     data.sources.map(async (source, index) => {
-      if (issue && (privateHls || source.type !== 'hls')) {
+      if (issue) {
         const { headers, url, type, mime, quality, language, provider, server } = source;
         const { referer, origin: requestOrigin, ...extra } = headers;
         const signedUrl = await issue(

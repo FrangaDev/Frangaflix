@@ -160,7 +160,7 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
-  it.each(['nuve', 'addon_latam'])('selecciona subtítulos integrados de %s', async (provider) => {
+  it.each(['nuve', 'lat_add'])('selecciona subtítulos integrados de %s', async (provider) => {
     const url = ORIGIN + '/api/frame/direct?n=fixture';
     const source = { url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] };
     let callbacks;

@@ -12,6 +12,7 @@ import {
   isPersonalAddon,
   personalAddons,
   personalAddonErrors,
+  usesAddonRanges,
 } from '../../../shared/personal-addons.js';
 
 const CONNECTIONS = { direct: 'Directa', signed: 'Frangaflix firmada', frame: 'Respaldo FrameXTV' };
@@ -228,7 +229,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       get('source').append(
         option(
           found.length - 1,
-          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : source.type === 'mkv' ? (source.mime === 'video/webm' ? 'WebM' : 'MKV') : isPersonalAddon(source.provider) ? 'Archivo' : 'MP4'}`,
+          `${found.length}. ${source.server || 'Fuente'} · ${source.quality || 'Auto'} · ${source.type === 'hls' ? 'HLS' : source.type === 'mkv' ? (source.mime === 'video/webm' ? 'WebM' : 'MKV') : usesAddonRanges(source.provider) ? 'Archivo' : 'MP4'}`,
         ),
       );
     }

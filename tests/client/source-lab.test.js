@@ -83,19 +83,20 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
-  it('lista Nuve+ y Addon Latam y fuerza Pages al consultar el IMDb', async () => {
+  it('lista complementos personales y fuerza Pages al consultar el IMDb', async () => {
     const browserFallback = { ...resolver, resolve: vi.fn() };
     lab.destroy();
     lab = createSourceLab({ sources: resolver, fallback: browserFallback }, host);
     lab.ready();
-    lab.setConnectedAddons(['nuve', 'addon_latam']);
+    lab.setConnectedAddons(['nuve', 'addon_latam', 'lat_add']);
     expect([...get('provider').options].map((option) => option.textContent)).toEqual([
       'movy',
       'barbarian',
       'Nuve+',
       'Addon Latam',
+      'LAT-ADD',
     ]);
-    for (const provider of ['nuve', 'addon_latam']) {
+    for (const provider of ['nuve', 'addon_latam', 'lat_add']) {
       get('mode').value = 'fallback';
       get('provider').value = provider;
       get('provider').dispatchEvent(new Event('change'));
@@ -110,7 +111,7 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
-  it.each(['nuve', 'addon_latam'])('detecta el MKV firmado de %s', async (provider) => {
+  it.each(['nuve', 'lat_add'])('detecta el MKV firmado de %s', async (provider) => {
     lab.destroy();
     let now = 0;
     host.performance = { now: () => now };

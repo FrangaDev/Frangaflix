@@ -48,6 +48,7 @@ const displayPriority = [
   'addon_latam',
   'movy',
   'nuve',
+  'lat_add',
   'giant',
   'super_barbarian',
   'bowler',

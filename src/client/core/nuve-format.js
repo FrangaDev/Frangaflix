@@ -1,5 +1,5 @@
 // @ts-check
-import { isPersonalAddon } from '../../shared/personal-addons.js';
+import { usesAddonRanges } from '../../shared/personal-addons.js';
 
 const formats = new Set(['mkv', 'webm', 'mp4', 'hls', 'html', 'desconocido']);
 const httpStatus = (value) => (Number.isInteger(value) && value >= 100 && value <= 599 ? value : 0);
@@ -24,7 +24,7 @@ export function preferredNuveSubtitle(tracks, preference = 'es-419') {
 }
 
 export function signedAddonFile(source, transport, environment) {
-  if (!isPersonalAddon(source.provider) || source.type === 'hls' || transport?.kind !== 'signed')
+  if (!usesAddonRanges(source.provider) || source.type === 'hls' || transport?.kind !== 'signed')
     return null;
   try {
     const url = new environment.URL(transport.url, environment.location.href);
