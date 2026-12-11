@@ -23,6 +23,7 @@ const properties = {
   'demuxer-cache-time': 'bufferEnd',
   width: 'width',
   height: 'height',
+  'vo-configured': 'videoReady',
   aid: 'audio',
   sid: 'subtitle',
   'track-list': 'tracks',

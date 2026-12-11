@@ -54,6 +54,7 @@ async function nativeVideo(desktop, window, fixture) {
   const state = await until(
     (state) =>
       state.phase === 'ready' &&
+      state.videoReady &&
       state.width === 1920 &&
       state.duration > 0 &&
       state.tracks?.length === 3,
@@ -68,14 +69,17 @@ using System.Runtime.InteropServices;
 public static class Native {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)]
     public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindow(IntPtr window, uint relation);
 }
 "@
 $surface = [Native]::FindWindowEx([IntPtr]${hwnd}, [IntPtr]::Zero, "FrangaflixVideoSurface", $null)
 if ($surface -eq [IntPtr]::Zero) { exit 1 }
-$video = [Native]::FindWindowEx($surface, [IntPtr]::Zero, $null, $null)
-if ($video -eq [IntPtr]::Zero) { exit 2 }
+$video = [Native]::GetWindow($surface, 5)
+if ($video -eq [IntPtr]::Zero) { throw "La superficie de Frangaflix no tiene una ventana hija de video" }
 `;
-  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', parentCheck]);
+  const encoded = Buffer.from(parentCheck, 'utf16le').toString('base64');
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded]);
   const latin = state.tracks.find((track) => track.type === 'audio' && track.lang === 'spa');
   const subtitle = state.tracks.find((track) => track.type === 'sub');
   await bridge('command', 'audio', latin.id);
