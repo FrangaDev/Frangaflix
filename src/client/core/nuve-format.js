@@ -1,4 +1,6 @@
 // @ts-check
+import { usesAddonRanges } from '../../shared/personal-addons.js';
+
 const formats = new Set(['mkv', 'webm', 'mp4', 'hls', 'html', 'desconocido']);
 const httpStatus = (value) => (Number.isInteger(value) && value >= 100 && value <= 599 ? value : 0);
 
@@ -21,8 +23,8 @@ export function preferredNuveSubtitle(tracks, preference = 'es-419') {
   return tracks.filter(({ supported }) => supported).sort((a, b) => rank(a) - rank(b))[0] || null;
 }
 
-export function signedNuveFile(source, transport, environment) {
-  if (source.provider !== 'nuve' || source.type === 'hls' || transport?.kind !== 'signed')
+export function signedAddonFile(source, transport, environment) {
+  if (!usesAddonRanges(source.provider) || source.type === 'hls' || transport?.kind !== 'signed')
     return null;
   try {
     const url = new environment.URL(transport.url, environment.location.href);
@@ -66,19 +68,19 @@ export async function inspectNuveFile(url, signal, environment) {
   }
 }
 
-export function nuvePlaybackFailure(stage) {
+export function nuvePlaybackFailure(stage, provider = 'Nuve+') {
   switch (stage) {
     case 'lectura':
-      return 'No se pudieron leer los rangos de Nuve+.';
+      return `No se pudieron leer los rangos de ${provider}.`;
     case 'mediasource_no_disponible':
       return 'Este navegador no permite preparar la reproducción de este archivo MKV.';
     case 'formato_no_admitido':
-      return 'Este navegador rechazó las combinaciones de video y audio de esta fuente de Nuve+.';
+      return `Este navegador rechazó las combinaciones de video y audio de esta fuente de ${provider}.`;
     case 'preparar_video_compatible':
       return 'No se pudo iniciar la conversión del video HEVC en este navegador.';
     case 'audio_no_disponible':
-      return 'Este navegador no pudo conservar ni convertir el audio de esta fuente de Nuve+.';
+      return `Este navegador no pudo conservar ni convertir el audio de esta fuente de ${provider}.`;
     default:
-      return 'No se pudo preparar el video y el audio de Nuve+.';
+      return `No se pudo preparar el video y el audio de ${provider}.`;
   }
 }

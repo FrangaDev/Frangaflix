@@ -83,19 +83,20 @@ const query = async () => {
 };
 
 describe('Laboratorio experimental de fuentes', () => {
-  it('lista Nuve+ y Addon Latam y fuerza Pages al consultar el IMDb', async () => {
+  it('lista complementos personales y fuerza Pages al consultar el IMDb', async () => {
     const browserFallback = { ...resolver, resolve: vi.fn() };
     lab.destroy();
     lab = createSourceLab({ sources: resolver, fallback: browserFallback }, host);
     lab.ready();
-    lab.setConnectedAddons(['nuve', 'addon_latam']);
+    lab.setConnectedAddons(['nuve', 'addon_latam', 'lat_add']);
     expect([...get('provider').options].map((option) => option.textContent)).toEqual([
       'movy',
       'barbarian',
       'Nuve+',
       'Addon Latam',
+      'LAT-ADD',
     ]);
-    for (const provider of ['nuve', 'addon_latam']) {
+    for (const provider of ['nuve', 'addon_latam', 'lat_add']) {
       get('mode').value = 'fallback';
       get('provider').value = provider;
       get('provider').dispatchEvent(new Event('change'));
@@ -110,7 +111,7 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
-  it('detecta un MKV firmado anunciado como MP4 y prueba el reproductor de Nuve+', async () => {
+  it.each(['nuve', 'lat_add'])('detecta el MKV firmado de %s', async (provider) => {
     lab.destroy();
     let now = 0;
     host.performance = { now: () => now };
@@ -127,7 +128,7 @@ describe('Laboratorio experimental de fuentes', () => {
       sources: [
         {
           url: address,
-          provider: 'nuve',
+          provider,
           type: 'mp4',
           transports: [{ kind: 'signed', url: address }],
         },
@@ -142,12 +143,13 @@ describe('Laboratorio experimental de fuentes', () => {
       host,
     );
     lab.ready();
-    get('provider').value = 'nuve';
+    get('provider').value = provider;
     await query();
     get('play').click();
     await vi.waitFor(() => expect(mountNuve).toHaveBeenCalledOnce());
     expect(String(host.fetch.mock.lastCall[0])).toBe(address + '&inspect=prefix');
     const report = JSON.parse(get('report').textContent);
+    expect(report.consulta.provider).toBe(provider);
     expect(report.prueba.tipo).toBe('mkv');
     expect(report.eventos).toContainEqual(
       expect.objectContaining({

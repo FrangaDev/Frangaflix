@@ -160,9 +160,9 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
-  it('Nuve+ elige la pista integrada completa y respeta que se la apague', async () => {
+  it.each(['nuve', 'lat_add'])('selecciona subtítulos integrados de %s', async (provider) => {
     const url = ORIGIN + '/api/frame/direct?n=fixture';
-    const nuve = { url, provider: 'nuve', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    const source = { url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] };
     let callbacks;
     const subtitle = vi.fn();
     vi.mocked(mountNuve).mockImplementation((_video, _address, _start, events) => {
@@ -172,7 +172,7 @@ describe('capas de transporte en el reproductor', () => {
     const search = vi.fn();
     const { player, preferences, video, get, host } = harness(
       [],
-      async () => ({ provider: 'nuve', sources: [nuve], subtitles: [] }),
+      async () => ({ provider, sources: [source], subtitles: [] }),
       { openSubtitles: { search } },
     );
     host.VTTCue = class {

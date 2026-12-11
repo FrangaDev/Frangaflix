@@ -14,7 +14,7 @@ import { nuveMediaBody } from '../lib/nuve-media-body.js';
 import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
 import { nuveBinaryChunk, nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
 import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
-import { isPersonalAddon, personalAddons } from '../../shared/personal-addons.js';
+import { isPersonalAddon, personalAddons, usesAddonRanges } from '../../shared/personal-addons.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -126,14 +126,15 @@ function upstreamTarget(source) {
  * Agrega a cada fuente su URL directa y, con sesión, la capa firmada de Pages.
  * @returns {Promise<any>}
  */
-async function streamPayload(data, request, origin, env) {
+async function streamPayload(data, request, origin, env, personalProvider = null) {
   const out = rewrite(data, origin),
     { frameProxy } = await readSettings(env),
     signer = Array.isArray(data?.sources) ? await passSigner(request) : null;
   out.transport = { frameProxy };
   if (!Array.isArray(data?.sources)) return out;
-  const nuve = data.provider === 'nuve';
-  const issue = nuve ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY) : null;
+  const issue = usesAddonRanges(personalProvider)
+    ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY)
+    : null;
   out.sources = await Promise.all(
     data.sources.map(async (source, index) => {
       if (issue) {
@@ -436,7 +437,7 @@ export async function frameRoute(request, env = {}, user = null) {
               403,
             );
           const data = await lookupAddon(provider, config, target.searchParams, request.signal);
-          return json(await streamPayload(data, request, incoming.origin, env));
+          return json(await streamPayload(data, request, incoming.origin, env, provider));
         } catch (error) {
           if (error.status)
             return json(

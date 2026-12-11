@@ -2,11 +2,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNuveAudio } from '../../src/client/features/player/nuve-audio.js';
 import { mountNuve } from '../../src/client/features/player/nuve-playback.js';
+import { createNuveRanges } from '../../src/client/features/player/nuve-ranges.js';
 import { openNuveSubtitles } from '../../src/client/features/player/nuve-subtitles.js';
 
 vi.mock('../../src/client/features/player/nuve-audio.js', () => ({ createNuveAudio: vi.fn() }));
 vi.mock('../../src/client/features/player/nuve-ranges.js', () => ({
-  createNuveRanges: () => ({}),
+  createNuveRanges: vi.fn(),
 }));
 vi.mock('../../src/client/features/player/nuve-subtitles.js', () => ({
   openNuveSubtitles: vi.fn(),
@@ -26,6 +27,8 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
     return Promise.resolve();
   });
   vi.mocked(createNuveAudio).mockReturnValue({ play, dispose: vi.fn() });
+  const cancelPrefetches = vi.fn();
+  vi.mocked(createNuveRanges).mockReturnValue({ cancelPrefetches });
   vi.mocked(openNuveSubtitles).mockResolvedValue(subtitles);
   const diagnostic = vi.fn();
   const replaceCues = vi.fn();
@@ -44,6 +47,7 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
     video,
     playback,
     play,
+    cancelPrefetches,
     diagnostic,
     replaceCues,
     ready,
@@ -116,7 +120,7 @@ describe('saltos de Nuve+', () => {
 
   it('reutiliza el búfer anterior y espera un salto cercano por delante sin reiniciar', () => {
     vi.useFakeTimers();
-    const { playback, play, diagnostic, seek, complete } = fixture();
+    const { playback, play, diagnostic, seek, complete, cancelPrefetches } = fixture();
     seek(14);
     expect(play).toHaveBeenCalledTimes(1);
     seek(34);
@@ -129,12 +133,13 @@ describe('saltos de Nuve+', () => {
     complete(36);
     vi.advanceTimersByTime(9000);
     expect(play).toHaveBeenCalledTimes(1);
+    expect(cancelPrefetches).not.toHaveBeenCalled();
     playback.dispose();
   });
 
   it('reinicia la conversión si el destino cercano no llega a tiempo', () => {
     vi.useFakeTimers();
-    const { playback, play, seek } = fixture();
+    const { playback, play, seek, cancelPrefetches } = fixture();
     seek(34);
     vi.advanceTimersByTime(8999);
     expect(play).toHaveBeenCalledTimes(1);
@@ -145,12 +150,13 @@ describe('saltos de Nuve+', () => {
       expect.anything(),
       expect.objectContaining({ seeking: true, audioTrack: 2 }),
     );
+    expect(cancelPrefetches).not.toHaveBeenCalled();
     playback.dispose();
   });
 
   it('reemplaza el salto pendiente cuando se elige un destino lejano', () => {
     vi.useFakeTimers();
-    const { playback, play, seek } = fixture();
+    const { playback, play, seek, cancelPrefetches } = fixture();
     seek(34);
     seek(78);
     expect(play).toHaveBeenLastCalledWith(
@@ -159,6 +165,7 @@ describe('saltos de Nuve+', () => {
       expect.anything(),
       expect.objectContaining({ seeking: true, audioTrack: 2 }),
     );
+    expect(cancelPrefetches).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(10000);
     expect(play).toHaveBeenCalledTimes(2);
     playback.dispose();

@@ -1,7 +1,7 @@
 # Complementos personales de reproducción
 
 En **Tu cuenta → Administrar complementos**, cada usuario pega el enlace personal de
-instalación de Nuve+ o Addon Latam. Puede conectar, actualizar o desconectar cada uno.
+instalación de Nuve+, Addon Latam o LAT-ADD. Puede conectar, actualizar o desconectar cada uno.
 Frangaflix valida el manifiesto contra el proveedor antes de cambiar la configuración.
 Un manifiesto rechazado deja activa la conexión anterior. El menú de servidores se
 actualiza al conectar o desconectar.
@@ -96,8 +96,10 @@ del lector durante el salto. Durante la reproducción registra el tiempo que dur
 por falta de búfer cuando vuelve a reproducir.
 
 Al sustituir una conversión que ya estaba lista, el demuxer deja de esperar las lecturas del
-tramo anterior. Las solicitudes en curso pueden terminar y sus bloques quedan disponibles para
-las lecturas que los necesiten.
+tramo anterior. En saltos lejanos o retrocesos fuera del búfer, se cancelan las solicitudes
+anticipadas que siguen pendientes y que todavía no pidió ningún lector. Las lecturas
+solicitadas y los bloques ya descargados se pueden reutilizar. El informe de rangos cuenta
+las solicitudes anticipadas canceladas sin registrarlas como fallos de conexión.
 
 Cuando se convierten el video y el audio, el reproductor decodifica los cuadros previos que
 necesita y empieza a codificar en el destino. El reproductor principal da hasta 90 segundos a
@@ -105,12 +107,23 @@ la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene es
 ante un fallo. **Reintentar** vuelve a consultar Nuve+ en el minuto solicitado. **Cambiar
 fuente** permite buscar otro proveedor desde el mismo minuto.
 
+## Archivos de LAT-ADD
+
+La rama experimental permite que los archivos de LAT-ADD usen la misma reproducción
+por rangos que Nuve+. Pages reconoce Matroska y WebM por sus datos de origen o por la firma
+del archivo. Ambos contenedores habilitan el reproductor compatible, las pistas de audio y
+los subtítulos integrados. Los MP4 usan reproducción nativa y las listas HLS usan el
+transporte firmado. Si el archivo necesita encabezados de origen o su URL incluye la clave de
+instalación, el navegador recibe solo un pase opaco limitado a la sesión. El laboratorio
+distingue una lista vacía, una respuesta inválida y una lista sin fuentes compatibles.
+
 ## Configuración
 
-Aplicar las migraciones `0004_account_addons.sql` y `0005_production_addons.sql`.
+Aplicar las migraciones `0004_account_addons.sql`, `0005_production_addons.sql` y `0006_lat_add.sql`.
 Pages configura `ADDONS_ENCRYPTION_KEY` como secreto de 32 bytes en hexadecimal en
 cada entorno. `ADDONS_STORAGE_SCOPE=production` usa la tabla de producción. Las
-previews conservan la tabla original. Cada entorno mantiene su propia clave y sus
+previews conservan la tabla original. LAT-ADD guarda su conexión en `account_lat_add`,
+con filas separadas por cuenta y entorno. Cada entorno mantiene su propia clave y sus
 conexiones. Si se cambia la clave de un entorno, se deben volver a conectar sus enlaces.
 
 ## Huecos conocidos

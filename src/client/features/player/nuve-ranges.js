@@ -58,24 +58,25 @@ export function createNuveRanges(address, signal) {
   const fallback = new URL(url);
   fallback.searchParams.set('inspect', 'chunk');
   const blocks = new Map();
+  const prefetches = new Set();
   const stats = {
     binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null },
     bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, reintentos: 0 },
     limiteBloqueBytes: BLOCK_SIZE,
     anticipados: 0,
     aprovechados: 0,
+    anticipadosCancelados: 0,
   };
   let total,
     useBlocks = false,
     cachedBytes = 0,
-    pendingPrefetches = 0,
     nextDemand = null;
 
-  async function fetchRange(start, end, block) {
+  async function fetchRange(start, end, block, active) {
     const response = await fetch(block ? fallback : binary, {
       headers: { [block ? 'Range' : 'X-Nuve-Range']: `bytes=${start}-${end - 1}` },
       cache: 'no-store',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      signal: AbortSignal.any([active, AbortSignal.timeout(15000)]),
     });
     const range = response.headers.get('X-Nuve-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
     if (!response.ok || (!block && (response.status !== 200 || !range))) {
@@ -137,16 +138,16 @@ export function createNuveRanges(address, signal) {
     return bytes;
   }
 
-  async function request(start, end, block) {
+  async function request(start, end, block, active) {
     const counters = block ? stats.bloques : stats.binario;
     const started = performance.now();
     counters.solicitudes++;
     try {
-      const bytes = await fetchRange(start, end, block);
+      const bytes = await fetchRange(start, end, block, active);
       counters.bytes += bytes.length;
       return bytes;
     } catch (error) {
-      if (!signal.aborted) {
+      if (!active.aborted) {
         counters.fallos++;
         counters.ultimoFallo = transportFailure(error);
       }
@@ -156,23 +157,23 @@ export function createNuveRanges(address, signal) {
     }
   }
 
-  async function requestSmallChunk(start, end) {
+  async function requestSmallChunk(start, end, active) {
     try {
-      return await request(start, end, true);
+      return await request(start, end, true, active);
     } catch (error) {
-      signal.throwIfAborted();
+      active.throwIfAborted();
       if (!canRetry(error)) throw error;
       stats.bloques.reintentos++;
-      return request(start, end, true);
+      return request(start, end, true, active);
     }
   }
 
-  async function fetchBlock(start, end) {
+  async function fetchBlock(start, end, active) {
     if (!useBlocks) {
       try {
-        return await request(start, end, false);
+        return await request(start, end, false, active);
       } catch (error) {
-        signal.throwIfAborted();
+        active.throwIfAborted();
         if ([400, 401, 403, 404, 416].includes(error.status)) throw error;
         if (error.status === 504 && end - start > MIB) {
           stats.limiteBloqueBytes = MIB;
@@ -181,12 +182,12 @@ export function createNuveRanges(address, signal) {
         useBlocks = true;
       }
     }
-    if (end - start <= MIB) return requestSmallChunk(start, end);
+    if (end - start <= MIB) return requestSmallChunk(start, end, active);
     if (stats.limiteBloqueBytes === MIB) return null;
     try {
-      return await request(start, end, true);
+      return await request(start, end, true, active);
     } catch (error) {
-      signal.throwIfAborted();
+      active.throwIfAborted();
       if (!canRetry(error)) throw error;
       // Cada lector vuelve a ubicar los bytes en la cuadrícula de 1 MiB.
       stats.limiteBloqueBytes = MIB;
@@ -207,15 +208,20 @@ export function createNuveRanges(address, signal) {
     let entry = blocks.get(key);
     if (entry) blocks.delete(key);
     else {
-      entry = { size, anticipated, bytes: null, pending: null };
+      const controller = anticipated ? new AbortController() : null;
+      const active = controller ? AbortSignal.any([signal, controller.signal]) : signal;
+      entry = { key, size, anticipated, controller, bytes: null, pending: null };
+      if (anticipated) prefetches.add(entry);
       cachedBytes += size;
-      entry.pending = fetchBlock(first, Math.min(total ?? Infinity, first + size)).then(
+      entry.pending = fetchBlock(first, Math.min(total ?? Infinity, first + size), active).then(
         (bytes) => {
+          prefetches.delete(entry);
           entry.bytes = bytes;
           if (!bytes) forget(key, entry);
           return bytes;
         },
         (error) => {
+          prefetches.delete(entry);
           forget(key, entry);
           throw error;
         },
@@ -241,19 +247,25 @@ export function createNuveRanges(address, signal) {
     // curso evita perder capacidad por las esperas entre rangos más chicos.
     const limit = streaming && !useBlocks ? (2 * BLOCK_SIZE) / size : 1;
     const last = Math.min(first + limit * size, total);
-    for (let next = first; next < last && pendingPrefetches < limit; next += size) {
+    for (let next = first; next < last && prefetches.size < limit; next += size) {
       const larger = blocks.get(keyOf(aligned(next, BLOCK_SIZE), BLOCK_SIZE));
       if (blocks.has(keyOf(next, size)) || larger?.bytes) continue;
-      pendingPrefetches++;
       stats.anticipados++;
-      const finished = () => {
-        pendingPrefetches--;
-      };
-      void blockAt(next, size, true).then(finished, finished);
+      void blockAt(next, size, true);
     }
   }
 
   return {
+    cancelPrefetches() {
+      nextDemand = null;
+      for (const entry of prefetches) {
+        if (!entry.anticipated) continue;
+        prefetches.delete(entry);
+        forget(entry.key, entry);
+        entry.controller.abort();
+        stats.anticipadosCancelados++;
+      }
+    },
     async size() {
       if (total === undefined) await blockAt(0, FIRST_BLOCK);
       return total;

@@ -3,7 +3,7 @@ import {
   inspectNuveFile,
   nuvePlaybackFailure,
   preferredNuveSubtitle,
-  signedNuveFile,
+  signedAddonFile,
 } from '../../core/nuve-format.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
@@ -13,7 +13,7 @@ import {
   isRetiredFrameProvider,
 } from '../../../shared/frame-providers.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
-import { personalAddonErrors } from '../../../shared/personal-addons.js';
+import { personalAddonErrors, personalAddons } from '../../../shared/personal-addons.js';
 import { readRoyalLevels, royalResolution } from './royal-quality.js';
 
 /**
@@ -889,11 +889,12 @@ export function createPlayer(dependencies, host = globalThis) {
       recover(index, start, token, onProgress);
       return;
     }
-    const nuveFile = signedNuveFile(source, transport, environment);
+    const nuveFile = signedAddonFile(source, transport, environment);
+    const addonName = personalAddons[source.provider]?.name || 'Nuve+';
     const declaredMkv = source.type === 'mkv';
     let inspected;
     if (nuveFile && !declaredMkv) {
-      status('Identificando el formato de la fuente de Nuve+…');
+      status(`Identificando el formato de la fuente de ${addonName}…`);
       const probe = new environment.AbortController();
       nuveProbe = probe;
       try {
@@ -1020,9 +1021,9 @@ export function createPlayer(dependencies, host = globalThis) {
         typeof reason === 'string'
           ? reason
           : inspected?.format === 'html'
-            ? 'El servidor de Nuve+ devolvió una página en lugar de un video.'
+            ? `El servidor de ${addonName} devolvió una página en lugar de un video.`
             : inspected?.upstreamStatus >= 400
-              ? `El servidor de Nuve+ respondió HTTP ${inspected.upstreamStatus}.`
+              ? `El servidor de ${addonName} respondió HTTP ${inspected.upstreamStatus}.`
               : code === 3
                 ? 'La fuente falló al decodificar el video.'
                 : code === 4
@@ -1160,12 +1161,12 @@ export function createPlayer(dependencies, host = globalThis) {
       playingSince = 0;
       if (!current()) return;
       if (isNuveMkv && (nuveSeeking || v.seeking)) {
-        status('Buscando el minuto en Nuve+…');
+        status(`Buscando el minuto en ${addonName}…`);
         return;
       }
       status(
         isNuveMkv
-          ? 'Cargando video de Nuve+…'
+          ? `Cargando video de ${addonName}…`
           : el('quality-select').value === '-1'
             ? 'Cargando buffer… Ajustando la calidad para continuar.'
             : 'Cargando buffer… Se mantiene la calidad elegida.',
@@ -1327,7 +1328,7 @@ export function createPlayer(dependencies, host = globalThis) {
             diagnostic(event) {
               if (event === 'nuve_video_compatible' && current() && !nuveSeeking) {
                 armStartupTimeout(signedStartupTimeout);
-                status('Convirtiendo el video de Nuve+ para este navegador…');
+                status(`Convirtiendo el video de ${addonName} para este navegador…`);
               }
             },
             preparing(position, seeking) {
@@ -1336,7 +1337,9 @@ export function createPlayer(dependencies, host = globalThis) {
               environment.clearTimeout(stallTimer);
               armStartupTimeout(seeking ? NUVE_SEEK_TIMEOUT_MS : signedStartupTimeout);
               status(
-                seeking ? 'Buscando el minuto en Nuve+…' : 'Preparando video y audio de Nuve+…',
+                seeking
+                  ? `Buscando el minuto en ${addonName}…`
+                  : `Preparando video y audio de ${addonName}…`,
               );
             },
             ready(autoplay) {
@@ -1353,11 +1356,11 @@ export function createPlayer(dependencies, host = globalThis) {
                 );
             },
             failed(stage) {
-              fail(nuvePlaybackFailure(stage));
+              fail(nuvePlaybackFailure(stage, addonName));
             },
           });
         })
-        .catch(() => fail('No se pudo cargar el reproductor de Nuve+.'));
+        .catch(() => fail(`No se pudo cargar el reproductor de ${addonName}.`));
     } else if (isHLS && environment.window.Hls?.isSupported()) {
       const instance = new environment.Hls({
         ...movyHlsConfig(source, hlsConfig(direct)),

@@ -1,5 +1,9 @@
 // @ts-check
-import { personalAddons, personalAddonErrors } from '../../shared/personal-addons.js';
+import {
+  personalAddons,
+  personalAddonErrors,
+  usesAddonRanges,
+} from '../../shared/personal-addons.js';
 import { addonError } from './account-addons.js';
 import { extractionText } from './extracted-sources.js';
 import { redirectMediaTarget } from './media-pass.js';
@@ -7,18 +11,29 @@ import { redirectMediaTarget } from './media-pass.js';
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
 const NUVE_UHD = /(?:^|[^a-z0-9])(?:4k|uhd|2160p|(?:3840|4096)\s*[x×]\s*\d{3,4})(?![a-z0-9])/i;
 
+const addonRules = {
+  nuve: {
+    allowsHost: (host) => host === 'nuvehub.app' || host.endsWith('.nuvehub.app'),
+    identity: /nuve\s*(?:\+|[. _-]*plus)/i,
+  },
+  addon_latam: {
+    allowsHost: (host) =>
+      [
+        'addonlatam.duckdns.org',
+        'addonlatampagina.duckdns.org',
+        'ed57798eb793-latam-addon.baby-beamup.club',
+      ].includes(host),
+    identity: /addon[. _-]*latam|latam[. _-]*addon/i,
+  },
+  lat_add: {
+    allowsHost: (host) => host === 'lat-add.lzid.me',
+    identity: /\blat[. _-]*add\b/i,
+  },
+};
+
 function allowedEndpoint(provider, url, path) {
-  const host = url.hostname;
-  const allowed =
-    provider === 'nuve'
-      ? host === 'nuvehub.app' || host.endsWith('.nuvehub.app')
-      : [
-          'addonlatam.duckdns.org',
-          'addonlatampagina.duckdns.org',
-          'ed57798eb793-latam-addon.baby-beamup.club',
-        ].includes(host);
   return (
-    allowed &&
+    addonRules[provider]?.allowsHost(url.hostname) &&
     url.protocol === 'https:' &&
     !url.port &&
     !url.username &&
@@ -127,11 +142,7 @@ export async function validateAddon(provider, value, signal) {
     ? info.resources.find((resource) => resource === 'stream' || resource?.name === 'stream')
     : null;
   const identity = String(info?.name || '') + ' ' + String(info?.id || '');
-  const matches =
-    provider === 'nuve'
-      ? /nuve\s*(?:\+|[. _-]*plus)/i.test(identity)
-      : /addon[. _-]*latam|latam[. _-]*addon/i.test(identity);
-  if (!streams || !matches)
+  if (!streams || !addonRules[provider]?.identity.test(identity))
     throw addonError('Ese manifiesto no corresponde al complemento elegido.', 422);
   const prefixes = streams?.idPrefixes || info.idPrefixes;
   const imdb = !Array.isArray(prefixes) || !prefixes.length || prefixes.includes('tt');
@@ -159,13 +170,13 @@ function mediaAddress(value) {
   }
 }
 
-const extraNuveHeaders = {
+const personalMediaHeaders = {
   accept: 'Accept',
   'accept-language': 'Accept-Language',
   'user-agent': 'User-Agent',
 };
 
-function streamHeaders(raw, secrets, nuve) {
+function streamHeaders(raw, secrets, usePrivateMedia) {
   const request = raw?.behaviorHints?.proxyHeaders?.request;
   if (request == null) return {};
   if (typeof request !== 'object' || Array.isArray(request)) return null;
@@ -176,18 +187,18 @@ function streamHeaders(raw, secrets, nuve) {
       if (
         typeof value !== 'string' ||
         !mediaAddress(value) ||
-        (!nuve && exposesSecret(value, secrets))
+        (!usePrivateMedia && exposesSecret(value, secrets))
       )
         return null;
       const url = new URL(value);
       headers[name] = name === 'origin' ? url.origin : url.href;
     } else if (
-      nuve &&
-      Object.hasOwn(extraNuveHeaders, name) &&
+      usePrivateMedia &&
+      Object.hasOwn(personalMediaHeaders, name) &&
       typeof value === 'string' &&
       /^[\x20-\x7e]{1,512}$/.test(value)
     ) {
-      headers[extraNuveHeaders[name]] = value;
+      headers[personalMediaHeaders[name]] = value;
     } else return null;
   }
   return headers;
@@ -227,21 +238,26 @@ export async function lookupAddon(provider, config, params, signal) {
   );
   const { data } = await fetchAddon(provider, query, signal, 512_000, 14000);
   const nuve = provider === 'nuve';
+  const latAdd = provider === 'lat_add';
+  const usePrivateMedia = usesAddonRanges(provider);
+  if (latAdd && !Array.isArray(data?.streams))
+    throw diagnosis('ADDON_RESPONSE_FORMAT', personalAddonErrors.ADDON_RESPONSE_FORMAT);
   const sources = [],
     seen = new Set();
   let excludedUhd = false;
   for (const raw of (Array.isArray(data?.streams) ? data.streams : []).slice(0, 48)) {
     const url = mediaAddress(raw?.url);
     if (!url || seen.has(url)) continue;
-    const urlHasSecret = exposesSecret(url, secrets);
-    if (!nuve && urlHasSecret) continue;
-    const headers = streamHeaders(raw, secrets, nuve);
-    if (!headers) continue;
     const presentation = [raw.name, raw.title, raw.description, raw.behaviorHints?.filename]
       .filter((value) => typeof value === 'string')
       .join(' ')
       .slice(0, 700);
     const path = new URL(url).pathname;
+    if (/\.(?:avi|torrent|html?)$/i.test(path) || (!nuve && raw.externalUrl)) continue;
+    const urlHasSecret = exposesSecret(url, secrets);
+    if (!usePrivateMedia && urlHasSecret) continue;
+    const headers = streamHeaders(raw, secrets, usePrivateMedia);
+    if (!headers) continue;
     if (nuve) {
       const declared = [raw.quality, raw.resolution]
         .filter((value) => typeof value === 'string' || typeof value === 'number')
@@ -257,16 +273,18 @@ export async function lookupAddon(provider, config, params, signal) {
         continue;
       }
     }
+    const webm =
+      /\.webm$/i.test(path) || raw.type === 'webm' || /video\/webm/i.test(raw.mimeType || '');
     const mkv =
       /\.mkv$/i.test(path) ||
-      (nuve &&
-        (raw.type === 'mkv' ||
+      (usePrivateMedia &&
+        (webm ||
+          raw.type === 'mkv' ||
           /\.mkv\b|\bmatroska\b/i.test(presentation + ' ' + (raw.mimeType || ''))));
-    if (/\.(?:avi|torrent|html?)$/i.test(path) || (mkv && !nuve) || (!nuve && raw.externalUrl))
-      continue;
+    if (mkv && !usePrivateMedia) continue;
     const hls =
       /\.m3u8(?:\b|$)|\bhls\b/i.test(path + ' ' + presentation) ||
-      (nuve && (raw.type === 'hls' || /mpegurl/i.test(raw.mimeType || '')));
+      (usePrivateMedia && (raw.type === 'hls' || /mpegurl/i.test(raw.mimeType || '')));
     const type = hls ? 'hls' : mkv ? 'mkv' : 'mp4';
     const quality =
       presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
@@ -280,11 +298,13 @@ export async function lookupAddon(provider, config, params, signal) {
     sources.push({
       url,
       type,
-      ...(type === 'mkv' ? { mime: 'video/x-matroska' } : {}),
+      ...(type === 'mkv' ? { mime: webm ? 'video/webm' : 'video/x-matroska' } : {}),
       quality,
       language,
       headers,
-      ...(nuve && (urlHasSecret || Object.keys(headers).length) ? { privateMedia: true } : {}),
+      ...(usePrivateMedia && (urlHasSecret || Object.keys(headers).length)
+        ? { privateMedia: true }
+        : {}),
       provider,
       server: personalAddons[provider].name,
     });
@@ -299,5 +319,9 @@ export async function lookupAddon(provider, config, params, signal) {
         : 'Nuve+ no devolvió fuentes para este título.',
       422,
     );
+  if (latAdd && !sources.length) {
+    const code = data.streams.length ? 'LAT_ADD_UNSUPPORTED_STREAMS' : 'LAT_ADD_NO_STREAMS';
+    throw diagnosis(code, personalAddonErrors[code], 422);
+  }
   return { success: sources.length > 0, provider, sources };
 }
