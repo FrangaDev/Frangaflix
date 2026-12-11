@@ -109,8 +109,10 @@ async function main() {
     async function command(name, ...args) {
       const id = ++sequence;
       socket.write(JSON.stringify({ command: [name, ...args], request_id: id }) + '\n');
-      for await (const line of { [Symbol.asyncIterator]: () => input }) {
-        const value = JSON.parse(line);
+      for (;;) {
+        const line = await input.next();
+        if (line.done) throw Error('Se cerró el canal del reproductor');
+        const value = JSON.parse(line.value);
         if (value.request_id === id) return value.data;
       }
     }
