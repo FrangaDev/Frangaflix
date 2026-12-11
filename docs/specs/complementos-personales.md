@@ -107,6 +107,13 @@ la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene es
 ante un fallo. **Reintentar** vuelve a consultar Nuve+ en el minuto solicitado. **Cambiar
 fuente** permite buscar otro proveedor desde el mismo minuto.
 
+## Prueba de Nuve+ en Frangaflix Portable
+
+La distribución experimental para Windows x64 usa la cuenta de Frangaflix. Para un archivo
+firmado de Nuve+, la aplicación abre el reproductor nativo incluido y le entrega el archivo
+por rangos con la sesión activa. Los controles de la ventana nativa manejan los saltos, las
+pistas de audio y los subtítulos integrados. El progreso se registra en la ficha de origen.
+
 ## Archivos de LAT-ADD
 
 La rama experimental permite que los archivos de LAT-ADD usen la misma reproducción

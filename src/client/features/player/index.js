@@ -42,6 +42,7 @@ export function createPlayer(dependencies, host = globalThis) {
     captionAbort = null,
     sourceGeneration = 0,
     captionTrack = null,
+    nativePlayback = null,
     nuvePlayback = null,
     nuveProbe = null,
     nuvePinned = false,
@@ -586,6 +587,8 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.controls?.current?.layoutCaptions();
   }
   function releaseMedia() {
+    nativePlayback?.();
+    nativePlayback = null;
     nuveProbe?.abort();
     nuveProbe = null;
     nuvePlayback?.dispose();
@@ -891,6 +894,74 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
+    const desktop = environment.window.frangaflixDesktop;
+    if (desktop && nuveFile && source.provider === 'nuve') {
+      currentLayer = layer;
+      currentTransport = transport.kind;
+      nuveFailureTime = start;
+      el('source-select').value = String(index);
+      el('player-shell').hidden = false;
+      el('player-toolbar').hidden = true;
+      el('player').hidden = true;
+      announceSources();
+      streamInfo();
+      status('Abriendo Nuve+ en el reproductor de Frangaflix Portable…');
+      let id, timer;
+      let active = true;
+      let started = false;
+      const close = () => {
+        active = false;
+        environment.clearTimeout(timer);
+        if (id) void desktop.close(id).catch(() => {});
+      };
+      nativePlayback = close;
+      function failNative() {
+        if (!active) return;
+        close();
+        status('El reproductor portable no pudo abrir o continuar esta fuente de Nuve+.', true);
+      }
+      async function update() {
+        if (!active) return;
+        const state = await desktop.status(id).catch(() => ({ phase: 'error' }));
+        if (!active) return;
+        if (state.phase === 'error') {
+          failNative();
+          return;
+        }
+        if (state.duration > 0 && Number.isFinite(state.position)) {
+          if (state.position > 0) nuveFailureTime = state.position;
+          onProgress(state.position, state.duration);
+        }
+        if (state.phase === 'ended' || state.phase === 'closed') {
+          close();
+          status(state.phase === 'ended' ? 'Terminaste la reproducción.' : 'Reproductor cerrado.');
+          if (state.phase === 'ended') completePlayback(state.duration);
+          return;
+        }
+        if (state.phase === 'ready' && !started) {
+          started = true;
+          dependencies.servers?.connected?.(currentProvider, source);
+          status('Reproduciendo Nuve+ en la ventana de Frangaflix Portable.');
+        }
+        timer = environment.setTimeout(update, 1000);
+      }
+      void desktop
+        .open({
+          address: nuveFile.href,
+          start,
+          audio: dependencies.preferences.get('audio'),
+          captions: dependencies.preferences.get('autoSubtitles')
+            ? dependencies.preferences.get('subtitle')
+            : 'off',
+        })
+        .then((opened) => {
+          id = opened;
+          if (active) void update();
+          else close();
+        })
+        .catch(failNative);
+      return;
+    }
     const declaredMkv = source.type === 'mkv';
     let inspected;
     if (nuveFile && !declaredMkv) {
@@ -2432,7 +2503,10 @@ export function createPlayer(dependencies, host = globalThis) {
   function episodeEnded() {
     if (!video) return;
     const target = dependencies.cast?.target?.(video) || video;
-    progressCallback?.(target.duration, target.duration);
+    completePlayback(target.duration);
+  }
+  function completePlayback(duration) {
+    if (duration > 0) progressCallback?.(duration, duration);
     if (activeMedia?.type !== 'tv') return;
     const offer = generation + ':' + activeEpisode.season + ':' + activeEpisode.episode;
     if (nextOffer === offer) return;

@@ -1,0 +1,19 @@
+Frangaflix Portable · Prueba para Windows 10/11 de 64 bits
+
+1. Extraé toda la carpeta y abrí Frangaflix.exe.
+2. Iniciá sesión en Frangaflix y elegí Nuve+ en una película o episodio.
+3. Usá la barra inferior del reproductor para saltar. La tecla # alterna el
+   audio y la tecla J alterna los subtítulos. También podés usar los controles
+   de pistas al mover el mouse sobre el video.
+
+El reproductor se abre en su propia ventana de Frangaflix. Podés cerrarla
+para volver a la ficha. La carpeta Perfil guarda la sesión en este equipo.
+Podés cerrar sesión desde Frangaflix antes de mover o compartir la carpeta.
+
+La lista, la cuenta y las fuentes usan la conexión habitual de Frangaflix.
+El MKV se reproduce con mpv y los códecs incluidos en esta carpeta.
+
+Software incluido y código fuente
+Electron 45.7.0 · https://github.com/electron/electron/tree/v45.7.0
+mpv afd386480c · https://github.com/mpv-player/mpv/commit/afd386480c
+Compilación de mpv y dependencias · https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210
