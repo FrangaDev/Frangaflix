@@ -1,7 +1,7 @@
 // @ts-check
 import { describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { createPlayer } from '../../src/client/features/player/index.js';
+import { createControls, createPlayer } from '../../src/client/features/player/index.js';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { createTiming, createSubtitleMatch } from '../../src/client/features/subtitles/index.js';
 import { createPlaybackState } from '../../src/client/core/playback-state.js';
@@ -160,6 +160,84 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
+  it('controla el motor portable desde el menú y mantiene el destino del salto', async () => {
+    const url = ORIGIN + '/api/frame/direct?n=fixture';
+    const provider = 'nuve';
+    const state = {
+      phase: 'ready',
+      position: 5,
+      duration: 100,
+      paused: false,
+      width: 1920,
+      height: 1080,
+      audio: 1,
+      tracks: [
+        { id: 1, type: 'audio', lang: 'eng' },
+        { id: 2, type: 'audio', lang: 'spa', title: 'Español latino' },
+        { id: 1, type: 'sub', lang: 'spa' },
+      ],
+    };
+    const bridge = {
+      geometry: vi.fn(async () => {}),
+      open: vi.fn(async () => 'fixture'),
+      status: vi.fn(async () => ({ ...state })),
+      command: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+    };
+    let chrome;
+    const controls = {
+      mount: (...args) => chrome.mount(...args),
+      unmount: () => chrome?.unmount(),
+      get current() {
+        return chrome?.current;
+      },
+    };
+    const fixture = harness(
+      [],
+      async () => ({
+        provider,
+        sources: [{ url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] }],
+        subtitles: [],
+      }),
+      { controls },
+    );
+    const { host, player, get } = fixture;
+    const window = host.document.defaultView;
+    host.Event = window.Event;
+    host.addEventListener = window.addEventListener.bind(window);
+    host.frangaflixDesktop = bridge;
+    chrome = createControls({ preferences: { get: () => undefined, set() {} } }, host);
+    await play(player);
+    await vi.waitFor(() => assert.equal(get('audio-select').options.length, 2));
+    const root = get('player');
+    assert.ok(root.querySelector('.portable-video'));
+    assert.equal(root.querySelector('.fx-time').textContent, '0:05 / 1:40');
+    root.querySelector('.fx-forward').click();
+    assert.equal(root.querySelector('.fx-time').textContent, '0:15 / 1:40');
+    assert.deepEqual(bridge.command.mock.lastCall, ['fixture', 'seek', 15]);
+
+    get('audio-select').value = '2';
+    get('audio-select').emit('change');
+    assert.deepEqual(bridge.command.mock.lastCall, ['fixture', 'audio', 2]);
+    get('subtitle-select').value = 'nuve:1';
+    get('subtitle-select').emit('change');
+    assert.deepEqual(bridge.command.mock.lastCall, ['fixture', 'subtitle', 1]);
+
+    state.seeking = true;
+    fixture.advance(250);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(root.querySelector('.fx-time').textContent, '0:15 / 1:40');
+    state.seeking = false;
+    state.position = 15;
+    fixture.advance(250);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(root.querySelector('.fx-time').textContent, '0:15 / 1:40');
+    player.stop();
+    assert.deepEqual(bridge.close.mock.lastCall, ['fixture']);
+  });
+
   it.each(['nuve', 'lat_add'])('selecciona subtítulos integrados de %s', async (provider) => {
     const url = ORIGIN + '/api/frame/direct?n=fixture';
     const source = { url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] };

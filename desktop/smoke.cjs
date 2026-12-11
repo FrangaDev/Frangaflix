@@ -21,7 +21,7 @@ async function until(predicate, label) {
 }
 
 async function main() {
-  const [executable, encoder] = process.argv.slice(2);
+  const [executable, encoder, fixture] = process.argv.slice(2);
   const dir = await mkdtemp(join(tmpdir(), 'fgx109-'));
   let relay, player, socket;
   try {
@@ -80,6 +80,7 @@ async function main() {
       { cwd: dir },
     );
     const file = await readFile(join(dir, 'test.mkv'));
+    if (fixture) await writeFile(fixture, file);
     const requests = [];
     relay = await createMediaRelay(async (mode, header, signal) => {
       assert.equal(mode, null);

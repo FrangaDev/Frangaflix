@@ -27,6 +27,8 @@ rm -f "$out/resources/default_app.asar"
 app="$out/resources/app"
 mkdir -p "$app/mpv"
 "$extractor" x -y "-o$app/mpv" "$cache/$mpv_archive" 'mpv.exe' '*.dll' 'doc/*'
-cp "$repo/desktop/"{main.cjs,media.cjs,player.cjs,preload.cjs,package.json} "$app"
+"${CC_WIN:-x86_64-w64-mingw32-gcc}" -std=c11 -Wall -Wextra -Werror -Os -mwindows \
+  "$repo/desktop/surface.c" -o "$app/surface.exe" -luser32 -lgdi32
+cp "$repo/desktop/"{main.cjs,media.cjs,player.cjs,preload.cjs,settings.cjs,surface.cjs,package.json} "$app"
 cp -r "$repo/dist" "$app/dist"
 cp "$repo/desktop/LEEME.txt" "$out"

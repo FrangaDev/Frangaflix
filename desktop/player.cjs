@@ -11,11 +11,45 @@ function subtitles(language) {
     : ['--slang=' + (language === 'en' ? 'eng,en,spa,es' : 'spa,es-419,es,eng,en')];
 }
 
-function startPlayer(executable, address, { start = 0, audio, captions, headless = false } = {}) {
+const properties = {
+  'time-pos': 'position',
+  duration: 'duration',
+  pause: 'paused',
+  volume: 'volume',
+  mute: 'muted',
+  speed: 'speed',
+  seeking: 'seeking',
+  'paused-for-cache': 'waiting',
+  'demuxer-cache-time': 'bufferEnd',
+  width: 'width',
+  height: 'height',
+  aid: 'audio',
+  sid: 'subtitle',
+  'track-list': 'tracks',
+};
+
+function tracks(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((track) => ['audio', 'sub'].includes(track.type) && !track.external)
+    .slice(0, 64)
+    .map(({ id, type, lang, title }) => ({
+      id,
+      type,
+      lang: String(lang || '').slice(0, 36),
+      title: String(title || '').slice(0, 120),
+    }));
+}
+
+function startPlayer(
+  executable,
+  address,
+  { start = 0, audio, captions, wid, headless = false } = {},
+) {
   const name = 'frangaflix-' + randomUUID();
   const ipc =
     process.platform === 'win32' ? '\\\\.\\pipe\\' + name : join(tmpdir(), name + '.sock');
-  const state = { phase: 'loading', position: start, duration: null };
+  const state = { phase: 'loading', position: start, duration: null, volume: 100 };
   const child = spawn(
     executable,
     [
@@ -23,10 +57,12 @@ function startPlayer(executable, address, { start = 0, audio, captions, headless
       '--load-scripts=no',
       '--ytdl=no',
       '--no-terminal',
-      '--force-window=immediate',
+      '--force-window=no',
       '--title=Frangaflix · Nuve+',
       '--force-media-title=Nuve+',
-      '--osc=yes',
+      '--osc=no',
+      '--input-default-bindings=no',
+      '--autoload-files=no',
       '--keep-open=no',
       '--hwdec=auto-safe',
       '--cache=yes',
@@ -35,6 +71,7 @@ function startPlayer(executable, address, { start = 0, audio, captions, headless
       '--demuxer-max-back-bytes=32MiB',
       '--network-timeout=20',
       '--input-ipc-server=' + ipc,
+      ...(wid ? ['--wid=' + wid] : []),
       '--alang=' + (!audio || audio === 'en' ? 'eng,en,spa,es' : 'spa,es-419,es,eng,en'),
       ...subtitles(captions),
       ...(start > 0 ? ['--start=' + start] : []),
@@ -46,6 +83,8 @@ function startPlayer(executable, address, { start = 0, audio, captions, headless
   );
   let socket, connectionTimer;
   let connected = false;
+  let closed = false;
+  const pending = new Map();
   const started = Date.now();
   const timeout = setTimeout(() => {
     if (state.phase !== 'loading') return;
@@ -61,12 +100,9 @@ function startPlayer(executable, address, { start = 0, audio, captions, headless
     });
     socket.once('connect', () => {
       connected = true;
-      for (const [id, name] of [
-        [1, 'time-pos'],
-        [2, 'duration'],
-        [3, 'video-params'],
-      ])
-        socket.write(JSON.stringify({ command: ['observe_property', id, name] }) + '\n');
+      Object.keys(properties).forEach((name, id) => write(['observe_property', id + 1, name]));
+      for (const command of pending.values()) write(command);
+      pending.clear();
       createInterface({ input: socket }).on('line', (line) => {
         let data;
         try {
@@ -74,10 +110,7 @@ function startPlayer(executable, address, { start = 0, audio, captions, headless
         } catch {
           return;
         }
-        if (
-          data.event === 'file-loaded' ||
-          (data.name === 'video-params' && data.data && state.phase === 'loading')
-        ) {
+        if (data.event === 'file-loaded' && state.phase === 'loading') {
           clearTimeout(timeout);
           state.phase = 'ready';
         }
@@ -85,14 +118,29 @@ function startPlayer(executable, address, { start = 0, audio, captions, headless
           if (data.reason === 'eof') state.phase = 'ended';
           if (data.reason === 'error') state.phase = 'error';
         }
-        if (data.name === 'time-pos' && Number.isFinite(data.data)) state.position = data.data;
-        if (data.name === 'duration' && Number.isFinite(data.data)) state.duration = data.data;
+        if (data.name === 'track-list') {
+          state.tracks = tracks(data.data);
+          state.external = Array.isArray(data.data)
+            ? data.data.filter((track) => track.type === 'sub' && track.external).at(-1)?.id
+            : null;
+        } else if (Object.hasOwn(properties, data.name) && data.data != null)
+          state[properties[data.name]] = data.data;
       });
     });
   }
   connect();
 
+  function write(command) {
+    if (socket?.writable) socket.write(JSON.stringify({ command }) + '\n');
+  }
+  function send(command) {
+    if (closed) return;
+    if (connected) write(command);
+    else pending.set(command[0] === 'set_property' ? command[1] : command[0], command);
+  }
   function dispose() {
+    if (closed) return;
+    closed = true;
     clearTimeout(timeout);
     clearTimeout(connectionTimer);
     socket?.destroy();
@@ -107,7 +155,7 @@ function startPlayer(executable, address, { start = 0, audio, captions, headless
     else if (state.phase === 'ready') state.phase = 'closed';
     dispose();
   });
-  return { state, dispose, child, ipc };
+  return { state, send, dispose, child, ipc };
 }
 
 module.exports = { startPlayer };

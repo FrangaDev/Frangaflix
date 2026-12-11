@@ -14,6 +14,7 @@ import {
 } from '../../../shared/frame-providers.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import { personalAddonErrors, personalAddons } from '../../../shared/personal-addons.js';
+import { createPortablePlayback, portableTrack } from './portable.js';
 import { readRoyalLevels, royalResolution } from './royal-quality.js';
 
 /**
@@ -405,6 +406,7 @@ export function createPlayer(dependencies, host = globalThis) {
     nuveSubtitle = 'nuve:' + track.number;
     el('subtitle-select').value = nuveSubtitle;
     el('subtitle-active').textContent = track.label + ' · Integrado';
+    if (nativePlayback) clearCaptions();
     nuvePlayback?.subtitle(track.number);
   }
   function autoNuveSubtitles() {
@@ -563,6 +565,10 @@ export function createPlayer(dependencies, host = globalThis) {
     if (v !== video) return;
     clearCaptions();
     captionCues = cues;
+    if (nativePlayback) {
+      nativePlayback.cues(cues);
+      return;
+    }
     if (!captionTrack) captionTrack = v.addTextTrack('subtitles', 'Subtítulos', 'es');
     const offset = Math.max(-600, Math.min(600, Number(el('subtitle-offset').value) || 0));
     const width =
@@ -587,8 +593,8 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.controls?.current?.layoutCaptions();
   }
   function releaseMedia() {
-    nativePlayback?.();
     nativePlayback = null;
+    el('player-shell').classList.remove('portable-player');
     nuveProbe?.abort();
     nuveProbe = null;
     nuvePlayback?.dispose();
@@ -733,6 +739,7 @@ export function createPlayer(dependencies, host = globalThis) {
     captionAbort = null;
     pendingSubtitle = null;
     if (index === '') {
+      nativePlayback?.subtitle(null);
       clearCaptions();
       activateSubtitle(null);
       subStatus('Subtítulos desactivados.');
@@ -819,6 +826,39 @@ export function createPlayer(dependencies, host = globalThis) {
     }
   }
 
+  function configureSubtitleSelection(v, source, token) {
+    el('subtitle-select').onchange = () => {
+      const selected = el('subtitle-select').value;
+      if (selected.startsWith('nuve:')) {
+        const track = nuveSubtitles.find(({ number }) => selected === 'nuve:' + number);
+        if (track) {
+          subtitleChoice = null;
+          selectNuveSubtitle(track);
+          notifySettings();
+        }
+        return;
+      }
+      restoringChoice = false;
+      if (el('subtitle-select').value === '') {
+        subtitleChoice = { enabled: false };
+        notifySettings();
+      }
+      automaticStarted = true;
+      captionFlow++;
+      subtitleSearchAbort?.abort();
+      catAbort?.abort();
+      dependencies.cast?.update?.({
+        source,
+        subtitles,
+        selectedSubtitle: el('subtitle-select').value,
+        media: activeMedia,
+        episode: activeEpisode,
+        video: v,
+      });
+      return captions(el('subtitle-select').value, token, v);
+    };
+  }
+
   function streamInfo() {
     if (!video) return;
     let ahead = 0;
@@ -895,71 +935,108 @@ export function createPlayer(dependencies, host = globalThis) {
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
     const desktop = environment.window.frangaflixDesktop;
-    if (desktop && nuveFile && source.provider === 'nuve') {
+    if (desktop?.geometry && nuveFile && source.provider === 'nuve') {
       currentLayer = layer;
       currentTransport = transport.kind;
       nuveFailureTime = start;
-      el('source-select').value = String(index);
-      el('player-shell').hidden = false;
+      const shell = el('player-shell');
+      shell.classList.add('portable-player');
+      shell.hidden = false;
       el('player-toolbar').hidden = true;
-      el('player').hidden = true;
-      announceSources();
-      streamInfo();
-      status('Abriendo Nuve+ en el reproductor de Frangaflix Portable…');
-      let id, timer;
-      let active = true;
-      let started = false;
-      const close = () => {
-        active = false;
-        environment.clearTimeout(timer);
-        if (id) void desktop.close(id).catch(() => {});
-      };
-      nativePlayback = close;
-      function failNative() {
-        if (!active) return;
-        close();
-        status('El reproductor portable no pudo abrir o continuar esta fuente de Nuve+.', true);
-      }
-      async function update() {
-        if (!active) return;
-        const state = await desktop.status(id).catch(() => ({ phase: 'error' }));
-        if (!active) return;
-        if (state.phase === 'error') {
-          failNative();
-          return;
-        }
-        if (state.duration > 0 && Number.isFinite(state.position)) {
-          if (state.position > 0) nuveFailureTime = state.position;
-          onProgress(state.position, state.duration);
-        }
-        if (state.phase === 'ended' || state.phase === 'closed') {
-          close();
-          status(state.phase === 'ended' ? 'Terminaste la reproducción.' : 'Reproductor cerrado.');
-          if (state.phase === 'ended') completePlayback(state.duration);
-          return;
-        }
-        if (state.phase === 'ready' && !started) {
-          started = true;
-          dependencies.servers?.connected?.(currentProvider, source);
-          status('Reproduciendo Nuve+ en la ventana de Frangaflix Portable.');
-        }
-        timer = environment.setTimeout(update, 1000);
-      }
-      void desktop
-        .open({
+      el('player').hidden = false;
+      el('source-select').value = String(index);
+      options(el('quality-select'), [['-1', 'Calidad fija de esta fuente']]);
+      options(el('audio-select'), [['-1', 'Predeterminado']]);
+      el('quality-select').disabled = true;
+      el('audio-select').disabled = true;
+      el('audio-select').onchange = null;
+      dependencies.cast?.clear?.();
+      status('Preparando Nuve+…');
+      let trackSignature;
+      const session = createPortablePlayback(
+        environment,
+        desktop,
+        {
           address: nuveFile.href,
           start,
           audio: dependencies.preferences.get('audio'),
           captions: dependencies.preferences.get('autoSubtitles')
             ? dependencies.preferences.get('subtitle')
             : 'off',
-        })
-        .then((opened) => {
-          id = opened;
-          if (active) void update();
-          else close();
-        })
-        .catch(failNative);
+        },
+        {
+          appearance: () => ({
+            ...dependencies.captions?.getAppearance?.(),
+            offset: Number(el('subtitle-offset').value),
+            subtitleRate: Number(el('subtitle-rate').value) / 100,
+          }),
+          aspect: () => dependencies.aspectRatio?.value?.(),
+          ready() {
+            dependencies.servers?.connected?.(currentProvider, source);
+            status('Reproduciendo Nuve+');
+          },
+          progress(position, duration) {
+            if (position > 0) nuveFailureTime = position;
+            onProgress(position, duration);
+            streamInfo();
+          },
+          restart(position) {
+            void mount(index, position, token, onProgress, layer, layers);
+          },
+          tracks(entries, audio, subtitle) {
+            const signature = JSON.stringify([entries, audio, subtitle]);
+            if (signature === trackSignature) return;
+            trackSignature = signature;
+            const sound = entries.filter((track) => track.type === 'audio').map(portableTrack);
+            nuveSubtitles = entries.filter((track) => track.type === 'sub').map(portableTrack);
+            const caption = nuveSubtitles.find(({ number }) => number === subtitle);
+            nuveSubtitle = caption ? 'nuve:' + caption.number : '';
+            if (caption) el('subtitle-active').textContent = caption.label + ' · Integrado';
+            options(
+              el('audio-select'),
+              sound.length
+                ? sound.map(({ number, label }) => [String(number), label])
+                : [['-1', 'Predeterminado']],
+            );
+            el('audio-select').disabled = sound.length < 2;
+            if (sound.some(({ number }) => number === audio))
+              el('audio-select').value = String(audio);
+            el('audio-select').onchange = () => {
+              const selected = sound.find(
+                ({ number }) => String(number) === el('audio-select').value,
+              );
+              if (!selected) return;
+              dependencies.preferences.set('audio', selected.language);
+              session.audio(selected.number);
+            };
+            subtitleOptions();
+          },
+          finish(phase, duration) {
+            session.dispose();
+            if (phase === 'error')
+              status(
+                'El reproductor portable no pudo abrir o continuar esta fuente de Nuve+.',
+                true,
+              );
+            else if (phase === 'ended') {
+              status('Terminaste la reproducción.');
+              completePlayback(duration);
+            }
+          },
+        },
+      );
+      nativePlayback = session;
+      nuvePlayback = session;
+      video = session.surface;
+      el('player').replaceChildren(video);
+      dependencies.controls?.mount(video, activeMedia, activeEpisode, start, { native: true });
+      video.addEventListener('click', () => dependencies.controls?.current?.toggle());
+      configureSubtitleSelection(video, source, token);
+      announceSources();
+      subtitleOptions();
+      notifySettings();
+      streamInfo();
+      session.start();
       return;
     }
     const declaredMkv = source.type === 'mkv';
@@ -1290,36 +1367,7 @@ export function createPlayer(dependencies, host = globalThis) {
     v.addEventListener('progress', () => {
       if (current()) streamInfo();
     });
-    el('subtitle-select').onchange = () => {
-      const selected = el('subtitle-select').value;
-      if (selected.startsWith('nuve:')) {
-        const track = nuveSubtitles.find(({ number }) => selected === 'nuve:' + number);
-        if (track) {
-          subtitleChoice = null;
-          selectNuveSubtitle(track);
-          notifySettings();
-        }
-        return;
-      }
-      restoringChoice = false;
-      if (el('subtitle-select').value === '') {
-        subtitleChoice = { enabled: false };
-        notifySettings();
-      }
-      automaticStarted = true;
-      captionFlow++;
-      subtitleSearchAbort?.abort();
-      catAbort?.abort();
-      dependencies.cast?.update?.({
-        source,
-        subtitles,
-        selectedSubtitle: el('subtitle-select').value,
-        media: activeMedia,
-        episode: activeEpisode,
-        video: v,
-      });
-      return captions(el('subtitle-select').value, token, v);
-    };
+    configureSubtitleSelection(v, source, token);
     if (!preservedCues.length && subtitleChoice?.enabled && !activeSubtitle) {
       restoringChoice = true;
       automaticStarted = false;
@@ -2136,12 +2184,12 @@ export function createPlayer(dependencies, host = globalThis) {
   el('subtitle-rate').oninput = () => {
     const rate = Math.max(0.85, Math.min(1.15, (Number(el('subtitle-rate').value) || 100) / 100));
     dependencies.captions.rememberRate?.(activeMedia, activeEpisode, rate);
-    if (video && captionCues.length) installCues([...captionCues], video);
+    if (!nativePlayback && video && captionCues.length) installCues([...captionCues], video);
   };
   el('subtitle-offset').oninput = () => {
     const seconds = Math.max(-600, Math.min(600, Number(el('subtitle-offset').value) || 0));
     dependencies.captions.rememberOffset(activeMedia, activeEpisode, seconds);
-    if (video && captionCues.length) installCues([...captionCues], video);
+    if (!nativePlayback && video && captionCues.length) installCues([...captionCues], video);
   };
   el('subtitle-file').onchange = async () => {
     const file = el('subtitle-file').files[0],

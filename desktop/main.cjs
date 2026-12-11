@@ -4,6 +4,8 @@ const { readdir, readFile } = require('node:fs/promises');
 const { dirname, extname, join } = require('node:path');
 const { APP_ORIGIN, createMediaRelay, signedMedia } = require('./media.cjs');
 const { startPlayer } = require('./player.cjs');
+const { applyCommand, subtitleFiles } = require('./settings.cjs');
+const { startSurface } = require('./surface.cjs');
 
 const bundle = __dirname;
 const types = {
@@ -67,6 +69,8 @@ function trusted(event) {
   const frame = event.senderFrame;
   return Boolean(
     mainWindow &&
+      !mainWindow.isDestroyed() &&
+      frame &&
       event.sender === mainWindow.webContents &&
       frame === event.sender.mainFrame &&
       frame.url.startsWith(APP_ORIGIN + '/'),
@@ -77,11 +81,13 @@ function stop() {
   generation++;
   playback?.player.dispose();
   playback?.relay.close();
+  playback?.surface.close();
+  playback?.subtitles.close();
   playback = null;
 }
 
 ipcMain.handle('portable:open', async (event, values) => {
-  if (!trusted(event)) throw Error('Origen no autorizado');
+  if (process.platform !== 'win32' || !trusted(event)) throw Error('Origen no autorizado');
   const media = signedMedia(values.address);
   stop();
   const ticket = generation;
@@ -101,6 +107,16 @@ ipcMain.handle('portable:open', async (event, values) => {
     relay.close();
     throw Error('La reproducción cambió');
   }
+  const surface = startSurface(join(bundle, 'surface.exe'), mainWindow);
+  let wid;
+  try {
+    wid = await surface.handle;
+    if (generation !== ticket || !trusted(event)) throw Error('La reproducción cambió');
+  } catch (error) {
+    surface.close();
+    relay.close();
+    throw error;
+  }
   const id = randomUUID();
   const file = process.platform === 'win32' ? 'mpv.exe' : 'mpv';
   const executable = join(bundle, 'mpv', file);
@@ -109,10 +125,17 @@ ipcMain.handle('portable:open', async (event, values) => {
     start: Number.isFinite(start) ? Math.max(0, Math.min(start, 24 * 3600)) : 0,
     audio: values.audio,
     captions: values.captions,
+    wid,
   });
-  playback = { id, relay, player };
-  player.child.once('exit', relay.close);
-  player.child.once('error', relay.close);
+  const subtitles = subtitleFiles(player);
+  playback = { id, relay, player, surface, subtitles };
+  const closeResources = () => {
+    relay.close();
+    surface.close();
+    subtitles.close();
+  };
+  player.child.once('exit', closeResources);
+  player.child.once('error', closeResources);
   return id;
 });
 ipcMain.handle('portable:status', (event, id) => {
@@ -121,6 +144,15 @@ ipcMain.handle('portable:status', (event, id) => {
 });
 ipcMain.handle('portable:close', (event, id) => {
   if (trusted(event) && playback?.id === id) stop();
+});
+ipcMain.handle('portable:geometry', (event, id, geometry) => {
+  if (trusted(event) && playback?.id === id) playback.surface.place(geometry);
+});
+ipcMain.handle('portable:command', (event, id, name, value) => {
+  if (trusted(event) && playback?.id === id) applyCommand(playback.player, name, value);
+});
+ipcMain.handle('portable:subtitles', (event, id, cues) => {
+  if (trusted(event) && playback?.id === id) return playback.subtitles.open(cues);
 });
 
 app
@@ -139,6 +171,7 @@ app
         contextIsolation: true,
       },
     });
+    mainWindow.removeMenu();
     const contents = mainWindow.webContents;
     await useInstalledSite(contents.session);
     contents.session.setPermissionRequestHandler((_contents, _permission, callback) =>

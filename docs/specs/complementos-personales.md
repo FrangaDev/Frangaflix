@@ -110,9 +110,10 @@ fuente** permite buscar otro proveedor desde el mismo minuto.
 ## Prueba de Nuve+ en Frangaflix Portable
 
 La distribución experimental para Windows x64 usa la cuenta de Frangaflix. Para un archivo
-firmado de Nuve+, la aplicación abre el reproductor nativo incluido y le entrega el archivo
-por rangos con la sesión activa. Los controles de la ventana nativa manejan los saltos, las
-pistas de audio y los subtítulos integrados. El progreso se registra en la ficha de origen.
+firmado de Nuve+, la aplicación entrega el archivo por rangos al motor nativo con la sesión
+activa y muestra el video en la ventana principal. La barra y el menú de Frangaflix manejan
+los saltos, las pistas, los subtítulos y su apariencia. El contador muestra el punto elegido
+mientras espera el nuevo tramo. El progreso se registra en la ficha de origen.
 
 ## Archivos de LAT-ADD
 

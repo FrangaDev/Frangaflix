@@ -24,7 +24,10 @@ jobs:
           npm run check
           node --test desktop/media.test.cjs
       - name: Preparar la carpeta portable
-        run: bash desktop/package-win.sh "$RUNNER_TEMP/Frangaflix Portable" "$RUNNER_TEMP/paquetes"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix
+          bash desktop/package-win.sh "$RUNNER_TEMP/Frangaflix Portable" "$RUNNER_TEMP/paquetes"
       - uses: actions/upload-artifact@v4
         with:
           name: build-windows-x64
@@ -57,13 +60,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $encoder = Get-ChildItem -Path $unpacked -Filter ffmpeg.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
           $player = Join-Path $env:RUNNER_TEMP "Frangaflix Portable\resources\app\mpv\mpv.exe"
-          node desktop/smoke.cjs $player $encoder
+          node desktop/smoke.cjs $player $encoder (Join-Path $env:RUNNER_TEMP "prueba-nuve.mkv")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verificar que Frangaflix abra en Windows
         shell: pwsh
         run: |
           npm ci
-          node desktop/window-smoke.cjs (Join-Path $env:RUNNER_TEMP "Frangaflix Portable\Frangaflix.exe")
+          node desktop/window-smoke.cjs (Join-Path $env:RUNNER_TEMP "Frangaflix Portable\Frangaflix.exe") (Join-Path $env:RUNNER_TEMP "prueba-nuve.mkv")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publicar la carpeta para la prueba
         uses: actions/upload-artifact@v4
