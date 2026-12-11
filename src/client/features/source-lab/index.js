@@ -193,6 +193,12 @@ export function createSourceLab(dependencies, host = globalThis) {
     if (nuvePlayback?.rangeStats) attempt.rangosNuve = nuvePlayback.rangeStats();
     nuvePlayback?.dispose();
     nuvePlayback = null;
+    get('tracks').hidden = true;
+    for (const name of ['audio', 'subtitles']) {
+      get(name).replaceChildren(option('', 'Detectando pistas…'));
+      get(name).disabled = true;
+    }
+    get('subtitle-status').textContent = '';
     if (nuveCaptionTrack) {
       nuveCaptionTrack.mode = 'hidden';
       for (const cue of Array.from(nuveCaptionTrack.cues || [])) nuveCaptionTrack.removeCue(cue);
@@ -466,6 +472,35 @@ export function createSourceLab(dependencies, host = globalThis) {
       usesNuvePlayback = source.type === 'mkv' || ['mkv', 'webm'].includes(format.format);
       if (usesNuvePlayback && dependencies.loadNuve) {
         let subtitleReported = false;
+        let subtitles = [];
+        const audioSelect = get('audio');
+        const subtitleSelect = get('subtitles');
+        const subtitleStatus = get('subtitle-status');
+        get('tracks').hidden = false;
+        const selectSubtitle = (track) => {
+          if (signal.aborted) return;
+          subtitleReported = false;
+          if (track) {
+            record('subtitulo_nuve_elegido', { pista: track.number, idioma: track.lang });
+          } else {
+            subtitleStatus.textContent = '';
+            record('subtitulo_nuve_desactivado');
+          }
+          nuvePlayback?.subtitle(track?.number ?? null);
+        };
+        audioSelect.addEventListener(
+          'change',
+          () => {
+            if (audioSelect.value) nuvePlayback?.audio(Number(audioSelect.value));
+          },
+          { signal },
+        );
+        subtitleSelect.addEventListener(
+          'change',
+          () =>
+            selectSubtitle(subtitles.find(({ number }) => String(number) === subtitleSelect.value)),
+          { signal },
+        );
         const failed = (stage) => {
           if (signal.aborted) return;
           record('reproduccion_nuve_fallida', { etapa: stage });
@@ -478,6 +513,12 @@ export function createSourceLab(dependencies, host = globalThis) {
           nuvePlayback = mountNuve(video, transport.url, start, {
             language: () => 'en',
             audioTracks(tracks, selected) {
+              if (signal.aborted) return;
+              audioSelect.replaceChildren(
+                ...tracks.map(({ number, label }) => option(number, label || `Pista ${number}`)),
+              );
+              audioSelect.value = String(selected.number);
+              audioSelect.disabled = tracks.length < 2;
               record('pistas_audio_nuve', {
                 pistas: tracks.map(({ number, language }) => ({ pista: number, idioma: language })),
                 pistaElegida: selected.number,
@@ -522,14 +563,29 @@ export function createSourceLab(dependencies, host = globalThis) {
               }
             },
             subtitleTracks(tracks) {
+              if (signal.aborted) return;
+              subtitles = tracks;
+              subtitleSelect.replaceChildren(
+                option('', tracks.length ? 'Desactivados' : 'Sin pistas integradas'),
+                ...tracks.map(({ number, label, supported }) => {
+                  const candidate = option(
+                    number,
+                    (label || `Pista ${number}`) + (supported ? '' : ' (sin soporte)'),
+                  );
+                  candidate.disabled = !supported;
+                  return candidate;
+                }),
+              );
+              subtitleSelect.disabled = !tracks.length;
               record('pistas_subtitulos_nuve', { cantidad: tracks.length });
               const track = preferredNuveSubtitle(tracks);
               if (track) {
-                record('subtitulo_nuve_elegido', { pista: track.number, idioma: track.lang });
-                nuvePlayback?.subtitle(track.number);
+                subtitleSelect.value = String(track.number);
+                environment.queueMicrotask(() => selectSubtitle(track));
               }
             },
-            subtitleStatus(_message, failed) {
+            subtitleStatus(message, failed) {
+              subtitleStatus.textContent = message;
               if (failed) record('subtitulo_nuve_fallido');
             },
             replaceCues(cues) {

@@ -120,6 +120,21 @@
             preload="none"
             aria-label="Reproductor de prueba"
           ></video>
+          <div id="lab-tracks" hidden>
+            <div class="grid">
+              <label
+                >Audio<select id="lab-audio" disabled>
+                  <option>Detectando pistas…</option>
+                </select></label
+              >
+              <label
+                >Subtítulos integrados<select id="lab-subtitles" disabled>
+                  <option>Detectando pistas…</option>
+                </select></label
+              >
+            </div>
+            <p id="lab-subtitle-status" class="muted" role="status"></p>
+          </div>
           <p id="lab-metrics" role="status">Todavía no hay una prueba de reproducción.</p>
         </section>
         <section aria-labelledby="report-title">

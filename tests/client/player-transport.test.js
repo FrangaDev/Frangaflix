@@ -160,14 +160,15 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
-  it.each(['nuve', 'lat_add'])('selecciona subtítulos integrados de %s', async (provider) => {
+  it.each(['nuve', 'lat_add'])('elige audio y subtítulos de %s', async (provider) => {
     const url = ORIGIN + '/api/frame/direct?n=fixture';
     const source = { url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] };
     let callbacks;
     const subtitle = vi.fn();
+    const audio = vi.fn();
     vi.mocked(mountNuve).mockImplementation((_video, _address, _start, events) => {
       callbacks = events;
-      return { subtitle, dispose() {} };
+      return { audio, subtitle, dispose() {} };
     });
     const search = vi.fn();
     const { player, preferences, video, get, host } = harness(
@@ -184,6 +185,23 @@ describe('capas de transporte en el reproductor', () => {
     preferences.subtitle = 'es-419';
     await play(player);
     await vi.dynamicImportSettled();
+    callbacks.audioTracks(
+      [
+        { number: 1, language: 'es-419', label: 'Español latino' },
+        { number: 2, language: 'en', label: 'Inglés' },
+      ],
+      { number: 2 },
+    );
+    const audioSelect = get('audio-select');
+    assert.equal(audioSelect.disabled, false);
+    assert.deepEqual(
+      [...audioSelect.options].map((option) => option.textContent),
+      ['Español latino', 'Inglés'],
+    );
+    assert.equal(audioSelect.value, '2');
+    audioSelect.value = '1';
+    audioSelect.onchange();
+    assert.equal(audio.mock.lastCall[0], 1);
     video().readyState = 1;
     video().emit('loadedmetadata');
     assert.equal(search.mock.calls.length, 0);

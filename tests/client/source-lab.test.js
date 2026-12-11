@@ -111,7 +111,7 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
-  it.each(['nuve', 'lat_add'])('detecta el MKV firmado de %s', async (provider) => {
+  it.each(['nuve', 'lat_add'])('permite elegir las pistas de %s', async (provider) => {
     lab.destroy();
     let now = 0;
     host.performance = { now: () => now };
@@ -120,9 +120,22 @@ describe('Laboratorio experimental de fuentes', () => {
       Response.json({ format: 'mkv', bytes: 4096, upstreamStatus: 206 }),
     );
     const dispose = vi.fn();
+    const audio = vi.fn();
+    const subtitle = vi.fn();
     const mountNuve = vi.fn((_video, _address, _start, callbacks) => {
-      callbacks.audioTracks([{ number: 1, language: 'en' }], { number: 1 });
-      return { dispose };
+      callbacks.audioTracks(
+        [
+          { number: 1, language: 'en', label: 'Inglés' },
+          { number: 2, language: 'es-419', label: 'Español latino' },
+        ],
+        { number: 1 },
+      );
+      callbacks.subtitleTracks([
+        { number: 3, lang: 'es-419', label: 'Español latino', supported: true },
+        { number: 4, lang: 'en', label: 'Inglés', supported: true },
+        { number: 5, lang: 'en', label: 'Inglés (PGS)', supported: false },
+      ]);
+      return { audio, subtitle, dispose };
     });
     resolver.resolve.mockResolvedValue({
       sources: [
@@ -151,6 +164,24 @@ describe('Laboratorio experimental de fuentes', () => {
     const report = JSON.parse(get('report').textContent);
     expect(report.consulta.provider).toBe(provider);
     expect(report.prueba.tipo).toBe('mkv');
+    expect(get('tracks').hidden).toBe(false);
+    expect([...get('audio').options].map((item) => item.textContent)).toEqual([
+      'Inglés',
+      'Español latino',
+    ]);
+    expect(get('audio').value).toBe('1');
+    get('audio').value = '2';
+    get('audio').dispatchEvent(new Event('change'));
+    expect(audio).toHaveBeenCalledWith(2);
+    expect(get('subtitles').value).toBe('3');
+    expect(subtitle).toHaveBeenNthCalledWith(1, 3);
+    expect(get('subtitles').options[3].disabled).toBe(true);
+    get('subtitles').value = '4';
+    get('subtitles').dispatchEvent(new Event('change'));
+    expect(subtitle).toHaveBeenNthCalledWith(2, 4);
+    get('subtitles').value = '';
+    get('subtitles').dispatchEvent(new Event('change'));
+    expect(subtitle).toHaveBeenNthCalledWith(3, null);
     expect(report.eventos).toContainEqual(
       expect.objectContaining({
         evento: 'formato_nuve',
@@ -177,6 +208,9 @@ describe('Laboratorio experimental de fuentes', () => {
     });
     get('stop').click();
     expect(dispose).toHaveBeenCalledOnce();
+    expect(get('tracks').hidden).toBe(true);
+    expect(get('audio').disabled).toBe(true);
+    expect(get('subtitles').disabled).toBe(true);
   });
 
   it('explica una conexión faltante y conserva sólo códigos seguros en el diagnóstico', async () => {
