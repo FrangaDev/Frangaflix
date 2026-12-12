@@ -292,6 +292,78 @@ describe('capas de transporte en el reproductor', () => {
     player.stop();
   });
 
+  it.each([true, false])(
+    'recupera LAT-ADD en el destino del salto (guardado: %s)',
+    async (saved) => {
+      const latSource = (ticket) => {
+        const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
+        return { url, provider: 'lat_add', type: 'mkv', transports: [{ kind: 'signed', url }] };
+      };
+      const royal = { ...layered('royal'), provider: 'royal_champion' };
+      const resolve = vi
+        .fn()
+        .mockResolvedValueOnce({
+          provider: 'lat_add',
+          sources: [latSource('first'), latSource('second'), royal],
+        })
+        .mockResolvedValueOnce({ provider: 'lat_add', sources: [latSource('renewed')] })
+        .mockResolvedValueOnce({ provider: 'lat_add', sources: [latSource('manual-retry')] })
+        .mockResolvedValueOnce({ provider: 'royal_champion', sources: [royal] });
+      vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
+        events.preparing(time, false);
+        return { dispose() {} };
+      });
+      const { player, get, video, instances } = harness([], resolve, {
+        resume: createPlaybackState(),
+      });
+      await new Promise(setImmediate);
+      const select = get('provider-select');
+      const option = select.ownerDocument.createElement('option');
+      option.value = 'lat_add';
+      select.append(option);
+      await player.play({ id: '1396', type: 'movie' }, null, 20, () => {}, {
+        ...(saved ? { resume: { provider: 'lat_add' } } : {}),
+      });
+      await vi.dynamicImportSettled();
+      const mounted = () => vi.mocked(mountNuve).mock.lastCall;
+      mounted()[3].ready(true);
+      video().emit('playing');
+
+      mounted()[3].preparing(622.9, true);
+      video().currentTime = 0;
+      mounted()[3].failed('lectura');
+      await vi.dynamicImportSettled();
+      assert.match(mounted()[1], /n=second$/);
+      assert.equal(mounted()[2], 622.9);
+      assert.equal(resolve.mock.calls.length, 1);
+
+      mounted()[3].failed('lectura');
+      await new Promise(setImmediate);
+      await vi.dynamicImportSettled();
+      assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+      assert.match(mounted()[1], /n=renewed$/);
+      assert.equal(mounted()[2], 622.9);
+
+      mounted()[3].failed('lectura');
+      assert.equal(resolve.mock.calls.length, 2);
+      assert.equal(instances.length, 0);
+      assert.match(get('diagnostic-message').textContent, /LAT-ADD sigue seleccionado/);
+      get('diagnostic-retry').click();
+      await new Promise(setImmediate);
+      await vi.dynamicImportSettled();
+      assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+      assert.match(mounted()[1], /n=manual-retry$/);
+      assert.equal(mounted()[2], 622.9);
+
+      get('diagnostic-alternative').click();
+      await new Promise(setImmediate);
+      assert.equal(resolve.mock.calls.at(-1)[2], '');
+      assert.ok(resolve.mock.calls.at(-1)[5].has('lat_add'));
+      assert.equal(instances[0].config.startPosition, 622.9);
+      player.stop();
+    },
+  );
+
   it('Royal Champion combina calidades de otros manifiestos y conserva el segundo al elegir', async () => {
     const alpha = { ...layered('alpha'), server: 'Royal Champion I · Alpha' };
     const alternate = { ...layered('server2'), server: 'Royal Champion I · Server 2' };

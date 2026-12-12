@@ -109,13 +109,19 @@ fuente** permite buscar otro proveedor desde el mismo minuto.
 
 ## Archivos de LAT-ADD
 
-La rama experimental permite que los archivos de LAT-ADD usen la misma reproducción
-por rangos que Nuve+. Pages reconoce Matroska y WebM por sus datos de origen o por la firma
+Los archivos compatibles de LAT-ADD usan la misma reproducción por rangos que Nuve+.
+Pages reconoce Matroska y WebM por sus datos de origen o por la firma
 del archivo. Ambos contenedores habilitan el reproductor compatible, las pistas de audio y
 los subtítulos integrados. Los MP4 usan reproducción nativa y las listas HLS usan el
 transporte firmado. Si el archivo necesita encabezados de origen o su URL incluye la clave de
 instalación, el navegador recibe solo un pase opaco limitado a la sesión. El laboratorio
 distingue una lista vacía, una respuesta inválida y una lista sin fuentes compatibles.
+
+Si LAT-ADD se elige, se retoma o ya empezó a reproducir, queda seleccionado frente a un fallo.
+El reproductor busca otra fuente del complemento en el mismo minuto y, si agota las fuentes
+disponibles, vuelve a consultar LAT-ADD una vez en esa reproducción para obtener enlaces vigentes.
+**Reintentar** consulta LAT-ADD desde el minuto del fallo o el destino del salto.
+**Cambiar fuente** busca otro proveedor desde ese mismo minuto.
 
 ## Configuración
 
