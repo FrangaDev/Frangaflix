@@ -297,7 +297,15 @@ describe('capas de transporte en el reproductor', () => {
     async (saved) => {
       const latSource = (ticket) => {
         const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
-        return { url, provider: 'lat_add', type: 'mkv', transports: [{ kind: 'signed', url }] };
+        return {
+          url,
+          provider: 'lat_add',
+          type: 'mkv',
+          transports: [
+            { kind: 'direct', url: `https://media.test/${ticket}.mkv` },
+            { kind: 'signed', url },
+          ],
+        };
       };
       const royal = { ...layered('royal'), provider: 'royal_champion' };
       const resolve = vi
@@ -311,7 +319,13 @@ describe('capas de transporte en el reproductor', () => {
         .mockResolvedValueOnce({ provider: 'royal_champion', sources: [royal] });
       vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
         events.preparing(time, false);
-        return { dispose() {} };
+        return {
+          dispose() {},
+          rangeStats: () => ({
+            binario: { ultimoFallo: 'http_503' },
+            bloques: { solicitudes: 0 },
+          }),
+        };
       });
       const { player, get, video, instances } = harness([], resolve, {
         resume: createPlaybackState(),
@@ -326,6 +340,7 @@ describe('capas de transporte en el reproductor', () => {
       });
       await vi.dynamicImportSettled();
       const mounted = () => vi.mocked(mountNuve).mock.lastCall;
+      assert.match(mounted()[1], /n=first$/);
       mounted()[3].ready(true);
       video().emit('playing');
 
@@ -348,6 +363,8 @@ describe('capas de transporte en el reproductor', () => {
       assert.equal(resolve.mock.calls.length, 2);
       assert.equal(instances.length, 0);
       assert.match(get('diagnostic-message').textContent, /LAT-ADD sigue seleccionado/);
+      assert.match(get('diagnostic-message').textContent, /Última respuesta de lectura: HTTP 503/);
+      assert.doesNotMatch(video().src, /media\.test/);
       get('diagnostic-retry').click();
       await new Promise(setImmediate);
       await vi.dynamicImportSettled();

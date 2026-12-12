@@ -97,6 +97,9 @@ export function createSources(dependencies, host = globalThis) {
         ? frameAddress.href
         : '';
     const signed = signedURL(source);
+    // Matroska necesita el lector por rangos incluso si el enlace acepta acceso directo.
+    if (provider === 'lat_add' && signed && kind(source) === 'mkv')
+      return [{ kind: 'signed', url: signed }];
     // Los CDNs HLS conocidos de Movy rechazan el origen del navegador aun cuando
     // devuelven datos con el pase firmado; evitar un reintento directo inútil.
     const direct =

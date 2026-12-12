@@ -880,7 +880,12 @@ export function createPlayer(dependencies, host = globalThis) {
       return;
     }
     triedSources.add(source.url);
-    const preferredTransport = workingTransports.get(transportHost(source));
+    const preferLatAddFile =
+      source.provider === 'lat_add' &&
+      source.transports?.some((item) => signedAddonFile(source, item, environment));
+    const preferredTransport = preferLatAddFile
+      ? 'signed'
+      : workingTransports.get(transportHost(source));
     const layers =
         previousLayers ||
         (Array.isArray(source.transports)
@@ -1045,7 +1050,7 @@ export function createPlayer(dependencies, host = globalThis) {
       environment.clearInterval(watchdogTimer);
       watchdogTimer = null;
       const time = !nuveSeeking && v.currentTime > 0 ? v.currentTime : lastPosition;
-      if (layers && layer + 1 < layers.length) {
+      if (layers && layer + 1 < layers.length && !(isNuveMkv && source.provider === 'lat_add')) {
         // Otra capa de la misma fuente, en el mismo minuto, antes de cambiar de fuente.
         status(
           'La conexión ' +
@@ -1364,7 +1369,14 @@ export function createPlayer(dependencies, host = globalThis) {
                 );
             },
             failed(stage) {
-              fail(nuvePlaybackFailure(stage, addonName));
+              const reason = nuvePlaybackFailure(stage, addonName);
+              const ranges =
+                source.provider === 'lat_add' && stage === 'lectura'
+                  ? nuvePlayback?.rangeStats?.()
+                  : null;
+              const last = ranges?.bloques?.solicitudes ? ranges.bloques : ranges?.binario;
+              const http = /^http_([345]\d{2})$/.exec(last?.ultimoFallo || '')?.[1];
+              fail(http ? `${reason} Última respuesta de lectura: HTTP ${http}.` : reason);
             },
           });
         })

@@ -4,6 +4,49 @@ import assert from 'node:assert/strict';
 import { createSources } from '../../src/client/features/player/sources.js';
 
 describe('sources', () => {
+  it('usa la conexión firmada para los MKV de LAT-ADD', async () => {
+    const location = new URL('https://frangaflix.test/');
+    const sources = createSources(
+      {},
+      {
+        location,
+        fetch: async () =>
+          Response.json({
+            success: true,
+            sources: [
+              {
+                provider: 'lat_add',
+                url: 'https://media.test/episode.mkv',
+                type: 'mkv',
+                signedUrl: '/api/frame/direct?n=episode',
+                skipProxy: true,
+              },
+              {
+                provider: 'lat_add',
+                url: 'https://media.test/episode.mp4',
+                type: 'mp4',
+                signedUrl: '/api/frame/direct?n=mp4',
+              },
+            ],
+          }),
+      },
+    );
+    const result = await sources.resolve(
+      { id: '1405', imdb: 'tt0773262', type: 'tv' },
+      { season: 2, episode: 12 },
+      'lat_add',
+      new AbortController().signal,
+      () => {},
+    );
+    assert.deepEqual(result.sources.find(({ type }) => type === 'mkv').transports, [
+      { kind: 'signed', url: 'https://frangaflix.test/api/frame/direct?n=episode' },
+    ]);
+    assert.deepEqual(
+      result.sources.find(({ type }) => type === 'mp4').transports.map(({ kind }) => kind),
+      ['signed', 'direct'],
+    );
+  });
+
   it('FGX-076 prioriza el relay de Royal Champion y conserva las conexiones alternativas', async () => {
     const location = new URL('https://frangaflix.test/');
     let frameProxy = true;

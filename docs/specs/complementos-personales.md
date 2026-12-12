@@ -118,6 +118,8 @@ instalación, el navegador recibe solo un pase opaco limitado a la sesión. El l
 distingue una lista vacía, una respuesta inválida y una lista sin fuentes compatibles.
 
 Si LAT-ADD se elige, se retoma o ya empezó a reproducir, queda seleccionado frente a un fallo.
+Sus archivos MKV y WebM usan la conexión firmada con el lector por rangos. Si esa lectura
+falla, el diagnóstico conserva la etapa y el último HTTP del lector cuando está disponible.
 El reproductor busca otra fuente del complemento en el mismo minuto y, si agota las fuentes
 disponibles, vuelve a consultar LAT-ADD una vez en esa reproducción para obtener enlaces vigentes.
 **Reintentar** consulta LAT-ADD desde el minuto del fallo o el destino del salto.
