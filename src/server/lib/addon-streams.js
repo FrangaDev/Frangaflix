@@ -56,8 +56,8 @@ function manifestUrl(provider, value) {
   }
 }
 
-function diagnosis(code, message, status = 502) {
-  return Object.assign(addonError(message, status), { code });
+function diagnosis(code, message = personalAddonErrors[code], status = 502) {
+  return addonError(message, status, code);
 }
 
 async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
@@ -65,14 +65,22 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
   const deadline = AbortSignal.timeout(timeout);
   const signal = AbortSignal.any([parent, deadline]);
   const stream = target.pathname.match(/\/stream\/(?:movie|series)\/[\w:.]+\.json$/)?.[0];
+  let retryStream = provider === 'lat_add' && Boolean(stream);
   let url = new URL(target);
   try {
     for (let redirects = 0; redirects <= 3; redirects++) {
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json' },
-        redirect: 'manual',
-        signal,
-      });
+      const request = () =>
+        fetch(url, { headers: { Accept: 'application/json' }, redirect: 'manual', signal });
+      let response = await request();
+      if (
+        retryStream &&
+        [502, 503, 504].includes(response.status) &&
+        !response.headers.has('Retry-After')
+      ) {
+        retryStream = false;
+        await response.body?.cancel();
+        response = await request();
+      }
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const location = response.headers.get('Location');
         await response.body?.cancel();
@@ -96,14 +104,11 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
       }
       if (!response.ok) {
         await response.body?.cancel();
-        if ([401, 403, 404, 410].includes(response.status))
-          throw addonError('El complemento rechazó el enlace. Revisalo o generá uno nuevo.', 422);
-        if (response.status === 429)
-          throw diagnosis(
-            'ADDON_RATE_LIMITED',
-            'El complemento limitó las consultas. Reintentá en unos minutos.',
-          );
-        throw addonError('El complemento no respondió. Reintentá en unos minutos.', 502);
+        const status = response.status;
+        const error = [401, 403, 404, 410].includes(status)
+          ? diagnosis('ADDON_LINK_REJECTED', undefined, 422)
+          : diagnosis(status === 429 ? 'ADDON_RATE_LIMITED' : 'ADDON_UPSTREAM_HTTP');
+        throw Object.assign(error, { upstreamStatus: status });
       }
       let data;
       try {
@@ -223,7 +228,7 @@ export async function lookupAddon(provider, config, params, signal) {
   const season = params.get('season') || '1',
     episode = params.get('episode') || '1';
   if (tv && ![season, episode].every((value) => /^[1-9]\d{0,3}$/.test(value)))
-    throw addonError('Episodio no válido.', 400);
+    throw diagnosis('ADDON_INVALID_EPISODE', undefined, 400);
   if (config.idType === 'imdb' && !/^tt\d{1,12}$/.test(imdb))
     throw Object.assign(
       addonError('No se pudo identificar el título en IMDb para el complemento.', 422),

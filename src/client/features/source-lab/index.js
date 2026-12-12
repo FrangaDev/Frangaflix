@@ -12,6 +12,7 @@ import {
   isPersonalAddon,
   personalAddons,
   personalAddonErrors,
+  personalAddonLookupMessage,
   usesAddonRanges,
 } from '../../../shared/personal-addons.js';
 
@@ -318,7 +319,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       const status = movyHttpStatus(error?.status);
       get('status').textContent =
         MOVY_ERRORS[movyCode] ||
-        personalAddonErrors[addonCode] ||
+        (addonCode && personalAddonLookupMessage(error)) ||
         (personal && status === 403
           ? 'Conectá este complemento desde Tu cuenta y volvé al laboratorio.'
           : '') ||
@@ -328,7 +329,14 @@ export function createSourceLab(dependencies, host = globalThis) {
         ...(movyCode
           ? { codigo: movyCode, httpProveedor: movyHttpStatus(error.upstreamStatus) }
           : {}),
-        ...(addonCode ? { codigo: addonCode } : {}),
+        ...(addonCode
+          ? {
+              codigo: addonCode,
+              ...(error.upstreamStatus
+                ? { httpProveedor: movyHttpStatus(error.upstreamStatus) }
+                : {}),
+            }
+          : {}),
         ...(error?.attempts ? { intentos: error.attempts } : {}),
       });
     }

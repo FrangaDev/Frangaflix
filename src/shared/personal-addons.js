@@ -9,6 +9,13 @@ export const isPersonalAddon = (id) => typeof id === 'string' && Object.hasOwn(p
 export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add';
 
 export const personalAddonErrors = Object.freeze({
+  ADDON_SESSION_REQUIRED: 'Iniciá sesión en esta versión de Frangaflix y volvé a reproducir.',
+  ADDON_NOT_CONNECTED: 'Conectá el complemento desde Tu cuenta → Administrar complementos.',
+  ADDON_RECONNECT: 'Frangaflix no pudo abrir el enlace guardado. Volvé a conectar el complemento.',
+  ADDON_LINK_REJECTED: 'El complemento rechazó el enlace de instalación. Revisalo en Tu cuenta.',
+  ADDON_UPSTREAM_HTTP: 'El servidor del complemento no pudo entregar la lista de fuentes.',
+  ADDON_LOOKUP_HTTP: 'Frangaflix no pudo completar la consulta de fuentes del complemento.',
+  ADDON_INVALID_EPISODE: 'El complemento necesita un número válido de temporada y episodio.',
   ADDON_NEEDS_IMDB:
     'Ingresá el ID IMDb del título (tt seguido de números) o un título identificable.',
   ADDON_REDIRECT: 'El complemento redirigió la consulta a un destino no permitido.',
@@ -17,7 +24,19 @@ export const personalAddonErrors = Object.freeze({
   LAT_ADD_UNSUPPORTED_STREAMS: 'LAT-ADD devolvió fuentes que Frangaflix no puede reproducir.',
   ADDON_UHD_ONLY: 'Nuve+ no devolvió ninguna fuente compatible fuera de 4K para este título.',
   ADDON_RESPONSE_FORMAT: 'El complemento no devolvió una lista de fuentes válida.',
-  ADDON_RATE_LIMITED: 'El complemento limitó las consultas. Reintentá en unos minutos.',
+  ADDON_RATE_LIMITED: 'Se alcanzó el límite de consultas de fuentes del complemento.',
   ADDON_TIMEOUT: 'El servidor del complemento tardó demasiado en responder.',
   ADDON_NETWORK: 'Frangaflix no pudo conectarse con el servidor del complemento.',
 });
+
+export function personalAddonLookupMessage(error) {
+  if (!Object.hasOwn(personalAddonErrors, error?.code || '')) return '';
+  const message = personalAddonErrors[error.code];
+  const http = error.upstreamStatus || error.status;
+  return ['ADDON_UPSTREAM_HTTP', 'ADDON_LOOKUP_HTTP', 'ADDON_RATE_LIMITED'].includes(error.code) &&
+    Number.isInteger(http) &&
+    http >= 400 &&
+    http <= 599
+    ? `${message.replace(/\.$/, '')} (HTTP ${http}).`
+    : message;
+}

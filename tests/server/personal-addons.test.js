@@ -252,6 +252,51 @@ describe('complementos privados de la cuenta', () => {
     expect((await request(latAddEpisode, 'alice')).status).toBe(403);
   });
 
+  it('recupera una caída temporal de LAT-ADD y conserva el diagnóstico de las demás consultas', async () => {
+    const { request } = await fixture();
+    expect((await request(latAddEpisode, 'alice')).status).toBe(403);
+    expect(await (await request(latAddEpisode, 'alice')).json()).toMatchObject({
+      code: 'ADDON_NOT_CONNECTED',
+    });
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ name: 'LAT-ADD', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'lat_add', url: latAdd })).status,
+    ).toBe(200);
+
+    upstream
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(
+        Response.json({ streams: [{ url: 'https://media.example/test.mkv' }] }),
+      );
+    const recovered = await request(latAddEpisode, 'alice');
+    expect(recovered.status).toBe(200);
+    expect((await recovered.json()).sources).toHaveLength(1);
+    expect(String(upstream.mock.calls[1][0])).toEqual(String(upstream.mock.calls[2][0]));
+
+    for (const [http, status, code] of [
+      [503, 502, 'ADDON_UPSTREAM_HTTP'],
+      [429, 502, 'ADDON_RATE_LIMITED'],
+      [403, 422, 'ADDON_LINK_REJECTED'],
+    ]) {
+      const before = upstream.mock.calls.length;
+      upstream.mockResolvedValueOnce(
+        new Response('Respuesta privada del proveedor', {
+          status: http,
+          headers: http === 503 ? { 'Retry-After': '30' } : {},
+        }),
+      );
+      const failure = await request(latAddEpisode, 'alice');
+      expect(failure.status).toBe(status);
+      const data = await failure.json();
+      expect(data).toMatchObject({ code, upstreamStatus: http });
+      expect(data.error).not.toContain('Respuesta privada');
+      expect(upstream).toHaveBeenCalledTimes(before + 1);
+    }
+  });
+
   it('informa cuando Nuve+ solo entrega opciones 4K', async () => {
     const { request } = await fixture();
     vi.stubGlobal('fetch', async (input) =>

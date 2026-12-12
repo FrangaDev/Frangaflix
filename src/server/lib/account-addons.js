@@ -54,8 +54,8 @@ function encryptionKey(env) {
   return crypto.subtle.importKey('raw', value, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
-export function addonError(message, status) {
-  return Object.assign(Error(message), { status });
+export function addonError(message, status, code = '') {
+  return Object.assign(Error(message), { status, ...(code ? { code } : {}) });
 }
 
 export async function listAddons(env, user) {
@@ -98,6 +98,10 @@ export async function readAddon(env, user, provider) {
     );
     return JSON.parse(decoder.decode(clear));
   } catch {
-    throw addonError('No se pudo abrir el enlace guardado. Volvé a conectar el complemento.', 503);
+    throw addonError(
+      'No se pudo abrir el enlace guardado. Volvé a conectar el complemento.',
+      503,
+      'ADDON_RECONNECT',
+    );
   }
 }

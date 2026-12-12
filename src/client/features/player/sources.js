@@ -8,7 +8,11 @@ import {
   isRetiredFrameProvider,
 } from '../../../shared/frame-providers.js';
 import { createQueryPool } from './query-pool.js';
-import { isPersonalAddon, personalAddonErrors } from '../../../shared/personal-addons.js';
+import {
+  isPersonalAddon,
+  personalAddonErrors,
+  personalAddonLookupMessage,
+} from '../../../shared/personal-addons.js';
 
 /**
  * Crea una instancia aislada de Sources.
@@ -286,9 +290,14 @@ export function createSources(dependencies, host = globalThis) {
     let hedgeTimer;
     const requestApi = async (signal) => {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const response = await environment.fetch(API + '/api/stream?' + query, {
-          signal,
-        });
+        let response;
+        try {
+          response = await environment.fetch(API + '/api/stream?' + query, { signal });
+        } catch (error) {
+          if (!personal || parent.aborted) throw error;
+          const code = signal.aborted ? 'ADDON_TIMEOUT' : 'ADDON_NETWORK';
+          throw Object.assign(Error(personalAddonErrors[code]), { code });
+        }
         if (
           !personal &&
           provider !== 'movy' &&
@@ -312,16 +321,12 @@ export function createSources(dependencies, host = globalThis) {
                 continue;
               }
             }
-            if (Object.hasOwn(personalAddonErrors, detail?.code || '')) error.code = detail.code;
-            error.message =
-              personalAddonErrors[error.code] ||
-              {
-                403: 'Conectá este complemento desde Tu cuenta.',
-                422: 'Revisá el enlace o la identificación del título.',
-                502: 'El complemento no respondió. Reintentá más tarde.',
-                503: 'Volvé a conectar el complemento desde Tu cuenta.',
-              }[response.status] ||
-              error.message;
+            error.code = Object.hasOwn(personalAddonErrors, detail?.code || '')
+              ? detail.code
+              : { 401: 'ADDON_SESSION_REQUIRED', 429: 'ADDON_RATE_LIMITED' }[response.status] ||
+                'ADDON_LOOKUP_HTTP';
+            error.upstreamStatus = movyHttpStatus(detail?.upstreamStatus);
+            error.message = personalAddonLookupMessage(error);
           }
           if (provider === 'movy') {
             // El diagnóstico sólo conserva códigos conocidos, nunca mensajes del servidor.
@@ -334,11 +339,23 @@ export function createSources(dependencies, host = globalThis) {
           }
           throw error;
         }
-        const data = await response.json();
+        const data = await response.json().catch((error) => {
+          if (!personal) throw error;
+          const code = signal.aborted ? 'ADDON_TIMEOUT' : 'ADDON_RESPONSE_FORMAT';
+          throw Object.assign(Error(personalAddonErrors[code]), { code });
+        });
         if (signal.aborted) throw signal.reason;
+        if (personal && (!data?.success || !Array.isArray(data.sources)))
+          throw Object.assign(Error(personalAddonErrors.ADDON_RESPONSE_FORMAT), {
+            code: 'ADDON_RESPONSE_FORMAT',
+          });
         setTransportPolicy(data.transport || {});
         if (!data.success) throw Error(data.error || 'Sin fuentes');
         if (sources(data, provider).length) return data;
+        if (provider === 'lat_add') {
+          const code = data.sources.length ? 'LAT_ADD_UNSUPPORTED_STREAMS' : 'LAT_ADD_NO_STREAMS';
+          throw Object.assign(Error(personalAddonErrors[code]), { code });
+        }
         throw Error('Sin fuentes');
       }
       throw Error('Sin fuentes');
@@ -561,7 +578,9 @@ export function createSources(dependencies, host = globalThis) {
       environment.AbortSignal.timeout(automaticTimeout),
     ]);
     const timeoutError = () =>
-      Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
+      isPersonalAddon(selected)
+        ? Object.assign(Error(personalAddonErrors.ADDON_TIMEOUT), { code: 'ADDON_TIMEOUT' })
+        : Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
     const providers = ordered.filter((provider) => !excluded.has(provider)),
       attemptedProviders = [],
       diagnostics = [],
@@ -679,7 +698,10 @@ export function createSources(dependencies, host = globalThis) {
       );
       failure.status = movyHttpStatus(error?.status);
       if (error?.attempts) failure.attempts = error.attempts;
-      if (Object.hasOwn(personalAddonErrors, error?.code || '')) failure.code = error.code;
+      if (Object.hasOwn(personalAddonErrors, error?.code || '')) {
+        failure.code = error.code;
+        failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);
+      }
       if (Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
         failure.code = error.code;
         failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);

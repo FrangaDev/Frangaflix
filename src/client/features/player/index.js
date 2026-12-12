@@ -15,6 +15,7 @@ import {
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
   personalAddonErrors,
+  personalAddonLookupMessage,
   personalAddons,
   usesAddonRanges,
 } from '../../../shared/personal-addons.js';
@@ -1839,7 +1840,15 @@ export function createPlayer(dependencies, host = globalThis) {
         .map((s) => ({ ...s, url: safeURL(s.url) }))
         .filter((s) => s.url);
       sources = rankPlaybackSources(currentProvider, usable);
-      if (!sources.length) throw Error('Sin fuentes compatibles');
+      if (!sources.length) {
+        const code =
+          currentProvider === 'lat_add'
+            ? data.sources?.length
+              ? 'LAT_ADD_UNSUPPORTED_STREAMS'
+              : 'LAT_ADD_NO_STREAMS'
+            : '';
+        throw Object.assign(Error('Sin fuentes compatibles'), { code });
+      }
       const seen = new Set();
       subtitles = (data.subtitles || [])
         .map((s) => ({ ...s, url: safeURL(s.url) }))
@@ -1884,15 +1893,22 @@ export function createPlayer(dependencies, host = globalThis) {
         status(personalAddonErrors.ADDON_UHD_ONLY, true);
         return;
       }
+      if (pinnedAddon) {
+        const reason =
+          personalAddonLookupMessage(error) ||
+          `Frangaflix no pudo consultar las fuentes de ${personalAddons[pinnedAddon].name}.`;
+        const action =
+          error?.code === 'ADDON_RATE_LIMITED'
+            ? ' Reintentá en unos minutos o elegí otro proveedor.'
+            : ' Podés reintentar o elegir otro proveedor.';
+        status(reason + action, true);
+        return;
+      }
       status(
-        pinnedAddon
-          ? (personalAddonErrors[error?.code] ||
-              `${personalAddons[pinnedAddon].name} no entregó una fuente disponible.`) +
-              ' Podés reintentar o elegir otro proveedor.'
-          : error?.message ===
-              'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.'
-            ? error.message
-            : 'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
+        error?.message ===
+          'Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.'
+          ? error.message
+          : 'No encontramos una fuente que entregue video. Probá Automático, otro título o el reproductor original. La red también puede bloquear los servidores.',
         true,
       );
     }
@@ -2336,11 +2352,12 @@ export function createPlayer(dependencies, host = globalThis) {
       dependencies.sourceHealth?.record(currentProvider, false);
     }
     const refresh = pinned === 'lat_add' && !latAddRefreshed && !castFailure && !addonRetryAt;
-    const keepSelected = () => {
+    const keepSelected = (lookupFailure = '') => {
       addonFailureTime = time;
       const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
       status(
         (recoveryCause ? recoveryCause + ' ' : '') +
+          (lookupFailure ? lookupFailure + ' ' : '') +
           `${personalAddons[pinned].name} sigue seleccionado. ` +
           (seconds > 0
             ? `Podés reintentar en ${seconds} s desde este minuto o elegir otro proveedor.`
@@ -2418,11 +2435,11 @@ export function createPlayer(dependencies, host = globalThis) {
       mount(0, time, token, onProgress);
       listenAdditional(data, token, lookup);
       return true;
-    } catch {
+    } catch (error) {
       if (token !== generation) return false;
       resolving = false;
       if (!current()) return false;
-      if (refresh) return keepSelected();
+      if (refresh) return keepSelected(personalAddonLookupMessage(error));
       status(
         (recoveryCause ? recoveryCause + ' ' : '') +
           'No quedan fuentes que respondan con video. Reintentá más tarde o elegí otro proveedor.',
@@ -2722,6 +2739,7 @@ export function createPlayer(dependencies, host = globalThis) {
     if (isRetiredFrameProvider(provider)) return false;
     if (
       provider !== '' &&
+      provider !== keptAddon() &&
       ![...el('provider-select').options].some((option) => option.value === provider) &&
       !dependencies.sources.providerList?.().includes(provider)
     )

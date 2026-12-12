@@ -440,7 +440,11 @@ export async function frameRoute(request, env = {}, user = null) {
           const config = await readAddon(env, user, provider);
           if (!config)
             return json(
-              { success: false, error: 'Conectá este complemento desde Tu cuenta.' },
+              {
+                success: false,
+                error: 'Conectá este complemento desde Tu cuenta.',
+                code: 'ADDON_NOT_CONNECTED',
+              },
               403,
             );
           const data = await lookupAddon(provider, config, target.searchParams, request.signal);
@@ -448,7 +452,12 @@ export async function frameRoute(request, env = {}, user = null) {
         } catch (error) {
           if (error.status)
             return json(
-              { success: false, error: error.message, ...(error.code ? { code: error.code } : {}) },
+              {
+                success: false,
+                error: error.message,
+                ...(error.code ? { code: error.code } : {}),
+                ...(error.upstreamStatus ? { upstreamStatus: error.upstreamStatus } : {}),
+              },
               error.status,
             );
           throw error;

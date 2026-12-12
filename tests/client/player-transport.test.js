@@ -381,6 +381,46 @@ describe('capas de transporte en el reproductor', () => {
     },
   );
 
+  it('muestra el 429 de la consulta inicial de LAT-ADD y permite retomar en el mismo minuto', async () => {
+    const url = `${ORIGIN}/api/frame/direct?n=renewed`;
+    const resolve = vi
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(Error('Respuesta privada'), {
+          code: 'ADDON_RATE_LIMITED',
+          status: 502,
+          upstreamStatus: 429,
+        }),
+      )
+      .mockResolvedValueOnce({
+        provider: 'lat_add',
+        sources: [{ url, provider: 'lat_add', type: 'mkv', transports: [{ kind: 'signed', url }] }],
+      });
+    const { player, get, instances } = harness([], resolve, { resume: createPlaybackState() });
+    vi.mocked(mountNuve).mockReturnValue({ dispose() {} });
+    await new Promise(setImmediate);
+    const select = get('provider-select');
+    const option = select.ownerDocument.createElement('option');
+    option.value = 'lat_add';
+    select.append(option);
+
+    await player.play({ id: '1405', type: 'tv' }, { season: 2, episode: 12 }, 2940, () => {}, {
+      resume: { provider: 'lat_add' },
+    });
+    assert.match(get('diagnostic-message').textContent, /consultas de fuentes.*HTTP 429/);
+    assert.doesNotMatch(get('diagnostic-message').textContent, /Respuesta privada/);
+    assert.equal(resolve.mock.calls.length, 1);
+    assert.equal(instances.length, 0);
+
+    option.remove();
+    get('diagnostic-retry').click();
+    await new Promise(setImmediate);
+    await vi.dynamicImportSettled();
+    assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+    assert.equal(vi.mocked(mountNuve).mock.lastCall[2], 2940);
+    player.stop();
+  });
+
   it('mantiene LAT-ADD en el minuto guardado cuando el origen sigue limitando la lectura', async () => {
     const source = (ticket) => {
       const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;

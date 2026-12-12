@@ -122,6 +122,11 @@ transporte firmado. Si el archivo necesita encabezados de origen o su URL incluy
 instalación, el navegador recibe solo un pase opaco limitado a la sesión. El laboratorio
 distingue una lista vacía, una respuesta inválida y una lista sin fuentes compatibles.
 
+Si falla la consulta inicial, la ficha distingue la sesión, el enlace del complemento y la
+respuesta del proveedor. Muestra el código HTTP de un fallo de servicio o de un límite de
+consultas cuando está disponible. Pages reintenta una vez una consulta de fuentes de LAT-ADD
+ante HTTP 502, 503 o 504 si el proveedor no indicó `Retry-After`.
+
 Si LAT-ADD se elige, se retoma o ya empezó a reproducir, queda seleccionado frente a un fallo.
 Sus archivos MKV y WebM usan la conexión firmada con el lector por rangos. Si esa lectura
 falla, el diagnóstico conserva la etapa y el último HTTP del lector cuando está disponible.

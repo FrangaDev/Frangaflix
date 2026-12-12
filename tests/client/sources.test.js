@@ -4,6 +4,43 @@ import assert from 'node:assert/strict';
 import { createSources } from '../../src/client/features/player/sources.js';
 
 describe('sources', () => {
+  it.each([
+    [401, {}, 'ADDON_SESSION_REQUIRED', 0],
+    [403, { code: 'ADDON_NOT_CONNECTED' }, 'ADDON_NOT_CONNECTED', 0],
+    [422, { code: 'ADDON_LINK_REJECTED', upstreamStatus: 403 }, 'ADDON_LINK_REJECTED', 403],
+    [502, { code: 'ADDON_RATE_LIMITED', upstreamStatus: 429 }, 'ADDON_RATE_LIMITED', 429],
+    [502, { code: 'ADDON_UPSTREAM_HTTP', upstreamStatus: 503 }, 'ADDON_UPSTREAM_HTTP', 503],
+    [503, {}, 'ADDON_LOOKUP_HTTP', 0],
+  ])(
+    'conserva el diagnóstico de la consulta de LAT-ADD HTTP %s %j',
+    async (http, detail, code, upstreamStatus) => {
+      const sources = createSources(
+        {},
+        {
+          location: new URL('https://frangaflix.test/'),
+          fetch: async () =>
+            Response.json({ error: 'Respuesta privada', ...detail }, { status: http }),
+        },
+      );
+      await assert.rejects(
+        sources.resolve(
+          { id: '1405', imdb: 'tt0773262', type: 'tv' },
+          { season: 2, episode: 12 },
+          'lat_add',
+          new AbortController().signal,
+          () => {},
+        ),
+        (error) => {
+          assert.equal(error.code, code);
+          assert.equal(error.status, http);
+          assert.equal(error.upstreamStatus, upstreamStatus);
+          assert.doesNotMatch(error.message, /Respuesta privada/);
+          return true;
+        },
+      );
+    },
+  );
+
   it('usa la conexión firmada para los MKV de LAT-ADD', async () => {
     const location = new URL('https://frangaflix.test/');
     const sources = createSources(
