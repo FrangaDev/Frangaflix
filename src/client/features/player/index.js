@@ -51,6 +51,7 @@ export function createPlayer(dependencies, host = globalThis) {
     pinnedAddon = '',
     latAddRefreshed = false,
     addonFailureTime = null,
+    addonRetryAt = 0,
     nuveSubtitles = [],
     nuveSubtitle = '',
     captionCues = [],
@@ -632,6 +633,7 @@ export function createPlayer(dependencies, host = globalThis) {
     pinnedAddon = '';
     latAddRefreshed = false;
     addonFailureTime = null;
+    addonRetryAt = 0;
     dependencies.servers?.clear?.();
     recoveryCause = '';
     lastSourceFailure = '';
@@ -860,6 +862,7 @@ export function createPlayer(dependencies, host = globalThis) {
   async function mount(index, start, token, onProgress, layer = 0, previousLayers = null) {
     if (token !== generation) return;
     addonFailureTime = null;
+    addonRetryAt = 0;
     environment.clearTimeout(stallTimer);
     environment.clearTimeout(loadTimer);
     environment.clearInterval(watchdogTimer);
@@ -1021,7 +1024,7 @@ export function createPlayer(dependencies, host = globalThis) {
         transport: transport?.kind,
       });
     };
-    const fail = (reason) => {
+    const fail = (reason, retryAt = 0) => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
       failed = true;
       if (isNuveMkv) {
@@ -1065,6 +1068,7 @@ export function createPlayer(dependencies, host = globalThis) {
       recordQoE(false);
       recoveryCause = failureReason;
       if (keptAddon()) addonFailureTime = time;
+      addonRetryAt = retryAt;
       status(recoveryCause + ' Probando otra fuente…');
       recover(index, lastPosition, token, onProgress);
     };
@@ -1344,6 +1348,16 @@ export function createPlayer(dependencies, host = globalThis) {
                 status(`Convirtiendo el video de ${addonName} para este navegador…`);
               }
             },
+            rateLimited(until) {
+              if (!current() || failed) return;
+              const now = environment.Date.now();
+              lastMovementAt = Math.max(lastMovementAt, until);
+              environment.clearTimeout(stallTimer);
+              if (nuveSeeking || !metric.firstPlayingAt) {
+                const timeout = nuveSeeking ? NUVE_SEEK_TIMEOUT_MS : signedStartupTimeout;
+                armStartupTimeout(timeout + Math.max(0, until - now));
+              }
+            },
             preparing(position, seeking) {
               nuveSeeking = seeking;
               lastPosition = position;
@@ -1370,10 +1384,14 @@ export function createPlayer(dependencies, host = globalThis) {
             },
             failed(stage) {
               const reason = nuvePlaybackFailure(stage, addonName);
-              const ranges =
-                source.provider === 'lat_add' && stage === 'lectura'
-                  ? nuvePlayback?.rangeStats?.()
-                  : null;
+              const ranges = stage === 'lectura' ? nuvePlayback?.rangeStats?.() : null;
+              if (ranges?.limiteSolicitudes?.agotado) {
+                fail(
+                  `El servidor de ${addonName} limitó las solicitudes de video (HTTP 429).`,
+                  ranges.limiteSolicitudes.hasta,
+                );
+                return;
+              }
               const last = ranges?.bloques?.solicitudes ? ranges.bloques : ranges?.binario;
               const http = /^http_([345]\d{2})$/.exec(last?.ultimoFallo || '')?.[1];
               fail(http ? `${reason} Última respuesta de lectura: HTTP ${http}.` : reason);
@@ -2298,6 +2316,7 @@ export function createPlayer(dependencies, host = globalThis) {
         .filter(
           ({ source }) =>
             !triedSources.has(source.url) &&
+            (!addonRetryAt || (source.provider || currentProvider) !== currentProvider) &&
             (!pinned || (source.provider || currentProvider) === pinned),
         )
         .sort((a, b) =>
@@ -2316,12 +2335,16 @@ export function createPlayer(dependencies, host = globalThis) {
       dependencies.servers?.providerState?.(currentProvider, 'failed');
       dependencies.sourceHealth?.record(currentProvider, false);
     }
-    const refresh = pinned === 'lat_add' && !latAddRefreshed && !castFailure;
+    const refresh = pinned === 'lat_add' && !latAddRefreshed && !castFailure && !addonRetryAt;
     const keepSelected = () => {
       addonFailureTime = time;
+      const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
       status(
         (recoveryCause ? recoveryCause + ' ' : '') +
-          `${personalAddons[pinned].name} sigue seleccionado. Podés reintentar en este minuto o elegir otro proveedor.`,
+          `${personalAddons[pinned].name} sigue seleccionado. ` +
+          (seconds > 0
+            ? `Podés reintentar en ${seconds} s desde este minuto o elegir otro proveedor.`
+            : 'Podés reintentar en este minuto o elegir otro proveedor.'),
         true,
       );
       return false;
@@ -2543,6 +2566,11 @@ export function createPlayer(dependencies, host = globalThis) {
   });
   el('diagnostic-retry').onclick = () => {
     const pinned = keptAddon();
+    if (pinned && addonRetryAt > environment.Date.now()) {
+      const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
+      status(`${recoveryCause} Reintentá en ${seconds} s o elegí otro proveedor.`, true);
+      return;
+    }
     if (activeMedia && pinned) void selectProvider(pinned, addonFailureTime ?? requestedStart);
     else el('play').click();
   };

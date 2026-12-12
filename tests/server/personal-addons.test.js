@@ -220,6 +220,21 @@ describe('complementos privados de la cuenta', () => {
     expect(part.status).toBe(200);
     expect(part.headers.get('X-Nuve-Range')).toBe('bytes 0-3/4');
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(ebml);
+    for (const [value, expected] of [
+      ['12', '12'],
+      ['inválido', null],
+    ]) {
+      upstream.mockResolvedValueOnce(
+        new Response('Límite del origen', {
+          status: 429,
+          headers: { 'Retry-After': value },
+        }),
+      );
+      const throttled = await request(binary, 'alice', null, null, 'bytes=0-3');
+      expect(throttled.status).toBe(502);
+      expect(throttled.headers.get('Retry-After')).toBe(expected);
+      expect(await throttled.json()).toEqual({ success: false, upstreamStatus: 429 });
+    }
     const variants = [
       [{ streams: [] }, 422, 'LAT_ADD_NO_STREAMS'],
       [{ streams: [{ infoHash: 'fixture' }] }, 422, 'LAT_ADD_UNSUPPORTED_STREAMS'],

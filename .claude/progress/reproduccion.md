@@ -7,3 +7,7 @@ Chromium validó ambos menús con los dos complementos conectados a una cuenta d
 
 La prueba de Nuve+ con el enlace real sigue pendiente. El código de transporte de esa
 prueba no cambió en FGX-088. El comportamiento del selector está en `docs/specs/fuentes.md`.
+
+La rama `experimental/fgx-107-lat-add-pistas` recupera los rangos de LAT-ADD tras un HTTP 429.
+Usa la espera del origen y conserva el proveedor y el minuto si el límite persiste.
+El comportamiento está en `docs/specs/complementos-personales.md`.

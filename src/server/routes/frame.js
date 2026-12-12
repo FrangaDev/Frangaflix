@@ -15,6 +15,7 @@ import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.j
 import { nuveBinaryChunk, nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
 import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
 import { isPersonalAddon, personalAddons, usesAddonRanges } from '../../shared/personal-addons.js';
+import { retryAfterMs } from '../../shared/seed-request.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -301,8 +302,14 @@ async function directRoute(request, incoming, env) {
     target = result.target;
     if (!response.ok) {
       await response.body?.cancel();
-      if (chunk || prefixRequested)
-        return json({ success: false, upstreamStatus: response.status }, 502);
+      if (chunk || prefixRequested) {
+        const reply = json({ success: false, upstreamStatus: response.status }, 502);
+        if (chunk && response.status === 429) {
+          const wait = retryAfterMs(response.headers.get('Retry-After'), Date.now());
+          if (wait !== null) reply.headers.set('Retry-After', String(Math.ceil(wait / 1000)));
+        }
+        return reply;
+      }
       return upstreamFailure(response);
     }
     if (prefixRequested) return json(await inspectNuvePrefix(response));

@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNuveRanges } from '../../src/client/features/player/nuve-ranges.js';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('lectura de rangos de Nuve+', () => {
   it.each([
@@ -221,6 +224,112 @@ describe('lectura de rangos de Nuve+', () => {
     await expect(ranges.size()).rejects.toMatchObject({ status: 403 });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(ranges.stats().bloques).toMatchObject({ ultimoFallo: 'http_403', reintentos: 0 });
+  });
+
+  it('espera Retry-After y reintenta el mismo rango antes de descargar otros bloques', async () => {
+    vi.useFakeTimers();
+    const first = 256 * 1024;
+    const block = 2 * 1024 * 1024;
+    const total = first + 5 * block;
+    const requests = [];
+    let rejectRange;
+    let prefetchSignal;
+    const notify = vi.fn();
+    vi.stubGlobal('fetch', (url, { headers, signal }) => {
+      expect(url.searchParams.get('inspect')).toBe('binary');
+      const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+      const repeated = requests.includes(start);
+      requests.push(start);
+      if (start === first && !repeated) {
+        return new Promise((resolve) => {
+          rejectRange = () =>
+            resolve(
+              Response.json(
+                { upstreamStatus: 429 },
+                {
+                  status: 502,
+                  headers: { 'Retry-After': '2' },
+                },
+              ),
+            );
+        });
+      }
+      if (start === first + block && !repeated) {
+        prefetchSignal = signal;
+        return new Promise((resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
+      }
+      return Promise.resolve(
+        new Response(new Uint8Array(end - start + 1).fill(7), {
+          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+        }),
+      );
+    });
+    const ranges = createNuveRanges(
+      '/api/frame/direct?n=fixture',
+      new AbortController().signal,
+      notify,
+    );
+
+    await ranges.size();
+    await ranges.read(0, 1);
+    const duringPlayback = ranges.read(first, first + 1);
+    rejectRange();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(prefetchSignal.aborted).toBe(true);
+    expect(notify).toHaveBeenCalledWith(Date.now() + 2000);
+
+    const afterSeek = ranges.read(first + 3 * block, first + 3 * block + 1);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(requests).toEqual([0, first, first + block]);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(duringPlayback).resolves.toEqual(Uint8Array.of(7));
+    await expect(afterSeek).resolves.toEqual(Uint8Array.of(7));
+    await expect(ranges.read(0, 1)).resolves.toEqual(Uint8Array.of(7));
+    expect(requests).toEqual([0, first, first + block, first, first + 3 * block]);
+    expect(ranges.stats()).toMatchObject({ anticipadosCancelados: 1, bloques: { solicitudes: 0 } });
+  });
+
+  it.each([
+    { retryAfter: '60', wait: 0, calls: 1 },
+    { retryAfter: null, wait: 3000, calls: 2 },
+  ])(
+    'detiene todas las descargas al agotarse el reintento por 429 ($retryAfter)',
+    async ({ retryAfter, wait, calls }) => {
+      vi.useFakeTimers();
+      const fetch = vi.fn(() =>
+        Promise.resolve(
+          new Response(null, {
+            status: 429,
+            headers: retryAfter ? { 'Retry-After': retryAfter } : {},
+          }),
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+
+      const failed = expect(ranges.size()).rejects.toMatchObject({ status: 429 });
+      await vi.advanceTimersByTimeAsync(wait);
+      await failed;
+      await expect(ranges.size()).rejects.toMatchObject({ status: 429 });
+      expect(fetch).toHaveBeenCalledTimes(calls);
+      expect(ranges.stats()).toMatchObject({ limiteSolicitudes: { agotado: true } });
+    },
+  );
+
+  it('cancela la espera del 429 al cerrar la fuente', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 429 })));
+    vi.stubGlobal('fetch', fetch);
+    const life = new AbortController();
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', life.signal);
+    const canceled = expect(ranges.size()).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.advanceTimersByTimeAsync(1);
+    life.abort();
+    await canceled;
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('cancela la espera de un lector y comparte el bloque pendiente con el siguiente', async () => {

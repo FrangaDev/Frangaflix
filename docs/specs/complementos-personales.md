@@ -42,6 +42,11 @@ el tamaño de los bloques a 1 MiB cuando se agota el tiempo. Cada tramo pequeño
 un reintento ante una falla temporal de red, un tiempo de espera agotado o una entrega incompleta.
 Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
 
+Si el servidor de medios devuelve HTTP 429, Pages transmite el `Retry-After` válido. El lector
+cancela las precargas pendientes sin lector y atiende los rangos solicitados de a uno. Puede
+reintentar el mismo rango una vez, con un intervalo máximo de 12 segundos y una espera de
+tres segundos cuando falta un plazo válido. Los rangos ya descargados siguen disponibles.
+
 Cuando se conoce el tamaño del archivo, el respaldo puede solicitar en paralelo dos tramos de
 lectura cuando anticipa el siguiente. Tras reducir el tamaño a 1 MiB, cada bloque se puede
 usar apenas llega, con su propio reintento. El tiempo acumulado de las solicitudes incluye las
@@ -124,6 +129,10 @@ El reproductor busca otra fuente del complemento en el mismo minuto y, si agota 
 disponibles, vuelve a consultar LAT-ADD una vez en esa reproducción para obtener enlaces vigentes.
 **Reintentar** consulta LAT-ADD desde el minuto del fallo o el destino del salto.
 **Cambiar fuente** busca otro proveedor desde ese mismo minuto.
+
+Si un 429 pide más tiempo o persiste tras el reintento del rango, la ficha mantiene LAT-ADD y
+muestra la espera solicitada. **Reintentar** vuelve a consultar en el mismo minuto cuando
+vence esa espera. **Cambiar fuente** sigue disponible.
 
 ## Configuración
 

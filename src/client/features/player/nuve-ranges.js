@@ -1,15 +1,18 @@
 // @ts-check
+import { retryAfterMs } from '../../../shared/seed-request.js';
 
 const MIB = 1024 * 1024;
 const FIRST_BLOCK = MIB / 4;
 const BLOCK_SIZE = 2 * MIB;
 const MAX_CACHE_BYTES = 12 * BLOCK_SIZE;
 const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
+const RATE_LIMIT_MAX_WAIT_MS = 12000;
 
 class RangeErrorHTTP extends Error {
-  constructor(status) {
+  constructor(status, retryAfter = null) {
     super('No se pudo leer el rango de Nuve+');
     this.status = status;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -45,7 +48,7 @@ async function waitForBlock(pending, signal) {
 }
 
 /** Lector acotado que comparte los rangos entre audio, video y subtítulos. */
-export function createNuveRanges(address, signal) {
+export function createNuveRanges(address, signal, onRateLimit = null) {
   const url = new URL(address, location.href);
   if (
     url.origin !== location.origin ||
@@ -71,6 +74,9 @@ export function createNuveRanges(address, signal) {
     useBlocks = false,
     cachedBytes = 0,
     nextDemand = null;
+  let retryAt = 0;
+  let rateLimitFailure = null;
+  let limitedQueue = Promise.resolve();
 
   async function fetchRange(start, end, block, active) {
     const response = await fetch(block ? fallback : binary, {
@@ -81,15 +87,17 @@ export function createNuveRanges(address, signal) {
     const range = response.headers.get('X-Nuve-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
     if (!response.ok || (!block && (response.status !== 200 || !range))) {
       const status = response.status;
+      const retryAfter = retryAfterMs(response.headers.get('Retry-After'), Date.now());
       if (status === 502) {
         const data = await response.json().catch(() => null);
         const upstream = data?.upstreamStatus;
         throw new RangeErrorHTTP(
           Number.isInteger(upstream) && upstream >= 300 && upstream <= 599 ? upstream : status,
+          retryAfter,
         );
       }
       await response.body?.cancel().catch(() => {});
-      throw new RangeErrorHTTP(status);
+      throw new RangeErrorHTTP(status, retryAfter);
     }
     const payload = block ? await response.json() : null;
     const [first, last, size] = block
@@ -138,7 +146,7 @@ export function createNuveRanges(address, signal) {
     return bytes;
   }
 
-  async function request(start, end, block, active) {
+  async function download(start, end, block, active, retrying) {
     const counters = block ? stats.bloques : stats.binario;
     const started = performance.now();
     counters.solicitudes++;
@@ -150,10 +158,51 @@ export function createNuveRanges(address, signal) {
       if (!active.aborted) {
         counters.fallos++;
         counters.ultimoFallo = transportFailure(error);
+        if (error.status === 429) {
+          const now = Date.now();
+          retryAt = Math.max(retryAt, now + Math.max(1000, error.retryAfter ?? 3000));
+          if (retrying || retryAt - now > RATE_LIMIT_MAX_WAIT_MS) rateLimitFailure = error;
+          cancelPrefetches();
+          if (!rateLimitFailure) onRateLimit?.(retryAt);
+        }
       }
       throw error;
     } finally {
       counters.ms += Math.round(performance.now() - started);
+    }
+  }
+
+  function scheduledDownload(start, end, block, active, retrying = false) {
+    if (!retryAt) return download(start, end, block, active, retrying);
+    const next = limitedQueue.then(async () => {
+      while (!rateLimitFailure && Date.now() < retryAt) {
+        let timer;
+        try {
+          await waitForBlock(
+            new Promise((resolve) => {
+              timer = setTimeout(resolve, retryAt - Date.now());
+            }),
+            active,
+          );
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      active.throwIfAborted();
+      if (rateLimitFailure) throw rateLimitFailure;
+      return download(start, end, block, active, retrying);
+    });
+    limitedQueue = next.catch(() => {});
+    return next;
+  }
+
+  async function request(start, end, block, active) {
+    try {
+      return await scheduledDownload(start, end, block, active);
+    } catch (error) {
+      if (error.status !== 429 || rateLimitFailure) throw error;
+      active.throwIfAborted();
+      return scheduledDownload(start, end, block, active, true);
     }
   }
 
@@ -174,7 +223,7 @@ export function createNuveRanges(address, signal) {
         return await request(start, end, false, active);
       } catch (error) {
         active.throwIfAborted();
-        if ([400, 401, 403, 404, 416].includes(error.status)) throw error;
+        if ([400, 401, 403, 404, 416, 429].includes(error.status)) throw error;
         if (error.status === 504 && end - start > MIB) {
           stats.limiteBloqueBytes = MIB;
           return null;
@@ -241,7 +290,7 @@ export function createNuveRanges(address, signal) {
   }
 
   function anticipate(first, streaming) {
-    if (total === undefined) return;
+    if (total === undefined || retryAt) return;
     const size = stats.limiteBloqueBytes;
     // Tras un timeout los rangos se reducen a 1 MiB. Mantener hasta 4 MiB en
     // curso evita perder capacidad por las esperas entre rangos más chicos.
@@ -255,17 +304,19 @@ export function createNuveRanges(address, signal) {
     }
   }
 
+  function cancelPrefetches() {
+    nextDemand = null;
+    for (const entry of prefetches) {
+      if (!entry.anticipated) continue;
+      prefetches.delete(entry);
+      forget(entry.key, entry);
+      entry.controller.abort();
+      stats.anticipadosCancelados++;
+    }
+  }
+
   return {
-    cancelPrefetches() {
-      nextDemand = null;
-      for (const entry of prefetches) {
-        if (!entry.anticipated) continue;
-        prefetches.delete(entry);
-        forget(entry.key, entry);
-        entry.controller.abort();
-        stats.anticipadosCancelados++;
-      }
-    },
+    cancelPrefetches,
     async size() {
       if (total === undefined) await blockAt(0, FIRST_BLOCK);
       return total;
@@ -295,6 +346,13 @@ export function createNuveRanges(address, signal) {
       }
       return result;
     },
-    stats: () => ({ ...stats, binario: { ...stats.binario }, bloques: { ...stats.bloques } }),
+    stats: () => ({
+      ...stats,
+      binario: { ...stats.binario },
+      bloques: { ...stats.bloques },
+      ...(retryAt
+        ? { limiteSolicitudes: { hasta: retryAt, agotado: Boolean(rateLimitFailure) } }
+        : {}),
+    }),
   };
 }

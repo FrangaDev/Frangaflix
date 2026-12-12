@@ -36,7 +36,7 @@ function containsTime(video, time) {
 export function mountNuve(video, address, initialTime, callbacks) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  const ranges = createNuveRanges(address, signal);
+  const ranges = createNuveRanges(address, signal, callbacks.rateLimited);
   const audio = createNuveAudio(ranges);
   const remotePlaybackDisabled = video.disableRemotePlayback;
   if (!globalThis.MediaSource && globalThis.ManagedMediaSource) video.disableRemotePlayback = true;

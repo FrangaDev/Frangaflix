@@ -381,6 +381,58 @@ describe('capas de transporte en el reproductor', () => {
     },
   );
 
+  it('mantiene LAT-ADD en el minuto guardado cuando el origen sigue limitando la lectura', async () => {
+    const source = (ticket) => {
+      const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
+      return { url, provider: 'lat_add', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    };
+    const resolve = vi.fn().mockResolvedValue({
+      provider: 'lat_add',
+      sources: [source('first'), source('second')],
+    });
+    const { player, get, video, instances, advance, host } = harness([], resolve, {
+      resume: createPlaybackState(),
+    });
+    const until = host.Date.now() + 60000;
+    vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
+      events.preparing(time, false);
+      return {
+        dispose() {},
+        rangeStats: () => ({ limiteSolicitudes: { hasta: until, agotado: true } }),
+      };
+    });
+    await new Promise(setImmediate);
+    const select = get('provider-select');
+    const option = select.ownerDocument.createElement('option');
+    option.value = 'lat_add';
+    select.append(option);
+    await player.play({ id: '1405', type: 'tv' }, { season: 2, episode: 12 }, 2920, () => {}, {
+      resume: { provider: 'lat_add' },
+    });
+    await vi.dynamicImportSettled();
+    const mounted = () => vi.mocked(mountNuve).mock.lastCall;
+    mounted()[3].ready(true);
+    video().currentTime = 2940;
+    video().emit('playing');
+    mounted()[3].failed('lectura');
+
+    assert.match(get('diagnostic-message').textContent, /HTTP 429.*LAT-ADD sigue seleccionado/);
+    assert.match(mounted()[1], /n=first$/);
+    assert.equal(resolve.mock.calls.length, 1);
+    assert.equal(instances.length, 0);
+    get('diagnostic-retry').click();
+    assert.match(get('diagnostic-message').textContent, /Reintentá en 60 s/);
+    assert.equal(resolve.mock.calls.length, 1);
+
+    advance(60000);
+    get('diagnostic-retry').click();
+    await new Promise(setImmediate);
+    await vi.dynamicImportSettled();
+    assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+    assert.equal(mounted()[2], 2940);
+    player.stop();
+  });
+
   it('Royal Champion combina calidades de otros manifiestos y conserva el segundo al elegir', async () => {
     const alpha = { ...layered('alpha'), server: 'Royal Champion I · Alpha' };
     const alternate = { ...layered('server2'), server: 'Royal Champion I · Server 2' };
