@@ -311,18 +311,21 @@ async function playContainer(video, tracks, container, timing, signal, events) {
 
 export function createNuveAudio(ranges) {
   let activeRead;
+  async function readFromRanges(operation) {
+    const job = activeRead;
+    try {
+      return await operation(job);
+    } catch (error) {
+      if (job) job.error = error;
+      throw error;
+    }
+  }
   const input = new Input({
     formats: [MATROSKA, WEBM],
     source: new CustomSource({
-      getSize: ranges.size,
-      async read(start, end) {
-        const job = activeRead;
-        try {
-          return await ranges.read(start, end, job?.signal, job?.streaming);
-        } catch (error) {
-          if (job) job.error = error;
-          throw error;
-        }
+      getSize: () => readFromRanges(() => ranges.size()),
+      read(start, end) {
+        return readFromRanges((job) => ranges.read(start, end, job?.signal, job?.streaming));
       },
       maxCacheSize: 8 * 1024 * 1024,
       handleUnhandledError: () => {
