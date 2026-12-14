@@ -388,6 +388,89 @@ describe('complementos privados de la cuenta', () => {
     expect(upstream).toHaveBeenCalledTimes(beforeRedirect + 1);
   });
 
+  it('lee fuentes de TorBox después de los avisos y conserva los motivos de descarte', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    const addons = '/api/account/addons';
+    expect((await request(addons, 'alice', { provider: 'aiostreams', url: aio })).status).toBe(200);
+
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    const torrentio =
+      'https://torrentio.strem.fun/resolve/torbox/fixture-secret/fixture-hash/file/undefined/movie.mkv';
+    const torbox =
+      'https://api.torbox.app/v1/api/torrents/requestdl?token=fixture-token-for-test&torrent_id=12&file_id=1&redirect=true';
+    const cdn = 'https://fixture.ceur.tb-cdn.st/video';
+    const notice = {
+      externalUrl: 'https://github.com/Viren070/AIOStreams',
+      streamData: { type: 'statistic' },
+    };
+    upstream.mockResolvedValueOnce(
+      Response.json({
+        streams: [
+          ...Array(49).fill(notice),
+          { url: torrentio },
+          { url: torbox },
+          { url: torrentio.replace('/torbox/', '/other/') },
+          { url: torbox.replace('/requestdl', '/mylist') },
+          { url: torbox.replace('redirect=true', 'redirect=false') },
+        ],
+      }),
+    );
+    const valid = await request(streams, 'alice');
+    expect(valid.status).toBe(200);
+    const found = (await valid.json()).sources;
+    expect(found).toHaveLength(2);
+    expect(JSON.stringify(found)).not.toMatch(
+      /torrentio\.strem\.fun|api\.torbox\.app|fixture-secret|fixture-token/,
+    );
+
+    const ebml = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3);
+    upstream
+      .mockResolvedValueOnce(new Response(null, { status: 307, headers: { Location: torbox } }))
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: cdn } }))
+      .mockResolvedValueOnce(
+        new Response(ebml, { status: 206, headers: { 'Content-Range': 'bytes 0-3/4' } }),
+      );
+    const prefix = await request(found[0].signedUrl + '&inspect=prefix', 'alice');
+    expect(await prefix.json()).toMatchObject({
+      format: 'mkv',
+      signedUrl: expect.stringMatching(/^\/api\/frame\/direct\?n=/),
+    });
+    expect(upstream.mock.calls.slice(-3).map(([url]) => String(url))).toEqual([
+      torrentio,
+      torbox,
+      cdn,
+    ]);
+
+    for (const [entries, code, counts] of [
+      [[notice], 'AIOSTREAMS_NOTICES', { avisos: 1, p2p: 0 }],
+      [[notice, { infoHash: 'fixture-hash' }], 'AIOSTREAMS_P2P_ONLY', { avisos: 1, p2p: 1 }],
+      [
+        [
+          notice,
+          { url: 'https://fixture.example/private.mkv' },
+          { url: cdn, behaviorHints: { proxyHeaders: { request: { Cookie: 'private-fixture' } } } },
+        ],
+        'AIOSTREAMS_UNSUPPORTED_STREAMS',
+        { avisos: 1, destino: 1, encabezados: 1 },
+      ],
+    ]) {
+      upstream.mockResolvedValueOnce(Response.json({ streams: entries }));
+      const failure = await request(streams, 'alice');
+      expect(failure.status).toBe(422);
+      const data = await failure.json();
+      expect(data).toMatchObject({
+        code,
+        upstreamStatus: 200,
+        aioStreams: { total: entries.length, ...counts },
+      });
+      expect(JSON.stringify(data)).not.toMatch(/fixture\.example|fixture-hash|private-fixture/);
+    }
+  });
+
   it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {
     const { request } = await fixture();
     const upstream = vi

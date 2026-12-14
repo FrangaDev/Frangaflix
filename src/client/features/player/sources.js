@@ -9,6 +9,7 @@ import {
 } from '../../../shared/frame-providers.js';
 import { createQueryPool } from './query-pool.js';
 import {
+  aioStreamCounters,
   isPersonalAddon,
   personalAddonErrors,
   personalAddonLookupMessage,
@@ -326,6 +327,7 @@ export function createSources(dependencies, host = globalThis) {
               : { 401: 'ADDON_SESSION_REQUIRED', 429: 'ADDON_RATE_LIMITED' }[response.status] ||
                 'ADDON_LOOKUP_HTTP';
             error.upstreamStatus = movyHttpStatus(detail?.upstreamStatus);
+            if (provider === 'aiostreams') error.aioStreams = aioStreamCounters(detail?.aioStreams);
             error.message = personalAddonLookupMessage(error);
           }
           if (provider === 'movy') {
@@ -701,6 +703,7 @@ export function createSources(dependencies, host = globalThis) {
       if (Object.hasOwn(personalAddonErrors, error?.code || '')) {
         failure.code = error.code;
         failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);
+        if (error.aioStreams) failure.aioStreams = error.aioStreams;
       }
       if (Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
         failure.code = error.code;

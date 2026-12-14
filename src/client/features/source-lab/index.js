@@ -9,6 +9,7 @@ import {
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
+  aioStreamCounters,
   isPersonalAddon,
   personalAddons,
   personalAddonErrors,
@@ -316,6 +317,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       const movyCode = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error.code : '';
       const addonCode =
         personal && Object.hasOwn(personalAddonErrors, error?.code || '') ? error.code : '';
+      const aioStreams = provider === 'aiostreams' ? aioStreamCounters(error?.aioStreams) : null;
       const status = movyHttpStatus(error?.status);
       get('status').textContent =
         MOVY_ERRORS[movyCode] ||
@@ -338,6 +340,7 @@ export function createSourceLab(dependencies, host = globalThis) {
             }
           : {}),
         ...(error?.attempts ? { intentos: error.attempts } : {}),
+        ...(aioStreams ? { fuentesAIOStreams: aioStreams } : {}),
       });
     }
   }

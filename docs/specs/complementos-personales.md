@@ -149,10 +149,13 @@ consulta el recurso Stremio `stream` para el título o el episodio.
 La consulta admite hasta 4 MiB de JSON. El diagnóstico distingue el exceso de tamaño, una
 página HTML y un JSON inválido o sin fuentes. Conserva el HTTP del proveedor cuando responde.
 
-Frangaflix abre los enlaces de reproducción de la instancia conectada y del CDN de TorBox
+Frangaflix abre los enlaces de reproducción de la instancia conectada, del CDN de TorBox,
+del resolutor de Torrentio para TorBox y de la ruta de archivo de la API oficial de TorBox
 mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
 del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido
 de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
+En listas extensas se revisan hasta 256 entradas y se ofrecen hasta 48 fuentes reproducibles.
+Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.
 
 ## Configuración
 

@@ -25,6 +25,10 @@ export const personalAddonErrors = Object.freeze({
   LAT_ADD_UNSUPPORTED_STREAMS: 'LAT-ADD devolvió fuentes que Frangaflix no puede reproducir.',
   AIOSTREAMS_INSTANCE: 'La instancia de AIOStreams todavía no está habilitada en Frangaflix.',
   AIOSTREAMS_NO_STREAMS: 'AIOStreams no devolvió fuentes para este título.',
+  AIOSTREAMS_NOTICES:
+    'AIOStreams devolvió avisos para este título. Revisá el resultado en Midnight para ver el detalle.',
+  AIOSTREAMS_P2P_ONLY:
+    'AIOStreams solo devolvió fuentes P2P para este título. Revisá que Midnight ofrezca una fuente reproducible de TorBox.',
   AIOSTREAMS_UNSUPPORTED_STREAMS:
     'AIOStreams no devolvió enlaces de video compatibles con esta conexión.',
   AIOSTREAMS_RESPONSE_TOO_LARGE:
@@ -40,6 +44,28 @@ export const personalAddonErrors = Object.freeze({
   ADDON_TIMEOUT: 'El servidor del complemento tardó demasiado en responder.',
   ADDON_NETWORK: 'Frangaflix no pudo conectarse con el servidor del complemento.',
 });
+
+const aioStreamCounterNames = [
+  'total',
+  'revisadas',
+  'avisos',
+  'p2p',
+  'externas',
+  'sinEnlace',
+  'destino',
+  'formato',
+  'encabezados',
+];
+
+export function aioStreamCounters(value) {
+  if (!value || !Number.isSafeInteger(value.total) || value.total < 0) return null;
+  return Object.fromEntries(
+    aioStreamCounterNames.map((name) => {
+      const count = value[name];
+      return [name, Number.isSafeInteger(count) && count >= 0 && count <= value.total ? count : 0];
+    }),
+  );
+}
 
 export function personalAddonLookupMessage(error) {
   if (!Object.hasOwn(personalAddonErrors, error?.code || '')) return '';

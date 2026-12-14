@@ -15,6 +15,10 @@ const publicInstances = new Set([
 ]);
 const playbackPath = /^\/api\/v\d+\/(?:debrid\/playback\/|proxy\/)[^/]/;
 const torBoxCdn = /\.(?:tb-cdn\.(?:io|st)|torbox\.app)$/;
+const torrentioTorBoxPath =
+  /^\/resolve\/torbox\/[^/]+\/[^/]+\/[^/]+\/(?:\d+|undefined)(?:\/[^/]+)?\/?$/;
+const torBoxFilePath = /^\/v1\/api\/(torrents|usenet|webdl)\/requestdl$/;
+const torBoxItemIds = { torrents: 'torrent_id', usenet: 'usenet_id', webdl: 'web_id' };
 
 export function allowsAioStreamsHost(hostname, configured = '') {
   return (
@@ -23,12 +27,32 @@ export function allowsAioStreamsHost(hostname, configured = '') {
   );
 }
 
+function isTorBoxFileRequest(target) {
+  const type = torBoxFilePath.exec(target.pathname)?.[1];
+  if (!type) return false;
+  const itemId = torBoxItemIds[type];
+  const query = target.searchParams;
+  const permitted = new Set(['token', itemId, 'file_id', 'redirect', 'user_ip']);
+  return (
+    [...query.keys()].every((key) => permitted.has(key) && query.getAll(key).length === 1) &&
+    /^[\w.-]{16,256}$/.test(query.get('token') || '') &&
+    /^\d{1,16}$/.test(query.get(itemId) || '') &&
+    /^\d{1,16}$/.test(query.get('file_id') || '') &&
+    query.get('redirect') === 'true'
+  );
+}
+
 /** Las URLs opacas de reproducción pueden redirigir al CDN de TorBox. */
 export function aioStreamsMediaTarget(value, origin) {
   const target = redirectMediaTarget(value);
   if (
     (target.origin === origin && playbackPath.test(target.pathname)) ||
-    (torBoxCdn.test(target.hostname) && target.hostname !== 'api.torbox.app')
+    (target.hostname === 'torrentio.strem.fun' &&
+      !target.search &&
+      torrentioTorBoxPath.test(target.pathname)) ||
+    (target.hostname === 'api.torbox.app'
+      ? isTorBoxFileRequest(target)
+      : torBoxCdn.test(target.hostname))
   )
     return target;
   throw Error('Destino multimedia de AIOStreams no permitido');

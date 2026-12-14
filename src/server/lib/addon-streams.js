@@ -11,6 +11,8 @@ import { aioStreamsMediaTarget, allowsAioStreamsHost } from './aiostreams-media.
 
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
 const AIOSTREAMS_STREAM_LIMIT = 4 * 1024 * 1024;
+const AIOSTREAMS_SCAN_LIMIT = 256;
+const MAX_PLAYBACK_SOURCES = 48;
 const NUVE_UHD = /(?:^|[^a-z0-9])(?:4k|uhd|2160p|(?:3840|4096)\s*[x×]\s*\d{3,4})(?![a-z0-9])/i;
 
 const addonRules = {
@@ -153,7 +155,7 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000, host
         throw Object.assign(diagnosis('AIOSTREAMS_RESPONSE_SCHEMA'), {
           upstreamStatus: response.status,
         });
-      return { data, url };
+      return { data, url, status: response.status };
     }
   } catch (error) {
     parent.throwIfAborted();
@@ -279,7 +281,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
     '/stream/' + (tv ? 'series' : 'movie') + '/' + videoId + '.json',
   );
   const aioOrigin = provider === 'aiostreams' ? manifest.origin : '';
-  const { data } = await fetchAddon(
+  const { data, status } = await fetchAddon(
     provider,
     query,
     signal,
@@ -295,14 +297,48 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
   const sources = [],
     seen = new Set();
   let excludedUhd = false;
-  for (const raw of (Array.isArray(data?.streams) ? data.streams : []).slice(0, 48)) {
+  const entries = Array.isArray(data?.streams) ? data.streams : [];
+  const stats = aioOrigin
+    ? {
+        total: entries.length,
+        revisadas: 0,
+        avisos: 0,
+        p2p: 0,
+        externas: 0,
+        sinEnlace: 0,
+        destino: 0,
+        formato: 0,
+        encabezados: 0,
+      }
+    : null;
+  for (const raw of entries.slice(0, stats ? AIOSTREAMS_SCAN_LIMIT : MAX_PLAYBACK_SOURCES)) {
+    if (stats) {
+      stats.revisadas++;
+      if (['error', 'statistic', 'info'].includes(raw?.streamData?.type)) {
+        stats.avisos++;
+        continue;
+      }
+      if (raw?.externalUrl) {
+        stats.externas++;
+        continue;
+      }
+      if (!raw?.url) {
+        if (raw?.infoHash) stats.p2p++;
+        else stats.sinEnlace++;
+        continue;
+      }
+    }
     const url = mediaAddress(raw?.url);
-    if (!url || seen.has(url)) continue;
-    if (aioOrigin) {
+    if (!url) {
+      if (stats) stats.formato++;
+      continue;
+    }
+    if (seen.has(url)) continue;
+    if (stats) {
       try {
         aioStreamsMediaTarget(url, aioOrigin);
       } catch {
-        // Los enlaces externos y los avisos de la instancia no son fuentes de esta conexión.
+        stats.destino++;
         continue;
       }
     }
@@ -311,11 +347,17 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       .join(' ')
       .slice(0, 700);
     const path = new URL(url).pathname;
-    if (/\.(?:avi|torrent|html?)$/i.test(path) || (!nuve && raw.externalUrl)) continue;
+    if (/\.(?:avi|torrent|html?)$/i.test(path) || (!nuve && raw.externalUrl)) {
+      if (stats) stats.formato++;
+      continue;
+    }
     const urlHasSecret = exposesSecret(url, secrets);
     if (!usePrivateMedia && urlHasSecret) continue;
     const headers = streamHeaders(raw, secrets, usePrivateMedia);
-    if (!headers) continue;
+    if (!headers) {
+      if (stats) stats.encabezados++;
+      continue;
+    }
     if (nuve) {
       const declared = [raw.quality, raw.resolution]
         .filter((value) => typeof value === 'string' || typeof value === 'number')
@@ -369,6 +411,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       provider,
       server: personalAddons[provider].name,
     });
+    if (sources.length >= MAX_PLAYBACK_SOURCES) break;
   }
   if (nuve && !sources.length && excludedUhd)
     throw diagnosis('ADDON_UHD_ONLY', personalAddonErrors.ADDON_UHD_ONLY, 422);
@@ -384,9 +427,15 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
     const code = data.streams.length ? 'LAT_ADD_UNSUPPORTED_STREAMS' : 'LAT_ADD_NO_STREAMS';
     throw diagnosis(code, personalAddonErrors[code], 422);
   }
-  if (aioOrigin && !sources.length) {
-    const code = data.streams.length ? 'AIOSTREAMS_UNSUPPORTED_STREAMS' : 'AIOSTREAMS_NO_STREAMS';
-    throw diagnosis(code, undefined, 422);
+  if (stats && !sources.length) {
+    let code = 'AIOSTREAMS_UNSUPPORTED_STREAMS';
+    if (!stats.total) code = 'AIOSTREAMS_NO_STREAMS';
+    else if (stats.avisos === stats.total) code = 'AIOSTREAMS_NOTICES';
+    else if (stats.avisos + stats.p2p === stats.total) code = 'AIOSTREAMS_P2P_ONLY';
+    throw Object.assign(diagnosis(code, undefined, 422), {
+      upstreamStatus: status,
+      aioStreams: stats,
+    });
   }
   return { success: sources.length > 0, provider, sources, ...(aioOrigin ? { aioOrigin } : {}) };
 }

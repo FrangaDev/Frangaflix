@@ -478,6 +478,7 @@ export async function frameRoute(request, env = {}, user = null) {
                 error: error.message,
                 ...(error.code ? { code: error.code } : {}),
                 ...(error.upstreamStatus ? { upstreamStatus: error.upstreamStatus } : {}),
+                ...(error.aioStreams ? { aioStreams: error.aioStreams } : {}),
               },
               error.status,
             );

@@ -376,6 +376,42 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(get('status').textContent).toBe('Movy no pudo iniciar la consulta de fuentes.');
     expect(get('report').textContent).not.toMatch(/private|secret|token/);
   });
+  it('conserva los motivos de descarte de AIOStreams sin exponer enlaces', async () => {
+    lab.destroy();
+    host.fetch = vi.fn(async () =>
+      Response.json(
+        {
+          success: false,
+          code: 'AIOSTREAMS_UNSUPPORTED_STREAMS',
+          upstreamStatus: 200,
+          aioStreams: {
+            total: 3,
+            revisadas: 3,
+            avisos: 1,
+            destino: 2,
+            url: 'https://private.example/?token=secret',
+          },
+        },
+        { status: 422 },
+      ),
+    );
+    lab = createSourceLab({ sources: createSources({}, host), fallback: resolver }, host);
+    lab.ready();
+    lab.setConnectedAddons(['aiostreams']);
+    get('provider').value = 'aiostreams';
+    get('id').value = '969681';
+    await query();
+
+    const report = JSON.parse(get('report').textContent);
+    expect(report.eventos.at(-1)).toMatchObject({
+      evento: 'consulta_fallida',
+      http: 422,
+      httpProveedor: 200,
+      codigo: 'AIOSTREAMS_UNSUPPORTED_STREAMS',
+      fuentesAIOStreams: { total: 3, revisadas: 3, avisos: 1, destino: 2 },
+    });
+    expect(get('report').textContent).not.toMatch(/private|secret|token/);
+  });
   it('usa la resolución existente y ofrece transportes sin guardar progreso', async () => {
     lab.destroy();
     host.fetch = vi.fn(async () =>
