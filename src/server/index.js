@@ -24,14 +24,18 @@ export async function protectProviders(c, next) {
     try {
       c.set('providerUser', await authenticate(c.req.raw, c.env));
     } catch (error) {
+      const status = error.status || 503;
       return Response.json(
         {
           error:
             error.status === 401
               ? 'Iniciá sesión para continuar.'
               : 'No se pudo verificar tu cuenta.',
+          ...(status === 503 && path === '/api/frame/direct'
+            ? { code: 'MEDIA_SESSION_UNAVAILABLE' }
+            : {}),
         },
-        { status: error.status || 503, headers: { 'Cache-Control': 'private, no-store' } },
+        { status, headers: { 'Cache-Control': 'private, no-store' } },
       );
     }
   }

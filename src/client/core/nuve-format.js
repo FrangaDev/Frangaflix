@@ -97,6 +97,14 @@ export function aioStreamsProbeFailure(format) {
   return '';
 }
 
+export function nuveReadUnavailable(provider, range) {
+  if (range?.falloFrangaflix === 'sesion')
+    return 'Frangaflix no pudo verificar tu sesión durante la lectura del video (HTTP 503).';
+  if (range?.httpFrangaflix === 503)
+    return 'La conexión de Frangaflix para leer el video sigue sin responder (HTTP 503).';
+  return `El servidor de ${provider} sigue sin responder a la lectura (HTTP 503).`;
+}
+
 export function nuvePlaybackFailure(stage, provider = 'Nuve+') {
   switch (stage) {
     case 'lectura':

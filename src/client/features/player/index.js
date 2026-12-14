@@ -3,6 +3,7 @@ import {
   aioStreamsProbeFailure,
   inspectNuveFile,
   nuvePlaybackFailure,
+  nuveReadUnavailable,
   preferredNuveSubtitle,
   signedAddonFile,
 } from '../../core/nuve-format.js';
@@ -1439,10 +1440,7 @@ export function createPlayer(dependencies, host = globalThis) {
               }
               if (ranges?.esperaServicio?.agotado) {
                 aioStreamsRangeUnavailable = aioStreams;
-                fail(
-                  `El servidor de ${addonName} sigue sin responder a la lectura (HTTP 503).`,
-                  ranges.esperaServicio.hasta,
-                );
+                fail(nuveReadUnavailable(addonName, ranges.ultimo503), ranges.esperaServicio.hasta);
                 return;
               }
               const last = ranges?.bloques?.solicitudes ? ranges.bloques : ranges?.binario;

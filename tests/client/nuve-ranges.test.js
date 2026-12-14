@@ -443,6 +443,56 @@ describe('lectura de rangos de Nuve+', () => {
     });
   });
 
+  it.each([
+    { buffer: 14.8, retryAfter: null, delay: 4000 },
+    { buffer: 2, retryAfter: null, delay: 1000 },
+    { buffer: 14.8, retryAfter: '2', delay: 2000 },
+  ])(
+    'aprovecha la reserva ante un 503 de Pages con $buffer s y espera $delay ms',
+    async ({ buffer, retryAfter, delay }) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const head = mib / 4;
+      const total = head + 4 * mib;
+      const requests = [];
+      vi.stubGlobal('fetch', (_url, { headers }) => {
+        const [start, end] = headers.Range.slice(6).split('-').map(Number);
+        requests.push(headers.Range);
+        if (requests.length === 2)
+          return Promise.resolve(
+            Response.json(
+              { code: 'MEDIA_SESSION_UNAVAILABLE' },
+              { status: 503, headers: retryAfter ? { 'Retry-After': retryAfter } : {} },
+            ),
+          );
+        return Promise.resolve(
+          new Response(new Uint8Array(end - start + 1).fill(7), {
+            status: 206,
+            headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+          }),
+        );
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        null,
+        { sequential: true, bufferedSeconds: () => buffer },
+      );
+      await ranges.size();
+      const read = ranges.read(head, head + 1);
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(requests).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(read).resolves.toEqual(Uint8Array.of(7));
+      expect(requests.slice(1)).toEqual(Array(2).fill(`bytes=${head}-${head + 2 * mib - 1}`));
+      expect(ranges.stats()).toMatchObject({
+        reduccionesPor503: 0,
+        ultimo503: { httpFrangaflix: 503, falloFrangaflix: 'sesion', esperaMs: delay },
+        esperaServicio: { agotado: false },
+      });
+    },
+  );
+
   it('detiene AIOStreams cuando persiste un 503 y conserva la espera del origen', async () => {
     vi.useFakeTimers();
     const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 503 })));

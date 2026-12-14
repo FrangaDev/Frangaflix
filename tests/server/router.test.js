@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import app from '../../src/server/index.js';
 import { onRequest } from '../../functions/api/[[path]].js';
+import { SESSION_COOKIE } from '../../src/server/lib/auth.js';
 import { database } from '../fixtures/d1-fixture.mjs';
 
 const origin = 'https://frangaflix.test';
@@ -35,6 +36,34 @@ describe('Contrato del router Hono', () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: 'No se pudo verificar tu cuenta.' });
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+
+  it('identifica un fallo de verificación de sesión antes de consultar el video firmado', async () => {
+    const remote = vi.fn();
+    vi.stubGlobal('fetch', remote);
+    const response = await app.fetch(
+      new Request(origin + '/api/frame/direct?n=fixture&inspect=chunk', {
+        headers: { Cookie: `${SESSION_COOKIE}=${'0'.repeat(64)}`, Range: 'bytes=0-3' },
+      }),
+      {
+        ACCOUNTS_ENABLED: 'true',
+        DB: {
+          prepare: () => ({
+            bind: () => ({
+              first: async () => {
+                throw Error('Detalle privado de D1');
+              },
+            }),
+          }),
+        },
+      },
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: 'No se pudo verificar tu cuenta.',
+      code: 'MEDIA_SESSION_UNAVAILABLE',
+    });
+    expect(remote).not.toHaveBeenCalled();
   });
 
   it.each([undefined, 'false', true])(

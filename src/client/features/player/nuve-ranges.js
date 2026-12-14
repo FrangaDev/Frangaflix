@@ -7,6 +7,8 @@ const BLOCK_SIZE = 2 * MIB;
 const MAX_CACHE_BYTES = 12 * BLOCK_SIZE;
 const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
 const MAX_SERVER_WAIT_MS = 12000;
+const PAGES_RETRY_DELAY_MS = 4000;
+const PAGES_RETRY_BUFFER_SECONDS = 6;
 const AIOSTREAMS_HOPS = ['aiostreams', 'torrentio', 'torbox_api', 'torbox_cdn'];
 
 class RangeErrorHTTP extends Error {
@@ -56,7 +58,12 @@ async function waitForBlock(pending, signal) {
 }
 
 /** Lector acotado que comparte los rangos entre audio, video y subtítulos. */
-export function createNuveRanges(address, signal, onRateLimit = null, { sequential = false } = {}) {
+export function createNuveRanges(
+  address,
+  signal,
+  onRateLimit = null,
+  { sequential = false, bufferedSeconds = () => 0 } = {},
+) {
   const url = new URL(address, location.href);
   if (
     url.origin !== location.origin ||
@@ -112,7 +119,10 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
         if (AIOSTREAMS_HOPS.includes(data?.upstreamHop)) http.tramoOrigen = data.upstreamHop;
         throw new RangeErrorHTTP(http.httpOrigen ?? status, retryAfter, http);
       }
-      await response.body?.cancel().catch(() => {});
+      if (sequential && status === 503 && response.headers.get('Content-Type')?.includes('json')) {
+        const data = await response.json().catch(() => null);
+        if (data?.code === 'MEDIA_SESSION_UNAVAILABLE') http.falloFrangaflix = 'sesion';
+      } else await response.body?.cancel().catch(() => {});
       throw new RangeErrorHTTP(status, retryAfter, http);
     }
     const payload = block ? await response.json() : null;
@@ -181,7 +191,16 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
         if (waitsOnServer(error.status)) {
           const now = Date.now();
           retryStatus = error.status;
-          const delay = error.retryAfter ?? (retryStatus === 429 ? 3000 : 1000);
+          let delay = error.retryAfter;
+          if (delay === null) {
+            delay = retryStatus === 429 ? 3000 : 1000;
+            if (
+              error.http.httpFrangaflix === 503 &&
+              !entry.subtitles &&
+              bufferedSeconds() >= PAGES_RETRY_BUFFER_SECONDS
+            )
+              delay = PAGES_RETRY_DELAY_MS;
+          }
           retryAt = Math.max(retryAt, now + Math.max(1000, delay));
           if (retryStatus === 503) {
             stats.ultimo503 = {
@@ -199,7 +218,12 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
           cancelPrefetches();
           if (!serverWaitFailure) {
             onRateLimit?.(retryAt);
-            if (sequential && retryStatus === 503 && !entry.subtitles && end - start > MIB) {
+            if (
+              sequential &&
+              error.http.httpOrigen === 503 &&
+              !entry.subtitles &&
+              end - start > MIB
+            ) {
               stats.limiteBloqueBytes = MIB;
               stats.reduccionesPor503++;
               retrySmallerBlock = true;

@@ -166,9 +166,11 @@ El laboratorio conserva el tamaño, el
 desplazamiento y el tipo de lectura de cada 503 que detiene una prueba, incluso al elegir otra
 fuente. El informe distingue el HTTP de Pages y del origen e identifica el tramo de AIOStreams,
 Torrentio o TorBox que devuelve el 503 cuando Pages recibe esa respuesta.
-Si falta el plazo, espera un segundo. Cuando el plazo supera 12 segundos o el fallo persiste,
-la ficha conserva el minuto. Después de la espera, **Otra fuente de AIOStreams** permite abrir
-un archivo disponible del mismo complemento desde ese punto.
+Si falta el plazo, espera un segundo. Para un 503 de Pages durante la reproducción, usa cuatro
+segundos si queda una reserva de al menos seis, y conserva el tamaño del rango. Si Pages indica
+que falló al verificar la sesión, el diagnóstico lo muestra. Cuando el plazo supera 12 segundos
+o el fallo persiste, la ficha conserva el minuto. Después de la espera, **Otra fuente de AIOStreams**
+permite abrir un archivo disponible del mismo complemento desde ese punto.
 La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
 El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
 Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.

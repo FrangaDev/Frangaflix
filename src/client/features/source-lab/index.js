@@ -4,6 +4,7 @@ import {
   aioStreamsProbeFailure,
   inspectNuveFile,
   nuvePlaybackFailure,
+  nuveReadUnavailable,
   preferredNuveSubtitle,
   signedAddonFile,
 } from '../../core/nuve-format.js';
@@ -549,7 +550,7 @@ export function createSourceLab(dependencies, host = globalThis) {
               : {}),
           });
           get('status').textContent = unavailable
-            ? `El servidor de ${addonName} sigue sin responder a la lectura (HTTP 503).`
+            ? nuveReadUnavailable(addonName, ranges.ultimo503)
             : nuvePlaybackFailure(stage, addonName);
           stopPlayback(!unavailable);
           if (unavailable) get('start').value = String(Math.floor(position));
