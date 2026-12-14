@@ -160,7 +160,7 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
-  it.each(['nuve', 'lat_add'])('elige audio y subtítulos de %s', async (provider) => {
+  it.each(['nuve', 'lat_add', 'aiostreams'])('elige audio y subtítulos de %s', async (provider) => {
     const url = ORIGIN + '/api/frame/direct?n=fixture';
     const source = { url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] };
     let callbacks;
@@ -181,10 +181,17 @@ describe('capas de transporte en el reproductor', () => {
         Object.assign(this, { startTime: start, endTime: end, text });
       }
     };
+    if (provider === 'aiostreams') {
+      host.fetch = async () =>
+        Response.json({ format: 'mkv', signedUrl: '/api/frame/direct?n=cdn' });
+    }
     preferences.autoSubtitles = true;
     preferences.subtitle = 'es-419';
     await play(player);
     await vi.dynamicImportSettled();
+    if (provider === 'aiostreams') {
+      assert.equal(vi.mocked(mountNuve).mock.lastCall[1], ORIGIN + '/api/frame/direct?n=cdn');
+    }
     callbacks.audioTracks(
       [
         { number: 1, language: 'es-419', label: 'Español latino' },

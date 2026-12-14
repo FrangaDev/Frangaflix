@@ -1,5 +1,6 @@
 // @ts-check
 import { usesAddonRanges } from '../../shared/personal-addons.js';
+import { retryAfterMs } from '../../shared/seed-request.js';
 
 const formats = new Set(['mkv', 'webm', 'mp4', 'hls', 'html', 'desconocido']);
 const httpStatus = (value) => (Number.isInteger(value) && value >= 100 && value <= 599 ? value : 0);
@@ -26,8 +27,13 @@ export function preferredNuveSubtitle(tracks, preference = 'es-419') {
 export function signedAddonFile(source, transport, environment) {
   if (!usesAddonRanges(source.provider) || source.type === 'hls' || transport?.kind !== 'signed')
     return null;
+  return signedRangeAddress(transport.url, environment);
+}
+
+function signedRangeAddress(value, environment) {
+  if (typeof value !== 'string') return null;
   try {
-    const url = new environment.URL(transport.url, environment.location.href);
+    const url = new environment.URL(value, environment.location.href);
     return url.origin === environment.location.origin &&
       url.pathname === '/api/frame/direct' &&
       url.searchParams.has('n')
@@ -38,15 +44,17 @@ export function signedAddonFile(source, transport, environment) {
   }
 }
 
-export async function inspectNuveFile(url, signal, environment) {
+export async function inspectNuveFile(url, signal, environment, timeout = 8500) {
   const prefix = new environment.URL(url);
   prefix.searchParams.set('inspect', 'prefix');
   try {
     const response = await environment.fetch(prefix, {
       cache: 'no-store',
-      signal: environment.AbortSignal.any([signal, environment.AbortSignal.timeout(8500)]),
+      signal: environment.AbortSignal.any([signal, environment.AbortSignal.timeout(timeout)]),
     });
     const data = await response.json().catch(() => null);
+    const signedUrl = response.ok && signedRangeAddress(data?.signedUrl, environment);
+    const rateLimited = response.status === 429 || data?.upstreamStatus === 429;
     return {
       format: response.ok && formats.has(data?.format) ? data.format : 'desconocido',
       bytes:
@@ -55,6 +63,10 @@ export async function inspectNuveFile(url, signal, environment) {
           : 0,
       http: httpStatus(response.status),
       upstreamStatus: httpStatus(data?.upstreamStatus),
+      ...(signedUrl ? { signedUrl: signedUrl.href } : {}),
+      ...(rateLimited
+        ? { retryAfter: retryAfterMs(response.headers.get('Retry-After'), environment.Date.now()) }
+        : {}),
     };
   } catch (error) {
     signal.throwIfAborted();

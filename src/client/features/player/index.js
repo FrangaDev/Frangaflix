@@ -50,7 +50,7 @@ export function createPlayer(dependencies, host = globalThis) {
     nuvePlayback = null,
     nuveProbe = null,
     pinnedAddon = '',
-    latAddRefreshed = false,
+    addonRefreshed = false,
     addonFailureTime = null,
     addonRetryAt = 0,
     nuveSubtitles = [],
@@ -632,7 +632,7 @@ export function createPlayer(dependencies, host = globalThis) {
     restoringChoice = false;
     resumeProvider = false;
     pinnedAddon = '';
-    latAddRefreshed = false;
+    addonRefreshed = false;
     addonFailureTime = null;
     addonRetryAt = 0;
     dependencies.servers?.clear?.();
@@ -907,14 +907,20 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
+    const aioStreams = source.provider === 'aiostreams';
     const declaredMkv = source.type === 'mkv';
     let inspected;
-    if (nuveFile && !declaredMkv) {
+    if (nuveFile && (!declaredMkv || aioStreams)) {
       status(`Identificando el formato de la fuente de ${addonName}…`);
       const probe = new environment.AbortController();
       nuveProbe = probe;
       try {
-        inspected = await inspectNuveFile(nuveFile, probe.signal, environment);
+        inspected = await inspectNuveFile(
+          nuveFile,
+          probe.signal,
+          environment,
+          aioStreams ? 22000 : undefined,
+        );
       } catch {
         // Cambiar de fuente o cerrar el reproductor cancela la inspección.
         return;
@@ -924,10 +930,11 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     currentLayer = layer;
     currentTransport = transport?.kind || '';
-    const playbackURL = transport?.url || source.url,
+    const playbackURL = inspected?.signedUrl || transport?.url || source.url,
       direct = transport?.kind === 'direct';
+    const detectedMedia = aioStreams && ['mp4', 'hls'].includes(inspected?.format);
     const isNuveMkv = Boolean(
-      nuveFile && (declaredMkv || ['mkv', 'webm'].includes(inspected?.format)),
+      nuveFile && ((declaredMkv && !detectedMedia) || ['mkv', 'webm'].includes(inspected?.format)),
     );
     subtitleOptions();
     el('player-toolbar').hidden = false;
@@ -1147,7 +1154,7 @@ export function createPlayer(dependencies, host = globalThis) {
       if (!current() || failed || nuveSeeking) return;
       if (transport?.kind && transportHost(source))
         workingTransports.set(transportHost(source), transport.kind);
-      if (source.provider === 'lat_add') pinnedAddon = 'lat_add';
+      if (source.provider === 'lat_add' || aioStreams) pinnedAddon = source.provider;
       dependencies.servers?.connected?.(currentProvider, source);
       const now = environment.Date.now();
       playingSince = now;
@@ -1300,7 +1307,26 @@ export function createPlayer(dependencies, host = globalThis) {
         episodeEnded();
       }
     });
-    const isHLS = dependencies.sources.kind(source) === 'hls';
+    if (aioStreams && inspected) {
+      const http = inspected.upstreamStatus >= 400 ? inspected.upstreamStatus : inspected.http;
+      if (http === 429) {
+        fail(
+          'El servidor limitó las solicitudes de video de AIOStreams (HTTP 429).',
+          environment.Date.now() + Math.max(1000, inspected.retryAfter ?? 3000),
+        );
+        return;
+      }
+      if (http >= 400 || inspected.format === 'html') {
+        fail(
+          inspected.format === 'html'
+            ? undefined
+            : `La fuente de AIOStreams respondió HTTP ${http}.`,
+        );
+        return;
+      }
+    }
+    const isHLS =
+      dependencies.sources.kind(source) === 'hls' || (aioStreams && inspected?.format === 'hls');
     if (isNuveMkv) {
       options(el('quality-select'), [['-1', 'Calidad fija de esta fuente']]);
       void import('./nuve-playback.js')
@@ -2351,7 +2377,11 @@ export function createPlayer(dependencies, host = globalThis) {
       dependencies.servers?.providerState?.(currentProvider, 'failed');
       dependencies.sourceHealth?.record(currentProvider, false);
     }
-    const refresh = pinned === 'lat_add' && !latAddRefreshed && !castFailure && !addonRetryAt;
+    const refresh =
+      (pinned === 'lat_add' || pinned === 'aiostreams') &&
+      !addonRefreshed &&
+      !castFailure &&
+      !addonRetryAt;
     const keepSelected = (lookupFailure = '') => {
       addonFailureTime = time;
       const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
@@ -2382,10 +2412,10 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     resolving = true;
     video?.pause();
-    if (refresh) latAddRefreshed = true;
+    if (refresh) addonRefreshed = true;
     status(
       refresh
-        ? 'Volviendo a consultar LAT-ADD · se conserva el minuto…'
+        ? `Volviendo a consultar ${personalAddons[pinned].name} · se conserva el minuto…`
         : 'Buscando otro proveedor · se conserva el minuto…',
     );
     const current = () =>

@@ -49,6 +49,7 @@ const displayPriority = [
   'movy',
   'nuve',
   'lat_add',
+  'aiostreams',
   'giant',
   'super_barbarian',
   'bowler',

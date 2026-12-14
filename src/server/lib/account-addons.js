@@ -12,7 +12,8 @@ export const addonsEnabled = (env) =>
 
 const previewQueries = {
   list: `SELECT provider FROM account_addons WHERE user_id = ?
-         UNION ALL SELECT 'lat_add' FROM account_lat_add WHERE user_id = ? AND storage_scope = 'preview'`,
+         UNION ALL SELECT 'lat_add' FROM account_lat_add WHERE user_id = ? AND storage_scope = 'preview'
+         UNION ALL SELECT 'aiostreams' FROM account_aiostreams WHERE user_id = ? AND storage_scope = 'preview'`,
   read: 'SELECT encrypted_config FROM account_addons WHERE user_id = ? AND provider = ?',
   remove: 'DELETE FROM account_addons WHERE user_id = ? AND provider = ?',
   save: `INSERT INTO account_addons (user_id, provider, encrypted_config) VALUES (?, ?, ?)
@@ -21,7 +22,8 @@ const previewQueries = {
 
 const productionQueries = {
   list: `SELECT provider FROM account_addons_production WHERE user_id = ?
-         UNION ALL SELECT 'lat_add' FROM account_lat_add WHERE user_id = ? AND storage_scope = 'production'`,
+         UNION ALL SELECT 'lat_add' FROM account_lat_add WHERE user_id = ? AND storage_scope = 'production'
+         UNION ALL SELECT 'aiostreams' FROM account_aiostreams WHERE user_id = ? AND storage_scope = 'production'`,
   read: 'SELECT encrypted_config FROM account_addons_production WHERE user_id = ? AND provider = ?',
   remove: 'DELETE FROM account_addons_production WHERE user_id = ? AND provider = ?',
   save: `INSERT INTO account_addons_production (user_id, provider, encrypted_config) VALUES (?, ?, ?)
@@ -34,15 +36,22 @@ const latAddQueries = {
   save: `INSERT INTO account_lat_add (user_id, storage_scope, encrypted_config) VALUES (?, ?, ?)
          ON CONFLICT(user_id, storage_scope) DO UPDATE SET encrypted_config = excluded.encrypted_config`,
 };
+const aioStreamsQueries = {
+  read: 'SELECT encrypted_config FROM account_aiostreams WHERE user_id = ? AND storage_scope = ?',
+  remove: 'DELETE FROM account_aiostreams WHERE user_id = ? AND storage_scope = ?',
+  save: `INSERT INTO account_aiostreams (user_id, storage_scope, encrypted_config) VALUES (?, ?, ?)
+         ON CONFLICT(user_id, storage_scope) DO UPDATE SET encrypted_config = excluded.encrypted_config`,
+};
 
 function queries(env) {
   return env.ADDONS_STORAGE_SCOPE === 'production' ? productionQueries : previewQueries;
 }
 
 function addonStatement(env, operation, user, provider, ...values) {
-  if (provider === 'lat_add') {
+  if (provider === 'lat_add' || provider === 'aiostreams') {
     const scope = env.ADDONS_STORAGE_SCOPE === 'production' ? 'production' : 'preview';
-    return env.DB.prepare(latAddQueries[operation]).bind(user.id, scope, ...values);
+    const scoped = provider === 'lat_add' ? latAddQueries : aioStreamsQueries;
+    return env.DB.prepare(scoped[operation]).bind(user.id, scope, ...values);
   }
   return env.DB.prepare(queries(env)[operation]).bind(user.id, provider, ...values);
 }
@@ -60,7 +69,7 @@ export function addonError(message, status, code = '') {
 
 export async function listAddons(env, user) {
   if (!user || !addonsEnabled(env)) return [];
-  const { results } = await env.DB.prepare(queries(env).list).bind(user.id, user.id).all();
+  const { results } = await env.DB.prepare(queries(env).list).bind(user.id, user.id, user.id).all();
   return results.map((row) => row.provider).filter(isPersonalAddon);
 }
 

@@ -1,7 +1,7 @@
 # Complementos personales de reproducción
 
 En **Tu cuenta → Administrar complementos**, cada usuario pega el enlace personal de
-instalación de Nuve+, Addon Latam o LAT-ADD. Puede conectar, actualizar o desconectar cada uno.
+instalación de Nuve+, Addon Latam, LAT-ADD o AIOStreams. Puede conectar, actualizar o desconectar cada uno.
 Frangaflix valida el manifiesto contra el proveedor antes de cambiar la configuración.
 Un manifiesto rechazado deja activa la conexión anterior. El menú de servidores se
 actualiza al conectar o desconectar.
@@ -139,9 +139,22 @@ Si un 429 pide más tiempo o persiste tras el reintento del rango, la ficha mant
 muestra la espera solicitada. **Reintentar** vuelve a consultar en el mismo minuto cuando
 vence esa espera. **Cambiar fuente** sigue disponible.
 
+## AIOStreams con TorBox
+
+El enlace se copia desde **Save & Install** en la instancia donde TorBox está configurado.
+Pages admite las instancias públicas registradas, incluida Midnight Stable. El operador puede
+habilitar otros dominios concretos con `AIOSTREAMS_HOSTS`, separados por comas. La ficha
+consulta el recurso Stremio `stream` para el título o el episodio.
+
+Frangaflix abre los enlaces de reproducción de la instancia conectada y del CDN de TorBox
+mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
+del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido
+de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
+
 ## Configuración
 
-Aplicar las migraciones `0004_account_addons.sql`, `0005_production_addons.sql` y `0006_lat_add.sql`.
+Aplicar las migraciones `0004_account_addons.sql`, `0005_production_addons.sql`, `0006_lat_add.sql`
+y `0007_aiostreams.sql`.
 Pages configura `ADDONS_ENCRYPTION_KEY` como secreto de 32 bytes en hexadecimal en
 cada entorno. `ADDONS_STORAGE_SCOPE=production` usa la tabla de producción. Las
 previews conservan la tabla original. LAT-ADD guarda su conexión en `account_lat_add`,

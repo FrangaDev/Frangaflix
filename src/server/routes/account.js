@@ -221,7 +221,9 @@ export async function accountRoute(request, env, options) {
       )
         return reply({ error: 'Complemento o enlace no válido.' }, 400);
       const config =
-        input.url === null ? null : await validateAddon(input.provider, input.url, request.signal);
+        input.url === null
+          ? null
+          : await validateAddon(input.provider, input.url, request.signal, env.AIOSTREAMS_HOSTS);
       request.signal.throwIfAborted();
       await saveAddon(env, user, input.provider, config);
       return reply({ connected: await listAddons(env, user) });

@@ -349,6 +349,9 @@ export function createSourceLab(dependencies, host = globalThis) {
     const start = finite(get('start').value);
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
+    const aioStreams = source.provider === 'aiostreams';
+    let playbackURL = transport.url;
+    let isHls = source.type === 'hls';
     let usesNuvePlayback = false;
     let hasPlayed = false;
     let emptyBuffer;
@@ -455,7 +458,12 @@ export function createSourceLab(dependencies, host = globalThis) {
     };
     if (nuveFile) {
       get('status').textContent = `Identificando el formato de la fuente de ${addonName}…`;
-      const format = await inspectNuveFile(nuveFile, signal, environment).catch(() => null);
+      const format = await inspectNuveFile(
+        nuveFile,
+        signal,
+        environment,
+        aioStreams ? 22000 : undefined,
+      ).catch(() => null);
       if (!format || signal.aborted) return;
       attempt.tipo = format.format === 'desconocido' ? attempt.tipo : format.format;
       record('formato_nuve', {
@@ -477,7 +485,11 @@ export function createSourceLab(dependencies, host = globalThis) {
         stopPlayback();
         return;
       }
-      usesNuvePlayback = source.type === 'mkv' || ['mkv', 'webm'].includes(format.format);
+      playbackURL = format.signedUrl || playbackURL;
+      if (aioStreams && format.format === 'hls') isHls = true;
+      usesNuvePlayback =
+        (source.type === 'mkv' && !(aioStreams && ['mp4', 'hls'].includes(format.format))) ||
+        ['mkv', 'webm'].includes(format.format);
       if (usesNuvePlayback && dependencies.loadNuve) {
         let subtitleReported = false;
         let subtitles = [];
@@ -518,7 +530,7 @@ export function createSourceLab(dependencies, host = globalThis) {
         try {
           const { mountNuve } = await dependencies.loadNuve();
           if (signal.aborted) return;
-          nuvePlayback = mountNuve(video, transport.url, start, {
+          nuvePlayback = mountNuve(video, playbackURL, start, {
             language: () => 'en',
             audioTracks(tracks, selected) {
               if (signal.aborted) return;
@@ -626,7 +638,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       }
       get('status').textContent = `Probando reproducción nativa de esta fuente de ${addonName}…`;
     }
-    if (source.type === 'hls' && environment.Hls?.isSupported()) {
+    if (isHls && environment.Hls?.isSupported()) {
       const instance = new environment.Hls(
         movyHlsConfig(source, {
           startPosition: start,
@@ -776,10 +788,10 @@ export function createSourceLab(dependencies, host = globalThis) {
           stopPlayback();
         }
       });
-      instance.loadSource(transport.url);
+      instance.loadSource(playbackURL);
       instance.attachMedia(video);
-    } else if (source.type !== 'hls' || video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = transport.url;
+    } else if (!isHls || video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = playbackURL;
       requestPlay();
     } else {
       get('status').textContent = 'Este navegador no tiene disponible un reproductor HLS.';

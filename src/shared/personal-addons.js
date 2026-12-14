@@ -3,10 +3,11 @@ export const personalAddons = Object.freeze({
   nuve: { name: 'Nuve+', website: 'https://nuvehub.app/' },
   addon_latam: { name: 'Addon Latam', website: 'https://addonlatampagina.duckdns.org/' },
   lat_add: { name: 'LAT-ADD', website: 'https://lat-add.lzid.me/' },
+  aiostreams: { name: 'AIOStreams', website: 'https://aiostreams.org/' },
 });
 
 export const isPersonalAddon = (id) => typeof id === 'string' && Object.hasOwn(personalAddons, id);
-export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add';
+export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add' || id === 'aiostreams';
 
 export const personalAddonErrors = Object.freeze({
   ADDON_SESSION_REQUIRED: 'Iniciá sesión en esta versión de Frangaflix y volvé a reproducir.',
@@ -22,6 +23,10 @@ export const personalAddonErrors = Object.freeze({
   ADDON_NO_STREAMS: 'Nuve+ no devolvió una fuente de video HTTPS para este título.',
   LAT_ADD_NO_STREAMS: 'LAT-ADD no devolvió fuentes para este título.',
   LAT_ADD_UNSUPPORTED_STREAMS: 'LAT-ADD devolvió fuentes que Frangaflix no puede reproducir.',
+  AIOSTREAMS_INSTANCE: 'La instancia de AIOStreams todavía no está habilitada en Frangaflix.',
+  AIOSTREAMS_NO_STREAMS: 'AIOStreams no devolvió fuentes para este título.',
+  AIOSTREAMS_UNSUPPORTED_STREAMS:
+    'AIOStreams no devolvió enlaces de video compatibles con esta conexión.',
   ADDON_UHD_ONLY: 'Nuve+ no devolvió ninguna fuente compatible fuera de 4K para este título.',
   ADDON_RESPONSE_FORMAT: 'El complemento no devolvió una lista de fuentes válida.',
   ADDON_RATE_LIMITED: 'Se alcanzó el límite de consultas de fuentes del complemento.',

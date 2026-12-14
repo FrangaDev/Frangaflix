@@ -128,7 +128,8 @@ function upstreamTarget(source) {
  * @returns {Promise<any>}
  */
 async function streamPayload(data, request, origin, env, personalProvider = null) {
-  const out = rewrite(data, origin),
+  const { aioOrigin, ...payload } = data;
+  const out = rewrite(payload, origin),
     { frameProxy } = await readSettings(env),
     signer = Array.isArray(data?.sources) ? await passSigner(request) : null;
   out.transport = { frameProxy };
@@ -149,6 +150,7 @@ async function streamPayload(data, request, origin, env, personalProvider = null
             ...(requestOrigin ? { Origin: requestOrigin } : {}),
           },
           type !== 'hls',
+          aioOrigin,
         );
         return {
           type,
@@ -262,7 +264,7 @@ async function directRoute(request, incoming, env) {
         throw Error('Pase no válido');
       opened = await readNuveTicket(request, ticket, env.ADDONS_ENCRYPTION_KEY);
       target = opened.target;
-      pass = { redirects: 3 };
+      pass = { redirects: 3, aioOrigin: opened.aioOrigin };
     } else {
       if (incoming.searchParams.has('inspect')) throw Error('Pase no válido');
       target = mediaTarget(incoming.searchParams.get('u') || '');
@@ -291,7 +293,9 @@ async function directRoute(request, incoming, env) {
   if ((chunkRequested || binaryRequested) && (!chunk || (binaryRequested && headers.Range)))
     return json({ success: false, error: 'Bloque de video no válido' }, 400);
   if (binaryRequested) headers.Range = binaryRange;
-  const timeout = AbortSignal.timeout(prefixRequested ? 7000 : chunk ? 12000 : MEDIA_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(
+    prefixRequested ? (opened?.aioOrigin ? 20000 : 7000) : chunk ? 12000 : MEDIA_TIMEOUT_MS,
+  );
   try {
     const result = await fetchSignedMedia(target, {
       headers,
@@ -304,7 +308,7 @@ async function directRoute(request, incoming, env) {
       await response.body?.cancel();
       if (chunk || prefixRequested) {
         const reply = json({ success: false, upstreamStatus: response.status }, 502);
-        if (chunk && response.status === 429) {
+        if ((chunk || opened?.aioOrigin) && response.status === 429) {
           const wait = retryAfterMs(response.headers.get('Retry-After'), Date.now());
           if (wait !== null) reply.headers.set('Retry-After', String(Math.ceil(wait / 1000)));
         }
@@ -312,7 +316,18 @@ async function directRoute(request, incoming, env) {
       }
       return upstreamFailure(response);
     }
-    if (prefixRequested) return json(await inspectNuvePrefix(response));
+    if (prefixRequested) {
+      const details = await inspectNuvePrefix(response);
+      if (opened?.aioOrigin && target.href !== opened.target.href) {
+        const issue = await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY);
+        const mediaRequest = { ...result.headers };
+        delete mediaRequest.Range;
+        delete mediaRequest['Accept-Encoding'];
+        const signedUrl = await issue(target.href, mediaRequest, true, opened.aioOrigin);
+        return json({ ...details, signedUrl });
+      }
+      return json(details);
+    }
     const outHeaders = mediaHeaders(response);
     if (binaryRequested) return await nuveBinaryChunk(response, outHeaders, chunk);
     if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
@@ -337,7 +352,7 @@ async function directRoute(request, incoming, env) {
         const childHeaders = child.origin === target.origin ? { ...result.headers } : {};
         delete childHeaders.Range;
         delete childHeaders['Accept-Encoding'];
-        return issue(child.href, childHeaders);
+        return issue(child.href, childHeaders, false, opened.aioOrigin);
       }
       // Una referencia al proxy de FrameXTV sigue su propio transporte y su interruptor.
       if (child.origin === UPSTREAM && child.pathname === '/api/proxy')
@@ -447,7 +462,13 @@ export async function frameRoute(request, env = {}, user = null) {
               },
               403,
             );
-          const data = await lookupAddon(provider, config, target.searchParams, request.signal);
+          const data = await lookupAddon(
+            provider,
+            config,
+            target.searchParams,
+            request.signal,
+            env.AIOSTREAMS_HOSTS,
+          );
           return json(await streamPayload(data, request, incoming.origin, env, provider));
         } catch (error) {
           if (error.status)
