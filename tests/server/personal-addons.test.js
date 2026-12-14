@@ -388,6 +388,45 @@ describe('complementos privados de la cuenta', () => {
     expect(upstream).toHaveBeenCalledTimes(beforeRedirect + 1);
   });
 
+  it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'aiostreams', url: aio })).status,
+    ).toBe(200);
+
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    const longList = Response.json({
+      streams: [{ url: 'https://fixture.wnam.tb-cdn.io/movie.mkv', title: '1080p' }],
+      diagnostics: 'fixture'.repeat(90_000),
+    });
+    expect((await longList.clone().arrayBuffer()).byteLength).toBeGreaterThan(512_000);
+    upstream.mockResolvedValueOnce(longList);
+    const valid = await request(streams, 'alice');
+    expect(valid.status).toBe(200);
+    expect((await valid.json()).sources).toMatchObject([{ provider: 'aiostreams', type: 'mkv' }]);
+
+    for (const [body, code] of [
+      [new Response('   <html>respuesta privada</html>'), 'AIOSTREAMS_RESPONSE_HTML'],
+      [new Response('{"streams": [respuesta privada'), 'AIOSTREAMS_RESPONSE_JSON'],
+      [Response.json({ message: 'respuesta privada' }), 'AIOSTREAMS_RESPONSE_SCHEMA'],
+      [
+        new Response('respuesta privada', { headers: { 'Content-Length': '4194305' } }),
+        'AIOSTREAMS_RESPONSE_TOO_LARGE',
+      ],
+    ]) {
+      upstream.mockResolvedValueOnce(body);
+      const failure = await request(streams, 'alice');
+      expect(failure.status).toBe(502);
+      const diagnosis = await failure.json();
+      expect(diagnosis).toMatchObject({ code, upstreamStatus: 200 });
+      expect(JSON.stringify(diagnosis)).not.toContain('respuesta privada');
+    }
+  });
+
   it('informa cuando Nuve+ solo entrega opciones 4K', async () => {
     const { request } = await fixture();
     vi.stubGlobal('fetch', async (input) =>

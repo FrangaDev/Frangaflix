@@ -146,6 +146,9 @@ Pages admite las instancias públicas registradas, incluida Midnight Stable. El 
 habilitar otros dominios concretos con `AIOSTREAMS_HOSTS`, separados por comas. La ficha
 consulta el recurso Stremio `stream` para el título o el episodio.
 
+La consulta admite hasta 4 MiB de JSON. El diagnóstico distingue el exceso de tamaño, una
+página HTML y un JSON inválido o sin fuentes. Conserva el HTTP del proveedor cuando responde.
+
 Frangaflix abre los enlaces de reproducción de la instancia conectada y del CDN de TorBox
 mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
 del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido

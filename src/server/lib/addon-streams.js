@@ -5,11 +5,12 @@ import {
   usesAddonRanges,
 } from '../../shared/personal-addons.js';
 import { addonError } from './account-addons.js';
-import { extractionText } from './extracted-sources.js';
+import { extractionText, ExtractionResponseTooLarge } from './extracted-sources.js';
 import { redirectMediaTarget } from './media-pass.js';
 import { aioStreamsMediaTarget, allowsAioStreamsHost } from './aiostreams-media.js';
 
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
+const AIOSTREAMS_STREAM_LIMIT = 4 * 1024 * 1024;
 const NUVE_UHD = /(?:^|[^a-z0-9])(?:4k|uhd|2160p|(?:3840|4096)\s*[x×]\s*\d{3,4})(?![a-z0-9])/i;
 
 const addonRules = {
@@ -75,6 +76,7 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000, host
   const deadline = AbortSignal.timeout(timeout);
   const signal = AbortSignal.any([parent, deadline]);
   const stream = target.pathname.match(/\/stream\/(?:movie|series)\/[\w:.]+\.json$/)?.[0];
+  const aioStream = provider === 'aiostreams' && Boolean(stream);
   let retryStream = provider === 'lat_add' && Boolean(stream);
   let url = new URL(target);
   try {
@@ -126,11 +128,19 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000, host
           : diagnosis(status === 429 ? 'ADDON_RATE_LIMITED' : 'ADDON_UPSTREAM_HTTP');
         throw Object.assign(error, { upstreamStatus: status });
       }
-      let data;
+      let data, body;
       try {
-        data = JSON.parse(await extractionText(response, limit));
-      } catch {
+        body = await extractionText(response, limit);
+        data = JSON.parse(body);
+      } catch (error) {
         signal.throwIfAborted();
+        if (aioStream) {
+          let code = 'ADDON_NETWORK';
+          if (error instanceof ExtractionResponseTooLarge) code = 'AIOSTREAMS_RESPONSE_TOO_LARGE';
+          else if (body?.trimStart().startsWith('<')) code = 'AIOSTREAMS_RESPONSE_HTML';
+          else if (error instanceof SyntaxError) code = 'AIOSTREAMS_RESPONSE_JSON';
+          throw Object.assign(diagnosis(code), { upstreamStatus: response.status });
+        }
         throw diagnosis(
           'ADDON_RESPONSE_FORMAT',
           stream
@@ -139,6 +149,10 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000, host
           stream ? 502 : 422,
         );
       }
+      if (aioStream && !Array.isArray(data?.streams))
+        throw Object.assign(diagnosis('AIOSTREAMS_RESPONSE_SCHEMA'), {
+          upstreamStatus: response.status,
+        });
       return { data, url };
     }
   } catch (error) {
@@ -269,14 +283,14 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
     provider,
     query,
     signal,
-    512_000,
+    aioOrigin ? AIOSTREAMS_STREAM_LIMIT : 512_000,
     aioOrigin ? 22000 : 14000,
     hosts,
   );
   const nuve = provider === 'nuve';
   const latAdd = provider === 'lat_add';
   const usePrivateMedia = usesAddonRanges(provider);
-  if ((latAdd || aioOrigin) && !Array.isArray(data?.streams))
+  if (latAdd && !Array.isArray(data?.streams))
     throw diagnosis('ADDON_RESPONSE_FORMAT', personalAddonErrors.ADDON_RESPONSE_FORMAT);
   const sources = [],
     seen = new Set();

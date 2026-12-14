@@ -27,6 +27,13 @@ export const personalAddonErrors = Object.freeze({
   AIOSTREAMS_NO_STREAMS: 'AIOStreams no devolvió fuentes para este título.',
   AIOSTREAMS_UNSUPPORTED_STREAMS:
     'AIOStreams no devolvió enlaces de video compatibles con esta conexión.',
+  AIOSTREAMS_RESPONSE_TOO_LARGE:
+    'La lista de AIOStreams supera el tamaño admitido. Reducí el máximo de resultados en AIOStreams y volvé a intentar.',
+  AIOSTREAMS_RESPONSE_HTML:
+    'La instancia de AIOStreams devolvió una página web al consultar las fuentes. Revisá la instancia y volvé a intentar.',
+  AIOSTREAMS_RESPONSE_JSON: 'Frangaflix no pudo leer la respuesta de AIOStreams como JSON.',
+  AIOSTREAMS_RESPONSE_SCHEMA:
+    'La respuesta JSON de AIOStreams llegó sin una lista de fuentes utilizable.',
   ADDON_UHD_ONLY: 'Nuve+ no devolvió ninguna fuente compatible fuera de 4K para este título.',
   ADDON_RESPONSE_FORMAT: 'El complemento no devolvió una lista de fuentes válida.',
   ADDON_RATE_LIMITED: 'Se alcanzó el límite de consultas de fuentes del complemento.',

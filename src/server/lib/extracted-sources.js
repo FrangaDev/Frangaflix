@@ -4,11 +4,17 @@ import { createProviderExtractors } from '../../shared/provider-extractors.js';
 const MAX_RESPONSE_BYTES = 2_000_000;
 const SUPPORTED = new Set(['miner', 'valkyrie', 'barbarian']);
 
+export class ExtractionResponseTooLarge extends Error {
+  constructor() {
+    super('Respuesta de extracción demasiado grande');
+  }
+}
+
 /** Lee una respuesta de extracción sin aceptar tamaños ilimitados. */
 export async function extractionText(response, maximum = MAX_RESPONSE_BYTES) {
   if (Number(response.headers.get('Content-Length')) > maximum) {
     await response.body?.cancel();
-    throw Error('Respuesta de extracción demasiado grande');
+    throw new ExtractionResponseTooLarge();
   }
   const reader = response.body?.getReader();
   if (!reader) return '';
@@ -20,7 +26,7 @@ export async function extractionText(response, maximum = MAX_RESPONSE_BYTES) {
       const part = await reader.read();
       if (part.done) break;
       size += part.value.byteLength;
-      if (size > maximum) throw Error('Respuesta de extracción demasiado grande');
+      if (size > maximum) throw new ExtractionResponseTooLarge();
       text += decoder.decode(part.value, { stream: true });
     }
     return text + decoder.decode();
