@@ -157,7 +157,10 @@ de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción e
 El lector de archivos de AIOStreams pide un rango a la vez y mantiene hasta 15 segundos de
 video por delante. La lectura de pistas de subtítulos integrados empieza al estar listo el
 video. Ante HTTP 503, el lector reintenta una vez y respeta `Retry-After`. Si falla un rango
-de más de 1 MiB, el reintento y las siguientes lecturas pasan a rangos de hasta 1 MiB.
+de audio o video de más de 1 MiB, el reintento y las siguientes lecturas pasan a rangos de hasta
+1 MiB. Un 503 en un rango que solo leen los subtítulos interrumpe esa pista y aplica la misma
+espera antes de que el video pueda pedir otro rango. El laboratorio registra el tamaño, el
+desplazamiento y el tipo de lectura del último 503.
 Si falta el plazo, espera un segundo. Cuando el plazo supera 12 segundos o el fallo persiste,
 la ficha conserva el minuto para reintentar.
 La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.

@@ -67,6 +67,7 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
     bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, reintentos: 0 },
     limiteBloqueBytes: BLOCK_SIZE,
     reduccionesPor503: 0,
+    ultimo503: null,
     anticipados: 0,
     aprovechados: 0,
     anticipadosCancelados: 0,
@@ -150,7 +151,8 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
     return bytes;
   }
 
-  async function download(start, end, block, active, retrying) {
+  async function download(start, end, block, entry, retrying) {
+    const { active } = entry;
     const counters = block ? stats.bloques : stats.binario;
     const started = performance.now();
     counters.solicitudes++;
@@ -167,11 +169,22 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
           retryStatus = error.status;
           const delay = error.retryAfter ?? (retryStatus === 429 ? 3000 : 1000);
           retryAt = Math.max(retryAt, now + Math.max(1000, delay));
+          if (retryStatus === 503) {
+            stats.ultimo503 = {
+              inicio: start,
+              bytes: end - start,
+              archivoBytes: total ?? null,
+              lectura: entry.subtitles ? 'subtitulos' : 'audio_video',
+              transporte: block ? 'bloques' : 'binario',
+              reintento: retrying,
+              esperaMs: retryAt - now,
+            };
+          }
           if (retrying || retryAt - now > MAX_SERVER_WAIT_MS) serverWaitFailure = error;
           cancelPrefetches();
           if (!serverWaitFailure) {
             onRateLimit?.(retryAt);
-            if (sequential && retryStatus === 503 && end - start > MIB) {
+            if (sequential && retryStatus === 503 && !entry.subtitles && end - start > MIB) {
               stats.limiteBloqueBytes = MIB;
               stats.reduccionesPor503++;
               retrySmallerBlock = true;
@@ -187,8 +200,9 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
     }
   }
 
-  function scheduledDownload(start, end, block, active, retrying = false) {
-    if (!retryAt && !sequential) return download(start, end, block, active, retrying);
+  function scheduledDownload(start, end, block, entry, retrying = false) {
+    const { active } = entry;
+    if (!retryAt && !sequential) return download(start, end, block, entry, retrying);
     const next = limitedQueue.then(async () => {
       while (!serverWaitFailure && Date.now() < retryAt) {
         let timer;
@@ -206,42 +220,43 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
       active.throwIfAborted();
       if (serverWaitFailure) throw serverWaitFailure;
       if (sequential && end - start > stats.limiteBloqueBytes) return null;
-      // La próxima petición al servicio cuenta como el reintento del 503.
-      const retryingService = retrying || retrySmallerBlock;
-      retrySmallerBlock = false;
-      return download(start, end, block, active, retryingService);
+      // La próxima lectura de audio o video cuenta como el reintento del 503.
+      const retryingService = retrying || (!entry.subtitles && retrySmallerBlock);
+      if (!entry.subtitles) retrySmallerBlock = false;
+      return download(start, end, block, entry, retryingService);
     });
     limitedQueue = next.catch(() => {});
     return next;
   }
 
-  async function request(start, end, block, active) {
+  async function request(start, end, block, entry) {
     try {
-      return await scheduledDownload(start, end, block, active);
+      return await scheduledDownload(start, end, block, entry);
     } catch (error) {
       if (!waitsOnServer(error.status) || serverWaitFailure) throw error;
-      active.throwIfAborted();
-      return scheduledDownload(start, end, block, active, true);
+      if (sequential && entry.subtitles && error.status === 503) throw error;
+      entry.active.throwIfAborted();
+      return scheduledDownload(start, end, block, entry, true);
     }
   }
 
-  async function requestSmallChunk(start, end, active) {
+  async function requestSmallChunk(start, end, entry) {
     try {
-      return await request(start, end, true, active);
+      return await request(start, end, true, entry);
     } catch (error) {
-      active.throwIfAborted();
+      entry.active.throwIfAborted();
       if (waitsOnServer(error.status) || !canRetry(error)) throw error;
       stats.bloques.reintentos++;
-      return request(start, end, true, active);
+      return request(start, end, true, entry);
     }
   }
 
-  async function fetchBlock(start, end, active) {
+  async function fetchBlock(start, end, entry) {
     if (!useBlocks) {
       try {
-        return await request(start, end, false, active);
+        return await request(start, end, false, entry);
       } catch (error) {
-        active.throwIfAborted();
+        entry.active.throwIfAborted();
         if (waitsOnServer(error.status) || [400, 401, 403, 404, 416].includes(error.status))
           throw error;
         if (error.status === 504 && end - start > MIB) {
@@ -251,12 +266,12 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
         useBlocks = true;
       }
     }
-    if (end - start <= MIB) return requestSmallChunk(start, end, active);
+    if (end - start <= MIB) return requestSmallChunk(start, end, entry);
     if (stats.limiteBloqueBytes === MIB) return null;
     try {
-      return await request(start, end, true, active);
+      return await request(start, end, true, entry);
     } catch (error) {
-      active.throwIfAborted();
+      entry.active.throwIfAborted();
       if (waitsOnServer(error.status) || !canRetry(error)) throw error;
       // Cada lector vuelve a ubicar los bytes en la cuadrícula de 1 MiB.
       stats.limiteBloqueBytes = MIB;
@@ -272,17 +287,19 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
     cachedBytes -= entry.size;
   }
 
-  function blockAt(first, size, anticipated = false) {
+  function blockAt(first, size, anticipated = false, subtitles = false) {
     const key = keyOf(first, size);
     let entry = blocks.get(key);
-    if (entry) blocks.delete(key);
-    else {
+    if (entry) {
+      blocks.delete(key);
+      if (!subtitles) entry.subtitles = false;
+    } else {
       const controller = anticipated ? new AbortController() : null;
       const active = controller ? AbortSignal.any([signal, controller.signal]) : signal;
-      entry = { key, size, anticipated, controller, bytes: null, pending: null };
+      entry = { key, size, anticipated, controller, active, subtitles, bytes: null, pending: null };
       if (anticipated) prefetches.add(entry);
       cachedBytes += size;
-      entry.pending = fetchBlock(first, Math.min(total ?? Infinity, first + size), active).then(
+      entry.pending = fetchBlock(first, Math.min(total ?? Infinity, first + size), entry).then(
         (bytes) => {
           prefetches.delete(entry);
           entry.bytes = bytes;
@@ -335,41 +352,47 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
     }
   }
 
+  async function size() {
+    if (total === undefined) await blockAt(0, FIRST_BLOCK);
+    return total;
+  }
+
+  async function read(start, end, active = null, streaming = false, subtitles = false) {
+    if (start < 0 || end < start || end - start > 32 * MIB)
+      throw Error('Rango de lectura de Nuve+ fuera de límite');
+    const result = new Uint8Array(end - start);
+    for (let at = start; at < end; ) {
+      signal.throwIfAborted();
+      active?.throwIfAborted();
+      const large = blocks.get(keyOf(aligned(at, BLOCK_SIZE), BLOCK_SIZE));
+      const size =
+        at < FIRST_BLOCK ? FIRST_BLOCK : large?.bytes ? BLOCK_SIZE : stats.limiteBloqueBytes;
+      const first = at < FIRST_BLOCK ? 0 : aligned(at, size);
+      const next = first + size;
+      const pending = blockAt(first, size, false, subtitles);
+      if (first === nextDemand || Math.min(end, next) - first >= size / 2)
+        anticipate(next, streaming);
+      nextDemand = next;
+      const block = await waitForBlock(pending, active);
+      if (!block) continue;
+      const bytes = block.subarray(at - first, end - first);
+      if (!bytes.length) throw Error('Rango de Nuve+ incompleto');
+      result.set(bytes, at - start);
+      at += bytes.length;
+    }
+    return result;
+  }
+
   return {
     cancelPrefetches,
-    async size() {
-      if (total === undefined) await blockAt(0, FIRST_BLOCK);
-      return total;
-    },
-    async read(start, end, active = null, streaming = false) {
-      if (start < 0 || end < start || end - start > 32 * MIB)
-        throw Error('Rango de lectura de Nuve+ fuera de límite');
-      const result = new Uint8Array(end - start);
-      for (let at = start; at < end; ) {
-        signal.throwIfAborted();
-        active?.throwIfAborted();
-        const large = blocks.get(keyOf(aligned(at, BLOCK_SIZE), BLOCK_SIZE));
-        const size =
-          at < FIRST_BLOCK ? FIRST_BLOCK : large?.bytes ? BLOCK_SIZE : stats.limiteBloqueBytes;
-        const first = at < FIRST_BLOCK ? 0 : aligned(at, size);
-        const next = first + size;
-        const pending = blockAt(first, size);
-        if (first === nextDemand || Math.min(end, next) - first >= size / 2)
-          anticipate(next, streaming);
-        nextDemand = next;
-        const block = await waitForBlock(pending, active);
-        if (!block) continue;
-        const bytes = block.subarray(at - first, end - first);
-        if (!bytes.length) throw Error('Rango de Nuve+ incompleto');
-        result.set(bytes, at - start);
-        at += bytes.length;
-      }
-      return result;
-    },
+    size,
+    read,
+    subtitles: { size, read: (start, end, signal) => read(start, end, signal, false, sequential) },
     stats: () => ({
       ...stats,
       binario: { ...stats.binario },
       bloques: { ...stats.bloques },
+      ultimo503: stats.ultimo503 && { ...stats.ultimo503 },
       ...(retryStatus === 429
         ? { limiteSolicitudes: { hasta: retryAt, agotado: Boolean(serverWaitFailure) } }
         : {}),

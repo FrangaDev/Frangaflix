@@ -228,7 +228,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
   function loadSubtitles() {
     if (loadingSubtitles) return;
     loadingSubtitles = true;
-    void openNuveSubtitles(ranges, signal)
+    void openNuveSubtitles(aioStreams ? ranges.subtitles : ranges, signal)
       .then((result) => {
         if (signal.aborted) return;
         subtitles = result;

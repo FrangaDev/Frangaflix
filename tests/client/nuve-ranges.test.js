@@ -422,9 +422,72 @@ describe('lectura de rangos de Nuve+', () => {
     await expect(ranges.size()).rejects.toMatchObject({ status: 503 });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(ranges.stats()).toMatchObject({
+      ultimo503: { inicio: 0, bytes: 256 * 1024, lectura: 'audio_video', reintento: true },
       esperaServicio: { agotado: true, hasta: Date.now() + 1000 },
     });
   });
+
+  it.each([false, true])(
+    'respeta la espera del 503 de subtítulos de AIOStreams (rango compartido: %s)',
+    async (shared) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const first = mib / 4;
+      const tail = first + 2 * mib;
+      const total = tail + mib / 2;
+      const requests = [];
+      let failSubtitles;
+      vi.stubGlobal('fetch', (_url, { headers }) => {
+        const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+        requests.push(start);
+        if (start === tail && !failSubtitles) {
+          return new Promise((resolve) => {
+            failSubtitles = () =>
+              resolve(new Response(null, { status: 503, headers: { 'Retry-After': '2' } }));
+          });
+        }
+        return Promise.resolve(
+          new Response(new Uint8Array(end - start + 1).fill(7), {
+            headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+          }),
+        );
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        null,
+        { sequential: true },
+      );
+      await ranges.size();
+      const captions = ranges.subtitles.read(tail, tail + 1);
+      const captionResult = shared
+        ? expect(captions).resolves.toEqual(Uint8Array.of(7))
+        : expect(captions).rejects.toMatchObject({ status: 503 });
+      await vi.advanceTimersByTimeAsync(0);
+      const at = shared ? tail : first;
+      const video = ranges.read(at, at + 1);
+      failSubtitles();
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(requests).toEqual([0, tail]);
+      await vi.advanceTimersByTimeAsync(1);
+      await captionResult;
+      await expect(video).resolves.toEqual(Uint8Array.of(7));
+      expect(requests).toEqual([0, tail, at]);
+      expect(ranges.stats()).toMatchObject({
+        reduccionesPor503: 0,
+        ultimo503: {
+          inicio: tail,
+          bytes: mib / 2,
+          archivoBytes: total,
+          lectura: shared ? 'audio_video' : 'subtitulos',
+          transporte: 'binario',
+          reintento: false,
+          esperaMs: 2000,
+        },
+        esperaServicio: { agotado: false },
+      });
+    },
+  );
 
   it('cancela la espera del 429 al cerrar la fuente', async () => {
     vi.useFakeTimers();
