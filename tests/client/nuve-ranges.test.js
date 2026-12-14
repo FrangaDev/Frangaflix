@@ -318,67 +318,92 @@ describe('lectura de rangos de Nuve+', () => {
     },
   );
 
-  it('serializa los rangos de AIOStreams y respeta Retry-After ante un 503', async () => {
-    vi.useFakeTimers();
-    const first = 256 * 1024;
-    const block = 2 * 1024 * 1024;
-    const total = first + 4 * block;
-    const requests = [];
-    let rejectRange;
-    const notify = vi.fn();
-    vi.stubGlobal('fetch', (url, { headers }) => {
-      expect(url.searchParams.get('inspect')).toBe('binary');
-      const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
-      const repeated = requests.includes(start);
-      requests.push(start);
-      if (start === first && !repeated) {
-        return new Promise((resolve) => {
-          rejectRange = () =>
-            resolve(
-              Response.json(
-                { upstreamStatus: 503 },
-                {
-                  status: 502,
-                  headers: { 'Retry-After': '2' },
-                },
-              ),
-            );
-        });
-      }
-      return Promise.resolve(
-        new Response(new Uint8Array(end - start + 1).fill(7), {
-          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
-        }),
+  it.each([false, true])(
+    'reduce los rangos de AIOStreams ante un 503 (persiste: %s)',
+    async (unavailable) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const first = mib / 4;
+      const total = first + 8 * mib;
+      const requests = [];
+      let rejectRange;
+      const notify = vi.fn();
+      vi.stubGlobal('fetch', (url, { headers }) => {
+        expect(url.searchParams.get('inspect')).toBe('binary');
+        const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+        const length = end - start + 1;
+        requests.push([start, length]);
+        if (start === first && length === 2 * mib) {
+          return new Promise((resolve) => {
+            rejectRange = () =>
+              resolve(
+                Response.json(
+                  { upstreamStatus: 503 },
+                  {
+                    status: 502,
+                    headers: { 'Retry-After': '2' },
+                  },
+                ),
+              );
+          });
+        }
+        if (unavailable && start) return Promise.resolve(new Response(null, { status: 503 }));
+        return Promise.resolve(
+          new Response(new Uint8Array(end - start + 1).fill(7), {
+            headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+          }),
+        );
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        notify,
+        { sequential: true },
       );
-    });
-    const ranges = createNuveRanges(
-      '/api/frame/direct?n=fixture',
-      new AbortController().signal,
-      notify,
-      { sequential: true },
-    );
 
-    await ranges.size();
-    await ranges.read(0, 1);
-    const video = ranges.read(first, first + 1, null, true);
-    const captions = ranges.read(first + block, first + block + 1);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(requests).toEqual([0, first]);
-    rejectRange();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(notify).toHaveBeenCalledWith(Date.now() + 2000);
-    await vi.advanceTimersByTimeAsync(1999);
-    expect(requests).toEqual([0, first]);
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(video).resolves.toEqual(Uint8Array.of(7));
-    await expect(captions).resolves.toEqual(Uint8Array.of(7));
-    expect(requests).toEqual([0, first, first + block, first]);
-    expect(ranges.stats()).toMatchObject({
-      anticipados: 0,
-      bloques: { solicitudes: 0 },
-      esperaServicio: { agotado: false },
-    });
-  });
+      await ranges.size();
+      await ranges.read(0, 1);
+      const video = ranges.read(first + mib, first + mib + 1, null, true);
+      const captions = ranges.read(first + 2 * mib, first + 2 * mib + 1);
+      const expected = unavailable
+        ? Promise.all([
+            expect(video).rejects.toMatchObject({ status: 503 }),
+            expect(captions).rejects.toMatchObject({ status: 503 }),
+          ])
+        : Promise.all([
+            expect(video).resolves.toEqual(Uint8Array.of(7)),
+            expect(captions).resolves.toEqual(Uint8Array.of(7)),
+          ]);
+      const beforeRetry = [
+        [0, first],
+        [first, 2 * mib],
+      ];
+      await vi.advanceTimersByTimeAsync(0);
+      expect(requests).toEqual(beforeRetry);
+      rejectRange();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(notify).toHaveBeenCalledWith(Date.now() + 2000);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(requests).toEqual(beforeRetry);
+      await vi.advanceTimersByTimeAsync(1);
+      await expected;
+      const retried = requests.slice(beforeRetry.length);
+      expect(retried).toHaveLength(unavailable ? 1 : 2);
+      const smallBlocks = [
+        [first + mib, mib],
+        [first + 2 * mib, mib],
+      ];
+      if (unavailable) expect(smallBlocks).toContainEqual(retried[0]);
+      else expect(retried).toEqual(expect.arrayContaining(smallBlocks));
+      expect(ranges.stats()).toMatchObject({
+        anticipados: 0,
+        bloques: { solicitudes: 0 },
+        limiteBloqueBytes: mib,
+        reduccionesPor503: 1,
+        esperaServicio: { agotado: unavailable },
+      });
+    },
+  );
 
   it('detiene AIOStreams cuando persiste un 503 y conserva la espera del origen', async () => {
     vi.useFakeTimers();

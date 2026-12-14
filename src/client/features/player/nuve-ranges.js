@@ -66,6 +66,7 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
     binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null },
     bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, reintentos: 0 },
     limiteBloqueBytes: BLOCK_SIZE,
+    reduccionesPor503: 0,
     anticipados: 0,
     aprovechados: 0,
     anticipadosCancelados: 0,
@@ -77,6 +78,7 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
   let retryAt = 0;
   let retryStatus = 0;
   let serverWaitFailure = null;
+  let retrySmallerBlock = false;
   let limitedQueue = Promise.resolve();
   const waitsOnServer = (status) => status === 429 || (sequential && status === 503);
 
@@ -167,7 +169,16 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
           retryAt = Math.max(retryAt, now + Math.max(1000, delay));
           if (retrying || retryAt - now > MAX_SERVER_WAIT_MS) serverWaitFailure = error;
           cancelPrefetches();
-          if (!serverWaitFailure) onRateLimit?.(retryAt);
+          if (!serverWaitFailure) {
+            onRateLimit?.(retryAt);
+            if (sequential && retryStatus === 503 && end - start > MIB) {
+              stats.limiteBloqueBytes = MIB;
+              stats.reduccionesPor503++;
+              retrySmallerBlock = true;
+              // La lectura vuelve a ubicar los bytes pedidos en un bloque más chico.
+              return null;
+            }
+          }
         }
       }
       throw error;
@@ -194,7 +205,11 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
       }
       active.throwIfAborted();
       if (serverWaitFailure) throw serverWaitFailure;
-      return download(start, end, block, active, retrying);
+      if (sequential && end - start > stats.limiteBloqueBytes) return null;
+      // La próxima petición al servicio cuenta como el reintento del 503.
+      const retryingService = retrying || retrySmallerBlock;
+      retrySmallerBlock = false;
+      return download(start, end, block, active, retryingService);
     });
     limitedQueue = next.catch(() => {});
     return next;
