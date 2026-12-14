@@ -309,7 +309,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   }
 }
 
-export function createNuveAudio(ranges) {
+export function createNuveAudio(ranges, { maxBufferAhead = BUFFER_AHEAD } = {}) {
   let activeRead;
   async function readFromRanges(operation) {
     const job = activeRead;
@@ -354,6 +354,7 @@ export function createNuveAudio(ranges) {
             events.onEvent('nuve_salto_cola', { ms: Math.round(performance.now() - queuedAt) });
           await playNuveAudio(video, input, (error) => job.error === error, start, signal, {
             ...events,
+            maxBufferAhead,
             onStream(streaming) {
               job.streaming = streaming;
             },
@@ -560,10 +561,10 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
     );
     const duration = await input.getDurationFromMetadata([videoTrack, audioTrack]);
     const size = await input.source.getSizeOrNull();
-    const bufferAhead =
-      duration > 0 && size
-        ? Math.min(BUFFER_AHEAD, Math.max(12, (BUFFER_TARGET_BYTES * duration) / size))
-        : 24;
+    const bufferAhead = Math.min(
+      events.maxBufferAhead,
+      duration > 0 && size ? Math.max(12, (BUFFER_TARGET_BYTES * duration) / size) : 24,
+    );
     const tracks = { input, videoTrack, audioTrack, isReadError, MediaPipeline };
     let keyTime;
     stage = 'convertir';

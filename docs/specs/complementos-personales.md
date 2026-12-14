@@ -154,6 +154,11 @@ del resolutor de Torrentio para TorBox y de la ruta de archivo de la API oficial
 mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
 del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido
 de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
+El lector de archivos de AIOStreams pide un rango a la vez y mantiene hasta 15 segundos de
+video por delante. La lectura de pistas de subtítulos integrados empieza al estar listo el
+video. Ante HTTP 503, el lector reintenta el mismo rango una vez y respeta `Retry-After`.
+Si falta ese plazo, espera un segundo. Cuando el plazo supera 12 segundos o el fallo persiste,
+la ficha conserva el minuto para reintentar.
 La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
 El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
 Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.

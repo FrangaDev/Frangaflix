@@ -376,6 +376,13 @@ describe('complementos privados de la cuenta', () => {
     const part = await request(binary, 'alice', null, null, 'bytes=0-3');
     expect(part.status).toBe(200);
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(ebml);
+    upstream.mockResolvedValueOnce(
+      new Response(null, { status: 503, headers: { 'Retry-After': '2' } }),
+    );
+    const unavailable = await request(binary, 'alice', null, null, 'bytes=0-3');
+    expect(unavailable.status).toBe(502);
+    expect(unavailable.headers.get('Retry-After')).toBe('2');
+    expect(await unavailable.json()).toEqual({ success: false, upstreamStatus: 503 });
     expect(
       upstream.mock.calls.map(([url]) => String(url)).filter((url) => url === resolver),
     ).toHaveLength(1);

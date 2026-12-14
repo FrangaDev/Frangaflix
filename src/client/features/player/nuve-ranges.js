@@ -6,7 +6,7 @@ const FIRST_BLOCK = MIB / 4;
 const BLOCK_SIZE = 2 * MIB;
 const MAX_CACHE_BYTES = 12 * BLOCK_SIZE;
 const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
-const RATE_LIMIT_MAX_WAIT_MS = 12000;
+const MAX_SERVER_WAIT_MS = 12000;
 
 class RangeErrorHTTP extends Error {
   constructor(status, retryAfter = null) {
@@ -48,7 +48,7 @@ async function waitForBlock(pending, signal) {
 }
 
 /** Lector acotado que comparte los rangos entre audio, video y subtítulos. */
-export function createNuveRanges(address, signal, onRateLimit = null) {
+export function createNuveRanges(address, signal, onRateLimit = null, { sequential = false } = {}) {
   const url = new URL(address, location.href);
   if (
     url.origin !== location.origin ||
@@ -75,8 +75,10 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
     cachedBytes = 0,
     nextDemand = null;
   let retryAt = 0;
-  let rateLimitFailure = null;
+  let retryStatus = 0;
+  let serverWaitFailure = null;
   let limitedQueue = Promise.resolve();
+  const waitsOnServer = (status) => status === 429 || (sequential && status === 503);
 
   async function fetchRange(start, end, block, active) {
     const response = await fetch(block ? fallback : binary, {
@@ -158,12 +160,14 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
       if (!active.aborted) {
         counters.fallos++;
         counters.ultimoFallo = transportFailure(error);
-        if (error.status === 429) {
+        if (waitsOnServer(error.status)) {
           const now = Date.now();
-          retryAt = Math.max(retryAt, now + Math.max(1000, error.retryAfter ?? 3000));
-          if (retrying || retryAt - now > RATE_LIMIT_MAX_WAIT_MS) rateLimitFailure = error;
+          retryStatus = error.status;
+          const delay = error.retryAfter ?? (retryStatus === 429 ? 3000 : 1000);
+          retryAt = Math.max(retryAt, now + Math.max(1000, delay));
+          if (retrying || retryAt - now > MAX_SERVER_WAIT_MS) serverWaitFailure = error;
           cancelPrefetches();
-          if (!rateLimitFailure) onRateLimit?.(retryAt);
+          if (!serverWaitFailure) onRateLimit?.(retryAt);
         }
       }
       throw error;
@@ -173,9 +177,9 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
   }
 
   function scheduledDownload(start, end, block, active, retrying = false) {
-    if (!retryAt) return download(start, end, block, active, retrying);
+    if (!retryAt && !sequential) return download(start, end, block, active, retrying);
     const next = limitedQueue.then(async () => {
-      while (!rateLimitFailure && Date.now() < retryAt) {
+      while (!serverWaitFailure && Date.now() < retryAt) {
         let timer;
         try {
           await waitForBlock(
@@ -189,7 +193,7 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
         }
       }
       active.throwIfAborted();
-      if (rateLimitFailure) throw rateLimitFailure;
+      if (serverWaitFailure) throw serverWaitFailure;
       return download(start, end, block, active, retrying);
     });
     limitedQueue = next.catch(() => {});
@@ -200,7 +204,7 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
     try {
       return await scheduledDownload(start, end, block, active);
     } catch (error) {
-      if (error.status !== 429 || rateLimitFailure) throw error;
+      if (!waitsOnServer(error.status) || serverWaitFailure) throw error;
       active.throwIfAborted();
       return scheduledDownload(start, end, block, active, true);
     }
@@ -211,7 +215,7 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
       return await request(start, end, true, active);
     } catch (error) {
       active.throwIfAborted();
-      if (!canRetry(error)) throw error;
+      if (waitsOnServer(error.status) || !canRetry(error)) throw error;
       stats.bloques.reintentos++;
       return request(start, end, true, active);
     }
@@ -223,7 +227,8 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
         return await request(start, end, false, active);
       } catch (error) {
         active.throwIfAborted();
-        if ([400, 401, 403, 404, 416, 429].includes(error.status)) throw error;
+        if (waitsOnServer(error.status) || [400, 401, 403, 404, 416].includes(error.status))
+          throw error;
         if (error.status === 504 && end - start > MIB) {
           stats.limiteBloqueBytes = MIB;
           return null;
@@ -237,7 +242,7 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
       return await request(start, end, true, active);
     } catch (error) {
       active.throwIfAborted();
-      if (!canRetry(error)) throw error;
+      if (waitsOnServer(error.status) || !canRetry(error)) throw error;
       // Cada lector vuelve a ubicar los bytes en la cuadrícula de 1 MiB.
       stats.limiteBloqueBytes = MIB;
       return null;
@@ -290,7 +295,7 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
   }
 
   function anticipate(first, streaming) {
-    if (total === undefined || retryAt) return;
+    if (total === undefined || retryAt || sequential) return;
     const size = stats.limiteBloqueBytes;
     // Tras un timeout los rangos se reducen a 1 MiB. Mantener hasta 4 MiB en
     // curso evita perder capacidad por las esperas entre rangos más chicos.
@@ -350,8 +355,11 @@ export function createNuveRanges(address, signal, onRateLimit = null) {
       ...stats,
       binario: { ...stats.binario },
       bloques: { ...stats.bloques },
-      ...(retryAt
-        ? { limiteSolicitudes: { hasta: retryAt, agotado: Boolean(rateLimitFailure) } }
+      ...(retryStatus === 429
+        ? { limiteSolicitudes: { hasta: retryAt, agotado: Boolean(serverWaitFailure) } }
+        : {}),
+      ...(retryStatus === 503
+        ? { esperaServicio: { hasta: retryAt, agotado: Boolean(serverWaitFailure) } }
         : {}),
     }),
   };

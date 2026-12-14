@@ -310,7 +310,10 @@ async function directRoute(request, incoming, env) {
       await response.body?.cancel();
       if (chunk || prefixRequested) {
         const reply = json({ success: false, upstreamStatus: response.status }, 502);
-        if ((chunk || opened?.aioOrigin) && response.status === 429) {
+        if (
+          (chunk && response.status === 429) ||
+          (opened?.aioOrigin && [429, 503].includes(response.status))
+        ) {
           const wait = retryAfterMs(response.headers.get('Retry-After'), Date.now());
           if (wait !== null) reply.headers.set('Retry-After', String(Math.ceil(wait / 1000)));
         }

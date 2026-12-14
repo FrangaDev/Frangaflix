@@ -36,12 +36,16 @@ function containsTime(video, time) {
 export function mountNuve(video, address, initialTime, callbacks) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  const ranges = createNuveRanges(address, signal, callbacks.rateLimited);
-  const audio = createNuveAudio(ranges);
+  const aioStreams = callbacks.provider === 'aiostreams';
+  const ranges = createNuveRanges(address, signal, callbacks.rateLimited, {
+    sequential: aioStreams,
+  });
+  const audio = createNuveAudio(ranges, { maxBufferAhead: aioStreams ? 15 : undefined });
   const remotePlaybackDisabled = video.disableRemotePlayback;
   if (!globalThis.MediaSource && globalThis.ManagedMediaSource) video.disableRemotePlayback = true;
   let playing, subtitles, captionJob, activeCaption, selectedAudio, preferredFormat;
   let preparing = false;
+  let loadingSubtitles = false;
   let prioritizingDestination = false;
   let internalPosition = null;
   let destination = initialTime;
@@ -160,6 +164,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
           preparing = false;
           prioritizingDestination = false;
           if (seeking) updateSubtitles(positioned ? video.currentTime : time);
+          if (aioStreams) loadSubtitles();
           callbacks.ready(autoplay || (positioned && !video.paused));
         },
         onFailure(detail) {
@@ -220,19 +225,24 @@ export function mountNuve(video, address, initialTime, callbacks) {
     },
     { signal },
   );
+  function loadSubtitles() {
+    if (loadingSubtitles) return;
+    loadingSubtitles = true;
+    void openNuveSubtitles(ranges, signal)
+      .then((result) => {
+        if (signal.aborted) return;
+        subtitles = result;
+        callbacks.subtitleTracks(result.tracks);
+      })
+      .catch(() => {
+        if (!signal.aborted) {
+          callbacks.subtitleStatus('No se pudieron identificar los subtítulos integrados.', true);
+          callbacks.subtitleTracks([]);
+        }
+      });
+  }
   run(initialTime, true);
-  void openNuveSubtitles(ranges, signal)
-    .then((result) => {
-      if (signal.aborted) return;
-      subtitles = result;
-      callbacks.subtitleTracks(result.tracks);
-    })
-    .catch(() => {
-      if (!signal.aborted) {
-        callbacks.subtitleStatus('No se pudieron identificar los subtítulos integrados.', true);
-        callbacks.subtitleTracks([]);
-      }
-    });
+  if (!aioStreams) loadSubtitles();
 
   return {
     rangeStats: ranges.stats,

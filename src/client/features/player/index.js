@@ -1317,6 +1317,13 @@ export function createPlayer(dependencies, host = globalThis) {
         );
         return;
       }
+      if (http === 503 && Number.isFinite(inspected.retryAfter)) {
+        fail(
+          'El servidor de AIOStreams pidió esperar antes de reintentar (HTTP 503).',
+          environment.Date.now() + Math.max(1000, inspected.retryAfter),
+        );
+        return;
+      }
       const probeFailure = aioStreamsProbeFailure(inspected);
       if (probeFailure) {
         fail(probeFailure);
@@ -1331,6 +1338,7 @@ export function createPlayer(dependencies, host = globalThis) {
         .then(({ mountNuve }) => {
           if (!current() || failed) return;
           nuvePlayback = mountNuve(v, playbackURL, start, {
+            provider: source.provider,
             language: () => dependencies.preferences.get('audio'),
             audioTracks(tracks, selected) {
               options(
@@ -1414,6 +1422,13 @@ export function createPlayer(dependencies, host = globalThis) {
                 fail(
                   `El servidor de ${addonName} limitó las solicitudes de video (HTTP 429).`,
                   ranges.limiteSolicitudes.hasta,
+                );
+                return;
+              }
+              if (ranges?.esperaServicio?.agotado) {
+                fail(
+                  `El servidor de ${addonName} sigue sin responder a la lectura (HTTP 503).`,
+                  ranges.esperaServicio.hasta,
                 );
                 return;
               }

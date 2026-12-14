@@ -54,7 +54,9 @@ export async function inspectNuveFile(url, signal, environment, timeout = 8500) 
     });
     const data = await response.json().catch(() => null);
     const signedUrl = response.ok && signedRangeAddress(data?.signedUrl, environment);
-    const rateLimited = response.status === 429 || data?.upstreamStatus === 429;
+    const delayedResponse = [429, 503].some(
+      (status) => response.status === status || data?.upstreamStatus === status,
+    );
     const code = Object.hasOwn(aioStreamsMediaErrors, data?.code || '') ? data.code : '';
     return {
       format: response.ok && formats.has(data?.format) ? data.format : 'desconocido',
@@ -66,7 +68,7 @@ export async function inspectNuveFile(url, signal, environment, timeout = 8500) 
       upstreamStatus: httpStatus(data?.upstreamStatus),
       ...(code ? { code } : {}),
       ...(signedUrl ? { signedUrl: signedUrl.href } : {}),
-      ...(rateLimited
+      ...(delayedResponse
         ? { retryAfter: retryAfterMs(response.headers.get('Retry-After'), environment.Date.now()) }
         : {}),
     };
