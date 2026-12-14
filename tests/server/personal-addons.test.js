@@ -373,16 +373,27 @@ describe('complementos privados de la cuenta', () => {
     expect(prefix.signedUrl).not.toBe(original);
     const binary = prefix.signedUrl + '&inspect=binary';
     expect((await request(binary, 'bob', null, null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(binary, 'bob', null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(binary, 'alice', null, 'bytes=0-2097152')).status).toBe(400);
     const part = await request(binary, 'alice', null, null, 'bytes=0-3');
     expect(part.status).toBe(200);
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(ebml);
+    const partial = await request(binary, 'alice', null, 'bytes=0-3');
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get('Content-Range')).toBe('bytes 0-3/4');
+    expect(partial.headers.get('Content-Length')).toBe('4');
+    expect(new Uint8Array(await partial.arrayBuffer())).toEqual(ebml);
     upstream.mockResolvedValueOnce(
       new Response(null, { status: 503, headers: { 'Retry-After': '2' } }),
     );
-    const unavailable = await request(binary, 'alice', null, null, 'bytes=0-3');
+    const unavailable = await request(binary, 'alice', null, 'bytes=0-3');
     expect(unavailable.status).toBe(502);
     expect(unavailable.headers.get('Retry-After')).toBe('2');
-    expect(await unavailable.json()).toEqual({ success: false, upstreamStatus: 503 });
+    expect(await unavailable.json()).toEqual({
+      success: false,
+      upstreamStatus: 503,
+      upstreamHop: 'torbox_cdn',
+    });
     expect(
       upstream.mock.calls.map(([url]) => String(url)).filter((url) => url === resolver),
     ).toHaveLength(1);

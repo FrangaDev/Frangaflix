@@ -330,7 +330,7 @@ describe('lectura de rangos de Nuve+', () => {
       const notify = vi.fn();
       vi.stubGlobal('fetch', (url, { headers }) => {
         expect(url.searchParams.get('inspect')).toBe('binary');
-        const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+        const [start, end] = headers.Range.slice(6).split('-').map(Number);
         const length = end - start + 1;
         requests.push([start, length]);
         if (start === first && length === 2 * mib) {
@@ -338,7 +338,7 @@ describe('lectura de rangos de Nuve+', () => {
             rejectRange = () =>
               resolve(
                 Response.json(
-                  { upstreamStatus: 503 },
+                  { upstreamStatus: 503, upstreamHop: 'torbox_cdn' },
                   {
                     status: 502,
                     headers: { 'Retry-After': '2' },
@@ -350,7 +350,8 @@ describe('lectura de rangos de Nuve+', () => {
         if (unavailable && start) return Promise.resolve(new Response(null, { status: 503 }));
         return Promise.resolve(
           new Response(new Uint8Array(end - start + 1).fill(7), {
-            headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+            status: 206,
+            headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
           }),
         );
       });
@@ -402,8 +403,45 @@ describe('lectura de rangos de Nuve+', () => {
         reduccionesPor503: 1,
         esperaServicio: { agotado: unavailable },
       });
+      if (!unavailable)
+        expect(ranges.stats().ultimo503).toMatchObject({
+          httpFrangaflix: 502,
+          httpOrigen: 503,
+          tramoOrigen: 'torbox_cdn',
+        });
     },
   );
+
+  it('usa el bloque JSON si AIOStreams recibe un rango binario incompleto', async () => {
+    const requested = vi.fn((url, { headers }) => {
+      expect(headers.Range).toBe('bytes=0-262143');
+      return Promise.resolve(
+        url.searchParams.get('inspect') === 'binary'
+          ? new Response(Uint8Array.of(7), {
+              status: 206,
+              headers: { 'Content-Range': 'bytes 0-3/4' },
+            })
+          : Response.json({ start: 0, end: 3, total: 4, bytes: 'BwcHBw==' }),
+      );
+    });
+    vi.stubGlobal('fetch', requested);
+    const ranges = createNuveRanges(
+      '/api/frame/direct?n=fixture',
+      new AbortController().signal,
+      null,
+      { sequential: true },
+    );
+    expect(await ranges.size()).toBe(4);
+    expect(await ranges.read(2, 4)).toEqual(Uint8Array.of(7, 7));
+    expect(requested.mock.calls.map(([url]) => url.searchParams.get('inspect'))).toEqual([
+      'binary',
+      'chunk',
+    ]);
+    expect(ranges.stats().binario).toMatchObject({
+      ultimoFallo: 'incompleto',
+      incompleto: { esperados: 4, recibidos: 1 },
+    });
+  });
 
   it('detiene AIOStreams cuando persiste un 503 y conserva la espera del origen', async () => {
     vi.useFakeTimers();
@@ -422,7 +460,13 @@ describe('lectura de rangos de Nuve+', () => {
     await expect(ranges.size()).rejects.toMatchObject({ status: 503 });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(ranges.stats()).toMatchObject({
-      ultimo503: { inicio: 0, bytes: 256 * 1024, lectura: 'audio_video', reintento: true },
+      ultimo503: {
+        inicio: 0,
+        bytes: 256 * 1024,
+        lectura: 'audio_video',
+        reintento: true,
+        httpFrangaflix: 503,
+      },
       esperaServicio: { agotado: true, hasta: Date.now() + 1000 },
     });
   });
@@ -438,7 +482,7 @@ describe('lectura de rangos de Nuve+', () => {
       const requests = [];
       let failSubtitles;
       vi.stubGlobal('fetch', (_url, { headers }) => {
-        const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+        const [start, end] = headers.Range.slice(6).split('-').map(Number);
         requests.push(start);
         if (start === tail && !failSubtitles) {
           return new Promise((resolve) => {
@@ -448,7 +492,8 @@ describe('lectura de rangos de Nuve+', () => {
         }
         return Promise.resolve(
           new Response(new Uint8Array(end - start + 1).fill(7), {
-            headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+            status: 206,
+            headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
           }),
         );
       });

@@ -9,6 +9,7 @@ import { discoveryRoute } from '../lib/discovery.js';
 import { extractionText } from '../lib/extracted-sources.js';
 import { listAddons, readAddon } from '../lib/account-addons.js';
 import { lookupAddon } from '../lib/addon-streams.js';
+import { aioStreamsMediaHop } from '../lib/aiostreams-media.js';
 import { fetchSignedMedia, SignedMediaRedirectError } from '../lib/signed-media.js';
 import { nuveMediaBody } from '../lib/nuve-media-body.js';
 import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
@@ -286,13 +287,17 @@ async function directRoute(request, incoming, env) {
     headers.Range = `bytes=0-${NUVE_PREFIX_BYTES - 1}`;
   }
   const binaryRange = request.headers.get('X-Nuve-Range');
+  const partialBinary = Boolean(binaryRequested && opened?.aioOrigin && !binaryRange);
   const chunk =
     chunkRequested || binaryRequested
-      ? nuveChunkRange(binaryRequested ? binaryRange : headers.Range)
+      ? nuveChunkRange(binaryRequested && !partialBinary ? binaryRange : headers.Range)
       : null;
-  if ((chunkRequested || binaryRequested) && (!chunk || (binaryRequested && headers.Range)))
+  if (
+    (chunkRequested || binaryRequested) &&
+    (!chunk || (binaryRequested && !partialBinary && headers.Range))
+  )
     return json({ success: false, error: 'Bloque de video no válido' }, 400);
-  if (binaryRequested) headers.Range = binaryRange;
+  if (binaryRequested && !partialBinary) headers.Range = binaryRange;
   const timeout = AbortSignal.timeout(
     prefixRequested ? (opened?.aioOrigin ? 20000 : 7000) : chunk ? 12000 : MEDIA_TIMEOUT_MS,
   );
@@ -309,7 +314,18 @@ async function directRoute(request, incoming, env) {
     if (!response.ok) {
       await response.body?.cancel();
       if (chunk || prefixRequested) {
-        const reply = json({ success: false, upstreamStatus: response.status }, 502);
+        const upstreamHop =
+          chunk && opened?.aioOrigin && response.status === 503
+            ? aioStreamsMediaHop(target, opened.aioOrigin)
+            : null;
+        const reply = json(
+          {
+            success: false,
+            upstreamStatus: response.status,
+            ...(upstreamHop ? { upstreamHop } : {}),
+          },
+          502,
+        );
         if (
           (chunk && response.status === 429) ||
           (opened?.aioOrigin && [429, 503].includes(response.status))
@@ -334,7 +350,7 @@ async function directRoute(request, incoming, env) {
       return json(details);
     }
     const outHeaders = mediaHeaders(response);
-    if (binaryRequested) return await nuveBinaryChunk(response, outHeaders, chunk);
+    if (binaryRequested) return await nuveBinaryChunk(response, outHeaders, chunk, partialBinary);
     if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
     if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {
       if (!opened)

@@ -30,13 +30,15 @@ async function readChunk(response, headers, requested) {
   return { start, end, total, bytes };
 }
 
-export async function nuveBinaryChunk(response, headers, requested) {
+export async function nuveBinaryChunk(response, headers, requested, partial = false) {
   const { start, end, total, bytes } = await readChunk(response, headers, requested);
   return new Response(bytes, {
+    status: partial ? 206 : 200,
     headers: {
       'Content-Type': 'application/octet-stream',
       'Content-Length': String(bytes.length),
-      'X-Nuve-Range': `bytes ${start}-${end}/${total}`,
+      [partial ? 'Content-Range' : 'X-Nuve-Range']: `bytes ${start}-${end}/${total}`,
+      ...(partial ? { 'Accept-Ranges': 'bytes' } : {}),
       'Cache-Control': 'private, no-store, no-transform',
       'X-Content-Type-Options': 'nosniff',
     },

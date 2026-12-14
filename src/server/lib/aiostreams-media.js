@@ -70,3 +70,11 @@ export function aioStreamsMediaNotice(target, origin) {
       : 'AIOSTREAMS_MEDIA_NOTICE';
   return '';
 }
+
+export function aioStreamsMediaHop(target, origin) {
+  if (target.origin === origin) return 'aiostreams';
+  if (target.hostname === 'torrentio.strem.fun') return 'torrentio';
+  if (target.hostname === 'api.torbox.app') return 'torbox_api';
+  if (torBoxCdn.test(target.hostname)) return 'torbox_cdn';
+  return null;
+}

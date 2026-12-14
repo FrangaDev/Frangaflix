@@ -7,16 +7,24 @@ const BLOCK_SIZE = 2 * MIB;
 const MAX_CACHE_BYTES = 12 * BLOCK_SIZE;
 const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
 const MAX_SERVER_WAIT_MS = 12000;
+const AIOSTREAMS_HOPS = ['aiostreams', 'torrentio', 'torbox_api', 'torbox_cdn'];
 
 class RangeErrorHTTP extends Error {
-  constructor(status, retryAfter = null) {
+  constructor(status, retryAfter, http) {
     super('No se pudo leer el rango de Nuve+');
     this.status = status;
     this.retryAfter = retryAfter;
+    this.http = http;
   }
 }
 
-class IncompleteRange extends Error {}
+class IncompleteRange extends Error {
+  constructor(message, expected, received) {
+    super(message);
+    this.expected = expected;
+    this.received = received;
+  }
+}
 
 function transportFailure(error) {
   if (error instanceof RangeErrorHTTP) return `http_${error.status}`;
@@ -63,7 +71,7 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
   const blocks = new Map();
   const prefetches = new Set();
   const stats = {
-    binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null },
+    binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, incompleto: null },
     bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, reintentos: 0 },
     limiteBloqueBytes: BLOCK_SIZE,
     reduccionesPor503: 0,
@@ -85,24 +93,27 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
 
   async function fetchRange(start, end, block, active) {
     const response = await fetch(block ? fallback : binary, {
-      headers: { [block ? 'Range' : 'X-Nuve-Range']: `bytes=${start}-${end - 1}` },
+      headers: { [block || sequential ? 'Range' : 'X-Nuve-Range']: `bytes=${start}-${end - 1}` },
       cache: 'no-store',
       signal: AbortSignal.any([active, AbortSignal.timeout(15000)]),
     });
-    const range = response.headers.get('X-Nuve-Range')?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
-    if (!response.ok || (!block && (response.status !== 200 || !range))) {
+    const range = response.headers
+      .get(sequential ? 'Content-Range' : 'X-Nuve-Range')
+      ?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+    if (!response.ok || (!block && (response.status !== (sequential ? 206 : 200) || !range))) {
       const status = response.status;
       const retryAfter = retryAfterMs(response.headers.get('Retry-After'), Date.now());
+      const http = { httpFrangaflix: status };
       if (status === 502) {
         const data = await response.json().catch(() => null);
         const upstream = data?.upstreamStatus;
-        throw new RangeErrorHTTP(
-          Number.isInteger(upstream) && upstream >= 300 && upstream <= 599 ? upstream : status,
-          retryAfter,
-        );
+        if (Number.isInteger(upstream) && upstream >= 300 && upstream <= 599)
+          http.httpOrigen = upstream;
+        if (AIOSTREAMS_HOPS.includes(data?.upstreamHop)) http.tramoOrigen = data.upstreamHop;
+        throw new RangeErrorHTTP(http.httpOrigen ?? status, retryAfter, http);
       }
       await response.body?.cancel().catch(() => {});
-      throw new RangeErrorHTTP(status, retryAfter);
+      throw new RangeErrorHTTP(status, retryAfter, http);
     }
     const payload = block ? await response.json() : null;
     const [first, last, size] = block
@@ -143,10 +154,11 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
         if (length !== expected) await reader?.cancel().catch(() => {});
         reader?.releaseLock();
       }
-      if (length !== expected) throw new IncompleteRange('El rango de Nuve+ llegó incompleto');
+      if (length !== expected)
+        throw new IncompleteRange('El rango de Nuve+ llegó incompleto', expected, length);
     }
     if (bytes.byteLength !== expected)
-      throw new IncompleteRange('El bloque de Nuve+ llegó incompleto');
+      throw new IncompleteRange('El bloque de Nuve+ llegó incompleto', expected, bytes.byteLength);
     total = size;
     return bytes;
   }
@@ -164,6 +176,8 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
       if (!active.aborted) {
         counters.fallos++;
         counters.ultimoFallo = transportFailure(error);
+        if (sequential && !block && error instanceof IncompleteRange)
+          stats.binario.incompleto = { esperados: error.expected, recibidos: error.received };
         if (waitsOnServer(error.status)) {
           const now = Date.now();
           retryStatus = error.status;
@@ -178,6 +192,7 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
               transporte: block ? 'bloques' : 'binario',
               reintento: retrying,
               esperaMs: retryAt - now,
+              ...error.http,
             };
           }
           if (retrying || retryAt - now > MAX_SERVER_WAIT_MS) serverWaitFailure = error;
@@ -257,7 +272,11 @@ export function createNuveRanges(address, signal, onRateLimit = null, { sequenti
         return await request(start, end, false, entry);
       } catch (error) {
         entry.active.throwIfAborted();
-        if (waitsOnServer(error.status) || [400, 401, 403, 404, 416].includes(error.status))
+        if (
+          waitsOnServer(error.status) ||
+          [401, 403, 404, 416].includes(error.status) ||
+          (!sequential && error.status === 400)
+        )
           throw error;
         if (error.status === 504 && end - start > MIB) {
           stats.limiteBloqueBytes = MIB;
