@@ -417,11 +417,11 @@ describe('complementos privados de la cuenta', () => {
       Response.json({
         streams: [
           ...Array(49).fill(notice),
-          { url: torrentio },
-          { url: torbox },
-          { url: torrentio.replace('/torbox/', '/other/') },
-          { url: torbox.replace('/requestdl', '/mylist') },
-          { url: torbox.replace('redirect=true', 'redirect=false') },
+          { url: torrentio, title: '1080p' },
+          { url: torbox, title: '1080p' },
+          { url: torrentio.replace('/torbox/', '/other/'), title: '1080p' },
+          { url: torbox.replace('/requestdl', '/mylist'), title: '1080p' },
+          { url: torbox.replace('redirect=true', 'redirect=false'), title: '1080p' },
         ],
       }),
     );
@@ -473,8 +473,12 @@ describe('complementos privados de la cuenta', () => {
       [
         [
           notice,
-          { url: 'https://fixture.example/private.mkv' },
-          { url: cdn, behaviorHints: { proxyHeaders: { request: { Cookie: 'private-fixture' } } } },
+          { url: 'https://fixture.example/private.mkv', title: '1080p' },
+          {
+            url: cdn,
+            title: '1080p',
+            behaviorHints: { proxyHeaders: { request: { Cookie: 'private-fixture' } } },
+          },
         ],
         'AIOSTREAMS_UNSUPPORTED_STREAMS',
         { avisos: 1, destino: 1, encabezados: 1 },
@@ -491,6 +495,54 @@ describe('complementos privados de la cuenta', () => {
       });
       expect(JSON.stringify(data)).not.toMatch(/fixture\.example|fixture-hash|private-fixture/);
     }
+  });
+
+  it('busca todas las fuentes de AIOStreams y limita la ficha a 1080p', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'aiostreams', url: aio })).status,
+    ).toBe(200);
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    const cdn = 'https://fixture.latm.tb-cdn.cx/';
+    const nonMatching = [
+      { url: cdn + '720.mkv', title: '720p' },
+      { url: cdn + 'unknown.mkv' },
+      { url: cdn + 'hd.mkv', title: '1080i' },
+      { url: cdn + '4k.mkv', resolution: '2160p', title: '1080p de referencia' },
+    ];
+    upstream.mockResolvedValueOnce(
+      Response.json({
+        streams: [
+          ...Array.from({ length: 300 }, (_, index) => ({
+            url: cdn + index + '.mkv',
+            title: '4K',
+          })),
+          ...nonMatching,
+          { url: cdn + 'full%20hd.mkv' },
+          { url: cdn + '1920x1080.mp4' },
+          { url: cdn + 'parsed.mkv', streamData: { parsedFile: { resolution: '1080p' } } },
+        ],
+      }),
+    );
+    const success = await request(streams, 'alice');
+    expect(success.status).toBe(200);
+    expect((await success.json()).sources.map(({ quality, type }) => [quality, type])).toEqual([
+      ['1080p', 'mkv'],
+      ['1080p', 'mp4'],
+      ['1080p', 'mkv'],
+    ]);
+
+    upstream.mockResolvedValueOnce(Response.json({ streams: nonMatching }));
+    const empty = await request(streams, 'alice');
+    expect(empty.status).toBe(422);
+    expect(await empty.json()).toMatchObject({
+      code: 'AIOSTREAMS_NO_1080P',
+      aioStreams: { calidad: 4 },
+    });
   });
 
   it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {

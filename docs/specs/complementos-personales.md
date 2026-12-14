@@ -154,7 +154,8 @@ del resolutor de Torrentio para TorBox y de la ruta de archivo de la API oficial
 mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
 del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido
 de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
-En listas extensas se revisan hasta 256 entradas y se ofrecen hasta 48 fuentes reproducibles.
+La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
+El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
 Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.
 La redirección de video admite los dominios de CDN publicados por TorBox, incluido `tb-cdn.cx`.
 El laboratorio informa el HTTP y el código de un fallo al resolver o leer el primer rango, y

@@ -11,8 +11,10 @@ import { aioStreamsMediaTarget, allowsAioStreamsHost } from './aiostreams-media.
 
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
 const AIOSTREAMS_STREAM_LIMIT = 4 * 1024 * 1024;
-const AIOSTREAMS_SCAN_LIMIT = 256;
 const MAX_PLAYBACK_SOURCES = 48;
+const FULL_HD = /\b(?:1080p|1920\s*[x×]\s*1080|fhd|full[ -]?hd)\b/i;
+const OTHER_RESOLUTION =
+  /\b(?:8k|4k|uhd|qhd|2k|1080i|(?:4320|2160|1440|720|576|480|360|240)[pi])\b/i;
 const NUVE_UHD = /(?:^|[^a-z0-9])(?:4k|uhd|2160p|(?:3840|4096)\s*[x×]\s*\d{3,4})(?![a-z0-9])/i;
 
 const addonRules = {
@@ -214,6 +216,29 @@ function mediaAddress(value) {
   }
 }
 
+function aioStreams1080p(raw, path) {
+  const filename = decodeURIComponent(path.split('/').at(-1));
+  for (const value of [
+    raw.streamData?.parsedFile?.resolution,
+    raw.resolution,
+    raw.quality,
+    raw.behaviorHints?.filename,
+    raw.streamData?.filename,
+    filename,
+    raw.name,
+    raw.title,
+    raw.description,
+  ]) {
+    if (typeof value !== 'string' && typeof value !== 'number') continue;
+    const label = String(value).slice(0, 700).trim();
+    if (OTHER_RESOLUTION.test(label)) return false;
+    if (FULL_HD.test(label)) return true;
+    if (/^\d{3,4}$/.test(label)) return label === '1080';
+    if (/\b\d{3,5}\s*[x×]\s*\d{3,5}\b/i.test(label)) return false;
+  }
+  return false;
+}
+
 const personalMediaHeaders = {
   accept: 'Accept',
   'accept-language': 'Accept-Language',
@@ -309,9 +334,10 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
         destino: 0,
         formato: 0,
         encabezados: 0,
+        calidad: 0,
       }
     : null;
-  for (const raw of entries.slice(0, stats ? AIOSTREAMS_SCAN_LIMIT : MAX_PLAYBACK_SOURCES)) {
+  for (const raw of stats ? entries : entries.slice(0, MAX_PLAYBACK_SOURCES)) {
     if (stats) {
       stats.revisadas++;
       if (['error', 'statistic', 'info'].includes(raw?.streamData?.type)) {
@@ -334,7 +360,12 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       continue;
     }
     if (seen.has(url)) continue;
+    const path = new URL(url).pathname;
     if (stats) {
+      if (!aioStreams1080p(raw, path)) {
+        stats.calidad++;
+        continue;
+      }
       try {
         aioStreamsMediaTarget(url, aioOrigin);
       } catch {
@@ -346,7 +377,6 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       .filter((value) => typeof value === 'string')
       .join(' ')
       .slice(0, 700);
-    const path = new URL(url).pathname;
     if (/\.(?:avi|torrent|html?)$/i.test(path) || (!nuve && raw.externalUrl)) {
       if (stats) stats.formato++;
       continue;
@@ -389,9 +419,10 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       /\.m3u8(?:\b|$)|\bhls\b/i.test(path + ' ' + presentation) ||
       (usePrivateMedia && (raw.type === 'hls' || /mpegurl/i.test(raw.mimeType || '')));
     const type = hls ? 'hls' : mkv ? 'mkv' : 'mp4';
-    const quality =
-      presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
-      'Auto';
+    const quality = stats
+      ? '1080p'
+      : presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
+        'Auto';
     const language = /\b(?:latino|latam|español|castellano)\b/i.test(presentation)
       ? 'es'
       : /\b(?:english|ingl[eé]s)\b/i.test(presentation)
@@ -432,6 +463,8 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
     if (!stats.total) code = 'AIOSTREAMS_NO_STREAMS';
     else if (stats.avisos === stats.total) code = 'AIOSTREAMS_NOTICES';
     else if (stats.avisos + stats.p2p === stats.total) code = 'AIOSTREAMS_P2P_ONLY';
+    else if (stats.calidad && !stats.destino && !stats.formato && !stats.encabezados)
+      code = 'AIOSTREAMS_NO_1080P';
     throw Object.assign(diagnosis(code, undefined, 422), {
       upstreamStatus: status,
       aioStreams: stats,
