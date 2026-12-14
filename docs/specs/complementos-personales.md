@@ -156,6 +156,9 @@ del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compa
 de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
 En listas extensas se revisan hasta 256 entradas y se ofrecen hasta 48 fuentes reproducibles.
 Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.
+La redirección de video admite los dominios de CDN publicados por TorBox, incluido `tb-cdn.cx`.
+El laboratorio informa el HTTP y el código de un fallo al resolver o leer el primer rango, y
+detiene ese intento. [Dominios de TorBox](https://support.torbox.app/en/articles/12667085-torbox-is-being-blocked-by-my-anti-virus-software)
 
 ## Configuración
 

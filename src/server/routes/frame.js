@@ -9,7 +9,7 @@ import { discoveryRoute } from '../lib/discovery.js';
 import { extractionText } from '../lib/extracted-sources.js';
 import { listAddons, readAddon } from '../lib/account-addons.js';
 import { lookupAddon } from '../lib/addon-streams.js';
-import { fetchSignedMedia } from '../lib/signed-media.js';
+import { fetchSignedMedia, SignedMediaRedirectError } from '../lib/signed-media.js';
 import { nuveMediaBody } from '../lib/nuve-media-body.js';
 import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
 import { nuveBinaryChunk, nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
@@ -296,6 +296,7 @@ async function directRoute(request, incoming, env) {
   const timeout = AbortSignal.timeout(
     prefixRequested ? (opened?.aioOrigin ? 20000 : 7000) : chunk ? 12000 : MEDIA_TIMEOUT_MS,
   );
+  let receivedStatus = 0;
   try {
     const result = await fetchSignedMedia(target, {
       headers,
@@ -303,6 +304,7 @@ async function directRoute(request, incoming, env) {
       signal: AbortSignal.any([request.signal, timeout]),
     });
     const { response } = result;
+    receivedStatus = response.status;
     target = result.target;
     if (!response.ok) {
       await response.body?.cancel();
@@ -364,6 +366,21 @@ async function directRoute(request, incoming, env) {
     return new Response(rewritten, { status: 200, headers: outHeaders });
   } catch (error) {
     const timedOut = timeout.aborted || error.name === 'TimeoutError';
+    if (opened?.aioOrigin) {
+      const redirect = error instanceof SignedMediaRedirectError ? error : null;
+      const upstreamStatus = redirect?.status || receivedStatus;
+      const code =
+        redirect?.code ||
+        (timedOut
+          ? 'AIOSTREAMS_MEDIA_TIMEOUT'
+          : receivedStatus
+            ? 'AIOSTREAMS_MEDIA_READ'
+            : 'AIOSTREAMS_MEDIA_NETWORK');
+      return json(
+        { success: false, code, ...(upstreamStatus ? { upstreamStatus } : {}) },
+        chunk && timedOut ? 504 : 502,
+      );
+    }
     return json(
       {
         success: false,

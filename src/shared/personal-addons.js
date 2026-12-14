@@ -45,6 +45,17 @@ export const personalAddonErrors = Object.freeze({
   ADDON_NETWORK: 'Frangaflix no pudo conectarse con el servidor del complemento.',
 });
 
+export const aioStreamsMediaErrors = Object.freeze({
+  AIOSTREAMS_MEDIA_REDIRECT_CHAIN: 'La fuente de AIOStreams no completó la redirección al video.',
+  AIOSTREAMS_MEDIA_REDIRECT_DESTINATION:
+    'La fuente de AIOStreams redirigió a un servidor de video sin compatibilidad.',
+  AIOSTREAMS_MEDIA_PENDING: 'El proveedor indicó que el archivo todavía se está preparando.',
+  AIOSTREAMS_MEDIA_NOTICE: 'El proveedor devolvió un aviso de reproducción para esta fuente.',
+  AIOSTREAMS_MEDIA_TIMEOUT: 'El servidor del video de AIOStreams tardó demasiado en responder.',
+  AIOSTREAMS_MEDIA_READ: 'Frangaflix no pudo leer el inicio del video de AIOStreams.',
+  AIOSTREAMS_MEDIA_NETWORK: 'Frangaflix no pudo conectarse al servidor del video de AIOStreams.',
+});
+
 const aioStreamCounterNames = [
   'total',
   'revisadas',

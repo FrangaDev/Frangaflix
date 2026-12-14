@@ -384,7 +384,13 @@ describe('complementos privados de la cuenta', () => {
       new Response(null, { status: 307, headers: { Location: rejected } }),
     );
     const beforeRedirect = upstream.mock.calls.length;
-    expect((await request(original + '&inspect=prefix', 'alice')).status).toBe(502);
+    const denied = await request(original + '&inspect=prefix', 'alice');
+    expect(denied.status).toBe(502);
+    expect(await denied.json()).toEqual({
+      success: false,
+      code: 'AIOSTREAMS_MEDIA_REDIRECT_DESTINATION',
+      upstreamStatus: 307,
+    });
     expect(upstream).toHaveBeenCalledTimes(beforeRedirect + 1);
   });
 
@@ -402,7 +408,7 @@ describe('complementos privados de la cuenta', () => {
       'https://torrentio.strem.fun/resolve/torbox/fixture-secret/fixture-hash/file/undefined/movie.mkv';
     const torbox =
       'https://api.torbox.app/v1/api/torrents/requestdl?token=fixture-token-for-test&torrent_id=12&file_id=1&redirect=true';
-    const cdn = 'https://fixture.ceur.tb-cdn.st/video';
+    const cdn = 'https://fixture.latm.tb-cdn.cx/video';
     const notice = {
       externalUrl: 'https://github.com/Viren070/AIOStreams',
       streamData: { type: 'statistic' },
@@ -444,6 +450,22 @@ describe('complementos privados de la cuenta', () => {
       torbox,
       cdn,
     ]);
+
+    upstream.mockResolvedValueOnce(
+      new Response(null, {
+        status: 302,
+        headers: { Location: '/videos/downloading_v3.mp4' },
+      }),
+    );
+    const beforeNotice = upstream.mock.calls.length;
+    const pending = await request(found[0].signedUrl + '&inspect=prefix', 'alice');
+    expect(pending.status).toBe(502);
+    expect(await pending.json()).toEqual({
+      success: false,
+      code: 'AIOSTREAMS_MEDIA_PENDING',
+      upstreamStatus: 302,
+    });
+    expect(upstream).toHaveBeenCalledTimes(beforeNotice + 1);
 
     for (const [entries, code, counts] of [
       [[notice], 'AIOSTREAMS_NOTICES', { avisos: 1, p2p: 0 }],

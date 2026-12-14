@@ -1,5 +1,5 @@
 // @ts-check
-import { usesAddonRanges } from '../../shared/personal-addons.js';
+import { aioStreamsMediaErrors, usesAddonRanges } from '../../shared/personal-addons.js';
 import { retryAfterMs } from '../../shared/seed-request.js';
 
 const formats = new Set(['mkv', 'webm', 'mp4', 'hls', 'html', 'desconocido']);
@@ -55,6 +55,7 @@ export async function inspectNuveFile(url, signal, environment, timeout = 8500) 
     const data = await response.json().catch(() => null);
     const signedUrl = response.ok && signedRangeAddress(data?.signedUrl, environment);
     const rateLimited = response.status === 429 || data?.upstreamStatus === 429;
+    const code = Object.hasOwn(aioStreamsMediaErrors, data?.code || '') ? data.code : '';
     return {
       format: response.ok && formats.has(data?.format) ? data.format : 'desconocido',
       bytes:
@@ -63,6 +64,7 @@ export async function inspectNuveFile(url, signal, environment, timeout = 8500) 
           : 0,
       http: httpStatus(response.status),
       upstreamStatus: httpStatus(data?.upstreamStatus),
+      ...(code ? { code } : {}),
       ...(signedUrl ? { signedUrl: signedUrl.href } : {}),
       ...(rateLimited
         ? { retryAfter: retryAfterMs(response.headers.get('Retry-After'), environment.Date.now()) }
@@ -78,6 +80,19 @@ export async function inspectNuveFile(url, signal, environment, timeout = 8500) 
       failure: error?.name === 'TimeoutError' ? 'tiempo_agotado' : 'red',
     };
   }
+}
+
+export function aioStreamsProbeFailure(format) {
+  const detail =
+    Object.hasOwn(aioStreamsMediaErrors, format.code || '') && aioStreamsMediaErrors[format.code];
+  if (detail) return detail;
+  const status = format.upstreamStatus >= 400 ? format.upstreamStatus : format.http;
+  if (status >= 400) return `La fuente de AIOStreams respondió HTTP ${status}.`;
+  if (format.format === 'html')
+    return 'La fuente de AIOStreams devolvió una página en lugar del video.';
+  if (format.failure === 'tiempo_agotado') return aioStreamsMediaErrors.AIOSTREAMS_MEDIA_TIMEOUT;
+  if (format.failure) return aioStreamsMediaErrors.AIOSTREAMS_MEDIA_NETWORK;
+  return '';
 }
 
 export function nuvePlaybackFailure(stage, provider = 'Nuve+') {

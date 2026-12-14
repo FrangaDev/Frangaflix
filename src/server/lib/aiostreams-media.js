@@ -14,7 +14,7 @@ const publicInstances = new Set([
   'aiostreams.12312023.xyz',
 ]);
 const playbackPath = /^\/api\/v\d+\/(?:debrid\/playback\/|proxy\/)[^/]/;
-const torBoxCdn = /\.(?:tb-cdn\.(?:io|st)|torbox\.app)$/;
+const torBoxCdn = /\.(?:tb-cdn\.(?:cx|earth|io|pw|sh|st|to)|torbox\.app)$/;
 const torrentioTorBoxPath =
   /^\/resolve\/torbox\/[^/]+\/[^/]+\/[^/]+\/(?:\d+|undefined)(?:\/[^/]+)?\/?$/;
 const torBoxFilePath = /^\/v1\/api\/(torrents|usenet|webdl)\/requestdl$/;
@@ -56,4 +56,17 @@ export function aioStreamsMediaTarget(value, origin) {
   )
     return target;
   throw Error('Destino multimedia de AIOStreams no permitido');
+}
+
+export function aioStreamsMediaNotice(target, origin) {
+  const path = target.pathname;
+  if (target.origin === origin && /^\/static\/(?:\d{3}|[a-z_]+)\.mp4$/.test(path))
+    return path === '/static/downloading.mp4'
+      ? 'AIOSTREAMS_MEDIA_PENDING'
+      : 'AIOSTREAMS_MEDIA_NOTICE';
+  if (target.hostname === 'torrentio.strem.fun' && /^\/videos\/[a-z_]+_v\d+\.mp4$/.test(path))
+    return path.startsWith('/videos/downloading_')
+      ? 'AIOSTREAMS_MEDIA_PENDING'
+      : 'AIOSTREAMS_MEDIA_NOTICE';
+  return '';
 }

@@ -1,5 +1,6 @@
 // @ts-check
 import {
+  aioStreamsProbeFailure,
   inspectNuveFile,
   nuvePlaybackFailure,
   preferredNuveSubtitle,
@@ -1316,12 +1317,9 @@ export function createPlayer(dependencies, host = globalThis) {
         );
         return;
       }
-      if (http >= 400 || inspected.format === 'html') {
-        fail(
-          inspected.format === 'html'
-            ? undefined
-            : `La fuente de AIOStreams respondió HTTP ${http}.`,
-        );
+      const probeFailure = aioStreamsProbeFailure(inspected);
+      if (probeFailure) {
+        fail(probeFailure);
         return;
       }
     }

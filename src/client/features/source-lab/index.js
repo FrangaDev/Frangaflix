@@ -1,6 +1,7 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import {
+  aioStreamsProbeFailure,
   inspectNuveFile,
   nuvePlaybackFailure,
   preferredNuveSubtitle,
@@ -474,8 +475,15 @@ export function createSourceLab(dependencies, host = globalThis) {
         bytes: format.bytes,
         http: format.http,
         httpProveedor: format.upstreamStatus,
+        ...(aioStreams && format.code ? { codigo: format.code } : {}),
         ...(format.failure ? { fallo: format.failure } : {}),
       });
+      const probeFailure = aioStreams ? aioStreamsProbeFailure(format) : '';
+      if (probeFailure) {
+        get('status').textContent = probeFailure;
+        stopPlayback();
+        return;
+      }
       if (format.format === 'html') {
         get('status').textContent =
           'El servidor devolvió una página en lugar del archivo de video.';

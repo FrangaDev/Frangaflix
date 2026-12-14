@@ -412,6 +412,48 @@ describe('Laboratorio experimental de fuentes', () => {
     });
     expect(get('report').textContent).not.toMatch(/private|secret|token/);
   });
+  it('detiene la reproducción de AIOStreams al fallar la redirección inicial', async () => {
+    lab.destroy();
+    const address = 'https://frangaflix.test/api/frame/direct?n=private-ticket';
+    resolver.resolve.mockResolvedValue({
+      sources: [
+        {
+          url: address,
+          provider: 'aiostreams',
+          type: 'mkv',
+          transports: [{ kind: 'signed', url: address }],
+        },
+      ],
+    });
+    host.fetch = vi.fn(async () =>
+      Response.json(
+        {
+          code: 'AIOSTREAMS_MEDIA_REDIRECT_DESTINATION',
+          upstreamStatus: 307,
+          url: 'https://private.example',
+        },
+        { status: 502 },
+      ),
+    );
+    const loadNuve = vi.fn();
+    lab = createSourceLab({ sources: resolver, fallback: resolver, loadNuve }, host);
+    lab.ready();
+    get('provider').value = 'aiostreams';
+    await query();
+    get('play').click();
+
+    await vi.waitFor(() => expect(get('status').textContent).toContain('redirigió'));
+    expect(host.fetch).toHaveBeenCalledOnce();
+    expect(loadNuve).not.toHaveBeenCalled();
+    const report = JSON.parse(get('report').textContent);
+    expect(report.eventos.at(-1)).toMatchObject({
+      evento: 'formato_nuve',
+      http: 502,
+      httpProveedor: 307,
+      codigo: 'AIOSTREAMS_MEDIA_REDIRECT_DESTINATION',
+    });
+    expect(get('report').textContent).not.toMatch(/private|secret|token/);
+  });
   it('usa la resolución existente y ofrece transportes sin guardar progreso', async () => {
     lab.destroy();
     host.fetch = vi.fn(async () =>
