@@ -480,6 +480,62 @@ describe('capas de transporte en el reproductor', () => {
     player.stop();
   });
 
+  it('ofrece otra fuente de AIOStreams en el mismo minuto después de la espera del 503', async () => {
+    const source = (ticket) => {
+      const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
+      return { url, provider: 'aiostreams', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    };
+    const royal = { ...layered('royal'), provider: 'royal_champion' };
+    const resolve = vi.fn().mockResolvedValue({
+      provider: 'aiostreams',
+      sources: [source('first'), royal, source('second')],
+    });
+    const { player, get, video, instances, advance, host } = harness([], resolve, {
+      resume: createPlaybackState(),
+    });
+    const until = host.Date.now() + 4000;
+    vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
+      events.preparing(time, false);
+      return {
+        dispose() {},
+        rangeStats: () => ({ esperaServicio: { hasta: until, agotado: true } }),
+      };
+    });
+    await new Promise(setImmediate);
+    host.fetch = async () => Response.json({ format: 'mkv', upstreamStatus: 206 });
+    const select = get('provider-select');
+    const option = select.ownerDocument.createElement('option');
+    option.value = 'aiostreams';
+    select.append(option);
+    await player.play({ id: '1', type: 'movie' }, null, 20, () => {}, {
+      resume: { provider: 'aiostreams' },
+    });
+    await vi.dynamicImportSettled();
+    const mounted = () => vi.mocked(mountNuve).mock.lastCall;
+    mounted()[3].ready(true);
+    video().emit('playing');
+    mounted()[3].preparing(533.5, true);
+    video().currentTime = 0;
+    mounted()[3].failed('lectura');
+
+    const alternative = get('diagnostic-alternative');
+    assert.equal(alternative.textContent, 'Otra fuente de AIOStreams');
+    assert.match(mounted()[1], /n=first$/);
+    alternative.click();
+    assert.match(get('diagnostic-message').textContent, /en 4 s/);
+    advance(4000);
+    assert.match(mounted()[1], /n=first$/);
+
+    alternative.click();
+    await vi.dynamicImportSettled();
+    await vi.waitFor(() => assert.match(mounted()[1], /n=second$/));
+    assert.equal(mounted()[2], 533.5);
+    assert.equal(player.sourceChoices().provider, 'aiostreams');
+    assert.equal(resolve.mock.calls.length, 1);
+    assert.equal(instances.length, 0);
+    player.stop();
+  });
+
   it('Royal Champion combina calidades de otros manifiestos y conserva el segundo al elegir', async () => {
     const alpha = { ...layered('alpha'), server: 'Royal Champion I · Alpha' };
     const alternate = { ...layered('server2'), server: 'Royal Champion I · Server 2' };

@@ -159,10 +159,12 @@ video por delante. La lectura de pistas de subtítulos integrados empieza al est
 video. Ante HTTP 503, el lector reintenta una vez y respeta `Retry-After`. Si falla un rango
 de audio o video de más de 1 MiB, el reintento y las siguientes lecturas pasan a rangos de hasta
 1 MiB. Un 503 en un rango que solo leen los subtítulos interrumpe esa pista y aplica la misma
-espera antes de que el video pueda pedir otro rango. El laboratorio registra el tamaño, el
-desplazamiento y el tipo de lectura del último 503.
+espera antes de que el video pueda pedir otro rango. El laboratorio conserva el tamaño, el
+desplazamiento y el tipo de lectura de cada 503 que detiene una prueba, incluso al elegir otra
+fuente.
 Si falta el plazo, espera un segundo. Cuando el plazo supera 12 segundos o el fallo persiste,
-la ficha conserva el minuto para reintentar.
+la ficha conserva el minuto. Después de la espera, **Otra fuente de AIOStreams** permite abrir
+un archivo disponible del mismo complemento desde ese punto.
 La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
 El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
 Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.

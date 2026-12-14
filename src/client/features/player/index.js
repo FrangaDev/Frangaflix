@@ -54,6 +54,7 @@ export function createPlayer(dependencies, host = globalThis) {
     addonRefreshed = false,
     addonFailureTime = null,
     addonRetryAt = 0,
+    aioStreamsRangeUnavailable = false,
     nuveSubtitles = [],
     nuveSubtitle = '',
     captionCues = [],
@@ -99,6 +100,13 @@ export function createPlayer(dependencies, host = globalThis) {
   const el = (id) => environment.document.getElementById(id);
   const keptAddon = () =>
     pinnedAddon || (manualSourceChoice && usesAddonRanges(currentProvider) ? currentProvider : '');
+  const nextAioStreamsSource = () =>
+    aioStreamsRangeUnavailable && keptAddon() === 'aiostreams'
+      ? sources.findIndex(
+          (source) =>
+            (source.provider || currentProvider) === 'aiostreams' && !triedSources.has(source.url),
+        )
+      : -1;
   const announceSources = () =>
     environment.window.dispatchEvent?.(new environment.Event('frangaflix:player-sources'));
   function sourceChoices() {
@@ -180,6 +188,8 @@ export function createPlayer(dependencies, host = globalThis) {
     );
     el('diagnostics').hidden = !error;
     el('diagnostic-message').textContent = error ? message : '';
+    el('diagnostic-alternative').textContent =
+      error && nextAioStreamsSource() >= 0 ? 'Otra fuente de AIOStreams' : 'Cambiar fuente';
     el('player-status').textContent = message;
     el('player-status').classList.toggle('error', error);
   }
@@ -636,6 +646,7 @@ export function createPlayer(dependencies, host = globalThis) {
     addonRefreshed = false;
     addonFailureTime = null;
     addonRetryAt = 0;
+    aioStreamsRangeUnavailable = false;
     dependencies.servers?.clear?.();
     recoveryCause = '';
     lastSourceFailure = '';
@@ -865,6 +876,7 @@ export function createPlayer(dependencies, host = globalThis) {
     if (token !== generation) return;
     addonFailureTime = null;
     addonRetryAt = 0;
+    aioStreamsRangeUnavailable = false;
     environment.clearTimeout(stallTimer);
     environment.clearTimeout(loadTimer);
     environment.clearInterval(watchdogTimer);
@@ -1426,6 +1438,7 @@ export function createPlayer(dependencies, host = globalThis) {
                 return;
               }
               if (ranges?.esperaServicio?.agotado) {
+                aioStreamsRangeUnavailable = aioStreams;
                 fail(
                   `El servidor de ${addonName} sigue sin responder a la lectura (HTTP 503).`,
                   ranges.esperaServicio.hasta,
@@ -2398,13 +2411,19 @@ export function createPlayer(dependencies, host = globalThis) {
     const keepSelected = (lookupFailure = '') => {
       addonFailureTime = time;
       const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
+      const retry =
+        seconds > 0
+          ? `Podés reintentar en ${seconds} s desde este minuto`
+          : 'Podés reintentar en este minuto';
+      const alternative =
+        nextAioStreamsSource() >= 0
+          ? 'probar otra fuente de AIOStreams cuando termine la espera'
+          : 'elegir otro proveedor';
       status(
         (recoveryCause ? recoveryCause + ' ' : '') +
           (lookupFailure ? lookupFailure + ' ' : '') +
           `${personalAddons[pinned].name} sigue seleccionado. ` +
-          (seconds > 0
-            ? `Podés reintentar en ${seconds} s desde este minuto o elegir otro proveedor.`
-            : 'Podés reintentar en este minuto o elegir otro proveedor.'),
+          `${retry} o ${alternative}.`,
         true,
       );
       return false;
@@ -2636,6 +2655,16 @@ export function createPlayer(dependencies, host = globalThis) {
   };
   el('diagnostic-alternative').onclick = () => {
     const pinned = keptAddon();
+    const next = nextAioStreamsSource();
+    if (activeMedia && next >= 0) {
+      const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
+      if (seconds > 0) {
+        status(`${recoveryCause} Podés probar otra fuente de AIOStreams en ${seconds} s.`, true);
+        return;
+      }
+      mount(next, addonFailureTime ?? requestedStart, generation, progressCallback);
+      return;
+    }
     if (activeMedia && pinned) {
       pinnedAddon = '';
       manualSourceChoice = false;

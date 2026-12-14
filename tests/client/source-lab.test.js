@@ -454,6 +454,62 @@ describe('Laboratorio experimental de fuentes', () => {
     });
     expect(get('report').textContent).not.toMatch(/private|secret|token/);
   });
+  it('conserva el rango fallido y el minuto del salto al cambiar de fuente de AIOStreams', async () => {
+    lab.destroy();
+    const sources = ['first', 'second'].map((ticket) => {
+      const url = `https://frangaflix.test/api/frame/direct?n=${ticket}`;
+      return { url, provider: 'aiostreams', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    });
+    resolver.resolve.mockResolvedValue({ sources });
+    host.fetch = vi.fn(async () => Response.json({ format: 'mkv', upstreamStatus: 206 }));
+    const range = {
+      inicio: 799277056,
+      bytes: 1048576,
+      archivoBytes: 14465594299,
+      lectura: 'audio_video',
+      transporte: 'bloques',
+      reintento: true,
+      esperaMs: 1000,
+    };
+    const mountNuve = vi.fn(() => ({
+      dispose() {},
+      rangeStats: () => ({
+        binario: { solicitudes: 1, bytes: 0 },
+        bloques: { solicitudes: 5, bytes: 1536955 },
+        esperaServicio: { agotado: true },
+        ultimo503: range,
+      }),
+    }));
+    lab = createSourceLab(
+      { sources: resolver, fallback: resolver, loadNuve: async () => ({ mountNuve }) },
+      host,
+    );
+    lab.ready();
+    get('provider').value = 'aiostreams';
+    await query();
+    get('play').click();
+    await vi.waitFor(() => expect(mountNuve).toHaveBeenCalledOnce());
+    const callbacks = mountNuve.mock.lastCall[3];
+    callbacks.diagnostic('nuve_salto', { destino: 533.5, modo: 'reiniciar_conversion' });
+    callbacks.failed('lectura');
+    expect(get('start').value).toBe('533');
+    get('source').value = '1';
+    get('source').dispatchEvent(new Event('change'));
+    get('play').click();
+    await vi.waitFor(() => expect(mountNuve).toHaveBeenCalledTimes(2));
+    expect(mountNuve.mock.lastCall[2]).toBe(533);
+    const report = JSON.parse(get('report').textContent);
+    expect(report.eventos).toContainEqual(
+      expect.objectContaining({
+        evento: 'reproduccion_nuve_fallida',
+        http: 503,
+        fuente: 1,
+        segundoVideo: 533.5,
+        rango: range,
+      }),
+    );
+  });
+
   it('usa la resolución existente y ofrece transportes sin guardar progreso', async () => {
     lab.destroy();
     host.fetch = vi.fn(async () =>

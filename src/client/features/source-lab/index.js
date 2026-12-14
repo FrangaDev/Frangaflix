@@ -534,16 +534,25 @@ export function createSourceLab(dependencies, host = globalThis) {
         );
         const failed = (stage) => {
           if (signal.aborted) return;
-          const unavailable =
-            stage === 'lectura' && nuvePlayback?.rangeStats?.()?.esperaServicio?.agotado;
+          const ranges = stage === 'lectura' ? nuvePlayback?.rangeStats?.() : null;
+          const unavailable = ranges?.esperaServicio?.agotado;
+          const position = jump?.destino ?? (video.currentTime || start);
           record('reproduccion_nuve_fallida', {
             etapa: stage,
-            ...(unavailable ? { http: 503 } : {}),
+            ...(unavailable
+              ? {
+                  http: 503,
+                  fuente: sourceIndex + 1,
+                  segundoVideo: Math.round(position * 10) / 10,
+                  rango: ranges.ultimo503,
+                }
+              : {}),
           });
           get('status').textContent = unavailable
             ? `El servidor de ${addonName} sigue sin responder a la lectura (HTTP 503).`
             : nuvePlaybackFailure(stage, addonName);
-          stopPlayback();
+          stopPlayback(!unavailable);
+          if (unavailable) get('start').value = String(Math.floor(position));
         };
         try {
           const { mountNuve } = await dependencies.loadNuve();
