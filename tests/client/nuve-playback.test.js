@@ -13,7 +13,7 @@ vi.mock('../../src/client/features/player/nuve-subtitles.js', () => ({
   openNuveSubtitles: vi.fn(),
 }));
 
-function fixture(subtitles = { tracks: [] }, deferSeek = false) {
+function fixture(subtitles = { tracks: [] }, deferSeek = false, provider = undefined) {
   let last = 28;
   const video = Object.assign(new EventTarget(), {
     currentTime: 24,
@@ -28,15 +28,21 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
   });
   vi.mocked(createNuveAudio).mockReturnValue({ play, dispose: vi.fn() });
   const cancelPrefetches = vi.fn();
-  vi.mocked(createNuveRanges).mockReturnValue({ cancelPrefetches });
+  vi.mocked(createNuveRanges).mockReturnValue({
+    cancelPrefetches,
+    stats: () => ({ esperaServicio: { agotado: true } }),
+  });
   vi.mocked(openNuveSubtitles).mockResolvedValue(subtitles);
   const diagnostic = vi.fn();
   const replaceCues = vi.fn();
   const ready = vi.fn();
+  const failed = vi.fn();
   const playback = mountNuve(video, '/api/frame/direct?n=fixture', 24, {
+    provider,
     language: () => 'es-419',
     preparing: vi.fn(),
     ready,
+    failed,
     audioTracks: vi.fn(),
     subtitleTracks: vi.fn(),
     subtitleStatus: vi.fn(),
@@ -51,6 +57,7 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
     diagnostic,
     replaceCues,
     ready,
+    failed,
     readySeek() {
       const [, at, , events] = play.mock.lastCall;
       events.onReady(at);
@@ -69,6 +76,37 @@ function fixture(subtitles = { tracks: [] }, deferSeek = false) {
 afterEach(() => vi.useRealTimers());
 
 describe('saltos de Nuve+', () => {
+  it.each(['timeupdate', 'waiting'])(
+    'reproduce la reserva de AIOStreams hasta %s tras un 503 persistente',
+    (event) => {
+      const { video, playback, play, diagnostic, failed } = fixture(
+        { tracks: [] },
+        false,
+        'aiostreams',
+      );
+      play.mock.lastCall[3].onFailure({ etapa: 'lectura' });
+      expect(diagnostic).toHaveBeenCalledWith('nuve_bufer_restante_tras_503', {
+        bufferSegundos: 4,
+      });
+      video.currentTime = 26;
+      video.dispatchEvent(new Event('timeupdate'));
+      expect(failed).not.toHaveBeenCalled();
+      video.currentTime = 28;
+      video.dispatchEvent(new Event(event));
+      video.dispatchEvent(new Event('waiting'));
+      expect(failed).toHaveBeenCalledExactlyOnceWith('lectura');
+      playback.dispose();
+    },
+  );
+
+  it('cancela el aviso pendiente del 503 de AIOStreams al cerrar el reproductor', () => {
+    const { video, playback, play, failed } = fixture({ tracks: [] }, false, 'aiostreams');
+    play.mock.lastCall[3].onFailure({ etapa: 'lectura' });
+    playback.dispose();
+    video.dispatchEvent(new Event('waiting'));
+    expect(failed).not.toHaveBeenCalled();
+  });
+
   it('conserva el avance si se reproduce antes de completar la reserva', () => {
     const { video, playback, play, seek, readySeek, ready } = fixture({ tracks: [] }, true);
     video.paused = true;

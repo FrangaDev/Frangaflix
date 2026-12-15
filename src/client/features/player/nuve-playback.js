@@ -6,6 +6,7 @@ import { openNuveSubtitles } from './nuve-subtitles.js';
 const NEARBY_SEEK_SECONDS = 12;
 const NEARBY_SEEK_TIMEOUT_MS = 9000;
 const CAPTION_AHEAD = 15;
+const BUFFER_END_TOLERANCE = 0.1;
 
 function waitForTime(video, signal) {
   signal.throwIfAborted();
@@ -131,6 +132,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
     playing?.abort();
     const job = new AbortController();
     let positioned = false;
+    let reportingFailure = false;
     playing = job;
     destination = at;
     preparing = true;
@@ -142,6 +144,41 @@ export function mountNuve(video, address, initialTime, callbacks) {
       if (job.signal.aborted || video.currentTime === time) return;
       internalPosition = time;
       video.currentTime = time;
+    }
+    function reportFailure(stage) {
+      if (job.signal.aborted || reportingFailure) return;
+      reportingFailure = true;
+      const remaining = () => bufferAhead(video, video.currentTime);
+      if (
+        !aioStreams ||
+        stage !== 'lectura' ||
+        !ranges.stats()?.esperaServicio?.agotado ||
+        preparing ||
+        video.paused ||
+        remaining() <= BUFFER_END_TOLERANCE
+      ) {
+        callbacks.failed(stage);
+        return;
+      }
+      callbacks.diagnostic?.('nuve_bufer_restante_tras_503', {
+        bufferSegundos: Math.round(remaining() * 10) / 10,
+      });
+      const drain = new AbortController();
+      const signal = AbortSignal.any([job.signal, drain.signal]);
+      const finish = () => {
+        if (signal.aborted) return;
+        drain.abort();
+        callbacks.failed(stage);
+      };
+      video.addEventListener(
+        'timeupdate',
+        () => {
+          if (remaining() <= BUFFER_END_TOLERANCE) finish();
+        },
+        { signal },
+      );
+      for (const event of ['waiting', 'pause', 'ended', 'error'])
+        video.addEventListener(event, finish, { signal });
     }
     void audio
       .play(video, at, job.signal, {
@@ -173,12 +210,10 @@ export function mountNuve(video, address, initialTime, callbacks) {
           callbacks.ready(autoplay || (positioned && !video.paused));
         },
         onFailure(detail) {
-          if (!job.signal.aborted) callbacks.failed(detail.etapa);
+          reportFailure(detail.etapa);
         },
       })
-      .catch(() => {
-        if (!job.signal.aborted) callbacks.failed('lectura');
-      });
+      .catch(() => reportFailure('lectura'));
   }
 
   video.addEventListener(

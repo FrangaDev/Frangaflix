@@ -158,8 +158,8 @@ El lector de archivos de AIOStreams pide un rango a la vez y mantiene hasta 15 s
 video por delante. La conexión binaria usa `Range` y valida `206 Partial Content`, `Content-Range`
 y la cantidad de bytes. Si llega incompleto, el lector conserva el respaldo en bloques JSON y
 el informe muestra la cantidad que esperaba y la que recibió. La lectura de pistas de subtítulos
-integrados empieza al estar listo el video. Ante HTTP 503, el lector reintenta una vez y respeta
-`Retry-After`. Si falla un rango de audio o video de más de 1 MiB, el reintento y las siguientes
+integrados empieza al estar listo el video. Ante HTTP 503, el lector respeta `Retry-After`.
+Si el proveedor devuelve 503 en un rango de audio o video de más de 1 MiB, el reintento y las siguientes
 lecturas pasan a rangos de hasta 1 MiB. Un 503 en un rango que solo leen los subtítulos
 interrumpe esa pista y aplica la misma espera antes de que el video pueda pedir otro rango.
 El laboratorio conserva el tamaño, el
@@ -167,10 +167,13 @@ desplazamiento y el tipo de lectura de cada 503 que detiene una prueba, incluso 
 fuente. El informe distingue el HTTP de Pages y del origen e identifica el tramo de AIOStreams,
 Torrentio o TorBox que devuelve el 503 cuando Pages recibe esa respuesta.
 Si falta el plazo, espera un segundo. Para un 503 de Pages durante la reproducción, usa cuatro
-segundos si queda una reserva de al menos seis, y conserva el tamaño del rango. Si Pages indica
-que falló al verificar la sesión, el diagnóstico lo muestra. Cuando el plazo supera 12 segundos
-o el fallo persiste, la ficha conserva el minuto. Después de la espera, **Otra fuente de AIOStreams**
-permite abrir un archivo disponible del mismo complemento desde ese punto.
+segundos si queda una reserva de al menos seis, y conserva el tamaño del rango. Si Pages vuelve
+a devolver 503, el lector puede hacer un segundo reintento del mismo rango. Espera al menos
+cuatro segundos y lo hace solo si el búfer cubre toda la espera con dos segundos de margen.
+Si Pages indica que falló al verificar la sesión, el diagnóstico lo muestra. Si se agotan los
+reintentos o el plazo supera 12 segundos, AIOStreams reproduce lo que queda en el búfer antes
+de mostrar el aviso. La ficha conserva el minuto y **Otra fuente de AIOStreams** permite abrir
+un archivo disponible del mismo complemento desde ese punto al terminar la espera indicada.
 La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
 El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
 Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.

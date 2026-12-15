@@ -8,7 +8,8 @@ const MAX_CACHE_BYTES = 12 * BLOCK_SIZE;
 const RETRYABLE_STATUS = [408, 500, 502, 503, 504];
 const MAX_SERVER_WAIT_MS = 12000;
 const PAGES_RETRY_DELAY_MS = 4000;
-const PAGES_RETRY_BUFFER_SECONDS = 6;
+const PAGES_RETRY_MARGIN_MS = 2000;
+const PAGES_RETRY_BUFFER_SECONDS = (PAGES_RETRY_DELAY_MS + PAGES_RETRY_MARGIN_MS) / 1000;
 const AIOSTREAMS_HOPS = ['aiostreams', 'torrentio', 'torbox_api', 'torbox_cdn'];
 
 class RangeErrorHTTP extends Error {
@@ -82,6 +83,7 @@ export function createNuveRanges(
     bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, reintentos: 0 },
     limiteBloqueBytes: BLOCK_SIZE,
     reduccionesPor503: 0,
+    reintentosConBufer503: 0,
     ultimo503: null,
     anticipados: 0,
     aprovechados: 0,
@@ -173,11 +175,12 @@ export function createNuveRanges(
     return bytes;
   }
 
-  async function download(start, end, block, entry, retrying) {
+  async function download(start, end, block, entry, retry) {
     const { active } = entry;
     const counters = block ? stats.bloques : stats.binario;
     const started = performance.now();
     counters.solicitudes++;
+    if (retry === 'buffered') stats.reintentosConBufer503++;
     try {
       const bytes = await fetchRange(start, end, block, active);
       counters.bytes += bytes.length;
@@ -191,17 +194,21 @@ export function createNuveRanges(
         if (waitsOnServer(error.status)) {
           const now = Date.now();
           retryStatus = error.status;
-          let delay = error.retryAfter;
-          if (delay === null) {
-            delay = retryStatus === 429 ? 3000 : 1000;
-            if (
-              error.http.httpFrangaflix === 503 &&
-              !entry.subtitles &&
-              bufferedSeconds() >= PAGES_RETRY_BUFFER_SECONDS
-            )
-              delay = PAGES_RETRY_DELAY_MS;
-          }
+          const pagesPlayback = error.http.httpFrangaflix === 503 && !entry.subtitles;
+          const reserve = pagesPlayback ? bufferedSeconds() : 0;
+          let delay = error.retryAfter ?? (retryStatus === 429 ? 3000 : 1000);
+          if (
+            reserve >= PAGES_RETRY_BUFFER_SECONDS &&
+            (error.retryAfter === null || retry === 'pages')
+          )
+            delay = Math.max(delay, PAGES_RETRY_DELAY_MS);
           retryAt = Math.max(retryAt, now + Math.max(1000, delay));
+          const wait = retryAt - now;
+          const canRetryWithBuffer =
+            retry === 'pages' &&
+            pagesPlayback &&
+            reserve >= PAGES_RETRY_BUFFER_SECONDS &&
+            wait + PAGES_RETRY_MARGIN_MS <= reserve * 1000;
           if (retryStatus === 503) {
             stats.ultimo503 = {
               inicio: start,
@@ -209,12 +216,13 @@ export function createNuveRanges(
               archivoBytes: total ?? null,
               lectura: entry.subtitles ? 'subtitulos' : 'audio_video',
               transporte: block ? 'bloques' : 'binario',
-              reintento: retrying,
-              esperaMs: retryAt - now,
+              reintento: Boolean(retry),
+              esperaMs: wait,
               ...error.http,
             };
           }
-          if (retrying || retryAt - now > MAX_SERVER_WAIT_MS) serverWaitFailure = error;
+          if ((retry && !canRetryWithBuffer) || wait > MAX_SERVER_WAIT_MS)
+            serverWaitFailure = error;
           cancelPrefetches();
           if (!serverWaitFailure) {
             onRateLimit?.(retryAt);
@@ -239,9 +247,9 @@ export function createNuveRanges(
     }
   }
 
-  function scheduledDownload(start, end, block, entry, retrying = false) {
+  function scheduledDownload(start, end, block, entry, retry = null) {
     const { active } = entry;
-    if (!retryAt && !sequential) return download(start, end, block, entry, retrying);
+    if (!retryAt && !sequential) return download(start, end, block, entry, retry);
     const next = limitedQueue.then(async () => {
       while (!serverWaitFailure && Date.now() < retryAt) {
         let timer;
@@ -260,9 +268,9 @@ export function createNuveRanges(
       if (serverWaitFailure) throw serverWaitFailure;
       if (sequential && end - start > stats.limiteBloqueBytes) return null;
       // La próxima lectura de audio o video cuenta como el reintento del 503.
-      const retryingService = retrying || (!entry.subtitles && retrySmallerBlock);
+      const serviceRetry = !entry.subtitles && retrySmallerBlock ? 'once' : retry;
       if (!entry.subtitles) retrySmallerBlock = false;
-      return download(start, end, block, entry, retryingService);
+      return download(start, end, block, entry, serviceRetry);
     });
     limitedQueue = next.catch(() => {});
     return next;
@@ -275,7 +283,15 @@ export function createNuveRanges(
       if (!waitsOnServer(error.status) || serverWaitFailure) throw error;
       if (sequential && entry.subtitles && error.status === 503) throw error;
       entry.active.throwIfAborted();
-      return scheduledDownload(start, end, block, entry, true);
+      const retry = error.http.httpFrangaflix === 503 ? 'pages' : 'once';
+      try {
+        return await scheduledDownload(start, end, block, entry, retry);
+      } catch (retryError) {
+        if (retry !== 'pages' || retryError.http?.httpFrangaflix !== 503 || serverWaitFailure)
+          throw retryError;
+        entry.active.throwIfAborted();
+        return scheduledDownload(start, end, block, entry, 'buffered');
+      }
     }
   }
 

@@ -606,6 +606,7 @@ export function createSourceLab(dependencies, host = globalThis) {
                   'nuve_salto_fotograma',
                   'nuve_salto_primer_fragmento',
                   'nuve_salto_reserva',
+                  'nuve_bufer_restante_tras_503',
                 ].includes(event)
               ) {
                 record(event, values);
