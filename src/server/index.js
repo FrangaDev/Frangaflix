@@ -14,7 +14,8 @@ import { subtitleCatRoute } from './routes/subtitlecat.js';
  * @returns {Promise<Response | void>}
  */
 export async function protectProviders(c, next) {
-  const path = new URL(c.req.raw.url).pathname;
+  const request = c.req.raw;
+  const { pathname: path, searchParams } = new URL(request.url);
   if (
     c.env.ACCOUNTS_ENABLED === 'true' &&
     (path.startsWith('/api/frame/') ||
@@ -22,7 +23,12 @@ export async function protectProviders(c, next) {
       path.startsWith('/api/opensubtitles/'))
   ) {
     try {
-      c.set('providerUser', await authenticate(c.req.raw, c.env));
+      const retryLookup =
+        request.method === 'GET' &&
+        path === '/api/frame/direct' &&
+        searchParams.has('n') &&
+        ['binary', 'chunk'].includes(searchParams.get('inspect'));
+      c.set('providerUser', await authenticate(request, c.env, { retryLookup }));
     } catch (error) {
       const status = error.status || 503;
       return Response.json(

@@ -73,18 +73,24 @@ export function publicUser(account, env) {
     isAdmin: adminUsernames(env).has(account.username),
   };
 }
-export async function authenticate(request, env, { now = Date.now() } = {}) {
+export async function authenticate(request, env, { now = Date.now(), retryLookup = false } = {}) {
   ensureConfigured(env);
   const token = sessionToken(request);
   if (!token)
     throw Object.assign(new Error('Iniciá sesión para acceder a tu biblioteca.'), { status: 401 });
-  const user = await env.DB.prepare(
-    `SELECT accounts.id, accounts.username FROM account_sessions
-    JOIN accounts ON accounts.id = account_sessions.user_id
-    WHERE account_sessions.token_hash = ? AND account_sessions.expires_at > ? AND accounts.active = 1`,
-  )
-    .bind(await hash(token), now)
-    .first();
+  const tokenHash = await hash(token);
+  const lookup = async () =>
+    env.DB.prepare(
+      `SELECT accounts.id, accounts.username FROM account_sessions
+      JOIN accounts ON accounts.id = account_sessions.user_id
+      WHERE account_sessions.token_hash = ? AND account_sessions.expires_at > ? AND accounts.active = 1`,
+    )
+      .bind(tokenHash, now)
+      .first();
+  const user = await lookup().catch((error) => {
+    if (!retryLookup || request.signal.aborted) throw error;
+    return lookup();
+  });
   if (!user) throw Object.assign(new Error('Tu sesión venció. Volvé a ingresar.'), { status: 401 });
   return publicUser(user, env);
 }

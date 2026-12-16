@@ -2,7 +2,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import app from '../../src/server/index.js';
 import { onRequest } from '../../functions/api/[[path]].js';
-import { SESSION_COOKIE } from '../../src/server/lib/auth.js';
+import { hash, SESSION_COOKIE } from '../../src/server/lib/auth.js';
+import { nuveTicketSigner } from '../../src/server/lib/nuve-private-media.js';
 import { database } from '../fixtures/d1-fixture.mjs';
 
 const origin = 'https://frangaflix.test';
@@ -65,6 +66,55 @@ describe('Contrato del router Hono', () => {
     });
     expect(remote).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    'recupera la consulta de D1 y comprueba que la cuenta siga activa (%s)',
+    async (active) => {
+      const { env, DB, sqlite, user } = await database();
+      try {
+        await user('player', 'player');
+        const token = '2'.repeat(64);
+        sqlite
+          .prepare('INSERT INTO account_sessions VALUES (?, ?, ?)')
+          .run(await hash(token), 'player', Date.now() + 60000);
+        if (!active) sqlite.prepare('UPDATE accounts SET active = 0 WHERE id = ?').run('player');
+
+        const headers = { Cookie: `${SESSION_COOKIE}=${token}`, Range: 'bytes=0-3' };
+        const secret = 'a1'.repeat(32);
+        const issue = await nuveTicketSigner(new Request(origin, { headers }), secret);
+        const cdn = 'https://fixture.latm.tb-cdn.cx/video.mkv';
+        const path = await issue(cdn, {}, true, 'https://aiostreams.elfhosted.com');
+        const prepare = vi.fn(DB.prepare).mockImplementationOnce(() => {
+          throw Error('Falla transitoria de D1');
+        });
+        const remote = vi.fn(
+          async () =>
+            new Response(Uint8Array.of(1, 2, 3, 4), {
+              status: 206,
+              headers: { 'Content-Range': 'bytes 0-3/8' },
+            }),
+        );
+        vi.stubGlobal('fetch', remote);
+
+        const response = await app.fetch(
+          new Request(origin + path + '&inspect=binary', { headers }),
+          {
+            ...env,
+            DB: { ...DB, prepare },
+            ADDONS_ENCRYPTION_KEY: secret,
+          },
+        );
+
+        expect(prepare).toHaveBeenCalledTimes(2);
+        expect(response.status).toBe(active ? 206 : 401);
+        expect(remote).toHaveBeenCalledTimes(active ? 1 : 0);
+        if (active)
+          expect(new Uint8Array(await response.arrayBuffer())).toEqual(Uint8Array.of(1, 2, 3, 4));
+      } finally {
+        sqlite.close();
+      }
+    },
+  );
 
   it.each([undefined, 'false', true])(
     'HON-H02 solo activa auth con el texto true (%s)',

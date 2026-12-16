@@ -174,6 +174,9 @@ Si Pages indica que falló al verificar la sesión, el diagnóstico lo muestra. 
 reintentos o el plazo supera 12 segundos, AIOStreams reproduce lo que queda en el búfer antes
 de mostrar el aviso. La ficha conserva el minuto y **Otra fuente de AIOStreams** permite abrir
 un archivo disponible del mismo complemento desde ese punto al terminar la espera indicada.
+En una lectura de rango con pase de sesión, Pages repite una consulta de D1 si esta falla antes
+de pedir el bloque al proveedor. La consulta sigue verificando la vigencia de la sesión y el
+estado de la cuenta.
 La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
 El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
 Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.
