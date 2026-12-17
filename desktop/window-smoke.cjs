@@ -51,14 +51,17 @@ async function nativeVideo(desktop, window, fixture, direct = false) {
       args,
     });
   async function until(predicate, label) {
+    let state;
     for (let i = 0; i < 160; i++) {
-      const state = await bridge('status');
+      state = await bridge('status');
       if (predicate(state)) return state;
       if (['error', 'closed'].includes(state.phase))
         throw Error('Falló la reproducción: ' + JSON.stringify(state));
       await delay(100);
     }
-    throw Error('Tiempo agotado: ' + label);
+    throw Error(
+      `Tiempo agotado en ${direct ? 'TorBox directo' : 'AIOStreams'} al ${label}: ${JSON.stringify(state)}`,
+    );
   }
   await bridge('geometry', { area: [48, 75, 888, 548], clip: [0, 0, 840, 473], cuts: [] });
   await bridge('command', 'pause', true);
@@ -66,6 +69,7 @@ async function nativeVideo(desktop, window, fixture, direct = false) {
     (state) =>
       state.phase === 'ready' &&
       state.videoReady &&
+      state.paused &&
       state.width === 1920 &&
       state.duration > 0 &&
       state.tracks?.length === 3,
@@ -94,19 +98,22 @@ if ($video -eq [IntPtr]::Zero) { throw "La superficie de Frangaflix no tiene una
   const latin = state.tracks.find((track) => track.type === 'audio' && track.lang === 'spa');
   const subtitle = state.tracks.find((track) => track.type === 'sub');
   await bridge('command', 'audio', latin.id);
+  await until((state) => state.audio === latin.id, 'cambiar la pista de audio');
   await bridge('command', 'subtitle', subtitle.id);
+  await until((state) => state.subtitle === subtitle.id, 'cambiar el subtítulo');
   await bridge('command', 'seek', 17.37);
   await until(
     (state) =>
       Math.abs(state.position - 17.37) < 0.15 &&
+      !state.seeking &&
       state.audio === latin.id &&
       state.subtitle === subtitle.id,
-    'buscar y cambiar pistas',
+    'buscar el segundo indicado',
   );
   await bridge('close');
   assert.equal((await bridge('status')).phase, 'closed');
   console.log(
-    'Video HEVC integrado en la ventana de Electron. El puente cambió las pistas y saltó a 17,37 s.',
+    `${direct ? 'TorBox directo' : 'AIOStreams'} reprodujo HEVC, cambió las pistas y saltó a 17,37 s.`,
   );
 }
 
