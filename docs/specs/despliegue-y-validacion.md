@@ -97,3 +97,23 @@ implementación correcta anterior a FGX-007 (comprobar su hash; la referencia pr
 La reversión en Git evita que un push posterior vuelva a desplegar Vite involuntariamente.
 La base D1 no cambió; no se revierten migraciones ni datos. Los resultados locales no acreditan
 que la implementación remota ya se haya publicado ni que una restauración se haya ejecutado.
+
+## Proxy experimental de AIOStreams en Netlify
+
+Importar la rama experimental en un sitio nuevo de Netlify. La configuración publica solo
+`netlify/public` y registra `/api/aiostreams-media` como Edge Function. Vite, la web y D1
+siguen en Pages.
+
+Para habilitar la prueba, configurar `AIOSTREAMS_NETLIFY_SECRET` con el mismo secreto
+aleatorio en Netlify y en Pages Preview. Configurar `AIOSTREAMS_NETLIFY_URL` en Pages
+Preview con `https://<sitio>.netlify.app/api/aiostreams-media`. Si la instancia de
+AIOStreams necesita `AIOSTREAMS_HOSTS`, configurarlo también en Netlify. Las variables de
+Netlify deben estar disponibles para Edge Functions. Volver a desplegar después de configurar
+las variables en ambas plataformas.
+
+Pages autentica la sesión y valida los pases antes de delegar la lectura de AIOStreams. El
+proxy verifica el secreto, limita los destinos a los admitidos para AIOStreams y transmite
+rangos sin caché. Pages sigue validando cada redirección. El video continúa llegando al
+reproductor desde Pages. Elegir la misma fuente y repetir los mismos saltos con y sin
+`AIOSTREAMS_NETLIFY_URL` para comparar la lectura del origen. Quitar esa variable y volver a
+desplegar para recuperar la ruta directa desde Pages.

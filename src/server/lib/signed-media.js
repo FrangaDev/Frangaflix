@@ -18,14 +18,14 @@ export class SignedMediaRedirectError extends Error {
  * @param {object} options Encabezados propios, señal y alcance verificado.
  * @returns {Promise<{response: Response, target: URL, headers: object}>} Respuesta y base final de HLS.
  */
-export async function fetchSignedMedia(target, { headers, signal, pass }) {
+export async function fetchSignedMedia(target, { headers, signal, pass, fetchMedia = fetch }) {
   const maximum = pass.redirects === 3 ? 3 : 0;
   const validate = pass.aioOrigin
     ? (value) => aioStreamsMediaTarget(value, pass.aioOrigin)
     : redirectMediaTarget;
   if (maximum) target = validate(target.href);
   for (let hop = 0; ; hop++) {
-    const response = await fetch(target, { headers, signal, redirect: 'manual' });
+    const response = await fetchMedia(target, { headers, signal, redirect: 'manual' });
     if (!maximum || !REDIRECTS.has(response.status)) return { response, target, headers };
     await response.body?.cancel();
     const location = response.headers.get('Location');

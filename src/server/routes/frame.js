@@ -9,6 +9,7 @@ import { discoveryRoute } from '../lib/discovery.js';
 import { extractionText } from '../lib/extracted-sources.js';
 import { listAddons, readAddon } from '../lib/account-addons.js';
 import { lookupAddon } from '../lib/addon-streams.js';
+import { netlifyMediaFetcher } from '../lib/netlify-media.js';
 import { aioStreamsMediaHop } from '../lib/aiostreams-media.js';
 import { fetchSignedMedia, SignedMediaRedirectError } from '../lib/signed-media.js';
 import { nuveMediaBody } from '../lib/nuve-media-body.js';
@@ -306,6 +307,7 @@ async function directRoute(request, incoming, env) {
     const result = await fetchSignedMedia(target, {
       headers,
       pass,
+      fetchMedia: netlifyMediaFetcher(env, opened?.aioOrigin),
       signal: AbortSignal.any([request.signal, timeout]),
     });
     const { response } = result;

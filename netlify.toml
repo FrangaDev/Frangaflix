@@ -1,0 +1,8 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "netlify/public"
+
+[[edge_functions]]
+  function = "aiostreams-media"
+  path = "/api/aiostreams-media"
