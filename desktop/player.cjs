@@ -93,6 +93,12 @@ function startPlayer(
     child.kill();
   }, 45000);
 
+  function markReady() {
+    if (state.phase !== 'loading') return;
+    clearTimeout(timeout);
+    state.phase = 'ready';
+  }
+
   function connect() {
     socket = createConnection(ipc);
     socket.once('error', () => {
@@ -111,10 +117,7 @@ function startPlayer(
         } catch {
           return;
         }
-        if (data.event === 'file-loaded' && state.phase === 'loading') {
-          clearTimeout(timeout);
-          state.phase = 'ready';
-        }
+        if (data.event === 'file-loaded') markReady();
         if (data.event === 'end-file') {
           if (data.reason === 'eof') state.phase = 'ended';
           if (data.reason === 'error') state.phase = 'error';
@@ -126,6 +129,9 @@ function startPlayer(
             : null;
         } else if (Object.hasOwn(properties, data.name) && data.data != null)
           state[properties[data.name]] = data.data;
+        // La conexión IPC puede abrirse después de que mpv haya cargado el archivo.
+        if (state.videoReady && state.duration > 0 && state.tracks?.length && !state.seeking)
+          markReady();
       });
     });
   }
