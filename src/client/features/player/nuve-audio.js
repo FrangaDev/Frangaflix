@@ -14,6 +14,7 @@ import {
   WebMOutputFormat,
   WEBM,
 } from 'mediabunny';
+import { describeMediaTrack } from '../../core/nuve-format.js';
 
 const BUFFER_AHEAD = 45;
 const CONVERTED_START_BUFFER = 6;
@@ -28,7 +29,6 @@ const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]
 const STEREO = { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 };
 const AUDIO_PARAMETER = /^[a-z0-9-]{1,16}(?:\.[a-z0-9]{1,12}){0,6}$/i;
 const ENCODED_AUDIO = { opus: 'opus', aac: 'mp4a.40.2' };
-const languageNames = new Intl.DisplayNames('es-AR', { type: 'language', fallback: 'none' });
 let ac3Decoder;
 let hevcDecoder;
 
@@ -92,24 +92,7 @@ export function nuveOutputFormats(videoCodec, parameter, audioCodec, audioParame
 }
 
 async function describeAudio(track) {
-  const tag = (await track.getLanguageCode()).toLowerCase();
-  const title = (await track.getName())?.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || '';
-  const language = tag.length <= 35 && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(tag) ? tag : 'und';
-  if (
-    /^es-(?:419|mx|ar|cl|co|pe|uy|ve|ec|bo|py|cr|gt|do|pa|sv|hn|ni|pr|cu)$/.test(tag) ||
-    /\b(?:latin[oa]|latinoamericano|latin america|latam)\b/i.test(title)
-  )
-    return { number: track.number, language: 'es-419', label: 'Español latino' };
-  if (tag === 'es-es' || /\bcastellano\b|\bespana\b/i.test(title))
-    return { number: track.number, language: 'es-es', label: 'Español de España' };
-  if (/^(?:eng|en)(?:-|$)/.test(tag) || /\bingles\b|\benglish\b/i.test(title))
-    return { number: track.number, language: 'en', label: 'Inglés' };
-  const name = language !== 'und' ? languageNames.of(language.split('-')[0]) : null;
-  return {
-    number: track.number,
-    language,
-    label: name ? name[0].toUpperCase() + name.slice(1) : `Pista ${track.number}`,
-  };
+  return describeMediaTrack(track.number, await track.getLanguageCode(), await track.getName());
 }
 
 function waitFor(target, event, signal, action = () => {}) {

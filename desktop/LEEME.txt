@@ -1,0 +1,20 @@
+Frangaflix Portable · Prueba para Windows 10/11 de 64 bits
+
+1. Extraé toda la carpeta y abrí Frangaflix.exe.
+2. Iniciá sesión en Frangaflix y elegí AIOStreams o Nuve+ en una película o episodio.
+   Podés conectar AIOStreams desde Tu cuenta → Administrar complementos.
+3. Usá la barra de Frangaflix para saltar o avanzar y retroceder 10 s.
+   En Ajustes podés cambiar audio, subtítulos, velocidad y aspecto.
+4. Con AIOStreams, abrí Ajustes → Probar TorBox directo y pegá el enlace temporal del mismo
+   archivo. La reproducción vuelve a cero para comparar. Volver a Pages usa la fuente de nuevo.
+
+La carpeta Perfil guarda la sesión en este equipo. Podés cerrar sesión
+desde Frangaflix antes de mover o compartir la carpeta.
+
+La lista, la cuenta y las fuentes usan la conexión habitual de Frangaflix.
+Los archivos de AIOStreams y Nuve+ se reproducen con mpv y los códecs incluidos.
+
+Software incluido y código fuente
+Electron 45.7.0 · https://github.com/electron/electron/tree/v45.7.0
+mpv afd386480c · https://github.com/mpv-player/mpv/commit/afd386480c
+Compilación de mpv y dependencias · https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210

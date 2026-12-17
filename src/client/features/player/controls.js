@@ -28,7 +28,7 @@ export function createControls(dependencies, host = globalThis) {
     active = null;
     el('player-shell').classList.remove('custom-player', 'fx-idle', 'fx-keyboard-focus');
   }
-  function mount(v, media, episode, resumeAt = 0) {
+  function mount(v, media, episode, resumeAt = 0, { native = false } = {}) {
     unmount();
     const shell = el('player-shell'),
       stage = el('player');
@@ -84,6 +84,10 @@ export function createControls(dependencies, host = globalThis) {
         target.addEventListener(name, handler, { ...options, signal: controller.signal });
     const toolbar = q('.fx-bottom'),
       center = q('.fx-center');
+    if (native) {
+      q('.fx-transport').prepend(q('.fx-back'), q('.fx-forward'));
+      q('.fx-cast').hidden = true;
+    }
     let hideTimer = null,
       feedbackTimer = null,
       resumeTimer = null,
@@ -123,7 +127,7 @@ export function createControls(dependencies, host = globalThis) {
       shell.classList.remove('fx-idle');
       layoutCaptions();
       environment.clearTimeout(hideTimer);
-      if (!playback().paused && el('player-settings-panel').hidden)
+      if (!native && !playback().paused && el('player-settings-panel').hidden)
         hideTimer = environment.setTimeout(() => {
           if (
             !seeking &&
@@ -275,6 +279,7 @@ export function createControls(dependencies, host = globalThis) {
         button.setAttribute('aria-label', playback().paused ? 'Reproducir' : 'Pausar');
       }
       q('.fx-pip').hidden =
+        native ||
         dependencies.cast?.isRemote?.(v) ||
         (!environment.document.pictureInPictureEnabled &&
           !v.webkitSupportsPresentationMode?.('picture-in-picture'));

@@ -21,6 +21,7 @@ import {
   personalAddons,
   usesAddonRanges,
 } from '../../../shared/personal-addons.js';
+import { createPortablePlayback, portableTrack } from './portable.js';
 import { readRoyalLevels, royalResolution } from './royal-quality.js';
 
 /**
@@ -49,6 +50,7 @@ export function createPlayer(dependencies, host = globalThis) {
     captionAbort = null,
     sourceGeneration = 0,
     captionTrack = null,
+    nativePlayback = null,
     nuvePlayback = null,
     nuveProbe = null,
     pinnedAddon = '',
@@ -424,6 +426,7 @@ export function createPlayer(dependencies, host = globalThis) {
     nuveSubtitle = 'nuve:' + track.number;
     el('subtitle-select').value = nuveSubtitle;
     el('subtitle-active').textContent = track.label + ' · Integrado';
+    if (nativePlayback) clearCaptions();
     nuvePlayback?.subtitle(track.number);
   }
   function autoNuveSubtitles() {
@@ -582,6 +585,10 @@ export function createPlayer(dependencies, host = globalThis) {
     if (v !== video) return;
     clearCaptions();
     captionCues = cues;
+    if (nativePlayback) {
+      nativePlayback.cues(cues);
+      return;
+    }
     if (!captionTrack) captionTrack = v.addTextTrack('subtitles', 'Subtítulos', 'es');
     const offset = Math.max(-600, Math.min(600, Number(el('subtitle-offset').value) || 0));
     const width =
@@ -606,6 +613,11 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.controls?.current?.layoutCaptions();
   }
   function releaseMedia() {
+    nativePlayback = null;
+    const directButton = el('portable-torbox');
+    directButton.hidden = true;
+    directButton.onclick = null;
+    el('player-shell').classList.remove('portable-player');
     nuveProbe?.abort();
     nuveProbe = null;
     nuvePlayback?.dispose();
@@ -753,6 +765,7 @@ export function createPlayer(dependencies, host = globalThis) {
     captionAbort = null;
     pendingSubtitle = null;
     if (index === '') {
+      nativePlayback?.subtitle(null);
       clearCaptions();
       activateSubtitle(null);
       subStatus('Subtítulos desactivados.');
@@ -839,6 +852,39 @@ export function createPlayer(dependencies, host = globalThis) {
     }
   }
 
+  function configureSubtitleSelection(v, source, token) {
+    el('subtitle-select').onchange = () => {
+      const selected = el('subtitle-select').value;
+      if (selected.startsWith('nuve:')) {
+        const track = nuveSubtitles.find(({ number }) => selected === 'nuve:' + number);
+        if (track) {
+          subtitleChoice = null;
+          selectNuveSubtitle(track);
+          notifySettings();
+        }
+        return;
+      }
+      restoringChoice = false;
+      if (el('subtitle-select').value === '') {
+        subtitleChoice = { enabled: false };
+        notifySettings();
+      }
+      automaticStarted = true;
+      captionFlow++;
+      subtitleSearchAbort?.abort();
+      catAbort?.abort();
+      dependencies.cast?.update?.({
+        source,
+        subtitles,
+        selectedSubtitle: el('subtitle-select').value,
+        media: activeMedia,
+        episode: activeEpisode,
+        video: v,
+      });
+      return captions(el('subtitle-select').value, token, v);
+    };
+  }
+
   function streamInfo() {
     if (!video) return;
     let ahead = 0;
@@ -873,7 +919,15 @@ export function createPlayer(dependencies, host = globalThis) {
       return '';
     }
   }
-  async function mount(index, start, token, onProgress, layer = 0, previousLayers = null) {
+  async function mount(
+    index,
+    start,
+    token,
+    onProgress,
+    layer = 0,
+    previousLayers = null,
+    cdnAddress = null,
+  ) {
     if (token !== generation) return;
     addonFailureTime = null;
     addonRetryAt = 0;
@@ -922,6 +976,140 @@ export function createPlayer(dependencies, host = globalThis) {
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
     const aioStreams = source.provider === 'aiostreams';
+    const desktop = environment.window.frangaflixDesktop;
+    if (desktop?.geometry && nuveFile && (source.provider === 'nuve' || aioStreams)) {
+      currentLayer = layer;
+      currentTransport = cdnAddress ? 'direct' : transport.kind;
+      addonFailureTime = start;
+      const shell = el('player-shell');
+      shell.classList.add('portable-player');
+      shell.hidden = false;
+      el('player-toolbar').hidden = true;
+      el('player').hidden = false;
+      el('source-select').value = String(index);
+      options(el('quality-select'), [['-1', 'Calidad fija de esta fuente']]);
+      options(el('audio-select'), [['-1', 'Predeterminado']]);
+      el('quality-select').disabled = true;
+      el('audio-select').disabled = true;
+      el('audio-select').onchange = null;
+      dependencies.cast?.clear?.();
+      status(`Preparando ${cdnAddress ? 'TorBox directo' : addonName}…`);
+      let trackSignature;
+      const session = createPortablePlayback(
+        environment,
+        desktop,
+        {
+          address: nuveFile.href,
+          cdnAddress,
+          aiostreams: aioStreams,
+          start,
+          audio: dependencies.preferences.get('audio'),
+          captions: dependencies.preferences.get('autoSubtitles')
+            ? dependencies.preferences.get('subtitle')
+            : 'off',
+        },
+        {
+          appearance: () => ({
+            ...dependencies.captions?.getAppearance?.(),
+            offset: Number(el('subtitle-offset').value),
+            subtitleRate: Number(el('subtitle-rate').value) / 100,
+          }),
+          aspect: () => dependencies.aspectRatio?.value?.(),
+          ready() {
+            dependencies.servers?.connected?.(currentProvider, source);
+            status(`Reproduciendo ${cdnAddress ? 'TorBox directo' : addonName}`);
+          },
+          progress(position, duration) {
+            if (position > 0) addonFailureTime = position;
+            onProgress(position, duration);
+            streamInfo();
+          },
+          restart(position) {
+            void mount(index, position, token, onProgress, layer, layers, cdnAddress);
+          },
+          tracks(entries, audio, subtitle) {
+            const signature = JSON.stringify([entries, audio, subtitle]);
+            if (signature === trackSignature) return;
+            trackSignature = signature;
+            const sound = entries.filter((track) => track.type === 'audio').map(portableTrack);
+            nuveSubtitles = entries.filter((track) => track.type === 'sub').map(portableTrack);
+            const caption = nuveSubtitles.find(({ number }) => number === subtitle);
+            nuveSubtitle = caption ? 'nuve:' + caption.number : '';
+            if (caption) el('subtitle-active').textContent = caption.label + ' · Integrado';
+            options(
+              el('audio-select'),
+              sound.length
+                ? sound.map(({ number, label }) => [String(number), label])
+                : [['-1', 'Predeterminado']],
+            );
+            el('audio-select').disabled = sound.length < 2;
+            if (sound.some(({ number }) => number === audio))
+              el('audio-select').value = String(audio);
+            el('audio-select').onchange = () => {
+              const selected = sound.find(
+                ({ number }) => String(number) === el('audio-select').value,
+              );
+              if (!selected) return;
+              dependencies.preferences.set('audio', selected.language);
+              session.audio(selected.number);
+            };
+            subtitleOptions();
+          },
+          finish(phase, duration) {
+            session.dispose();
+            if (phase === 'error')
+              status(
+                cdnAddress
+                  ? 'El reproductor portable no pudo abrir o continuar el enlace directo de TorBox.'
+                  : `El reproductor portable no pudo abrir o continuar esta fuente de ${addonName}.`,
+                true,
+              );
+            else if (phase === 'ended') {
+              status('Terminaste la reproducción.');
+              completePlayback(duration);
+            }
+          },
+        },
+      );
+      nativePlayback = session;
+      nuvePlayback = session;
+      video = session.surface;
+      el('player').replaceChildren(video);
+      dependencies.controls?.mount(video, activeMedia, activeEpisode, start, { native: true });
+      video.addEventListener('click', () => dependencies.controls?.current?.toggle());
+      configureSubtitleSelection(video, source, token);
+      if (aioStreams) {
+        const directButton = el('portable-torbox');
+        const dialog = el('portable-torbox-dialog');
+        const input = el('portable-torbox-address');
+        directButton.hidden = false;
+        directButton.textContent = cdnAddress ? 'Volver a Pages' : 'Probar TorBox directo';
+        directButton.onclick = () => {
+          if (cdnAddress) {
+            void mount(index, 0, token, onProgress, layer, layers);
+            return;
+          }
+          input.value = '';
+          dialog.showModal();
+        };
+        el('portable-torbox-form').onsubmit = (event) => {
+          event.preventDefault();
+          const address = input.value.trim();
+          if (!address || sourceTicket !== sourceGeneration) return;
+          dialog.close();
+          input.value = '';
+          void mount(index, 0, token, onProgress, layer, layers, address);
+        };
+        el('portable-torbox-cancel').onclick = () => dialog.close();
+        dialog.onclose = () => (input.value = '');
+      }
+      announceSources();
+      subtitleOptions();
+      notifySettings();
+      streamInfo();
+      session.start();
+      return;
+    }
     const declaredMkv = source.type === 'mkv';
     let inspected;
     if (nuveFile && (!declaredMkv || aioStreams)) {
@@ -1258,36 +1446,7 @@ export function createPlayer(dependencies, host = globalThis) {
     v.addEventListener('progress', () => {
       if (current()) streamInfo();
     });
-    el('subtitle-select').onchange = () => {
-      const selected = el('subtitle-select').value;
-      if (selected.startsWith('nuve:')) {
-        const track = nuveSubtitles.find(({ number }) => selected === 'nuve:' + number);
-        if (track) {
-          subtitleChoice = null;
-          selectNuveSubtitle(track);
-          notifySettings();
-        }
-        return;
-      }
-      restoringChoice = false;
-      if (el('subtitle-select').value === '') {
-        subtitleChoice = { enabled: false };
-        notifySettings();
-      }
-      automaticStarted = true;
-      captionFlow++;
-      subtitleSearchAbort?.abort();
-      catAbort?.abort();
-      dependencies.cast?.update?.({
-        source,
-        subtitles,
-        selectedSubtitle: el('subtitle-select').value,
-        media: activeMedia,
-        episode: activeEpisode,
-        video: v,
-      });
-      return captions(el('subtitle-select').value, token, v);
-    };
+    configureSubtitleSelection(v, source, token);
     if (!preservedCues.length && subtitleChoice?.enabled && !activeSubtitle) {
       restoringChoice = true;
       automaticStarted = false;
@@ -2171,12 +2330,12 @@ export function createPlayer(dependencies, host = globalThis) {
   el('subtitle-rate').oninput = () => {
     const rate = Math.max(0.85, Math.min(1.15, (Number(el('subtitle-rate').value) || 100) / 100));
     dependencies.captions.rememberRate?.(activeMedia, activeEpisode, rate);
-    if (video && captionCues.length) installCues([...captionCues], video);
+    if (!nativePlayback && video && captionCues.length) installCues([...captionCues], video);
   };
   el('subtitle-offset').oninput = () => {
     const seconds = Math.max(-600, Math.min(600, Number(el('subtitle-offset').value) || 0));
     dependencies.captions.rememberOffset(activeMedia, activeEpisode, seconds);
-    if (video && captionCues.length) installCues([...captionCues], video);
+    if (!nativePlayback && video && captionCues.length) installCues([...captionCues], video);
   };
   el('subtitle-file').onchange = async () => {
     const file = el('subtitle-file').files[0],
@@ -2568,7 +2727,10 @@ export function createPlayer(dependencies, host = globalThis) {
   function episodeEnded() {
     if (!video) return;
     const target = dependencies.cast?.target?.(video) || video;
-    progressCallback?.(target.duration, target.duration);
+    completePlayback(target.duration);
+  }
+  function completePlayback(duration) {
+    if (duration > 0) progressCallback?.(duration, duration);
     if (activeMedia?.type !== 'tv') return;
     const offer = generation + ':' + activeEpisode.season + ':' + activeEpisode.episode;
     if (nextOffer === offer) return;

@@ -112,6 +112,14 @@ la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene es
 ante un fallo. **Reintentar** vuelve a consultar Nuve+ en el minuto solicitado. **Cambiar
 fuente** permite buscar otro proveedor desde el mismo minuto.
 
+## Prueba de Nuve+ en Frangaflix Portable
+
+La distribución experimental para Windows x64 usa la cuenta de Frangaflix. Para un archivo
+firmado de Nuve+, la aplicación entrega el archivo por rangos al motor nativo con la sesión
+activa y muestra el video en la ventana principal. La barra y el menú de Frangaflix manejan
+los saltos, las pistas, los subtítulos y su apariencia. El contador muestra el punto elegido
+mientras espera el nuevo tramo. El progreso se registra en la ficha de origen.
+
 ## Archivos de LAT-ADD
 
 Los archivos compatibles de LAT-ADD usan la misma reproducción por rangos que Nuve+.

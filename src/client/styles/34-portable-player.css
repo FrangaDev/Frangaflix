@@ -1,0 +1,52 @@
+#player-shell.portable-player #player {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: auto;
+  max-height: none;
+}
+.portable-player .portable-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 76dvh;
+  background: #000;
+}
+#player-shell.portable-player:fullscreen .portable-video {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+}
+.portable-player .fx-chrome {
+  position: relative;
+  inset: auto;
+  flex: none;
+  padding: 8px 12px;
+}
+.portable-player .fx-bottom {
+  position: relative;
+  inset: auto;
+}
+.portable-player :is(.fx-surface, .fx-shade, .fx-top, .fx-center, .fx-feedback) {
+  display: none;
+}
+.portable-player :is(.fx-busy, .fx-resume) {
+  position: static;
+  inset: auto;
+  transform: none;
+  margin: 0 auto 6px;
+}
+.portable-player #server-ui {
+  inset: auto 0 0 auto;
+}
+.portable-player .server-toggle {
+  display: none;
+}
+.portable-player #player-status {
+  position: static !important;
+  padding: 5px 12px;
+  opacity: 1;
+}
+.portable-player .fx-transport .fx-back,
+.portable-player .fx-transport .fx-forward {
+  position: relative;
+}

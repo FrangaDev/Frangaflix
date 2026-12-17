@@ -475,6 +475,7 @@
               </select></label
             >
           </div>
+          <button type="button" id="portable-torbox" hidden>Probar TorBox directo</button>
           <div id="direct-controls" hidden>
             <label
               >Fuente
@@ -798,6 +799,16 @@
         Ambos dependen de servicios externos.
       </p>
       <button id="help-close" class="primary">Entendido</button>
+    </dialog>
+    <dialog id="portable-torbox-dialog">
+      <form id="portable-torbox-form" method="dialog">
+        <h2>TorBox directo</h2>
+        <p>Pegá el enlace temporal del archivo para reproducirlo desde el principio.</p>
+        <label for="portable-torbox-address">Enlace temporal de TorBox</label>
+        <input id="portable-torbox-address" type="password" autocomplete="off" required />
+        <button type="submit" class="primary">Reproducir</button>
+        <button type="button" id="portable-torbox-cancel">Cancelar</button>
+      </form>
     </dialog>
     <div id="toast" role="status"></div>
   </body>
