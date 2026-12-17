@@ -20,6 +20,7 @@
   "env": {
     "preview": {
       "vars": {
+        "AIOSTREAMS_NETLIFY_URL": "https://frangaflix-aiostreams-proxy.netlify.app/api/aiostreams-media",
         "MOVY_BROWSER_ENABLED": "true",
         "MOVY_BROWSER_ACCOUNT": "a1d401163e2445518eb86cd271db3b7e",
         "ACCOUNTS_ENABLED": "true",

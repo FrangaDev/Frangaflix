@@ -105,8 +105,9 @@ Importar la rama experimental en un sitio nuevo de Netlify. La configuración pu
 siguen en Pages.
 
 Para habilitar la prueba, configurar `AIOSTREAMS_NETLIFY_SECRET` con el mismo secreto
-aleatorio en Netlify y en Pages Preview. Configurar `AIOSTREAMS_NETLIFY_URL` en Pages
-Preview con `https://<sitio>.netlify.app/api/aiostreams-media`. Si la instancia de
+aleatorio en Netlify y en Pages Preview. La rama experimental declara
+`AIOSTREAMS_NETLIFY_URL` en `env.preview.vars` de `wrangler.jsonc`. Esa sección es la
+fuente de las variables de texto de cada despliegue de Pages Preview. Si la instancia de
 AIOStreams necesita `AIOSTREAMS_HOSTS`, configurarlo también en Netlify. Las variables de
 Netlify deben estar disponibles para Edge Functions. Volver a desplegar después de configurar
 las variables en ambas plataformas.
@@ -115,5 +116,5 @@ Pages autentica la sesión y valida los pases antes de delegar la lectura de AIO
 proxy verifica el secreto, limita los destinos a los admitidos para AIOStreams y transmite
 rangos sin caché. Pages sigue validando cada redirección. El video continúa llegando al
 reproductor desde Pages. Elegir la misma fuente y repetir los mismos saltos con y sin
-`AIOSTREAMS_NETLIFY_URL` para comparar la lectura del origen. Quitar esa variable y volver a
-desplegar para recuperar la ruta directa desde Pages.
+`AIOSTREAMS_NETLIFY_URL` para comparar la lectura del origen. Quitar esa variable de la
+configuración de Wrangler y volver a desplegar para recuperar la ruta directa desde Pages.
