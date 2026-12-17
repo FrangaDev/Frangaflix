@@ -184,6 +184,7 @@ describe('capas de transporte en el reproductor', () => {
         status: vi.fn(async () => ({ ...state })),
         command: vi.fn(async () => {}),
         close: vi.fn(async () => {}),
+        copyDiagnostic: vi.fn(async () => true),
       };
       let chrome;
       const controls = {
@@ -246,6 +247,13 @@ describe('capas de transporte en el reproductor', () => {
         assert.equal(bridge.open.mock.lastCall[0].cdnAddress, 'https://fixture.tb-cdn.cx/video');
         assert.equal(bridge.open.mock.lastCall[0].start, 0);
         assert.equal(address.value, '');
+        get('portable-diagnostic').click();
+        const report = bridge.copyDiagnostic.mock.lastCall[0];
+        assert.deepEqual(
+          JSON.parse(report).pruebas.map(({ conexion }) => conexion),
+          ['pages', 'torbox_directo'],
+        );
+        assert.doesNotMatch(report, /tb-cdn|fixture/);
         button.click();
         await vi.waitFor(() => assert.equal(bridge.open.mock.calls.length, 3));
         assert.equal(bridge.open.mock.lastCall[0].cdnAddress, null);

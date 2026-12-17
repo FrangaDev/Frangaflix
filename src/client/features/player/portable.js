@@ -185,8 +185,23 @@ export function createPortablePlayback(environment, bridge, values, callbacks) {
     const incoming = await bridge.status(id).catch(() => ({ phase: 'error' }));
     if (closed) return;
     const previous = { ...state };
-    const { phase, tracks, audio, subtitle, ...media } = incoming;
+    const { phase, tracks, audio, subtitle, lectura, ...media } = incoming;
     Object.assign(state, media);
+    callbacks.diagnostic?.({
+      phase,
+      position: state.position,
+      width: state.width,
+      height: state.height,
+      buffer: Math.max(0, (state.bufferEnd || 0) - state.position),
+      stalled:
+        ready &&
+        !state.paused &&
+        !state.seeking &&
+        !requested &&
+        state.waiting &&
+        !previous.waiting,
+      lectura,
+    });
     if (phase === 'error' || phase === 'closed' || phase === 'ended') {
       state.ended = phase === 'ended';
       state.paused = true;

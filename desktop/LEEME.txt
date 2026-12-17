@@ -7,6 +7,7 @@ Frangaflix Portable · Prueba para Windows 10/11 de 64 bits
    En Ajustes podés cambiar audio, subtítulos, velocidad y aspecto.
 4. Con AIOStreams, abrí Ajustes → Probar TorBox directo y pegá el enlace temporal del mismo
    archivo. La reproducción vuelve a cero para comparar. Volver a Pages usa la fuente de nuevo.
+5. Ajustes → Copiar diagnóstico portable copia el resultado de las pruebas del título actual.
 
 La carpeta Perfil guarda la sesión en este equipo. Podés cerrar sesión
 desde Frangaflix antes de mover o compartir la carpeta.

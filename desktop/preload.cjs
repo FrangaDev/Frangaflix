@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('frangaflixDesktop', {
   command: (id, name, value) => ipcRenderer.invoke('portable:command', id, name, value),
   subtitles: (id, cues) => ipcRenderer.invoke('portable:subtitles', id, cues),
   close: (id) => ipcRenderer.invoke('portable:close', id),
+  copyDiagnostic: (report) => ipcRenderer.invoke('portable:copy-diagnostic', report),
 });

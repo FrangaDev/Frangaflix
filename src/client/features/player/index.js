@@ -32,6 +32,7 @@ import { readRoyalLevels, royalResolution } from './royal-quality.js';
  */
 export function createPlayer(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
+  const portableAttempts = [];
 
   let nextOffer = '',
     nextEpisode = null;
@@ -617,6 +618,9 @@ export function createPlayer(dependencies, host = globalThis) {
     const directButton = el('portable-torbox');
     directButton.hidden = true;
     directButton.onclick = null;
+    const diagnosticButton = el('portable-diagnostic');
+    diagnosticButton.hidden = true;
+    diagnosticButton.onclick = null;
     el('player-shell').classList.remove('portable-player');
     nuveProbe?.abort();
     nuveProbe = null;
@@ -646,6 +650,7 @@ export function createPlayer(dependencies, host = globalThis) {
     }
   }
   function stop() {
+    portableAttempts.length = 0;
     pendingSubtitle = null;
     nextOffer = '';
     nextEpisode = null;
@@ -978,6 +983,19 @@ export function createPlayer(dependencies, host = globalThis) {
     const aioStreams = source.provider === 'aiostreams';
     const desktop = environment.window.frangaflixDesktop;
     if (desktop?.geometry && nuveFile && (source.provider === 'nuve' || aioStreams)) {
+      const attempt = aioStreams
+        ? {
+            conexion: cdnAddress ? 'torbox_directo' : 'pages',
+            fuente: index + 1,
+            inicio: start,
+            fase: 'loading',
+            cortesBufer: 0,
+          }
+        : null;
+      if (attempt) {
+        portableAttempts.push(attempt);
+        if (portableAttempts.length > 8) portableAttempts.shift();
+      }
       currentLayer = layer;
       currentTransport = cdnAddress ? 'direct' : transport.kind;
       addonFailureTime = start;
@@ -1024,6 +1042,18 @@ export function createPlayer(dependencies, host = globalThis) {
             onProgress(position, duration);
             streamInfo();
           },
+          diagnostic(data) {
+            if (!attempt) return;
+            Object.assign(attempt, {
+              fase: data.phase,
+              segundoVideo: Math.round(data.position * 10) / 10,
+              ancho: data.width,
+              alto: data.height,
+              bufferSegundos: Math.round(data.buffer * 10) / 10,
+              lectura: data.lectura,
+            });
+            if (data.stalled) attempt.cortesBufer++;
+          },
           restart(position) {
             void mount(index, position, token, onProgress, layer, layers, cdnAddress);
           },
@@ -1056,6 +1086,7 @@ export function createPlayer(dependencies, host = globalThis) {
             subtitleOptions();
           },
           finish(phase, duration) {
+            if (attempt) attempt.fase = phase;
             session.dispose();
             if (phase === 'error')
               status(
@@ -1079,6 +1110,31 @@ export function createPlayer(dependencies, host = globalThis) {
       video.addEventListener('click', () => dependencies.controls?.current?.toggle());
       configureSubtitleSelection(video, source, token);
       if (aioStreams) {
+        const diagnosticButton = el('portable-diagnostic');
+        if (desktop.copyDiagnostic) {
+          diagnosticButton.hidden = false;
+          diagnosticButton.textContent = 'Copiar diagnóstico portable';
+          diagnosticButton.onclick = async () => {
+            const copied = await desktop
+              .copyDiagnostic(
+                JSON.stringify(
+                  {
+                    version: 'FGX-110-portable',
+                    motor: 'mpv',
+                    proveedor: 'aiostreams',
+                    id: activeMedia.id,
+                    tipo: activeMedia.type,
+                    pruebas: portableAttempts,
+                  },
+                  null,
+                  2,
+                ),
+              )
+              .catch(() => false);
+            if (sourceTicket === sourceGeneration)
+              diagnosticButton.textContent = copied ? 'Diagnóstico copiado' : 'Reintentar copia';
+          };
+        }
         const directButton = el('portable-torbox');
         const dialog = el('portable-torbox-dialog');
         const input = el('portable-torbox-address');

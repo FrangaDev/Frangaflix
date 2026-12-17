@@ -76,6 +76,8 @@ async function nativeVideo(desktop, window, fixture, direct = false) {
     'cargar el video integrado',
   );
   assert.equal(state.height, 1080);
+  assert.ok(state.lectura.solicitudes > 0);
+  assert.ok(state.lectura.archivoBytes > 0);
 
   const parentCheck = `
 Add-Type @"
@@ -126,6 +128,11 @@ async function main() {
     await window.waitForSelector('#player-shell', { state: 'attached' });
     assert.equal(await window.evaluate(() => typeof globalThis.frangaflixDesktop.open), 'function');
     assert.equal(await window.evaluate(() => typeof globalThis.require), 'undefined');
+    assert.equal(
+      await window.evaluate(() => globalThis.frangaflixDesktop.copyDiagnostic('FGX-110')),
+      true,
+    );
+    assert.equal(await desktop.evaluate(({ clipboard }) => clipboard.readText()), 'FGX-110');
     if (fixture) {
       await nativeVideo(desktop, window, fixture);
       await nativeVideo(desktop, window, fixture, true);

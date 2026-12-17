@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, shell } = require('electron');
 const { randomUUID } = require('node:crypto');
 const { readdir, readFile } = require('node:fs/promises');
 const { dirname, extname, join } = require('node:path');
@@ -108,17 +108,54 @@ ipcMain.handle('portable:open', async (event, values) => {
     if (info?.signedUrl) media = signedMedia(info.signedUrl);
   }
   if (generation !== ticket || !trusted(event)) throw Error('La reproducción cambió');
+  const lectura = {
+    solicitudes: 0,
+    erroresHttp: 0,
+    erroresRed: 0,
+    archivoBytes: null,
+    ultimoError: null,
+  };
   const relay = await createMediaRelay(
-    (mode, range, signal) => {
+    async (mode, range, signal) => {
       const url = new URL(media);
       if (mode) url.searchParams.set('inspect', mode);
-      return session.fetch(url.href, {
-        headers: { [mode === 'binary' ? 'X-Nuve-Range' : 'Range']: range },
-        credentials: direct ? 'omit' : 'include',
-        bypassCustomProtocolHandlers: true,
-        redirect: 'error',
-        signal,
-      });
+      lectura.solicitudes++;
+      let response;
+      try {
+        response = await session.fetch(url.href, {
+          headers: { [mode === 'binary' ? 'X-Nuve-Range' : 'Range']: range },
+          credentials: direct ? 'omit' : 'include',
+          bypassCustomProtocolHandlers: true,
+          redirect: 'error',
+          signal,
+        });
+      } catch (error) {
+        if (!signal.aborted) lectura.erroresRed++;
+        throw error;
+      }
+      if (!response.ok) {
+        lectura.erroresHttp++;
+        const failure = { http: response.status, rango: range };
+        if (
+          !direct &&
+          [502, 503].includes(response.status) &&
+          response.headers.get('Content-Type')?.includes('application/json')
+        ) {
+          const data = await response
+            .clone()
+            .json()
+            .catch(() => null);
+          if (Number.isInteger(data?.upstreamStatus)) failure.httpOrigen = data.upstreamStatus;
+          if (['aiostreams', 'torrentio', 'torbox_api', 'torbox_cdn'].includes(data?.upstreamHop))
+            failure.tramo = data.upstreamHop;
+          if (data?.code === 'MEDIA_SESSION_UNAVAILABLE') failure.fallo = 'sesion';
+        }
+        lectura.ultimoError = failure;
+      }
+      const bounds = response.headers.get('Content-Range') || response.headers.get('X-Nuve-Range');
+      const fileSize = /^bytes \d{1,15}-\d{1,15}\/(\d{1,15})$/.exec(bounds || '');
+      if (fileSize) lectura.archivoBytes = Number(fileSize[1]);
+      return response;
     },
     { directOnly: Boolean(direct), allowJson: values.aiostreams === true },
   );
@@ -147,7 +184,7 @@ ipcMain.handle('portable:open', async (event, values) => {
     wid,
   });
   const subtitles = subtitleFiles(player);
-  playback = { id, relay, player, surface, subtitles };
+  playback = { id, relay, player, surface, subtitles, lectura };
   const closeResources = () => {
     relay.close();
     surface.close();
@@ -158,8 +195,14 @@ ipcMain.handle('portable:open', async (event, values) => {
   return id;
 });
 ipcMain.handle('portable:status', (event, id) => {
-  if (trusted(event) && playback?.id === id) return playback.player.state;
+  if (trusted(event) && playback?.id === id)
+    return { ...playback.player.state, lectura: playback.lectura };
   return { phase: 'closed' };
+});
+ipcMain.handle('portable:copy-diagnostic', (event, report) => {
+  if (!trusted(event) || typeof report !== 'string' || report.length > 16384) return false;
+  clipboard.writeText(report);
+  return true;
 });
 ipcMain.handle('portable:close', (event, id) => {
   if (trusted(event) && playback?.id === id) stop();
