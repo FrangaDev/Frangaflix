@@ -25,6 +25,7 @@ const properties = {
   height: 'height',
   'vo-configured': 'videoReady',
   aid: 'audio',
+  'current-ao': 'audioOutput',
   sid: 'subtitle',
   'track-list': 'tracks',
 };
@@ -66,6 +67,7 @@ function startPlayer(
       '--autoload-files=no',
       '--keep-open=no',
       '--hwdec=auto-safe',
+      '--audio-fallback-to-null=yes',
       '--cache=yes',
       '--cache-secs=35',
       '--demuxer-max-bytes=96MiB',
