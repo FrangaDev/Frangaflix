@@ -1,5 +1,6 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
+import { createSourceCards } from './source-cards.js';
 import { playerIcon } from './player-icons.js';
 
 /**
@@ -66,7 +67,7 @@ export function createServers(dependencies, host = globalThis) {
   head.className = 'server-popup-head';
   const heading = environment.document.createElement('strong');
   heading.id = 'server-popup-title';
-  heading.textContent = 'Elegir servidor';
+  heading.textContent = 'Elegir fuente';
   const close = environment.document.createElement('button');
   close.type = 'button';
   close.innerHTML = playerIcon('close');
@@ -76,8 +77,7 @@ export function createServers(dependencies, host = globalThis) {
   rows.className = 'server-options';
   const note = environment.document.createElement('p');
   note.className = 'server-popup-note';
-  note.textContent =
-    'Disponible: habilitado, sin probar en este título. Con video: ya entregó fuentes. Sin video: no respondió; tocalo para reintentar.';
+  note.textContent = 'Al cambiar de fuente se conserva el minuto actual.';
   // Texto y acción de cada estado; el color sale de data-state en CSS.
   const BADGES = {
     connected: ['En uso', 'Se está reproduciendo desde este servidor'],
@@ -91,6 +91,8 @@ export function createServers(dependencies, host = globalThis) {
     unknown: ['Sin comprobar', 'Tocá para usar este servidor'],
   };
   popup.append(head, rows, note);
+  const counts = new Map();
+  const cards = createSourceCards(environment.document, rows, () => dependencies.player, closeMenu);
   root.append(trigger, card, popup);
   const providerName = (id) =>
     dependencies.sources?.providerName?.(id) ||
@@ -104,13 +106,7 @@ export function createServers(dependencies, host = globalThis) {
   }
   function place() {
     if (!menuOpen) return;
-    popup.style.maxHeight = Math.min(480, environment.innerHeight - 24) + 'px';
-    const r = trigger.getBoundingClientRect(),
-      p = popup.getBoundingClientRect();
-    popup.style.left =
-      Math.max(12, Math.min(r.right - p.width, environment.innerWidth - p.width - 12)) + 'px';
-    popup.style.top =
-      Math.max(12, Math.min(r.bottom + 8, environment.innerHeight - p.height - 12)) + 'px';
+    popup.style.maxHeight = environment.innerHeight - 24 + 'px';
   }
   function closeMenu(restore = false) {
     if (!menuOpen) return;
@@ -134,7 +130,9 @@ export function createServers(dependencies, host = globalThis) {
       message('No se pudo cambiar el servidor. Reintentá desde Ajustes.', true);
     }
   }
-  function renderRows() {
+  function renderRows(open = false) {
+    const count = cards.update(current, states.get(current) === 'connected', open);
+    if (count) counts.set(current, count);
     const focused = environment.document.activeElement?.dataset?.providerId;
     rows.replaceChildren();
     const catalog =
@@ -160,7 +158,19 @@ export function createServers(dependencies, host = globalThis) {
       row.setAttribute('aria-pressed', String(selected));
       const name = environment.document.createElement('strong');
       name.textContent = provider.name || providerName(provider.id);
-      row.append(name);
+      const avatar = environment.document.createElement('span');
+      avatar.className = 'sc-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
+      avatar.textContent =
+        { latinobrid: 'LB', aiostreams: 'AI', royal_champion: 'RC' }[provider.id] ||
+        name.textContent.slice(0, 2).toUpperCase();
+      row.append(avatar, name);
+      if (counts.has(provider.id)) {
+        const count = environment.document.createElement('small');
+        count.textContent =
+          counts.get(provider.id) + ' ' + (counts.get(provider.id) === 1 ? 'fuente' : 'fuentes');
+        name.append(count);
+      }
       const actualQuality =
           selected && source?.quality && !/^(auto|unknown|default)$/i.test(String(source.quality)),
         quality = actualQuality
@@ -216,6 +226,7 @@ export function createServers(dependencies, host = globalThis) {
     const key =
       media.type + ':' + media.id + ':' + (episode?.season || 1) + ':' + (episode?.episode || 1);
     if (key !== identity) {
+      counts.clear();
       states.clear();
       identity = key;
     }
@@ -226,7 +237,9 @@ export function createServers(dependencies, host = globalThis) {
     detail = 'Buscando una fuente de video…';
     refresh();
   }
-  function providerState(id, state) {
+  function providerState(id, state, count) {
+    if (Number.isInteger(count)) counts.set(id, count);
+    else if (state === 'loading' || state === 'failed') counts.delete(id);
     if (!active) return;
     // Una consulta cancelada porque ganó otro proveedor vuelve a su estado de catálogo.
     if (state === 'idle') states.delete(id);
@@ -271,13 +284,13 @@ export function createServers(dependencies, host = globalThis) {
   function openMenu() {
     if (!active) return;
     menuOpen = true;
-    renderRows();
+    renderRows(true);
     popup.hidden = false;
     if (popup.showPopover) popup.showPopover();
     trigger.setAttribute('aria-expanded', 'true');
     dependencies.controls?.current?.show();
     place();
-    rows.querySelector('button:not(:disabled)')?.focus();
+    (cards.panel.hidden ? rows.querySelector('button:not(:disabled)') : cards.files)?.focus();
   }
   trigger.onclick = () => (menuOpen ? closeMenu() : openMenu());
   close.onclick = () => closeMenu(true);
@@ -313,8 +326,14 @@ export function createServers(dependencies, host = globalThis) {
     true,
   );
   popup.addEventListener('keydown', (event) => {
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    const buttons = [close, ...rows.querySelectorAll('button:not(:disabled)')],
+    if (
+      event.target.tagName === 'SELECT' ||
+      !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
+    )
+      return;
+    const buttons = [
+        ...popup.querySelectorAll('button:not(:disabled),select:not(:disabled)'),
+      ].filter((n) => !n.closest('[hidden]')),
       index = buttons.indexOf(environment.document.activeElement),
       next =
         event.key === 'Home'
@@ -327,6 +346,9 @@ export function createServers(dependencies, host = globalThis) {
               );
     event.preventDefault();
     buttons[next]?.focus();
+  });
+  environment.window.addEventListener('frangaflix:player-sources', () => {
+    if (menuOpen) renderRows();
   });
   environment.window.addEventListener('resize', place);
   environment.window.addEventListener('scroll', place, true);

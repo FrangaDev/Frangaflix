@@ -704,7 +704,10 @@ describe('complementos privados de la cuenta', () => {
               url: 'https://latinobrid.stremx.net/resolve?id=example&file=movie.mkv',
             },
             { title: '1080p', url: 'https://latinobrid.stremx.net/config_prueba/manifest.json' },
-            { title: '1080p', url: 'https://fixture.tb-cdn.io/movie.mkv' },
+            {
+              title: '1080p WEB-DL H.264 EAC3 Latino English 2.4 GB',
+              url: 'https://fixture.tb-cdn.io/movie.mkv',
+            },
           ],
         }),
       );
@@ -720,6 +723,13 @@ describe('complementos privados de la cuenta', () => {
       )
     ).json();
     expect(result.sources).toHaveLength(4);
+    expect(result.sources.find((s) => s.details?.video === 'H.264')?.details).toMatchObject({
+      torbox: true,
+      dual: true,
+      bytes: 2400000000,
+      release: 'WEB-DL',
+      audio: 'Dolby Digital Plus',
+    });
     expect(new Set(result.sources.map((s) => s.sourceId)).size).toBe(4);
     for (const source of result.sources)
       expect(source).toMatchObject({ provider: 'latinobrid', quality: '1080p', type: 'mkv' });

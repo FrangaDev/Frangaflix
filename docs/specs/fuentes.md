@@ -232,3 +232,9 @@ El historial sincroniza por título el idioma del audio y la elección manual de
 Al cambiar de episodio se mantienen los idiomas, los subtítulos integrados o desactivados y la apariencia. Los archivos externos y las correcciones de tiempo son específicos del episodio.
 
 En títulos nuevos cada cuenta usa sus propios ajustes locales de pistas en ese navegador. Las preferencias antiguas compartidas quedan para el modo local. Las copias de seguridad incluyen los ajustes de pistas de la cuenta activa.
+
+## Tarjetas individuales (FGX-128)
+
+El menú del reproductor separa Proveedores y Fuentes. Cada tarjeta conserva el índice de reproducción original al filtrar por idioma, calidad, códec y compatibilidad o al ordenar por tamaño. El cambio manual usa la posición actual y respeta las esperas del proveedor.
+
+La recomendación combina el historial local reciente con la compatibilidad estimada de video. No inicia sondeos. Los datos técnicos provienen de categorías conocidas del complemento y se actualizan con las pistas y la conversión observadas durante la reproducción. No se muestran nombres de archivo ni enlaces del manifiesto.

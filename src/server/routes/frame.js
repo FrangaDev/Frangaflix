@@ -241,6 +241,7 @@ async function streamPayload(
           language,
           provider,
           server,
+          ...(aioOrigin && source.details ? { details: source.details } : {}),
           ...(source.sourceId ? { sourceId: source.sourceId } : {}),
           url: source.privateMedia ? signedUrl : url,
           signedUrl,

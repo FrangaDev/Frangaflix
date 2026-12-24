@@ -1547,3 +1547,12 @@ describe('orden y capas de las fuentes', () => {
     );
   });
 });
+
+it('cambia de tarjeta conservando el segundo de reproducción', async () => {
+  const { player, video, instances } = harness([layered('a'), layered('b')]);
+  await play(player);
+  video().currentTime = 123.5;
+  assert.equal(player.selectSource(1), true);
+  assert.equal(instances.at(-1).config.startPosition, 123.5);
+  player.stop();
+});

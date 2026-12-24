@@ -1,3 +1,4 @@
+import { addonDetails } from '../../shared/source-details.js';
 // @ts-check
 import {
   personalAddons,
@@ -467,6 +468,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       ...(type === 'mkv' ? { mime: webm ? 'video/webm' : 'video/x-matroska' } : {}),
       quality,
       language,
+      ...(aioOrigin ? { details: addonDetails(raw, presentation) } : {}),
       headers,
       ...(usePrivateMedia && (aioOrigin || urlHasSecret || Object.keys(headers).length)
         ? { privateMedia: true }

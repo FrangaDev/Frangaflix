@@ -669,7 +669,7 @@ export function createSources(dependencies, host = globalThis) {
           elapsedMs: result.elapsedMs,
           sourceCount: usable.length,
         });
-        dependencies.servers?.providerState?.(provider, 'ready');
+        dependencies.servers?.providerState?.(provider, 'ready', usable.length);
         const known = new Set(usable.map((source) => source.url));
         const knownSubtitles = new Set((data.subtitles || []).map((item) => item.url));
         const backlog = [],
