@@ -90,11 +90,11 @@ describe('Laboratorio experimental de fuentes', () => {
     lab.ready();
     lab.setConnectedAddons(['nuve', 'addon_latam', 'lat_add', 'latinobrid', 'aiostreams']);
     expect([...get('provider').options].map((option) => option.textContent)).toEqual([
+      'LatinoBrid',
+      'AIOStreams',
       'movy',
       'barbarian',
       'Addon Latam',
-      'LatinoBrid',
-      'AIOStreams',
     ]);
     for (const provider of ['addon_latam', 'latinobrid', 'aiostreams']) {
       get('mode').value = 'fallback';

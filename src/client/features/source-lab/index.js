@@ -1,4 +1,5 @@
 // @ts-check
+import { featuredProviders } from '../../../shared/frame-providers.js';
 import { browserEnvironment } from '../../core/environment.js';
 import {
   aioStreamsProbeFailure,
@@ -122,7 +123,7 @@ export function createSourceLab(dependencies, host = globalThis) {
           : 'Se usa el complemento de tu cuenta desde Frangaflix. El informe omite el enlace personal.';
   }
   get('provider').replaceChildren(
-    ...providers.map((provider) =>
+    ...[...new Set([...featuredProviders, ...providers])].map((provider) =>
       option(
         provider,
         personalAddons[provider]?.name || dependencies.sources.providerName(provider),

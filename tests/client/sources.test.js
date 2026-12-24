@@ -129,6 +129,8 @@ describe('sources', () => {
     const sources = createSources({});
     const inventory = [
       ['movy', 'Movy'],
+      ['aiostreams', 'AIOStreams'],
+      ['latinobrid', 'LatinoBrid'],
       ['nuve', 'Nuve+'],
       ['lat_add', 'LAT-ADD'],
       ['legacy_hunter', 'Headhunter XXXI'],
@@ -143,6 +145,8 @@ describe('sources', () => {
       ['royal_champion', 'Royal Champion I'],
     ].map(([id, name]) => ({ id, name, category: 'movie_tv', status: 'available' }));
     const expected = [
+      'latinobrid',
+      'aiostreams',
       'royal_champion',
       'addon_latam',
       'movy',

@@ -1,10 +1,10 @@
 // @ts-check
 export const personalAddons = Object.freeze({
+  latinobrid: { name: 'LatinoBrid', website: 'https://latinobrid.stremx.net/' },
+  aiostreams: { name: 'AIOStreams', website: 'https://aiostreams.org/' },
   nuve: { name: 'Nuve+', website: 'https://nuvehub.app/' },
   addon_latam: { name: 'Addon Latam', website: 'https://addonlatampagina.duckdns.org/' },
   lat_add: { name: 'LAT-ADD', website: 'https://lat-add.lzid.me/' },
-  latinobrid: { name: 'LatinoBrid', website: 'https://latinobrid.stremx.net/' },
-  aiostreams: { name: 'AIOStreams', website: 'https://aiostreams.org/' },
 });
 
 // Conservar configuraciones anteriores sin ofrecer Nuve+ ni LAT-ADD en la interfaz.

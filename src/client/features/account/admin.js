@@ -1,4 +1,5 @@
 // @ts-check
+import { featuredProviders } from '../../../shared/frame-providers.js';
 import { personalAddons } from '../../../shared/personal-addons.js';
 import { browserEnvironment } from '../../core/environment.js';
 
@@ -264,7 +265,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
         const title = environment.document.createElement('span');
         title.textContent = 'Compartir mis complementos';
         group.append(title);
-        for (const provider of ['aiostreams', 'latinobrid']) {
+        for (const provider of featuredProviders) {
           const name = personalAddons[provider].name;
           const enabled = user.shared.includes(provider);
           const connected = data.shareable.includes(provider);

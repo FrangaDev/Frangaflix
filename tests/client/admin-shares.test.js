@@ -22,8 +22,8 @@ it('permite alternar solo las conexiones propias disponibles para otras cuentas'
   await document.querySelector('[data-account-admin]').onclick();
   const controls = document.querySelectorAll('.admin-shares button');
   expect(controls).toHaveLength(2);
-  expect(controls[1].disabled).toBe(true);
-  await controls[0].onclick();
+  expect(controls[0].disabled).toBe(true);
+  await controls[1].onclick();
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({
     action: 'share',
     provider: 'aiostreams',

@@ -43,12 +43,12 @@ export function isRetiredFrameProvider(id, name) {
   return retiredKeys.has(normalizeProvider(id)) || retiredKeys.has(normalizeProvider(name));
 }
 
+export const featuredProviders = Object.freeze(['latinobrid', 'aiostreams']);
 const displayPriority = [
+  ...featuredProviders,
   'royal_champion',
   'addon_latam',
   'movy',
-  'aiostreams',
-  'latinobrid',
   'giant',
   'super_barbarian',
   'bowler',

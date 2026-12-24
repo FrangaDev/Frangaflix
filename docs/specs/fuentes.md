@@ -208,3 +208,5 @@ Cuando se usa el extractor del navegador, las fuentes HLS conocidas reciben tran
 por lotes mediante /api/frame/attach, incluso las ciudades adicionales. La validación cerrada y
 sus límites están en [api-y-autenticacion.md](api-y-autenticacion.md). El intento tiene techo de
 5 s y se cancela con la búsqueda. Fallar al firmar no elimina fuentes ni sus capas anteriores.
+
+El orden visual de proveedores comienza con LatinoBrid y AIOStreams cuando están disponibles. Automático conserva su función y su posición.
