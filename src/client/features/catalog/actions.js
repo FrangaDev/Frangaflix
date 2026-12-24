@@ -1,4 +1,5 @@
 // @ts-check
+import { nextEpisodeSettings } from '../../../shared/track-preferences.js';
 import { searchPublicLists } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { backdropArtwork, posterArtwork } from '../../core/artwork.js';
@@ -743,7 +744,7 @@ export function createQueueNextEpisode(dependencies, host = globalThis) {
       completed: false,
       upNext: true,
       dismissed: false,
-      playback: null,
+      playback: nextEpisodeSettings(entry.playback),
       updated: environment.Date.now(),
     });
     dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
@@ -817,6 +818,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         old = dependencies.store.playbackHistory[dependencies.media.key(m)],
         same = m.type === 'movie' || (old?.season === nums.season && old?.episode === nums.episode);
       const start = same && !old?.completed ? Number(old?.time) || 0 : 0;
+      const playback = same ? old?.playback : nextEpisodeSettings(old?.playback);
       dependencies.store.playbackHistory[dependencies.media.key(m)] = {
         ...m,
         ...nums,
@@ -826,7 +828,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         dismissed: false,
         upNext: false,
         updated: environment.Date.now(),
-        playback: same ? old?.playback || null : null,
+        playback: playback || null,
       };
       dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
       dependencies.dom.$('player-shell').hidden = false;
@@ -838,10 +840,16 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         start,
         (time, duration) => dependencies.catalog.recordProgress(m, nums, time, duration),
         {
-          resume:
-            same && old?.playback
-              ? { ...old.playback, provider: provider ?? old.playback.provider }
-              : null,
+          resume: playback
+            ? {
+                ...playback,
+                provider:
+                  provider ??
+                  (same && !old?.upNext
+                    ? playback.provider
+                    : dependencies.dom.$('provider-select').value),
+              }
+            : null,
           onEpisodeEnded: (next) => dependencies.catalog.queueNextEpisode(m, nums, next),
           onSettings: (state) => {
             const entry = dependencies.store.playbackHistory[dependencies.media.key(m)];

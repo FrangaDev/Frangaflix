@@ -3,7 +3,7 @@ import { browserEnvironment } from '../../core/environment.js';
 
 /**
  * Crea una instancia aislada de Backups.
- * @param {{account: any, captions: any, metadata: any, resume: any, sourceHealth: any, store: any}} dependencies Contratos suministrados desde main.
+ * @param {{account: any, preferences?: any, captions: any, metadata: any, resume: any, sourceHealth: any, store: any}} dependencies Contratos suministrados desde main.
  * @param {object} host APIs del navegador o entorno de prueba.
  * @returns {object} API pública de la funcionalidad.
  */
@@ -167,10 +167,14 @@ export function createBackups(dependencies, host = globalThis) {
     return out;
   }
   const storageGet = (key) =>
-    dependencies.account?.handles(key)
-      ? JSON.stringify(dependencies.account.read(key, {}))
-      : environment.localStorage.getItem(key);
+    key === 'frangaflix-preferences' && dependencies.preferences
+      ? JSON.stringify(dependencies.preferences.snapshot())
+      : dependencies.account?.handles(key)
+        ? JSON.stringify(dependencies.account.read(key, {}))
+        : environment.localStorage.getItem(key);
   const storageSet = (key, value) => {
+    if (key === 'frangaflix-preferences' && dependencies.preferences)
+      return dependencies.preferences.restore(JSON.parse(value || '{}'));
     if (dependencies.account?.handles(key))
       dependencies.account.save(key, JSON.parse(value || '{}'));
     else if (value === null) environment.localStorage.removeItem(key);

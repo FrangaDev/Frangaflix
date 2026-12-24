@@ -7,6 +7,7 @@ import {
   preferredNuveSubtitle,
   signedAddonFile,
 } from '../../core/nuve-format.js';
+import { matchingLanguage, languageTag } from '../../../shared/track-preferences.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { captionLineLimit, wrapCaptionText } from './caption-wrap.js';
 import {
@@ -154,6 +155,7 @@ export function createPlayer(dependencies, host = globalThis) {
     return (
       dependencies.resume?.sanitize({
         provider: currentProvider || el('provider-select').value,
+        audio: dependencies.preferences.get('audio'),
         subtitle: subtitleChoice,
         subtitlePreference: dependencies.preferences.get('subtitle'),
         autoSubtitles: dependencies.preferences.get('autoSubtitles'),
@@ -168,7 +170,15 @@ export function createPlayer(dependencies, host = globalThis) {
     if (activeMedia && settingsCallback) settingsCallback(getPlaybackState());
   }
   function restoreSettings(state) {
-    if (!state) return;
+    if (!state) {
+      el('auto-subtitles').checked = dependencies.preferences.get('autoSubtitles') !== false;
+      el('subtitle-show-other-languages').checked =
+        dependencies.preferences.get('showOtherSubtitleLanguages') === true;
+      el('subtitle-preference').value = '';
+      subtitleLanguageOptions();
+      return;
+    }
+    if (state.audio) dependencies.preferences.set('audio', state.audio);
     for (const [key, value] of Object.entries({
       subtitle: state.subtitlePreference,
       autoSubtitles: state.autoSubtitles,
@@ -179,7 +189,7 @@ export function createPlayer(dependencies, host = globalThis) {
     el('provider-select').value = state.provider;
     el('control-provider-select').value = state.provider;
     el('auto-subtitles').checked = state.autoSubtitles;
-    el('subtitle-preference').value = state.subtitlePreference;
+    el('subtitle-preference').value = '';
     el('subtitle-show-other-languages').checked = state.showOtherSubtitleLanguages;
     subtitleLanguageOptions();
     dependencies.captions.restore?.(state.appearance);
@@ -873,7 +883,13 @@ export function createPlayer(dependencies, host = globalThis) {
       if (selected.startsWith('nuve:')) {
         const track = nuveSubtitles.find(({ number }) => selected === 'nuve:' + number);
         if (track) {
-          subtitleChoice = null;
+          subtitleChoice = {
+            enabled: true,
+            source: 'embedded',
+            label: track.label,
+            lang: languageTag(track.lang),
+            forced: !!track.forced,
+          };
           selectNuveSubtitle(track);
           notifySettings();
         }
@@ -1091,6 +1107,7 @@ export function createPlayer(dependencies, host = globalThis) {
               );
               if (!selected) return;
               dependencies.preferences.set('audio', selected.language);
+              notifySettings();
               session.audio(selected.number);
             };
             subtitleOptions();
@@ -1600,6 +1617,7 @@ export function createPlayer(dependencies, host = globalThis) {
                 );
                 if (!current() || !track || dependencies.cast?.isRemote?.(v)) return;
                 dependencies.preferences.set('audio', track.language);
+                notifySettings();
                 nuvePlayback?.audio(track.number);
               };
               dependencies.settings?.refresh?.();
@@ -1619,7 +1637,20 @@ export function createPlayer(dependencies, host = globalThis) {
                     label === previousNuveSubtitle.label &&
                     lang === previousNuveSubtitle.lang,
                 );
-              if (previous) selectNuveSubtitle(previous);
+              const saved =
+                subtitleChoice?.source === 'embedded' && subtitleChoice.enabled
+                  ? subtitleChoice
+                  : null;
+              const compatible = saved
+                ? tracks.filter((t) => t.supported && !!t.forced === saved.forced)
+                : [];
+              const restored =
+                saved &&
+                (compatible.find(
+                  (t) => t.label === saved.label && languageTag(t.lang) === languageTag(saved.lang),
+                ) ||
+                  matchingLanguage(compatible, saved.lang, (t) => t.lang));
+              if (previous || restored) selectNuveSubtitle(previous || restored);
               else beginCaptions();
             },
             subtitleStatus: subStatus,
@@ -1975,7 +2006,10 @@ export function createPlayer(dependencies, host = globalThis) {
         );
         el('audio-select').disabled = instance.audioTracks.length < 2;
         const wanted = dependencies.preferences.get('audio');
-        const match = instance.audioTracks.findIndex((t) => (t.lang || t.name) === wanted);
+        const track =
+          matchingLanguage(instance.audioTracks, wanted, (t) => t.lang || t.name) ||
+          instance.audioTracks.find((t) => (t.lang || t.name) === wanted);
+        const match = instance.audioTracks.indexOf(track);
         if (wanted && match >= 0) instance.audioTrack = match;
         el('audio-select').value = String(instance.audioTrack);
       });
@@ -2026,6 +2060,7 @@ export function createPlayer(dependencies, host = globalThis) {
             'audio',
             instance.audioTracks[index]?.lang || instance.audioTracks[index]?.name || '',
           );
+          notifySettings();
         }
       };
       instance.loadSource(playbackURL);
@@ -2509,6 +2544,7 @@ export function createPlayer(dependencies, host = globalThis) {
       subStatus('Subtítulos desactivados, como los dejaste.');
       return;
     }
+    if (choice.source === 'embedded') return autoCaptions(token, v);
     if (choice.source === 'local') {
       subStatus(
         'Volvé a cargar tu archivo local de subtítulos. Se restauraron la apariencia y el desfase.',
@@ -2996,6 +3032,7 @@ export function createPlayer(dependencies, host = globalThis) {
   el('auto-subtitles').onchange = () => {
     captionFlow++;
     dependencies.preferences.set('autoSubtitles', el('auto-subtitles').checked);
+    notifySettings();
     if (!el('auto-subtitles').checked) {
       subtitleSearchAbort?.abort();
       catAbort?.abort();
@@ -3023,6 +3060,7 @@ export function createPlayer(dependencies, host = globalThis) {
     const show = el('subtitle-show-other-languages').checked;
     dependencies.preferences.set('showOtherSubtitleLanguages', show);
     subtitleLanguageOptions();
+    notifySettings();
     if (!show) {
       captionFlow++;
       subtitleSearchAbort?.abort();
@@ -3051,6 +3089,7 @@ export function createPlayer(dependencies, host = globalThis) {
     restoringChoice = false;
     captionFlow++;
     dependencies.preferences.set('subtitle', el('subtitle-preference').value);
+    notifySettings();
     subtitleSearchAbort?.abort();
     catAbort?.abort();
     captionAbort?.abort();

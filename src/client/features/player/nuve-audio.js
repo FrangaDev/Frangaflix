@@ -14,6 +14,7 @@ import {
   WebMOutputFormat,
   WEBM,
 } from 'mediabunny';
+import { matchingLanguage } from '../../../shared/track-preferences.js';
 import { describeMediaTrack } from '../../core/nuve-format.js';
 
 const BUFFER_AHEAD = 45;
@@ -521,7 +522,7 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
     }
     const selected =
       audioTracks.find(({ detail }) => detail.number === events.audioTrack) ||
-      audioTracks.find(({ detail }) => detail.language === events.language) ||
+      matchingLanguage(audioTracks, events.language, ({ detail }) => detail.language) ||
       audioTracks.find(({ detail }) => detail.language === 'en') ||
       audioTracks.find(({ track }) => track === primaryAudio) ||
       audioTracks[0];

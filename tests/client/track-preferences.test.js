@@ -1,0 +1,66 @@
+import { it, expect } from 'vitest';
+import { createPreferences } from '../../src/client/core/preferences.js';
+import { matchingLanguage, nextEpisodeSettings } from '../../src/shared/track-preferences.js';
+import { createPlaybackState } from '../../src/client/core/playback-state.js';
+import { sanitizePlaybackState } from '../../src/server/lib/resume-state.js';
+
+it('separa preferencias de pistas por usuario y conserva los ajustes del dispositivo', () => {
+  const data = new Map();
+  const host = {
+    localStorage: {
+      getItem: (key) => data.get(key),
+      setItem: (key, value) => data.set(key, value),
+    },
+  };
+  let owner = 'a';
+  const load = () => createPreferences(host, () => owner);
+  const prefs = load();
+  prefs.set('audio', 'es-419');
+  prefs.set('autoSubtitles', false);
+  prefs.set('volume', 0.3);
+  const backup = prefs.snapshot();
+  owner = 'b';
+  expect(prefs.get('audio')).toBe('');
+  expect(prefs.get('autoSubtitles')).toBe(true);
+  expect(prefs.get('volume')).toBe(0.3);
+  prefs.set('audio', 'en');
+  owner = 'a';
+  expect(load().get('audio')).toBe('es-419');
+  expect(load().get('autoSubtitles')).toBe(false);
+  prefs.set('audio', 'en');
+  prefs.restore(backup);
+  expect(load().get('audio')).toBe('es-419');
+  owner = 'b';
+  expect(load().get('audio')).toBe('en');
+});
+it('prefiere la variante exacta y reconoce códigos alternativos', () => {
+  expect(matchingLanguage(['es-es', 'spa', 'es-419'], 'es-419', (v) => v)).toBe('es-419');
+  expect(matchingLanguage(['es-es', 'spa'], 'es-419', (v) => v)).toBe('spa');
+  expect(matchingLanguage(['eng'], 'en', (v) => v)).toBe('eng');
+});
+it('sincroniza las pistas sin arrastrar un enlace ni el desfase de otro episodio', () => {
+  const value = {
+    audio: 'SPA',
+    offset: 10,
+    provider: 'latinobrid',
+    subtitle: {
+      enabled: true,
+      source: 'embedded',
+      lang: 'en',
+      forced: true,
+      number: 3,
+      url: 'https://example.org/secret',
+    },
+  };
+  const saved = sanitizePlaybackState(value);
+  expect(createPlaybackState().sanitize(value)).toEqual(saved);
+  expect(saved.audio).toBe('es');
+  expect(saved.subtitle.forced).toBe(true);
+  expect(JSON.stringify(saved)).not.toContain('secret');
+  const next = nextEpisodeSettings(saved);
+  expect(next.subtitle).toEqual(saved.subtitle);
+  expect(next.offset).toBeUndefined();
+  expect(next.provider).toBeUndefined();
+  expect(nextEpisodeSettings({ subtitle: { enabled: true, source: 'local' } }).subtitle).toBeNull();
+  expect(sanitizePlaybackState({ audio: 'https://example.org' }).audio).toBeUndefined();
+});

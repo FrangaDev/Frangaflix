@@ -224,3 +224,11 @@ La salud local distingue las fuentes privadas mediante un identificador HMAC por
 Con el complemento seleccionado o ya en reproducción, al agotarse los reintentos de lectura por HTTP 503 se respeta la espera del servidor. Si no se conoce el plazo se esperan cuatro segundos. La primera recuperación vuelve a abrir la fuente. Tras otro 503 se espera de nuevo y se prueba otra fuente del complemento o se vuelve a consultar si no queda ninguna. Una espera mayor a un minuto o un tercer 503 requieren intervención manual. HTTP 429 conserva su pausa manual.
 
 Ante HTTP 401, 403 o 410 se vuelve a consultar una vez el mismo complemento y se busca el identificador del archivo anterior. Una reproducción estable durante 45 segundos restablece el presupuesto de recuperación. Se reutilizan el segundo de reproducción o salto, el idioma de audio preferido y el subtítulo integrado compatible con la misma etiqueta e idioma cuando está disponible.
+
+## Preferencias de pistas
+
+El historial sincroniza por título el idioma del audio y la elección manual de subtítulo integrado con idioma, etiqueta y condición de forzado. Se busca primero la variante exacta y después otra del mismo idioma. La numeración de pistas puede cambiar. Si falta una pista compatible se utiliza la selección habitual del reproductor.
+
+Al cambiar de episodio se mantienen los idiomas, los subtítulos integrados o desactivados y la apariencia. Los archivos externos y las correcciones de tiempo son específicos del episodio.
+
+En títulos nuevos cada cuenta usa sus propios ajustes locales de pistas en ese navegador. Las preferencias antiguas compartidas quedan para el modo local. Las copias de seguridad incluyen los ajustes de pistas de la cuenta activa.

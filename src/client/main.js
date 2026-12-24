@@ -99,7 +99,9 @@ media = createMedia({
     return metadata;
   },
 });
-preferences = createPreferences();
+preferences = createPreferences(globalThis, () =>
+  account?.mode === 'account' ? account.user.id : null,
+);
 timing = createTiming();
 subtitleMemory = createSubtitleMemory();
 subtitleMatch = createSubtitleMatch();
@@ -355,6 +357,7 @@ player = createPlayer({
 });
 createInlineSourceLab({ player, sources });
 createBackups({
+  preferences,
   get account() {
     return account;
   },

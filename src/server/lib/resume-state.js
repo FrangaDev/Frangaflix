@@ -1,3 +1,4 @@
+import { languageTag } from '../../shared/track-preferences.js';
 const text = (v, n = 220) => (typeof v === 'string' ? v.slice(0, n) : ''),
   num = (v, min, max, fallback) =>
     Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : fallback;
@@ -8,9 +9,14 @@ export function sanitizePlaybackState(value) {
       s && typeof s === 'object'
         ? {
             enabled: s.enabled === true,
-            source: ['provider', 'subtitlecat', 'opensubtitles-v3-stremio', 'local'].includes(
-              s.source,
-            )
+            ...(s.source === 'embedded' ? { forced: s.forced === true } : {}),
+            source: [
+              'embedded',
+              'provider',
+              'subtitlecat',
+              'opensubtitles-v3-stremio',
+              'local',
+            ].includes(s.source)
               ? s.source
               : 'provider',
             label: text(s.label),
@@ -22,6 +28,7 @@ export function sanitizePlaybackState(value) {
         : null;
   const c = value.appearance || {};
   return {
+    ...(languageTag(value.audio) ? { audio: languageTag(value.audio) } : {}),
     provider: /^[a-z0-9_]{1,50}$/.test(value.provider || '') ? value.provider : '',
     subtitle,
     subtitlePreference: ['es-419', 'es', 'en', 'off'].includes(value.subtitlePreference)
