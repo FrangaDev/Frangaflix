@@ -154,7 +154,10 @@ Pages admite las instancias públicas registradas, incluida Midnight Stable. El 
 habilitar otros dominios concretos con `AIOSTREAMS_HOSTS`, separados por comas. La ficha
 consulta el recurso Stremio `stream` para el título o el episodio.
 
-La consulta admite hasta 4 MiB de JSON. El diagnóstico distingue el exceso de tamaño, una
+La consulta admite hasta 4 MiB de JSON. Pages espera hasta 40 segundos para obtener la lista.
+Si la instancia responde 502, 503 o 504 sin indicar `Retry-After`, espera un segundo y prueba
+una vez más dentro del mismo plazo. El navegador da 45 segundos a la consulta.
+El diagnóstico distingue el exceso de tamaño, una
 página HTML y un JSON inválido o sin fuentes. Conserva el HTTP del proveedor cuando responde.
 
 Frangaflix abre los enlaces de reproducción de la instancia conectada, del CDN de TorBox,
@@ -162,22 +165,28 @@ del resolutor de Torrentio para TorBox y de la ruta de archivo de la API oficial
 mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
 del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido
 de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
-El lector de archivos de AIOStreams pide un rango a la vez y mantiene hasta 15 segundos de
-video por delante. La conexión binaria usa `Range` y valida `206 Partial Content`, `Content-Range`
-y la cantidad de bytes. Si llega incompleto, el lector conserva el respaldo en bloques JSON y
-el informe muestra la cantidad que esperaba y la que recibió. La lectura de pistas de subtítulos
+El lector de archivos de AIOStreams pide un rango a la vez y reserva hasta 24 segundos de
+video por delante. El reproductor y el laboratorio consultan la cabecera del archivo en Pages.
+Cuando el servidor anuncia `rangeMode: stream`, el cliente pide el rango con `X-Nuve-Range`.
+Pages comprueba la respuesta 206 y el intervalo del proveedor. Si conoce la longitud y coincide,
+transmite el cuerpo como HTTP 200 con el intervalo en `X-Nuve-Range`. El navegador valida el
+intervalo, el total del archivo y los bytes recibidos antes de usar el bloque. Ante un cuerpo
+incompleto intenta `Range` con HTTP 206 y, en última instancia, JSON de hasta 1 MiB de video.
+Vuelve a probar la transmisión principal al minuto. La caché compartida en memoria reserva
+hasta 40 MiB. El laboratorio identifica esta versión como FGX-112 y cuenta los rangos que
+Pages transmitió directamente en `rangosNuve.binario.stream`. La lectura de pistas de subtítulos
 integrados empieza al estar listo el video. Ante HTTP 503, el lector respeta `Retry-After`.
-Si el proveedor devuelve 503 en un rango de audio o video de más de 1 MiB, el reintento y las siguientes
+Si el proveedor o Pages devuelven 503 en un rango de audio o video de más de 1 MiB,
+salvo un fallo de sesión identificado, el reintento y las siguientes
 lecturas pasan a rangos de hasta 1 MiB. Un 503 en un rango que solo leen los subtítulos
 interrumpe esa pista y aplica la misma espera antes de que el video pueda pedir otro rango.
 El laboratorio conserva el tamaño, el
 desplazamiento y el tipo de lectura de cada 503 que detiene una prueba, incluso al elegir otra
 fuente. El informe distingue el HTTP de Pages y del origen e identifica el tramo de AIOStreams,
 Torrentio o TorBox que devuelve el 503 cuando Pages recibe esa respuesta.
-Si falta el plazo, espera un segundo. Para un 503 de Pages durante la reproducción, usa cuatro
-segundos si queda una reserva de al menos seis, y conserva el tamaño del rango. Si Pages vuelve
-a devolver 503, el lector puede hacer un segundo reintento del mismo rango. Espera al menos
-cuatro segundos y lo hace solo si el búfer cubre toda la espera con dos segundos de margen.
+Si falta el plazo, espera un segundo o cuatro con al menos seis segundos de reserva.
+Tras el primer reintento admite hasta dos reintentos adicionales si el búfer cubre la espera
+con dos segundos de margen. El informe incluye el identificador CF-Ray cuando Pages lo entrega.
 Si Pages indica que falló al verificar la sesión, el diagnóstico lo muestra. Si se agotan los
 reintentos o el plazo supera 12 segundos, AIOStreams reproduce lo que queda en el búfer antes
 de mostrar el aviso. La ficha conserva el minuto y **Otra fuente de AIOStreams** permite abrir

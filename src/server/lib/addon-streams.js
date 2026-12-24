@@ -75,13 +75,29 @@ function diagnosis(code, message = personalAddonErrors[code], status = 502) {
   return addonError(message, status, code);
 }
 
+async function waitForRetry(signal) {
+  signal.throwIfAborted();
+  let timer;
+  let cancel;
+  try {
+    await new Promise((resolve, reject) => {
+      timer = setTimeout(resolve, 1000);
+      cancel = () => reject(signal.reason);
+      signal.addEventListener('abort', cancel, { once: true });
+    });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
 async function fetchAddon(provider, target, parent, limit, timeout = 10000, hosts) {
   parent.throwIfAborted();
   const deadline = AbortSignal.timeout(timeout);
   const signal = AbortSignal.any([parent, deadline]);
   const stream = target.pathname.match(/\/stream\/(?:movie|series)\/[\w:.]+\.json$/)?.[0];
   const aioStream = provider === 'aiostreams' && Boolean(stream);
-  let retryStream = provider === 'lat_add' && Boolean(stream);
+  let retryStream = (provider === 'lat_add' && Boolean(stream)) || aioStream;
   let url = new URL(target);
   try {
     for (let redirects = 0; redirects <= 3; redirects++) {
@@ -95,6 +111,7 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000, host
       ) {
         retryStream = false;
         await response.body?.cancel();
+        if (aioStream) await waitForRetry(signal);
         response = await request();
       }
       if ([301, 302, 303, 307, 308].includes(response.status)) {
@@ -311,7 +328,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
     query,
     signal,
     aioOrigin ? AIOSTREAMS_STREAM_LIMIT : 512_000,
-    aioOrigin ? 22000 : 14000,
+    aioOrigin ? 40000 : 14000,
     hosts,
   );
   const nuve = provider === 'nuve';

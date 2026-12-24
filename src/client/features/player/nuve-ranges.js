@@ -63,7 +63,7 @@ export function createNuveRanges(
   address,
   signal,
   onRateLimit = null,
-  { sequential = false, bufferedSeconds = () => 0 } = {},
+  { sequential = false, stream = false, bufferedSeconds = () => 0 } = {},
 ) {
   const url = new URL(address, location.href);
   if (
@@ -89,6 +89,12 @@ export function createNuveRanges(
     aprovechados: 0,
     anticipadosCancelados: 0,
   };
+  const cloudflare = sequential && stream;
+  // Los tres modos usan el mismo pase de sesión. Una falla aislada de transporte
+  // no debe obligar a recodificar el resto del archivo en base64.
+  let partial = sequential && !cloudflare;
+  let nextStreamProbe = 0;
+  const cacheLimit = cloudflare ? 40 * MIB : MAX_CACHE_BYTES;
   let total,
     useBlocks = false,
     cachedBytes = 0,
@@ -101,18 +107,21 @@ export function createNuveRanges(
   const waitsOnServer = (status) => status === 429 || (sequential && status === 503);
 
   async function fetchRange(start, end, block, active) {
+    const standardRange = block || partial;
     const response = await fetch(block ? fallback : binary, {
-      headers: { [block || sequential ? 'Range' : 'X-Nuve-Range']: `bytes=${start}-${end - 1}` },
+      headers: { [standardRange ? 'Range' : 'X-Nuve-Range']: `bytes=${start}-${end - 1}` },
       cache: 'no-store',
       signal: AbortSignal.any([active, AbortSignal.timeout(15000)]),
     });
     const range = response.headers
-      .get(sequential ? 'Content-Range' : 'X-Nuve-Range')
+      .get(standardRange ? 'Content-Range' : 'X-Nuve-Range')
       ?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
-    if (!response.ok || (!block && (response.status !== (sequential ? 206 : 200) || !range))) {
+    if (!response.ok || (!block && (response.status !== (partial ? 206 : 200) || !range))) {
       const status = response.status;
       const retryAfter = retryAfterMs(response.headers.get('Retry-After'), Date.now());
       const http = { httpFrangaflix: status };
+      const ray = response.headers.get('CF-Ray');
+      if (status === 503 && /^[0-9a-f]{12,24}-[A-Z]{3}$/i.test(ray || '')) http.ray = ray;
       if (status === 502) {
         const data = await response.json().catch(() => null);
         const upstream = data?.upstreamStatus;
@@ -172,6 +181,12 @@ export function createNuveRanges(
     if (bytes.byteLength !== expected)
       throw new IncompleteRange('El bloque de Nuve+ llegó incompleto', expected, bytes.byteLength);
     total = size;
+    if (cloudflare && !block) {
+      stats.binario.modo = partial ? 'range_206' : 'rango_200';
+      const delivery = response.headers.get('X-FGX-Media');
+      if (delivery === 'stream' || delivery === 'buffer')
+        stats.binario[delivery] = (stats.binario[delivery] || 0) + 1;
+    }
     return bytes;
   }
 
@@ -180,7 +195,7 @@ export function createNuveRanges(
     const counters = block ? stats.bloques : stats.binario;
     const started = performance.now();
     counters.solicitudes++;
-    if (retry === 'buffered') stats.reintentosConBufer503++;
+    if (retry > 1) stats.reintentosConBufer503++;
     try {
       const bytes = await fetchRange(start, end, block, active);
       counters.bytes += bytes.length;
@@ -195,18 +210,15 @@ export function createNuveRanges(
           const now = Date.now();
           retryStatus = error.status;
           const pagesPlayback = error.http.httpFrangaflix === 503 && !entry.subtitles;
-          const reserve = pagesPlayback ? bufferedSeconds() : 0;
+          const playback503 = retryStatus === 503 && !entry.subtitles;
+          const reserve = (cloudflare ? playback503 : pagesPlayback) ? bufferedSeconds() : 0;
           let delay = error.retryAfter ?? (retryStatus === 429 ? 3000 : 1000);
-          if (
-            reserve >= PAGES_RETRY_BUFFER_SECONDS &&
-            (error.retryAfter === null || retry === 'pages')
-          )
+          if (reserve >= PAGES_RETRY_BUFFER_SECONDS && (error.retryAfter === null || retry > 0))
             delay = Math.max(delay, PAGES_RETRY_DELAY_MS);
           retryAt = Math.max(retryAt, now + Math.max(1000, delay));
           const wait = retryAt - now;
           const canRetryWithBuffer =
-            retry === 'pages' &&
-            pagesPlayback &&
+            retry < (cloudflare ? 3 : 2) &&
             reserve >= PAGES_RETRY_BUFFER_SECONDS &&
             wait + PAGES_RETRY_MARGIN_MS <= reserve * 1000;
           if (retryStatus === 503) {
@@ -228,7 +240,8 @@ export function createNuveRanges(
             onRateLimit?.(retryAt);
             if (
               sequential &&
-              error.http.httpOrigen === 503 &&
+              (error.http.httpOrigen === 503 ||
+                (cloudflare && pagesPlayback && !error.http.falloFrangaflix && !retry)) &&
               !entry.subtitles &&
               end - start > MIB
             ) {
@@ -247,9 +260,9 @@ export function createNuveRanges(
     }
   }
 
-  function scheduledDownload(start, end, block, entry, retry = null) {
+  function scheduledDownload(start, end, block, entry) {
     const { active } = entry;
-    if (!retryAt && !sequential) return download(start, end, block, entry, retry);
+    if (!retryAt && !sequential) return download(start, end, block, entry, 0);
     const next = limitedQueue.then(async () => {
       while (!serverWaitFailure && Date.now() < retryAt) {
         let timer;
@@ -268,29 +281,25 @@ export function createNuveRanges(
       if (serverWaitFailure) throw serverWaitFailure;
       if (sequential && end - start > stats.limiteBloqueBytes) return null;
       // La próxima lectura de audio o video cuenta como el reintento del 503.
-      const serviceRetry = !entry.subtitles && retrySmallerBlock ? 'once' : retry;
-      if (!entry.subtitles) retrySmallerBlock = false;
-      return download(start, end, block, entry, serviceRetry);
+      if (!entry.subtitles && retrySmallerBlock) {
+        entry.retries = 1;
+        retrySmallerBlock = false;
+      }
+      return download(start, end, block, entry, entry.retries);
     });
     limitedQueue = next.catch(() => {});
     return next;
   }
 
   async function request(start, end, block, entry) {
-    try {
-      return await scheduledDownload(start, end, block, entry);
-    } catch (error) {
-      if (!waitsOnServer(error.status) || serverWaitFailure) throw error;
-      if (sequential && entry.subtitles && error.status === 503) throw error;
-      entry.active.throwIfAborted();
-      const retry = error.http.httpFrangaflix === 503 ? 'pages' : 'once';
+    for (;;) {
       try {
-        return await scheduledDownload(start, end, block, entry, retry);
-      } catch (retryError) {
-        if (retry !== 'pages' || retryError.http?.httpFrangaflix !== 503 || serverWaitFailure)
-          throw retryError;
+        return await scheduledDownload(start, end, block, entry);
+      } catch (error) {
+        if (!waitsOnServer(error.status) || serverWaitFailure) throw error;
+        if (sequential && entry.subtitles && error.status === 503) throw error;
         entry.active.throwIfAborted();
-        return scheduledDownload(start, end, block, entry, 'buffered');
+        entry.retries++;
       }
     }
   }
@@ -307,7 +316,12 @@ export function createNuveRanges(
   }
 
   async function fetchBlock(start, end, entry) {
-    if (!useBlocks) {
+    if (cloudflare && nextStreamProbe && Date.now() >= nextStreamProbe) {
+      nextStreamProbe = 0;
+      useBlocks = false;
+      partial = false;
+    }
+    while (!useBlocks) {
       try {
         return await request(start, end, false, entry);
       } catch (error) {
@@ -322,7 +336,13 @@ export function createNuveRanges(
           stats.limiteBloqueBytes = MIB;
           return null;
         }
+        if (cloudflare && !partial) {
+          nextStreamProbe = Date.now() + 60000;
+          partial = true;
+          continue;
+        }
         useBlocks = true;
+        if (cloudflare) stats.limiteBloqueBytes = MIB;
       }
     }
     if (end - start <= MIB) return requestSmallChunk(start, end, entry);
@@ -355,7 +375,17 @@ export function createNuveRanges(
     } else {
       const controller = anticipated ? new AbortController() : null;
       const active = controller ? AbortSignal.any([signal, controller.signal]) : signal;
-      entry = { key, size, anticipated, controller, active, subtitles, bytes: null, pending: null };
+      entry = {
+        key,
+        size,
+        anticipated,
+        controller,
+        active,
+        subtitles,
+        retries: 0,
+        bytes: null,
+        pending: null,
+      };
       if (anticipated) prefetches.add(entry);
       cachedBytes += size;
       entry.pending = fetchBlock(first, Math.min(total ?? Infinity, first + size), entry).then(
@@ -374,7 +404,7 @@ export function createNuveRanges(
       entry.pending.catch(() => {});
     }
     blocks.set(key, entry);
-    while (cachedBytes > MAX_CACHE_BYTES) {
+    while (cachedBytes > cacheLimit) {
       const [oldest, oldestEntry] = blocks.entries().next().value;
       forget(oldest, oldestEntry);
     }

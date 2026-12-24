@@ -5,7 +5,7 @@ import { openNuveSubtitles } from './nuve-subtitles.js';
 
 const NEARBY_SEEK_SECONDS = 12;
 const NEARBY_SEEK_TIMEOUT_MS = 9000;
-const CAPTION_AHEAD = 15;
+const AIOSTREAMS_BUFFER = 24;
 const BUFFER_END_TOLERANCE = 0.1;
 
 function waitForTime(video, signal) {
@@ -39,15 +39,19 @@ export function mountNuve(video, address, initialTime, callbacks) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const aioStreams = callbacks.provider === 'aiostreams';
+  const captionAhead = aioStreams ? AIOSTREAMS_BUFFER : 15;
   let preparing = false;
   const ranges = createNuveRanges(address, signal, callbacks.rateLimited, {
     sequential: aioStreams,
+    stream: aioStreams && callbacks.rangeMode === 'stream',
     bufferedSeconds: () =>
       preparing || video.paused
         ? 0
         : bufferAhead(video, video.currentTime) / (Math.abs(video.playbackRate) || 1),
   });
-  const audio = createNuveAudio(ranges, { maxBufferAhead: aioStreams ? 15 : undefined });
+  const audio = createNuveAudio(ranges, {
+    maxBufferAhead: aioStreams ? AIOSTREAMS_BUFFER : undefined,
+  });
   const remotePlaybackDisabled = video.disableRemotePlayback;
   if (!globalThis.MediaSource && globalThis.ManagedMediaSource) video.disableRemotePlayback = true;
   let playing, subtitles, captionJob, activeCaption, selectedAudio, preferredFormat;
@@ -94,7 +98,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
           job.signal.throwIfAborted();
           if ('time' in cue) {
             captionThrough = cue.time;
-            while (cue.time > captionTime() + CAPTION_AHEAD) await waitForTime(video, job.signal);
+            while (cue.time > captionTime() + captionAhead) await waitForTime(video, job.signal);
           } else {
             captionFrom = Math.max(captionFrom, captionTime() - 30);
             cues = cues.filter((entry) => entry.end >= captionFrom);
@@ -122,7 +126,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
   function updateSubtitles(at) {
     if (
       activeCaption?.supported &&
-      (!captionJob || at < captionFrom || at > captionThrough + CAPTION_AHEAD)
+      (!captionJob || at < captionFrom || at > captionThrough + captionAhead)
     )
       selectSubtitle(activeCaption);
   }

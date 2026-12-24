@@ -91,6 +91,7 @@ export async function inspectNuveFile(url, signal, environment, timeout = 8500) 
       upstreamStatus: httpStatus(data?.upstreamStatus),
       ...(code ? { code } : {}),
       ...(signedUrl ? { signedUrl: signedUrl.href } : {}),
+      ...(response.ok && data?.rangeMode === 'stream' ? { rangeMode: 'stream' } : {}),
       ...(delayedResponse
         ? { retryAfter: retryAfterMs(response.headers.get('Retry-After'), environment.Date.now()) }
         : {}),

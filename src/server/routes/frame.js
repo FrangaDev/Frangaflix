@@ -339,6 +339,7 @@ async function directRoute(request, incoming, env) {
     }
     if (prefixRequested) {
       const details = await inspectNuvePrefix(response);
+      if (opened?.aioOrigin) details.rangeMode = 'stream';
       if (opened?.aioOrigin && target.href !== opened.target.href) {
         const issue = await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY);
         const mediaRequest = { ...result.headers };
@@ -350,7 +351,11 @@ async function directRoute(request, incoming, env) {
       return json(details);
     }
     const outHeaders = mediaHeaders(response);
-    if (binaryRequested) return await nuveBinaryChunk(response, outHeaders, chunk, partialBinary);
+    if (binaryRequested)
+      return await nuveBinaryChunk(response, outHeaders, chunk, {
+        partial: partialBinary,
+        stream: Boolean(opened?.aioOrigin && !partialBinary),
+      });
     if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
     if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {
       if (!opened)

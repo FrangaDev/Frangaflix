@@ -286,7 +286,9 @@ export function createSources(dependencies, host = globalThis) {
     if (personal && /^tt\d{1,12}$/.test(media.imdb || '')) query.set('imdb', media.imdb);
     const apiSignal = environment.AbortSignal.any([
       parent,
-      environment.AbortSignal.timeout(provider === 'movy' ? 45000 : 25000),
+      environment.AbortSignal.timeout(
+        provider === 'movy' || provider === 'aiostreams' ? 45000 : 25000,
+      ),
     ]);
     let hedgeTimer;
     const requestApi = async (signal) => {

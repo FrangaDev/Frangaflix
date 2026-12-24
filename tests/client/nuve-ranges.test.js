@@ -8,6 +8,85 @@ afterEach(() => {
 });
 
 describe('lectura de rangos de Nuve+', () => {
+  it.each([false, true])(
+    'recupera hasta tres 503 de Pages y acota la espera si persisten (%s)',
+    async (persistent) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const head = mib / 4;
+      const total = head + 4 * mib;
+      const attempts = [];
+      vi.stubGlobal('fetch', async (url, { headers }) => {
+        expect(url.searchParams.get('inspect')).toBe('binary');
+        const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+        if (start > 0) {
+          attempts.push([start, end - start + 1]);
+          if (persistent || attempts.length <= 3)
+            return new Response(null, {
+              status: 503,
+              headers: { 'CF-Ray': 'abcdef0123456789-EZE' },
+            });
+        }
+        return new Response(new Uint8Array(end - start + 1).fill(9), {
+          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}`, 'X-FGX-Media': 'stream' },
+        });
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        null,
+        {
+          sequential: true,
+          stream: true,
+          bufferedSeconds: () => 20,
+        },
+      );
+      await ranges.size();
+      const read = ranges.read(head + mib, head + mib + 1);
+      const result = persistent
+        ? expect(read).rejects.toMatchObject({ status: 503 })
+        : expect(read).resolves.toEqual(Uint8Array.of(9));
+      await vi.advanceTimersByTimeAsync(11999);
+      expect(attempts).toHaveLength(3);
+      await vi.advanceTimersByTimeAsync(1);
+      await result;
+      expect(attempts).toEqual([[head, 2 * mib], ...Array(3).fill([head + mib, mib])]);
+      expect(ranges.stats()).toMatchObject({
+        binario: { stream: persistent ? 1 : 2 },
+        bloques: { solicitudes: 0 },
+        ultimo503: { ray: 'abcdef0123456789-EZE' },
+        esperaServicio: { agotado: persistent },
+        reintentosConBufer503: 2,
+      });
+    },
+  );
+
+  it('recupera un bloque vacío con 206 antes de recurrir a JSON', async () => {
+    const get = vi.fn(async (url, { headers }) => {
+      expect(url.searchParams.get('inspect')).toBe('binary');
+      if (headers['X-Nuve-Range'])
+        return new Response(null, { headers: { 'X-Nuve-Range': 'bytes 0-3/4' } });
+      return new Response(Uint8Array.of(1, 2, 3, 4), {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-3/4' },
+      });
+    });
+    vi.stubGlobal('fetch', get);
+    const ranges = createNuveRanges(
+      '/api/frame/direct?n=fixture',
+      new AbortController().signal,
+      null,
+      { sequential: true, stream: true },
+    );
+    expect(await ranges.size()).toBe(4);
+    expect(await ranges.read(0, 4)).toEqual(Uint8Array.of(1, 2, 3, 4));
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(ranges.stats().binario).toMatchObject({
+      modo: 'range_206',
+      incompleto: { esperados: 4, recibidos: 0 },
+    });
+  });
+
   it.each([
     { streaming: false, depth: 1 },
     { streaming: true, depth: 2 },

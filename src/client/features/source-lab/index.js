@@ -138,7 +138,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
       {
-        version: 'FGX-106',
+        version: identity?.provider === 'aiostreams' ? 'FGX-112' : 'FGX-106',
         consulta: identity,
         prueba: {
           ...attempt,
@@ -476,6 +476,7 @@ export function createSourceLab(dependencies, host = globalThis) {
         bytes: format.bytes,
         http: format.http,
         httpProveedor: format.upstreamStatus,
+        ...(format.rangeMode ? { rangos: format.rangeMode } : {}),
         ...(aioStreams && format.code ? { codigo: format.code } : {}),
         ...(format.failure ? { fallo: format.failure } : {}),
       });
@@ -560,6 +561,7 @@ export function createSourceLab(dependencies, host = globalThis) {
           if (signal.aborted) return;
           nuvePlayback = mountNuve(video, playbackURL, start, {
             provider: source.provider,
+            rangeMode: format.rangeMode,
             language: () => 'en',
             audioTracks(tracks, selected) {
               if (signal.aborted) return;

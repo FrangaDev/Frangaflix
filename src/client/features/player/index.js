@@ -1567,6 +1567,7 @@ export function createPlayer(dependencies, host = globalThis) {
           if (!current() || failed) return;
           nuvePlayback = mountNuve(v, playbackURL, start, {
             provider: source.provider,
+            rangeMode: inspected?.rangeMode,
             language: () => dependencies.preferences.get('audio'),
             audioTracks(tracks, selected) {
               options(

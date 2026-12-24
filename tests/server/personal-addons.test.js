@@ -368,7 +368,7 @@ describe('complementos privados de la cuenta', () => {
     const original = result.sources[0].signedUrl;
     expect(original).toBe(result.sources[0].url);
     const prefix = await (await request(original + '&inspect=prefix', 'alice')).json();
-    expect(prefix).toMatchObject({ format: 'mkv', upstreamStatus: 206 });
+    expect(prefix).toMatchObject({ format: 'mkv', upstreamStatus: 206, rangeMode: 'stream' });
     expect(prefix.signedUrl).toMatch(/^\/api\/frame\/direct\?n=/);
     expect(prefix.signedUrl).not.toBe(original);
     const binary = prefix.signedUrl + '&inspect=binary';
@@ -377,7 +377,30 @@ describe('complementos privados de la cuenta', () => {
     expect((await request(binary, 'alice', null, 'bytes=0-2097152')).status).toBe(400);
     const part = await request(binary, 'alice', null, null, 'bytes=0-3');
     expect(part.status).toBe(200);
+    expect(part.headers.get('X-FGX-Media')).toBe('buffer');
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(ebml);
+    const streaming = new TransformStream();
+    upstream.mockResolvedValueOnce(
+      new Response(streaming.readable, {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-3/4', 'Content-Length': '4' },
+      }),
+    );
+    const forwarded = await request(binary, 'alice', null, null, 'bytes=0-3');
+    expect(forwarded.headers.get('X-FGX-Media')).toBe('stream');
+    expect(forwarded.headers.get('X-Nuve-Range')).toBe('bytes 0-3/4');
+    const reading = forwarded.arrayBuffer();
+    const writer = streaming.writable.getWriter();
+    await writer.write(ebml);
+    await writer.close();
+    expect(new Uint8Array(await reading)).toEqual(ebml);
+    upstream.mockResolvedValueOnce(
+      new Response(ebml, {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-3/4', 'Content-Length': '5' },
+      }),
+    );
+    expect((await request(binary, 'alice', null, null, 'bytes=0-3')).status).toBe(502);
     const partial = await request(binary, 'alice', null, 'bytes=0-3');
     expect(partial.status).toBe(206);
     expect(partial.headers.get('Content-Range')).toBe('bytes 0-3/4');
@@ -513,6 +536,31 @@ describe('complementos privados de la cuenta', () => {
       });
       expect(JSON.stringify(data)).not.toMatch(/fixture\.example|fixture-hash|private-fixture/);
     }
+  });
+
+  it('reintenta una consulta de AIOStreams tras un 503 transitorio y respeta Retry-After', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          streams: [{ url: 'https://fixture.tb-cdn.cx/movie.mkv', title: '1080p' }],
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 503, headers: { 'Retry-After': '60' } }));
+    vi.stubGlobal('fetch', upstream);
+    await request('/api/account/addons', 'alice', { provider: 'aiostreams', url: aio });
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    expect((await request(streams, 'alice')).status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(3);
+    const failure = await request(streams, 'alice');
+    expect(await failure.json()).toMatchObject({
+      code: 'ADDON_UPSTREAM_HTTP',
+      upstreamStatus: 503,
+    });
+    expect(upstream).toHaveBeenCalledTimes(4);
   });
 
   it('busca todas las fuentes de AIOStreams y limita la ficha a 1080p', async () => {
