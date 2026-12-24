@@ -9,12 +9,14 @@ import { discoveryRoute } from '../lib/discovery.js';
 import { extractionText } from '../lib/extracted-sources.js';
 import { listAddons, readAddon } from '../lib/account-addons.js';
 import { lookupAddon } from '../lib/addon-streams.js';
-import { fetchSignedMedia } from '../lib/signed-media.js';
+import { aioStreamsMediaHop } from '../lib/aiostreams-media.js';
+import { fetchSignedMedia, SignedMediaRedirectError } from '../lib/signed-media.js';
 import { nuveMediaBody } from '../lib/nuve-media-body.js';
 import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
 import { nuveBinaryChunk, nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
 import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
 import { isPersonalAddon, personalAddons, usesAddonRanges } from '../../shared/personal-addons.js';
+import { retryAfterMs } from '../../shared/seed-request.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
 const MEDIA_TIMEOUT_MS = 50000;
@@ -127,7 +129,8 @@ function upstreamTarget(source) {
  * @returns {Promise<any>}
  */
 async function streamPayload(data, request, origin, env, personalProvider = null) {
-  const out = rewrite(data, origin),
+  const { aioOrigin, ...payload } = data;
+  const out = rewrite(payload, origin),
     { frameProxy } = await readSettings(env),
     signer = Array.isArray(data?.sources) ? await passSigner(request) : null;
   out.transport = { frameProxy };
@@ -148,6 +151,7 @@ async function streamPayload(data, request, origin, env, personalProvider = null
             ...(requestOrigin ? { Origin: requestOrigin } : {}),
           },
           type !== 'hls',
+          aioOrigin,
         );
         return {
           type,
@@ -261,7 +265,7 @@ async function directRoute(request, incoming, env) {
         throw Error('Pase no válido');
       opened = await readNuveTicket(request, ticket, env.ADDONS_ENCRYPTION_KEY);
       target = opened.target;
-      pass = { redirects: 3 };
+      pass = { redirects: 3, aioOrigin: opened.aioOrigin };
     } else {
       if (incoming.searchParams.has('inspect')) throw Error('Pase no válido');
       target = mediaTarget(incoming.searchParams.get('u') || '');
@@ -283,14 +287,21 @@ async function directRoute(request, incoming, env) {
     headers.Range = `bytes=0-${NUVE_PREFIX_BYTES - 1}`;
   }
   const binaryRange = request.headers.get('X-Nuve-Range');
+  const partialBinary = Boolean(binaryRequested && opened?.aioOrigin && !binaryRange);
   const chunk =
     chunkRequested || binaryRequested
-      ? nuveChunkRange(binaryRequested ? binaryRange : headers.Range)
+      ? nuveChunkRange(binaryRequested && !partialBinary ? binaryRange : headers.Range)
       : null;
-  if ((chunkRequested || binaryRequested) && (!chunk || (binaryRequested && headers.Range)))
+  if (
+    (chunkRequested || binaryRequested) &&
+    (!chunk || (binaryRequested && !partialBinary && headers.Range))
+  )
     return json({ success: false, error: 'Bloque de video no válido' }, 400);
-  if (binaryRequested) headers.Range = binaryRange;
-  const timeout = AbortSignal.timeout(prefixRequested ? 7000 : chunk ? 12000 : MEDIA_TIMEOUT_MS);
+  if (binaryRequested && !partialBinary) headers.Range = binaryRange;
+  const timeout = AbortSignal.timeout(
+    prefixRequested ? (opened?.aioOrigin ? 20000 : 7000) : chunk ? 12000 : MEDIA_TIMEOUT_MS,
+  );
+  let receivedStatus = 0;
   try {
     const result = await fetchSignedMedia(target, {
       headers,
@@ -298,16 +309,53 @@ async function directRoute(request, incoming, env) {
       signal: AbortSignal.any([request.signal, timeout]),
     });
     const { response } = result;
+    receivedStatus = response.status;
     target = result.target;
     if (!response.ok) {
       await response.body?.cancel();
-      if (chunk || prefixRequested)
-        return json({ success: false, upstreamStatus: response.status }, 502);
+      if (chunk || prefixRequested) {
+        const upstreamHop =
+          chunk && opened?.aioOrigin && response.status === 503
+            ? aioStreamsMediaHop(target, opened.aioOrigin)
+            : null;
+        const reply = json(
+          {
+            success: false,
+            upstreamStatus: response.status,
+            ...(upstreamHop ? { upstreamHop } : {}),
+          },
+          502,
+        );
+        if (
+          (chunk && response.status === 429) ||
+          (opened?.aioOrigin && [429, 503].includes(response.status))
+        ) {
+          const wait = retryAfterMs(response.headers.get('Retry-After'), Date.now());
+          if (wait !== null) reply.headers.set('Retry-After', String(Math.ceil(wait / 1000)));
+        }
+        return reply;
+      }
       return upstreamFailure(response);
     }
-    if (prefixRequested) return json(await inspectNuvePrefix(response));
+    if (prefixRequested) {
+      const details = await inspectNuvePrefix(response);
+      if (opened?.aioOrigin) details.rangeMode = 'stream';
+      if (opened?.aioOrigin && target.href !== opened.target.href) {
+        const issue = await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY);
+        const mediaRequest = { ...result.headers };
+        delete mediaRequest.Range;
+        delete mediaRequest['Accept-Encoding'];
+        const signedUrl = await issue(target.href, mediaRequest, true, opened.aioOrigin);
+        return json({ ...details, signedUrl });
+      }
+      return json(details);
+    }
     const outHeaders = mediaHeaders(response);
-    if (binaryRequested) return await nuveBinaryChunk(response, outHeaders, chunk);
+    if (binaryRequested)
+      return await nuveBinaryChunk(response, outHeaders, chunk, {
+        partial: partialBinary,
+        stream: Boolean(opened?.aioOrigin && !partialBinary),
+      });
     if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
     if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {
       if (!opened)
@@ -330,7 +378,7 @@ async function directRoute(request, incoming, env) {
         const childHeaders = child.origin === target.origin ? { ...result.headers } : {};
         delete childHeaders.Range;
         delete childHeaders['Accept-Encoding'];
-        return issue(child.href, childHeaders);
+        return issue(child.href, childHeaders, false, opened.aioOrigin);
       }
       // Una referencia al proxy de FrameXTV sigue su propio transporte y su interruptor.
       if (child.origin === UPSTREAM && child.pathname === '/api/proxy')
@@ -342,6 +390,21 @@ async function directRoute(request, incoming, env) {
     return new Response(rewritten, { status: 200, headers: outHeaders });
   } catch (error) {
     const timedOut = timeout.aborted || error.name === 'TimeoutError';
+    if (opened?.aioOrigin) {
+      const redirect = error instanceof SignedMediaRedirectError ? error : null;
+      const upstreamStatus = redirect?.status || receivedStatus;
+      const code =
+        redirect?.code ||
+        (timedOut
+          ? 'AIOSTREAMS_MEDIA_TIMEOUT'
+          : receivedStatus
+            ? 'AIOSTREAMS_MEDIA_READ'
+            : 'AIOSTREAMS_MEDIA_NETWORK');
+      return json(
+        { success: false, code, ...(upstreamStatus ? { upstreamStatus } : {}) },
+        chunk && timedOut ? 504 : 502,
+      );
+    }
     return json(
       {
         success: false,
@@ -433,15 +496,31 @@ export async function frameRoute(request, env = {}, user = null) {
           const config = await readAddon(env, user, provider);
           if (!config)
             return json(
-              { success: false, error: 'Conectá este complemento desde Tu cuenta.' },
+              {
+                success: false,
+                error: 'Conectá este complemento desde Tu cuenta.',
+                code: 'ADDON_NOT_CONNECTED',
+              },
               403,
             );
-          const data = await lookupAddon(provider, config, target.searchParams, request.signal);
+          const data = await lookupAddon(
+            provider,
+            config,
+            target.searchParams,
+            request.signal,
+            env.AIOSTREAMS_HOSTS,
+          );
           return json(await streamPayload(data, request, incoming.origin, env, provider));
         } catch (error) {
           if (error.status)
             return json(
-              { success: false, error: error.message, ...(error.code ? { code: error.code } : {}) },
+              {
+                success: false,
+                error: error.message,
+                ...(error.code ? { code: error.code } : {}),
+                ...(error.upstreamStatus ? { upstreamStatus: error.upstreamStatus } : {}),
+                ...(error.aioStreams ? { aioStreams: error.aioStreams } : {}),
+              },
               error.status,
             );
           throw error;

@@ -113,6 +113,12 @@ video {
   background: #000;
   border-radius: 10px;
 }
+#lab-tracks {
+  margin-top: 16px;
+}
+#lab-subtitle-status:empty {
+  display: none;
+}
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

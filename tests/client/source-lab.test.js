@@ -88,15 +88,16 @@ describe('Laboratorio experimental de fuentes', () => {
     lab.destroy();
     lab = createSourceLab({ sources: resolver, fallback: browserFallback }, host);
     lab.ready();
-    lab.setConnectedAddons(['nuve', 'addon_latam', 'lat_add']);
+    lab.setConnectedAddons(['nuve', 'addon_latam', 'lat_add', 'aiostreams']);
     expect([...get('provider').options].map((option) => option.textContent)).toEqual([
       'movy',
       'barbarian',
       'Nuve+',
       'Addon Latam',
       'LAT-ADD',
+      'AIOStreams',
     ]);
-    for (const provider of ['nuve', 'addon_latam', 'lat_add']) {
+    for (const provider of ['nuve', 'addon_latam', 'lat_add', 'aiostreams']) {
       get('mode').value = 'fallback';
       get('provider').value = provider;
       get('provider').dispatchEvent(new Event('change'));
@@ -111,7 +112,8 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
-  it.each(['nuve', 'lat_add'])('detecta el MKV firmado de %s', async (provider) => {
+  const rangedAddons = ['nuve', 'lat_add', 'aiostreams'];
+  it.each(rangedAddons)('permite elegir las pistas de %s', async (provider) => {
     lab.destroy();
     let now = 0;
     host.performance = { now: () => now };
@@ -120,9 +122,22 @@ describe('Laboratorio experimental de fuentes', () => {
       Response.json({ format: 'mkv', bytes: 4096, upstreamStatus: 206 }),
     );
     const dispose = vi.fn();
+    const audio = vi.fn();
+    const subtitle = vi.fn();
     const mountNuve = vi.fn((_video, _address, _start, callbacks) => {
-      callbacks.audioTracks([{ number: 1, language: 'en' }], { number: 1 });
-      return { dispose };
+      callbacks.audioTracks(
+        [
+          { number: 1, language: 'en', label: 'Inglés' },
+          { number: 2, language: 'es-419', label: 'Español latino' },
+        ],
+        { number: 1 },
+      );
+      callbacks.subtitleTracks([
+        { number: 3, lang: 'es-419', label: 'Español latino', supported: true },
+        { number: 4, lang: 'en', label: 'Inglés', supported: true },
+        { number: 5, lang: 'en', label: 'Inglés (PGS)', supported: false },
+      ]);
+      return { audio, subtitle, dispose };
     });
     resolver.resolve.mockResolvedValue({
       sources: [
@@ -151,6 +166,24 @@ describe('Laboratorio experimental de fuentes', () => {
     const report = JSON.parse(get('report').textContent);
     expect(report.consulta.provider).toBe(provider);
     expect(report.prueba.tipo).toBe('mkv');
+    expect(get('tracks').hidden).toBe(false);
+    expect([...get('audio').options].map((item) => item.textContent)).toEqual([
+      'Inglés',
+      'Español latino',
+    ]);
+    expect(get('audio').value).toBe('1');
+    get('audio').value = '2';
+    get('audio').dispatchEvent(new Event('change'));
+    expect(audio).toHaveBeenCalledWith(2);
+    expect(get('subtitles').value).toBe('3');
+    expect(subtitle).toHaveBeenNthCalledWith(1, 3);
+    expect(get('subtitles').options[3].disabled).toBe(true);
+    get('subtitles').value = '4';
+    get('subtitles').dispatchEvent(new Event('change'));
+    expect(subtitle).toHaveBeenNthCalledWith(2, 4);
+    get('subtitles').value = '';
+    get('subtitles').dispatchEvent(new Event('change'));
+    expect(subtitle).toHaveBeenNthCalledWith(3, null);
     expect(report.eventos).toContainEqual(
       expect.objectContaining({
         evento: 'formato_nuve',
@@ -177,6 +210,9 @@ describe('Laboratorio experimental de fuentes', () => {
     });
     get('stop').click();
     expect(dispose).toHaveBeenCalledOnce();
+    expect(get('tracks').hidden).toBe(true);
+    expect(get('audio').disabled).toBe(true);
+    expect(get('subtitles').disabled).toBe(true);
   });
 
   it('explica una conexión faltante y conserva sólo códigos seguros en el diagnóstico', async () => {
@@ -340,6 +376,140 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(get('status').textContent).toBe('Movy no pudo iniciar la consulta de fuentes.');
     expect(get('report').textContent).not.toMatch(/private|secret|token/);
   });
+  it('conserva los motivos de descarte de AIOStreams sin exponer enlaces', async () => {
+    lab.destroy();
+    host.fetch = vi.fn(async () =>
+      Response.json(
+        {
+          success: false,
+          code: 'AIOSTREAMS_UNSUPPORTED_STREAMS',
+          upstreamStatus: 200,
+          aioStreams: {
+            total: 3,
+            revisadas: 3,
+            avisos: 1,
+            destino: 2,
+            url: 'https://private.example/?token=secret',
+          },
+        },
+        { status: 422 },
+      ),
+    );
+    lab = createSourceLab({ sources: createSources({}, host), fallback: resolver }, host);
+    lab.ready();
+    lab.setConnectedAddons(['aiostreams']);
+    get('provider').value = 'aiostreams';
+    get('id').value = '969681';
+    await query();
+
+    const report = JSON.parse(get('report').textContent);
+    expect(report.eventos.at(-1)).toMatchObject({
+      evento: 'consulta_fallida',
+      http: 422,
+      httpProveedor: 200,
+      codigo: 'AIOSTREAMS_UNSUPPORTED_STREAMS',
+      fuentesAIOStreams: { total: 3, revisadas: 3, avisos: 1, destino: 2 },
+    });
+    expect(get('report').textContent).not.toMatch(/private|secret|token/);
+  });
+  it('detiene la reproducción de AIOStreams al fallar la redirección inicial', async () => {
+    lab.destroy();
+    const address = 'https://frangaflix.test/api/frame/direct?n=private-ticket';
+    resolver.resolve.mockResolvedValue({
+      sources: [
+        {
+          url: address,
+          provider: 'aiostreams',
+          type: 'mkv',
+          transports: [{ kind: 'signed', url: address }],
+        },
+      ],
+    });
+    host.fetch = vi.fn(async () =>
+      Response.json(
+        {
+          code: 'AIOSTREAMS_MEDIA_REDIRECT_DESTINATION',
+          upstreamStatus: 307,
+          url: 'https://private.example',
+        },
+        { status: 502 },
+      ),
+    );
+    const loadNuve = vi.fn();
+    lab = createSourceLab({ sources: resolver, fallback: resolver, loadNuve }, host);
+    lab.ready();
+    get('provider').value = 'aiostreams';
+    await query();
+    get('play').click();
+
+    await vi.waitFor(() => expect(get('status').textContent).toContain('redirigió'));
+    expect(host.fetch).toHaveBeenCalledOnce();
+    expect(loadNuve).not.toHaveBeenCalled();
+    const report = JSON.parse(get('report').textContent);
+    expect(report.eventos.at(-1)).toMatchObject({
+      evento: 'formato_nuve',
+      http: 502,
+      httpProveedor: 307,
+      codigo: 'AIOSTREAMS_MEDIA_REDIRECT_DESTINATION',
+    });
+    expect(get('report').textContent).not.toMatch(/private|secret|token/);
+  });
+  it('conserva el rango fallido y el minuto del salto al cambiar de fuente de AIOStreams', async () => {
+    lab.destroy();
+    const sources = ['first', 'second'].map((ticket) => {
+      const url = `https://frangaflix.test/api/frame/direct?n=${ticket}`;
+      return { url, provider: 'aiostreams', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    });
+    resolver.resolve.mockResolvedValue({ sources });
+    host.fetch = vi.fn(async () => Response.json({ format: 'mkv', upstreamStatus: 206 }));
+    const range = {
+      inicio: 799277056,
+      bytes: 1048576,
+      archivoBytes: 14465594299,
+      lectura: 'audio_video',
+      transporte: 'bloques',
+      reintento: true,
+      esperaMs: 1000,
+    };
+    const mountNuve = vi.fn(() => ({
+      dispose() {},
+      rangeStats: () => ({
+        binario: { solicitudes: 1, bytes: 0 },
+        bloques: { solicitudes: 5, bytes: 1536955 },
+        esperaServicio: { agotado: true },
+        ultimo503: range,
+      }),
+    }));
+    lab = createSourceLab(
+      { sources: resolver, fallback: resolver, loadNuve: async () => ({ mountNuve }) },
+      host,
+    );
+    lab.ready();
+    get('provider').value = 'aiostreams';
+    await query();
+    get('play').click();
+    await vi.waitFor(() => expect(mountNuve).toHaveBeenCalledOnce());
+    const callbacks = mountNuve.mock.lastCall[3];
+    callbacks.diagnostic('nuve_salto', { destino: 533.5, modo: 'reiniciar_conversion' });
+    callbacks.failed('lectura');
+    expect(get('start').value).toBe('533');
+    get('source').value = '1';
+    get('source').dispatchEvent(new Event('change'));
+    get('play').click();
+    await vi.waitFor(() => expect(mountNuve).toHaveBeenCalledTimes(2));
+    expect(mountNuve.mock.lastCall[2]).toBe(533);
+    const report = JSON.parse(get('report').textContent);
+    expect(report.eventos).toContainEqual(
+      expect.objectContaining({
+        evento: 'reproduccion_nuve_fallida',
+        http: 503,
+        fuente: 1,
+        segundoVideo: 533.5,
+        rango: range,
+      }),
+    );
+  });
+
   it('usa la resolución existente y ofrece transportes sin guardar progreso', async () => {
     lab.destroy();
     host.fetch = vi.fn(async () =>

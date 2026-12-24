@@ -1,7 +1,7 @@
 # Complementos personales de reproducción
 
 En **Tu cuenta → Administrar complementos**, cada usuario pega el enlace personal de
-instalación de Nuve+, Addon Latam o LAT-ADD. Puede conectar, actualizar o desconectar cada uno.
+instalación de Nuve+, Addon Latam, LAT-ADD o AIOStreams. Puede conectar, actualizar o desconectar cada uno.
 Frangaflix valida el manifiesto contra el proveedor antes de cambiar la configuración.
 Un manifiesto rechazado deja activa la conexión anterior. El menú de servidores se
 actualiza al conectar o desconectar.
@@ -41,6 +41,11 @@ binaria falla, el reproductor conserva el respaldo autenticado en Base64. El lec
 el tamaño de los bloques a 1 MiB cuando se agota el tiempo. Cada tramo pequeño en Base64 admite
 un reintento ante una falla temporal de red, un tiempo de espera agotado o una entrega incompleta.
 Los rangos y las redirecciones se validan en Pages y no se guardan en caché persistente.
+
+Si el servidor de medios devuelve HTTP 429, Pages transmite el `Retry-After` válido. El lector
+cancela las precargas pendientes sin lector y atiende los rangos solicitados de a uno. Puede
+reintentar el mismo rango una vez, con un intervalo máximo de 12 segundos y una espera de
+tres segundos cuando falta un plazo válido. Los rangos ya descargados siguen disponibles.
 
 Cuando se conoce el tamaño del archivo, el respaldo puede solicitar en paralelo dos tramos de
 lectura cuando anticipa el siguiente. Tras reducir el tamaño a 1 MiB, cada bloque se puede
@@ -107,19 +112,99 @@ la preparación de un salto fuera del búfer. Elegir o retomar Nuve+ mantiene es
 ante un fallo. **Reintentar** vuelve a consultar Nuve+ en el minuto solicitado. **Cambiar
 fuente** permite buscar otro proveedor desde el mismo minuto.
 
+## Prueba de Nuve+ en Frangaflix Portable
+
+La distribución experimental para Windows x64 usa la cuenta de Frangaflix. Para un archivo
+firmado de Nuve+, la aplicación entrega el archivo por rangos al motor nativo con la sesión
+activa y muestra el video en la ventana principal. La barra y el menú de Frangaflix manejan
+los saltos, las pistas, los subtítulos y su apariencia. El contador muestra el punto elegido
+mientras espera el nuevo tramo. El progreso se registra en la ficha de origen.
+
 ## Archivos de LAT-ADD
 
-La rama experimental permite que los archivos de LAT-ADD usen la misma reproducción
-por rangos que Nuve+. Pages reconoce Matroska y WebM por sus datos de origen o por la firma
+Los archivos compatibles de LAT-ADD usan la misma reproducción por rangos que Nuve+.
+Pages reconoce Matroska y WebM por sus datos de origen o por la firma
 del archivo. Ambos contenedores habilitan el reproductor compatible, las pistas de audio y
 los subtítulos integrados. Los MP4 usan reproducción nativa y las listas HLS usan el
 transporte firmado. Si el archivo necesita encabezados de origen o su URL incluye la clave de
 instalación, el navegador recibe solo un pase opaco limitado a la sesión. El laboratorio
 distingue una lista vacía, una respuesta inválida y una lista sin fuentes compatibles.
 
+Si falla la consulta inicial, la ficha distingue la sesión, el enlace del complemento y la
+respuesta del proveedor. Muestra el código HTTP de un fallo de servicio o de un límite de
+consultas cuando está disponible. Pages reintenta una vez una consulta de fuentes de LAT-ADD
+ante HTTP 502, 503 o 504 si el proveedor no indicó `Retry-After`.
+
+Si LAT-ADD se elige, se retoma o ya empezó a reproducir, queda seleccionado frente a un fallo.
+Sus archivos MKV y WebM usan la conexión firmada con el lector por rangos. Si esa lectura
+falla, el diagnóstico conserva la etapa y el último HTTP del lector cuando está disponible.
+El reproductor busca otra fuente del complemento en el mismo minuto y, si agota las fuentes
+disponibles, vuelve a consultar LAT-ADD una vez en esa reproducción para obtener enlaces vigentes.
+**Reintentar** consulta LAT-ADD desde el minuto del fallo o el destino del salto.
+**Cambiar fuente** busca otro proveedor desde ese mismo minuto.
+
+Si un 429 pide más tiempo o persiste tras el reintento del rango, la ficha mantiene LAT-ADD y
+muestra la espera solicitada. **Reintentar** vuelve a consultar en el mismo minuto cuando
+vence esa espera. **Cambiar fuente** sigue disponible.
+
+## AIOStreams con TorBox
+
+El enlace se copia desde **Save & Install** en la instancia donde TorBox está configurado.
+Pages admite las instancias públicas registradas, incluida Midnight Stable. El operador puede
+habilitar otros dominios concretos con `AIOSTREAMS_HOSTS`, separados por comas. La ficha
+consulta el recurso Stremio `stream` para el título o el episodio.
+
+La consulta admite hasta 4 MiB de JSON. Pages espera hasta 40 segundos para obtener la lista.
+Si la instancia responde 502, 503 o 504 sin indicar `Retry-After`, espera un segundo y prueba
+una vez más dentro del mismo plazo. El navegador da 45 segundos a la consulta.
+El diagnóstico distingue el exceso de tamaño, una
+página HTML y un JSON inválido o sin fuentes. Conserva el HTTP del proveedor cuando responde.
+
+Frangaflix abre los enlaces de reproducción de la instancia conectada, del CDN de TorBox,
+del resolutor de Torrentio para TorBox y de la ruta de archivo de la API oficial de TorBox
+mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
+del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido
+de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
+El lector de archivos de AIOStreams pide un rango a la vez y reserva hasta 24 segundos de
+video por delante. El reproductor y el laboratorio consultan la cabecera del archivo en Pages.
+Cuando el servidor anuncia `rangeMode: stream`, el cliente pide el rango con `X-Nuve-Range`.
+Pages comprueba la respuesta 206 y el intervalo del proveedor. Si conoce la longitud y coincide,
+transmite el cuerpo como HTTP 200 con el intervalo en `X-Nuve-Range`. El navegador valida el
+intervalo, el total del archivo y los bytes recibidos antes de usar el bloque. Ante un cuerpo
+incompleto intenta `Range` con HTTP 206 y, en última instancia, JSON de hasta 1 MiB de video.
+Vuelve a probar la transmisión principal al minuto. La caché compartida en memoria reserva
+hasta 40 MiB. El laboratorio identifica esta versión como FGX-112 y cuenta los rangos que
+Pages transmitió directamente en `rangosNuve.binario.stream`. La lectura de pistas de subtítulos
+integrados empieza al estar listo el video. Ante HTTP 503, el lector respeta `Retry-After`.
+Si el proveedor o Pages devuelven 503 en un rango de audio o video de más de 1 MiB,
+salvo un fallo de sesión identificado, el reintento y las siguientes
+lecturas pasan a rangos de hasta 1 MiB. Un 503 en un rango que solo leen los subtítulos
+interrumpe esa pista y aplica la misma espera antes de que el video pueda pedir otro rango.
+El laboratorio conserva el tamaño, el
+desplazamiento y el tipo de lectura de cada 503 que detiene una prueba, incluso al elegir otra
+fuente. El informe distingue el HTTP de Pages y del origen e identifica el tramo de AIOStreams,
+Torrentio o TorBox que devuelve el 503 cuando Pages recibe esa respuesta.
+Si falta el plazo, espera un segundo o cuatro con al menos seis segundos de reserva.
+Tras el primer reintento admite hasta dos reintentos adicionales si el búfer cubre la espera
+con dos segundos de margen. El informe incluye el identificador CF-Ray cuando Pages lo entrega.
+Si Pages indica que falló al verificar la sesión, el diagnóstico lo muestra. Si se agotan los
+reintentos o el plazo supera 12 segundos, AIOStreams reproduce lo que queda en el búfer antes
+de mostrar el aviso. La ficha conserva el minuto y **Otra fuente de AIOStreams** permite abrir
+un archivo disponible del mismo complemento desde ese punto al terminar la espera indicada.
+En una lectura de rango con pase de sesión, Pages repite una consulta de D1 si esta falla antes
+de pedir el bloque al proveedor. La consulta sigue verificando la vigencia de la sesión y el
+estado de la cuenta.
+La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
+El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
+Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.
+La redirección de video admite los dominios de CDN publicados por TorBox, incluido `tb-cdn.cx`.
+El laboratorio informa el HTTP y el código de un fallo al resolver o leer el primer rango, y
+detiene ese intento. [Dominios de TorBox](https://support.torbox.app/en/articles/12667085-torbox-is-being-blocked-by-my-anti-virus-software)
+
 ## Configuración
 
-Aplicar las migraciones `0004_account_addons.sql`, `0005_production_addons.sql` y `0006_lat_add.sql`.
+Aplicar las migraciones `0004_account_addons.sql`, `0005_production_addons.sql`, `0006_lat_add.sql`
+y `0007_aiostreams.sql`.
 Pages configura `ADDONS_ENCRYPTION_KEY` como secreto de 32 bytes en hexadecimal en
 cada entorno. `ADDONS_STORAGE_SCOPE=production` usa la tabla de producción. Las
 previews conservan la tabla original. LAT-ADD guarda su conexión en `account_lat_add`,

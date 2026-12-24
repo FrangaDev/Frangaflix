@@ -1,8 +1,32 @@
 // @ts-check
-import { usesAddonRanges } from '../../shared/personal-addons.js';
+import { aioStreamsMediaErrors, usesAddonRanges } from '../../shared/personal-addons.js';
+import { retryAfterMs } from '../../shared/seed-request.js';
 
 const formats = new Set(['mkv', 'webm', 'mp4', 'hls', 'html', 'desconocido']);
 const httpStatus = (value) => (Number.isInteger(value) && value >= 100 && value <= 599 ? value : 0);
+
+const languageNames = new Intl.DisplayNames('es-AR', { type: 'language', fallback: 'none' });
+
+export function describeMediaTrack(number, code = '', name = '') {
+  const tag = (code || '').toLowerCase();
+  const title = name?.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || '';
+  const language = tag.length <= 35 && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(tag) ? tag : 'und';
+  if (
+    /^es-(?:419|mx|ar|cl|co|pe|uy|ve|ec|bo|py|cr|gt|do|pa|sv|hn|ni|pr|cu)$/.test(tag) ||
+    /\b(?:latin[oa]|latinoamericano|latin america|latam)\b/i.test(title)
+  )
+    return { number: number, language: 'es-419', label: 'Español latino' };
+  if (tag === 'es-es' || /\bcastellano\b|\bespana\b/i.test(title))
+    return { number: number, language: 'es-es', label: 'Español de España' };
+  if (/^(?:eng|en)(?:-|$)/.test(tag) || /\bingles\b|\benglish\b/i.test(title))
+    return { number: number, language: 'en', label: 'Inglés' };
+  const translated = language !== 'und' ? languageNames.of(language.split('-')[0]) : null;
+  return {
+    number: number,
+    language,
+    label: translated ? translated[0].toUpperCase() + translated.slice(1) : `Pista ${number}`,
+  };
+}
 
 export function preferredNuveSubtitle(tracks, preference = 'es-419') {
   if (preference === 'off') return null;
@@ -26,8 +50,13 @@ export function preferredNuveSubtitle(tracks, preference = 'es-419') {
 export function signedAddonFile(source, transport, environment) {
   if (!usesAddonRanges(source.provider) || source.type === 'hls' || transport?.kind !== 'signed')
     return null;
+  return signedRangeAddress(transport.url, environment);
+}
+
+function signedRangeAddress(value, environment) {
+  if (typeof value !== 'string') return null;
   try {
-    const url = new environment.URL(transport.url, environment.location.href);
+    const url = new environment.URL(value, environment.location.href);
     return url.origin === environment.location.origin &&
       url.pathname === '/api/frame/direct' &&
       url.searchParams.has('n')
@@ -38,15 +67,20 @@ export function signedAddonFile(source, transport, environment) {
   }
 }
 
-export async function inspectNuveFile(url, signal, environment) {
+export async function inspectNuveFile(url, signal, environment, timeout = 8500) {
   const prefix = new environment.URL(url);
   prefix.searchParams.set('inspect', 'prefix');
   try {
     const response = await environment.fetch(prefix, {
       cache: 'no-store',
-      signal: environment.AbortSignal.any([signal, environment.AbortSignal.timeout(8500)]),
+      signal: environment.AbortSignal.any([signal, environment.AbortSignal.timeout(timeout)]),
     });
     const data = await response.json().catch(() => null);
+    const signedUrl = response.ok && signedRangeAddress(data?.signedUrl, environment);
+    const delayedResponse = [429, 503].some(
+      (status) => response.status === status || data?.upstreamStatus === status,
+    );
+    const code = Object.hasOwn(aioStreamsMediaErrors, data?.code || '') ? data.code : '';
     return {
       format: response.ok && formats.has(data?.format) ? data.format : 'desconocido',
       bytes:
@@ -55,6 +89,12 @@ export async function inspectNuveFile(url, signal, environment) {
           : 0,
       http: httpStatus(response.status),
       upstreamStatus: httpStatus(data?.upstreamStatus),
+      ...(code ? { code } : {}),
+      ...(signedUrl ? { signedUrl: signedUrl.href } : {}),
+      ...(response.ok && data?.rangeMode === 'stream' ? { rangeMode: 'stream' } : {}),
+      ...(delayedResponse
+        ? { retryAfter: retryAfterMs(response.headers.get('Retry-After'), environment.Date.now()) }
+        : {}),
     };
   } catch (error) {
     signal.throwIfAborted();
@@ -66,6 +106,27 @@ export async function inspectNuveFile(url, signal, environment) {
       failure: error?.name === 'TimeoutError' ? 'tiempo_agotado' : 'red',
     };
   }
+}
+
+export function aioStreamsProbeFailure(format) {
+  const detail =
+    Object.hasOwn(aioStreamsMediaErrors, format.code || '') && aioStreamsMediaErrors[format.code];
+  if (detail) return detail;
+  const status = format.upstreamStatus >= 400 ? format.upstreamStatus : format.http;
+  if (status >= 400) return `La fuente de AIOStreams respondió HTTP ${status}.`;
+  if (format.format === 'html')
+    return 'La fuente de AIOStreams devolvió una página en lugar del video.';
+  if (format.failure === 'tiempo_agotado') return aioStreamsMediaErrors.AIOSTREAMS_MEDIA_TIMEOUT;
+  if (format.failure) return aioStreamsMediaErrors.AIOSTREAMS_MEDIA_NETWORK;
+  return '';
+}
+
+export function nuveReadUnavailable(provider, range) {
+  if (range?.falloFrangaflix === 'sesion')
+    return 'Frangaflix no pudo verificar tu sesión durante la lectura del video (HTTP 503).';
+  if (range?.httpFrangaflix === 503)
+    return 'La conexión de Frangaflix para leer el video sigue sin responder (HTTP 503).';
+  return `El servidor de ${provider} sigue sin responder a la lectura (HTTP 503).`;
 }
 
 export function nuvePlaybackFailure(stage, provider = 'Nuve+') {

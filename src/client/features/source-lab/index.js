@@ -1,17 +1,21 @@
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import {
+  aioStreamsProbeFailure,
   inspectNuveFile,
   nuvePlaybackFailure,
+  nuveReadUnavailable,
   preferredNuveSubtitle,
   signedAddonFile,
 } from '../../core/nuve-format.js';
 import { MOVY_ERRORS, movyHttpStatus } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
+  aioStreamCounters,
   isPersonalAddon,
   personalAddons,
   personalAddonErrors,
+  personalAddonLookupMessage,
   usesAddonRanges,
 } from '../../../shared/personal-addons.js';
 
@@ -134,7 +138,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
       {
-        version: 'FGX-106',
+        version: identity?.provider === 'aiostreams' ? 'FGX-112' : 'FGX-106',
         consulta: identity,
         prueba: {
           ...attempt,
@@ -193,6 +197,12 @@ export function createSourceLab(dependencies, host = globalThis) {
     if (nuvePlayback?.rangeStats) attempt.rangosNuve = nuvePlayback.rangeStats();
     nuvePlayback?.dispose();
     nuvePlayback = null;
+    get('tracks').hidden = true;
+    for (const name of ['audio', 'subtitles']) {
+      get(name).replaceChildren(option('', 'Detectando pistas…'));
+      get(name).disabled = true;
+    }
+    get('subtitle-status').textContent = '';
     if (nuveCaptionTrack) {
       nuveCaptionTrack.mode = 'hidden';
       for (const cue of Array.from(nuveCaptionTrack.cues || [])) nuveCaptionTrack.removeCue(cue);
@@ -309,10 +319,11 @@ export function createSourceLab(dependencies, host = globalThis) {
       const movyCode = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error.code : '';
       const addonCode =
         personal && Object.hasOwn(personalAddonErrors, error?.code || '') ? error.code : '';
+      const aioStreams = provider === 'aiostreams' ? aioStreamCounters(error?.aioStreams) : null;
       const status = movyHttpStatus(error?.status);
       get('status').textContent =
         MOVY_ERRORS[movyCode] ||
-        personalAddonErrors[addonCode] ||
+        (addonCode && personalAddonLookupMessage(error)) ||
         (personal && status === 403
           ? 'Conectá este complemento desde Tu cuenta y volvé al laboratorio.'
           : '') ||
@@ -322,8 +333,16 @@ export function createSourceLab(dependencies, host = globalThis) {
         ...(movyCode
           ? { codigo: movyCode, httpProveedor: movyHttpStatus(error.upstreamStatus) }
           : {}),
-        ...(addonCode ? { codigo: addonCode } : {}),
+        ...(addonCode
+          ? {
+              codigo: addonCode,
+              ...(error.upstreamStatus
+                ? { httpProveedor: movyHttpStatus(error.upstreamStatus) }
+                : {}),
+            }
+          : {}),
         ...(error?.attempts ? { intentos: error.attempts } : {}),
+        ...(aioStreams ? { fuentesAIOStreams: aioStreams } : {}),
       });
     }
   }
@@ -335,6 +354,9 @@ export function createSourceLab(dependencies, host = globalThis) {
     const start = finite(get('start').value);
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
+    const aioStreams = source.provider === 'aiostreams';
+    let playbackURL = transport.url;
+    let isHls = source.type === 'hls';
     let usesNuvePlayback = false;
     let hasPlayed = false;
     let emptyBuffer;
@@ -441,7 +463,12 @@ export function createSourceLab(dependencies, host = globalThis) {
     };
     if (nuveFile) {
       get('status').textContent = `Identificando el formato de la fuente de ${addonName}…`;
-      const format = await inspectNuveFile(nuveFile, signal, environment).catch(() => null);
+      const format = await inspectNuveFile(
+        nuveFile,
+        signal,
+        environment,
+        aioStreams ? 22000 : undefined,
+      ).catch(() => null);
       if (!format || signal.aborted) return;
       attempt.tipo = format.format === 'desconocido' ? attempt.tipo : format.format;
       record('formato_nuve', {
@@ -449,8 +476,16 @@ export function createSourceLab(dependencies, host = globalThis) {
         bytes: format.bytes,
         http: format.http,
         httpProveedor: format.upstreamStatus,
+        ...(format.rangeMode ? { rangos: format.rangeMode } : {}),
+        ...(aioStreams && format.code ? { codigo: format.code } : {}),
         ...(format.failure ? { fallo: format.failure } : {}),
       });
+      const probeFailure = aioStreams ? aioStreamsProbeFailure(format) : '';
+      if (probeFailure) {
+        get('status').textContent = probeFailure;
+        stopPlayback();
+        return;
+      }
       if (format.format === 'html') {
         get('status').textContent =
           'El servidor devolvió una página en lugar del archivo de video.';
@@ -463,21 +498,78 @@ export function createSourceLab(dependencies, host = globalThis) {
         stopPlayback();
         return;
       }
-      usesNuvePlayback = source.type === 'mkv' || ['mkv', 'webm'].includes(format.format);
+      playbackURL = format.signedUrl || playbackURL;
+      if (aioStreams && format.format === 'hls') isHls = true;
+      usesNuvePlayback =
+        (source.type === 'mkv' && !(aioStreams && ['mp4', 'hls'].includes(format.format))) ||
+        ['mkv', 'webm'].includes(format.format);
       if (usesNuvePlayback && dependencies.loadNuve) {
         let subtitleReported = false;
+        let subtitles = [];
+        const audioSelect = get('audio');
+        const subtitleSelect = get('subtitles');
+        const subtitleStatus = get('subtitle-status');
+        get('tracks').hidden = false;
+        const selectSubtitle = (track) => {
+          if (signal.aborted) return;
+          subtitleReported = false;
+          if (track) {
+            record('subtitulo_nuve_elegido', { pista: track.number, idioma: track.lang });
+          } else {
+            subtitleStatus.textContent = '';
+            record('subtitulo_nuve_desactivado');
+          }
+          nuvePlayback?.subtitle(track?.number ?? null);
+        };
+        audioSelect.addEventListener(
+          'change',
+          () => {
+            if (audioSelect.value) nuvePlayback?.audio(Number(audioSelect.value));
+          },
+          { signal },
+        );
+        subtitleSelect.addEventListener(
+          'change',
+          () =>
+            selectSubtitle(subtitles.find(({ number }) => String(number) === subtitleSelect.value)),
+          { signal },
+        );
         const failed = (stage) => {
           if (signal.aborted) return;
-          record('reproduccion_nuve_fallida', { etapa: stage });
-          get('status').textContent = nuvePlaybackFailure(stage, addonName);
-          stopPlayback();
+          const ranges = stage === 'lectura' ? nuvePlayback?.rangeStats?.() : null;
+          const unavailable = ranges?.esperaServicio?.agotado;
+          const position = jump?.destino ?? (video.currentTime || start);
+          record('reproduccion_nuve_fallida', {
+            etapa: stage,
+            ...(unavailable
+              ? {
+                  http: 503,
+                  fuente: sourceIndex + 1,
+                  segundoVideo: Math.round(position * 10) / 10,
+                  rango: ranges.ultimo503,
+                }
+              : {}),
+          });
+          get('status').textContent = unavailable
+            ? nuveReadUnavailable(addonName, ranges.ultimo503)
+            : nuvePlaybackFailure(stage, addonName);
+          stopPlayback(!unavailable);
+          if (unavailable) get('start').value = String(Math.floor(position));
         };
         try {
           const { mountNuve } = await dependencies.loadNuve();
           if (signal.aborted) return;
-          nuvePlayback = mountNuve(video, transport.url, start, {
+          nuvePlayback = mountNuve(video, playbackURL, start, {
+            provider: source.provider,
+            rangeMode: format.rangeMode,
             language: () => 'en',
             audioTracks(tracks, selected) {
+              if (signal.aborted) return;
+              audioSelect.replaceChildren(
+                ...tracks.map(({ number, label }) => option(number, label || `Pista ${number}`)),
+              );
+              audioSelect.value = String(selected.number);
+              audioSelect.disabled = tracks.length < 2;
               record('pistas_audio_nuve', {
                 pistas: tracks.map(({ number, language }) => ({ pista: number, idioma: language })),
                 pistaElegida: selected.number,
@@ -516,20 +608,36 @@ export function createSourceLab(dependencies, host = globalThis) {
                   'nuve_salto_fotograma',
                   'nuve_salto_primer_fragmento',
                   'nuve_salto_reserva',
+                  'nuve_bufer_restante_tras_503',
                 ].includes(event)
               ) {
                 record(event, values);
               }
             },
             subtitleTracks(tracks) {
+              if (signal.aborted) return;
+              subtitles = tracks;
+              subtitleSelect.replaceChildren(
+                option('', tracks.length ? 'Desactivados' : 'Sin pistas integradas'),
+                ...tracks.map(({ number, label, supported }) => {
+                  const candidate = option(
+                    number,
+                    (label || `Pista ${number}`) + (supported ? '' : ' (sin soporte)'),
+                  );
+                  candidate.disabled = !supported;
+                  return candidate;
+                }),
+              );
+              subtitleSelect.disabled = !tracks.length;
               record('pistas_subtitulos_nuve', { cantidad: tracks.length });
               const track = preferredNuveSubtitle(tracks);
               if (track) {
-                record('subtitulo_nuve_elegido', { pista: track.number, idioma: track.lang });
-                nuvePlayback?.subtitle(track.number);
+                subtitleSelect.value = String(track.number);
+                environment.queueMicrotask(() => selectSubtitle(track));
               }
             },
-            subtitleStatus(_message, failed) {
+            subtitleStatus(message, failed) {
+              subtitleStatus.textContent = message;
               if (failed) record('subtitulo_nuve_fallido');
             },
             replaceCues(cues) {
@@ -562,7 +670,7 @@ export function createSourceLab(dependencies, host = globalThis) {
       }
       get('status').textContent = `Probando reproducción nativa de esta fuente de ${addonName}…`;
     }
-    if (source.type === 'hls' && environment.Hls?.isSupported()) {
+    if (isHls && environment.Hls?.isSupported()) {
       const instance = new environment.Hls(
         movyHlsConfig(source, {
           startPosition: start,
@@ -712,10 +820,10 @@ export function createSourceLab(dependencies, host = globalThis) {
           stopPlayback();
         }
       });
-      instance.loadSource(transport.url);
+      instance.loadSource(playbackURL);
       instance.attachMedia(video);
-    } else if (source.type !== 'hls' || video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = transport.url;
+    } else if (!isHls || video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = playbackURL;
       requestPlay();
     } else {
       get('status').textContent = 'Este navegador no tiene disponible un reproductor HLS.';

@@ -14,6 +14,7 @@ import {
   WebMOutputFormat,
   WEBM,
 } from 'mediabunny';
+import { describeMediaTrack } from '../../core/nuve-format.js';
 
 const BUFFER_AHEAD = 45;
 const CONVERTED_START_BUFFER = 6;
@@ -28,7 +29,6 @@ const VIDEO_CODEC = /^(?:av01|avc1|avc3|hvc1|hev1|vp09|vp08|vp8)(?:\.[0-9A-Za-z]
 const STEREO = { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 };
 const AUDIO_PARAMETER = /^[a-z0-9-]{1,16}(?:\.[a-z0-9]{1,12}){0,6}$/i;
 const ENCODED_AUDIO = { opus: 'opus', aac: 'mp4a.40.2' };
-const languageNames = new Intl.DisplayNames('es-AR', { type: 'language', fallback: 'none' });
 let ac3Decoder;
 let hevcDecoder;
 
@@ -92,24 +92,7 @@ export function nuveOutputFormats(videoCodec, parameter, audioCodec, audioParame
 }
 
 async function describeAudio(track) {
-  const tag = (await track.getLanguageCode()).toLowerCase();
-  const title = (await track.getName())?.normalize('NFD').replace(/[\u0300-\u036f]/g, '') || '';
-  const language = tag.length <= 35 && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(tag) ? tag : 'und';
-  if (
-    /^es-(?:419|mx|ar|cl|co|pe|uy|ve|ec|bo|py|cr|gt|do|pa|sv|hn|ni|pr|cu)$/.test(tag) ||
-    /\b(?:latin[oa]|latinoamericano|latin america|latam)\b/i.test(title)
-  )
-    return { number: track.number, language: 'es-419', label: 'Español latino' };
-  if (tag === 'es-es' || /\bcastellano\b|\bespana\b/i.test(title))
-    return { number: track.number, language: 'es-es', label: 'Español de España' };
-  if (/^(?:eng|en)(?:-|$)/.test(tag) || /\bingles\b|\benglish\b/i.test(title))
-    return { number: track.number, language: 'en', label: 'Inglés' };
-  const name = language !== 'und' ? languageNames.of(language.split('-')[0]) : null;
-  return {
-    number: track.number,
-    language,
-    label: name ? name[0].toUpperCase() + name.slice(1) : `Pista ${track.number}`,
-  };
+  return describeMediaTrack(track.number, await track.getLanguageCode(), await track.getName());
 }
 
 function waitFor(target, event, signal, action = () => {}) {
@@ -309,20 +292,23 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   }
 }
 
-export function createNuveAudio(ranges) {
+export function createNuveAudio(ranges, { maxBufferAhead = BUFFER_AHEAD } = {}) {
   let activeRead;
+  async function readFromRanges(operation) {
+    const job = activeRead;
+    try {
+      return await operation(job);
+    } catch (error) {
+      if (job) job.error = error;
+      throw error;
+    }
+  }
   const input = new Input({
     formats: [MATROSKA, WEBM],
     source: new CustomSource({
-      getSize: ranges.size,
-      async read(start, end) {
-        const job = activeRead;
-        try {
-          return await ranges.read(start, end, job?.signal, job?.streaming);
-        } catch (error) {
-          if (job) job.error = error;
-          throw error;
-        }
+      getSize: () => readFromRanges(() => ranges.size()),
+      read(start, end) {
+        return readFromRanges((job) => ranges.read(start, end, job?.signal, job?.streaming));
       },
       maxCacheSize: 8 * 1024 * 1024,
       handleUnhandledError: () => {
@@ -351,6 +337,7 @@ export function createNuveAudio(ranges) {
             events.onEvent('nuve_salto_cola', { ms: Math.round(performance.now() - queuedAt) });
           await playNuveAudio(video, input, (error) => job.error === error, start, signal, {
             ...events,
+            maxBufferAhead,
             onStream(streaming) {
               job.streaming = streaming;
             },
@@ -557,10 +544,10 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
     );
     const duration = await input.getDurationFromMetadata([videoTrack, audioTrack]);
     const size = await input.source.getSizeOrNull();
-    const bufferAhead =
-      duration > 0 && size
-        ? Math.min(BUFFER_AHEAD, Math.max(12, (BUFFER_TARGET_BYTES * duration) / size))
-        : 24;
+    const bufferAhead = Math.min(
+      events.maxBufferAhead,
+      duration > 0 && size ? Math.max(12, (BUFFER_TARGET_BYTES * duration) / size) : 24,
+    );
     const tracks = { input, videoTrack, audioTrack, isReadError, MediaPipeline };
     let keyTime;
     stage = 'convertir';

@@ -12,13 +12,16 @@ historial, progreso o preferencias y no inicializa Cast.
    respaldo de extracción del navegador.
 4. Elegir una fuente y una conexión. El segundo inicial permite comparar la reanudación.
 5. Pulsar **Probar conexión**. Un error fatal detiene la prueba sin pasar a otra fuente.
-6. Copiar el diagnóstico. **Detener todo** cancela la consulta y la reproducción.
+6. En los archivos Matroska y WebM de LAT-ADD y Nuve+, usar **Audio** y **Subtítulos integrados**
+   debajo del video para elegir las pistas detectadas o apagar los subtítulos. El laboratorio
+   indica qué subtítulos tienen un formato sin soporte.
+7. Copiar el diagnóstico. **Detener todo** cancela la consulta y la reproducción.
 
 La resolución reutiliza `createSources`: autenticación, firma, normalización, límites,
 cancelación, selección de proveedores y la excepción de Bowler conservan los contratos de [fuentes](fuentes.md).
 La ruta `/laboratorio/` verifica en Pages una sesión administradora antes de entregar la página.
 El propio frontend vuelve a verificarla antes de montar las pruebas.
-Nuve+ y Addon Latam usan los [complementos personales](complementos-personales.md)
+Nuve+, LAT-ADD y Addon Latam usan los [complementos personales](complementos-personales.md)
 de esa misma cuenta. Al elegirlos, el laboratorio muestra el estado de conexión,
 permite ingresar un IMDb si hace falta y usa exclusivamente Pages. El informe
 omite el enlace personal y conserva códigos de diagnóstico conocidos. En los ajustes de una

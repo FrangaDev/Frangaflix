@@ -2,9 +2,91 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNuveRanges } from '../../src/client/features/player/nuve-ranges.js';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('lectura de rangos de Nuve+', () => {
+  it.each([false, true])(
+    'recupera hasta tres 503 de Pages y acota la espera si persisten (%s)',
+    async (persistent) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const head = mib / 4;
+      const total = head + 4 * mib;
+      const attempts = [];
+      vi.stubGlobal('fetch', async (url, { headers }) => {
+        expect(url.searchParams.get('inspect')).toBe('binary');
+        const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+        if (start > 0) {
+          attempts.push([start, end - start + 1]);
+          if (persistent || attempts.length <= 3)
+            return new Response(null, {
+              status: 503,
+              headers: { 'CF-Ray': 'abcdef0123456789-EZE' },
+            });
+        }
+        return new Response(new Uint8Array(end - start + 1).fill(9), {
+          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}`, 'X-FGX-Media': 'stream' },
+        });
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        null,
+        {
+          sequential: true,
+          stream: true,
+          bufferedSeconds: () => 20,
+        },
+      );
+      await ranges.size();
+      const read = ranges.read(head + mib, head + mib + 1);
+      const result = persistent
+        ? expect(read).rejects.toMatchObject({ status: 503 })
+        : expect(read).resolves.toEqual(Uint8Array.of(9));
+      await vi.advanceTimersByTimeAsync(11999);
+      expect(attempts).toHaveLength(3);
+      await vi.advanceTimersByTimeAsync(1);
+      await result;
+      expect(attempts).toEqual([[head, 2 * mib], ...Array(3).fill([head + mib, mib])]);
+      expect(ranges.stats()).toMatchObject({
+        binario: { stream: persistent ? 1 : 2 },
+        bloques: { solicitudes: 0 },
+        ultimo503: { ray: 'abcdef0123456789-EZE' },
+        esperaServicio: { agotado: persistent },
+        reintentosConBufer503: 2,
+      });
+    },
+  );
+
+  it('recupera un bloque vacío con 206 antes de recurrir a JSON', async () => {
+    const get = vi.fn(async (url, { headers }) => {
+      expect(url.searchParams.get('inspect')).toBe('binary');
+      if (headers['X-Nuve-Range'])
+        return new Response(null, { headers: { 'X-Nuve-Range': 'bytes 0-3/4' } });
+      return new Response(Uint8Array.of(1, 2, 3, 4), {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-3/4' },
+      });
+    });
+    vi.stubGlobal('fetch', get);
+    const ranges = createNuveRanges(
+      '/api/frame/direct?n=fixture',
+      new AbortController().signal,
+      null,
+      { sequential: true, stream: true },
+    );
+    expect(await ranges.size()).toBe(4);
+    expect(await ranges.read(0, 4)).toEqual(Uint8Array.of(1, 2, 3, 4));
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(ranges.stats().binario).toMatchObject({
+      modo: 'range_206',
+      incompleto: { esperados: 4, recibidos: 0 },
+    });
+  });
+
   it.each([
     { streaming: false, depth: 1 },
     { streaming: true, depth: 2 },
@@ -221,6 +303,441 @@ describe('lectura de rangos de Nuve+', () => {
     await expect(ranges.size()).rejects.toMatchObject({ status: 403 });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(ranges.stats().bloques).toMatchObject({ ultimoFallo: 'http_403', reintentos: 0 });
+  });
+
+  it('espera Retry-After y reintenta el mismo rango antes de descargar otros bloques', async () => {
+    vi.useFakeTimers();
+    const first = 256 * 1024;
+    const block = 2 * 1024 * 1024;
+    const total = first + 5 * block;
+    const requests = [];
+    let rejectRange;
+    let prefetchSignal;
+    const notify = vi.fn();
+    vi.stubGlobal('fetch', (url, { headers, signal }) => {
+      expect(url.searchParams.get('inspect')).toBe('binary');
+      const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+      const repeated = requests.includes(start);
+      requests.push(start);
+      if (start === first && !repeated) {
+        return new Promise((resolve) => {
+          rejectRange = () =>
+            resolve(
+              Response.json(
+                { upstreamStatus: 429 },
+                {
+                  status: 502,
+                  headers: { 'Retry-After': '2' },
+                },
+              ),
+            );
+        });
+      }
+      if (start === first + block && !repeated) {
+        prefetchSignal = signal;
+        return new Promise((resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
+      }
+      return Promise.resolve(
+        new Response(new Uint8Array(end - start + 1).fill(7), {
+          headers: { 'X-Nuve-Range': `bytes ${start}-${end}/${total}` },
+        }),
+      );
+    });
+    const ranges = createNuveRanges(
+      '/api/frame/direct?n=fixture',
+      new AbortController().signal,
+      notify,
+    );
+
+    await ranges.size();
+    await ranges.read(0, 1);
+    const duringPlayback = ranges.read(first, first + 1);
+    rejectRange();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(prefetchSignal.aborted).toBe(true);
+    expect(notify).toHaveBeenCalledWith(Date.now() + 2000);
+
+    const afterSeek = ranges.read(first + 3 * block, first + 3 * block + 1);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(requests).toEqual([0, first, first + block]);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(duringPlayback).resolves.toEqual(Uint8Array.of(7));
+    await expect(afterSeek).resolves.toEqual(Uint8Array.of(7));
+    await expect(ranges.read(0, 1)).resolves.toEqual(Uint8Array.of(7));
+    expect(requests).toEqual([0, first, first + block, first, first + 3 * block]);
+    expect(ranges.stats()).toMatchObject({ anticipadosCancelados: 1, bloques: { solicitudes: 0 } });
+  });
+
+  it.each([
+    { retryAfter: '60', wait: 0, calls: 1 },
+    { retryAfter: null, wait: 3000, calls: 2 },
+  ])(
+    'detiene todas las descargas al agotarse el reintento por 429 ($retryAfter)',
+    async ({ retryAfter, wait, calls }) => {
+      vi.useFakeTimers();
+      const fetch = vi.fn(() =>
+        Promise.resolve(
+          new Response(null, {
+            status: 429,
+            headers: retryAfter ? { 'Retry-After': retryAfter } : {},
+          }),
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const ranges = createNuveRanges('/api/frame/direct?n=fixture', new AbortController().signal);
+
+      const failed = expect(ranges.size()).rejects.toMatchObject({ status: 429 });
+      await vi.advanceTimersByTimeAsync(wait);
+      await failed;
+      await expect(ranges.size()).rejects.toMatchObject({ status: 429 });
+      expect(fetch).toHaveBeenCalledTimes(calls);
+      expect(ranges.stats()).toMatchObject({ limiteSolicitudes: { agotado: true } });
+    },
+  );
+
+  it.each([false, true])(
+    'reduce los rangos de AIOStreams ante un 503 (persiste: %s)',
+    async (unavailable) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const first = mib / 4;
+      const total = first + 8 * mib;
+      const requests = [];
+      let rejectRange;
+      const notify = vi.fn();
+      vi.stubGlobal('fetch', (url, { headers }) => {
+        expect(url.searchParams.get('inspect')).toBe('binary');
+        const [start, end] = headers.Range.slice(6).split('-').map(Number);
+        const length = end - start + 1;
+        requests.push([start, length]);
+        if (start === first && length === 2 * mib) {
+          return new Promise((resolve) => {
+            rejectRange = () =>
+              resolve(
+                Response.json(
+                  { upstreamStatus: 503, upstreamHop: 'torbox_cdn' },
+                  {
+                    status: 502,
+                    headers: { 'Retry-After': '2' },
+                  },
+                ),
+              );
+          });
+        }
+        if (unavailable && start) return Promise.resolve(new Response(null, { status: 503 }));
+        return Promise.resolve(
+          new Response(new Uint8Array(end - start + 1).fill(7), {
+            status: 206,
+            headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+          }),
+        );
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        notify,
+        { sequential: true },
+      );
+
+      await ranges.size();
+      await ranges.read(0, 1);
+      const video = ranges.read(first + mib, first + mib + 1, null, true);
+      const captions = ranges.read(first + 2 * mib, first + 2 * mib + 1);
+      const expected = unavailable
+        ? Promise.all([
+            expect(video).rejects.toMatchObject({ status: 503 }),
+            expect(captions).rejects.toMatchObject({ status: 503 }),
+          ])
+        : Promise.all([
+            expect(video).resolves.toEqual(Uint8Array.of(7)),
+            expect(captions).resolves.toEqual(Uint8Array.of(7)),
+          ]);
+      const beforeRetry = [
+        [0, first],
+        [first, 2 * mib],
+      ];
+      await vi.advanceTimersByTimeAsync(0);
+      expect(requests).toEqual(beforeRetry);
+      rejectRange();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(notify).toHaveBeenCalledWith(Date.now() + 2000);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(requests).toEqual(beforeRetry);
+      await vi.advanceTimersByTimeAsync(1);
+      await expected;
+      const retried = requests.slice(beforeRetry.length);
+      expect(retried).toHaveLength(unavailable ? 1 : 2);
+      const smallBlocks = [
+        [first + mib, mib],
+        [first + 2 * mib, mib],
+      ];
+      if (unavailable) expect(smallBlocks).toContainEqual(retried[0]);
+      else expect(retried).toEqual(expect.arrayContaining(smallBlocks));
+      expect(ranges.stats()).toMatchObject({
+        anticipados: 0,
+        bloques: { solicitudes: 0 },
+        limiteBloqueBytes: mib,
+        reduccionesPor503: 1,
+        esperaServicio: { agotado: unavailable },
+      });
+      if (!unavailable)
+        expect(ranges.stats().ultimo503).toMatchObject({
+          httpFrangaflix: 502,
+          httpOrigen: 503,
+          tramoOrigen: 'torbox_cdn',
+        });
+    },
+  );
+
+  it('usa el bloque JSON si AIOStreams recibe un rango binario incompleto', async () => {
+    const requested = vi.fn((url, { headers }) => {
+      expect(headers.Range).toBe('bytes=0-262143');
+      return Promise.resolve(
+        url.searchParams.get('inspect') === 'binary'
+          ? new Response(Uint8Array.of(7), {
+              status: 206,
+              headers: { 'Content-Range': 'bytes 0-3/4' },
+            })
+          : Response.json({ start: 0, end: 3, total: 4, bytes: 'BwcHBw==' }),
+      );
+    });
+    vi.stubGlobal('fetch', requested);
+    const ranges = createNuveRanges(
+      '/api/frame/direct?n=fixture',
+      new AbortController().signal,
+      null,
+      { sequential: true },
+    );
+    expect(await ranges.size()).toBe(4);
+    expect(await ranges.read(2, 4)).toEqual(Uint8Array.of(7, 7));
+    expect(requested.mock.calls.map(([url]) => url.searchParams.get('inspect'))).toEqual([
+      'binary',
+      'chunk',
+    ]);
+    expect(ranges.stats().binario).toMatchObject({
+      ultimoFallo: 'incompleto',
+      incompleto: { esperados: 4, recibidos: 1 },
+    });
+  });
+
+  it.each([
+    { buffer: 14.8, retryAfter: null, delay: 4000 },
+    { buffer: 2, retryAfter: null, delay: 1000 },
+    { buffer: 14.8, retryAfter: '2', delay: 2000 },
+  ])(
+    'aprovecha la reserva ante un 503 de Pages con $buffer s y espera $delay ms',
+    async ({ buffer, retryAfter, delay }) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const head = mib / 4;
+      const total = head + 4 * mib;
+      const requests = [];
+      vi.stubGlobal('fetch', (_url, { headers }) => {
+        const [start, end] = headers.Range.slice(6).split('-').map(Number);
+        requests.push(headers.Range);
+        if (requests.length === 2)
+          return Promise.resolve(
+            Response.json(
+              { code: 'MEDIA_SESSION_UNAVAILABLE' },
+              { status: 503, headers: retryAfter ? { 'Retry-After': retryAfter } : {} },
+            ),
+          );
+        return Promise.resolve(
+          new Response(new Uint8Array(end - start + 1).fill(7), {
+            status: 206,
+            headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+          }),
+        );
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        null,
+        { sequential: true, bufferedSeconds: () => buffer },
+      );
+      await ranges.size();
+      const read = ranges.read(head, head + 1);
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(requests).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(read).resolves.toEqual(Uint8Array.of(7));
+      expect(requests.slice(1)).toEqual(Array(2).fill(`bytes=${head}-${head + 2 * mib - 1}`));
+      expect(ranges.stats()).toMatchObject({
+        reduccionesPor503: 0,
+        ultimo503: { httpFrangaflix: 503, falloFrangaflix: 'sesion', esperaMs: delay },
+        esperaServicio: { agotado: false },
+      });
+    },
+  );
+
+  it.each([
+    { reserve: 10, response: 200, requests: 3 },
+    { reserve: 10, response: 503, requests: 3 },
+    { reserve: 5, response: 200, requests: 2 },
+  ])(
+    'limita la recuperación del 503 de Pages con $reserve s de reserva y respuesta $response',
+    async ({ reserve, response, requests }) => {
+      vi.useFakeTimers();
+      const first = 256 * 1024;
+      const total = first + 16;
+      const attempts = [];
+      let buffered = 15;
+      vi.stubGlobal('fetch', async (url, { headers }) => {
+        const [start, end] = headers.Range.slice(6).split('-').map(Number);
+        if (url.searchParams.get('inspect') === 'binary') {
+          return new Response(null, {
+            status: 206,
+            headers: { 'Content-Range': 'bytes 0-262143/' + total },
+          });
+        }
+        if (start > 0) {
+          attempts.push(headers.Range);
+          if (attempts.length === 2) buffered = reserve;
+          if (attempts.length <= 2 || response === 503)
+            return new Response(null, { status: 503, headers: { 'Retry-After': '1' } });
+        }
+        const last = Math.min(end, total - 1);
+        return Response.json({
+          start,
+          end: last,
+          total,
+          bytes: Buffer.alloc(last - start + 1, 7).toString('base64'),
+        });
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        null,
+        { sequential: true, bufferedSeconds: () => buffered },
+      );
+      await ranges.size();
+      const result = ranges.read(first, first + 1);
+      const failed = requests === 2 || response === 503;
+      const assertion = failed
+        ? expect(result).rejects.toMatchObject({ status: 503 })
+        : expect(result).resolves.toEqual(Uint8Array.of(7));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(attempts).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(3999);
+      expect(attempts).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await assertion;
+      expect(attempts).toEqual(Array(requests).fill(`bytes=${first}-${total - 1}`));
+      expect(ranges.stats()).toMatchObject({
+        reintentosConBufer503: requests - 2,
+        esperaServicio: { agotado: failed },
+      });
+      if (failed)
+        await expect(ranges.read(first, first + 1)).rejects.toMatchObject({ status: 503 });
+      expect(attempts).toHaveLength(requests);
+    },
+  );
+
+  it('detiene AIOStreams cuando persiste un 503 y conserva la espera del origen', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 503 })));
+    vi.stubGlobal('fetch', fetch);
+    const ranges = createNuveRanges(
+      '/api/frame/direct?n=fixture',
+      new AbortController().signal,
+      null,
+      { sequential: true },
+    );
+
+    const failed = expect(ranges.size()).rejects.toMatchObject({ status: 503 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await failed;
+    await expect(ranges.size()).rejects.toMatchObject({ status: 503 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(ranges.stats()).toMatchObject({
+      ultimo503: {
+        inicio: 0,
+        bytes: 256 * 1024,
+        lectura: 'audio_video',
+        reintento: true,
+        httpFrangaflix: 503,
+      },
+      esperaServicio: { agotado: true, hasta: Date.now() + 1000 },
+    });
+  });
+
+  it.each([false, true])(
+    'respeta la espera del 503 de subtítulos de AIOStreams (rango compartido: %s)',
+    async (shared) => {
+      vi.useFakeTimers();
+      const mib = 1024 * 1024;
+      const first = mib / 4;
+      const tail = first + 2 * mib;
+      const total = tail + mib / 2;
+      const requests = [];
+      let failSubtitles;
+      vi.stubGlobal('fetch', (_url, { headers }) => {
+        const [start, end] = headers.Range.slice(6).split('-').map(Number);
+        requests.push(start);
+        if (start === tail && !failSubtitles) {
+          return new Promise((resolve) => {
+            failSubtitles = () =>
+              resolve(new Response(null, { status: 503, headers: { 'Retry-After': '2' } }));
+          });
+        }
+        return Promise.resolve(
+          new Response(new Uint8Array(end - start + 1).fill(7), {
+            status: 206,
+            headers: { 'Content-Range': `bytes ${start}-${end}/${total}` },
+          }),
+        );
+      });
+      const ranges = createNuveRanges(
+        '/api/frame/direct?n=fixture',
+        new AbortController().signal,
+        null,
+        { sequential: true },
+      );
+      await ranges.size();
+      const captions = ranges.subtitles.read(tail, tail + 1);
+      const captionResult = shared
+        ? expect(captions).resolves.toEqual(Uint8Array.of(7))
+        : expect(captions).rejects.toMatchObject({ status: 503 });
+      await vi.advanceTimersByTimeAsync(0);
+      const at = shared ? tail : first;
+      const video = ranges.read(at, at + 1);
+      failSubtitles();
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(requests).toEqual([0, tail]);
+      await vi.advanceTimersByTimeAsync(1);
+      await captionResult;
+      await expect(video).resolves.toEqual(Uint8Array.of(7));
+      expect(requests).toEqual([0, tail, at]);
+      expect(ranges.stats()).toMatchObject({
+        reduccionesPor503: 0,
+        ultimo503: {
+          inicio: tail,
+          bytes: mib / 2,
+          archivoBytes: total,
+          lectura: shared ? 'audio_video' : 'subtitulos',
+          transporte: 'binario',
+          reintento: false,
+          esperaMs: 2000,
+        },
+        esperaServicio: { agotado: false },
+      });
+    },
+  );
+
+  it('cancela la espera del 429 al cerrar la fuente', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 429 })));
+    vi.stubGlobal('fetch', fetch);
+    const life = new AbortController();
+    const ranges = createNuveRanges('/api/frame/direct?n=fixture', life.signal);
+    const canceled = expect(ranges.size()).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.advanceTimersByTimeAsync(1);
+    life.abort();
+    await canceled;
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('cancela la espera de un lector y comparte el bloque pendiente con el siguiente', async () => {

@@ -5,7 +5,8 @@ import { openNuveSubtitles } from './nuve-subtitles.js';
 
 const NEARBY_SEEK_SECONDS = 12;
 const NEARBY_SEEK_TIMEOUT_MS = 9000;
-const CAPTION_AHEAD = 15;
+const AIOSTREAMS_BUFFER = 24;
+const BUFFER_END_TOLERANCE = 0.1;
 
 function waitForTime(video, signal) {
   signal.throwIfAborted();
@@ -27,21 +28,34 @@ function waitForTime(video, signal) {
   });
 }
 
-function containsTime(video, time) {
+function bufferAhead(video, time) {
   for (let i = 0; i < video.buffered.length; i++)
-    if (time >= video.buffered.start(i) && time < video.buffered.end(i)) return true;
-  return false;
+    if (time >= video.buffered.start(i) && time < video.buffered.end(i))
+      return video.buffered.end(i) - time;
+  return 0;
 }
 
 export function mountNuve(video, address, initialTime, callbacks) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  const ranges = createNuveRanges(address, signal);
-  const audio = createNuveAudio(ranges);
+  const aioStreams = callbacks.provider === 'aiostreams';
+  const captionAhead = aioStreams ? AIOSTREAMS_BUFFER : 15;
+  let preparing = false;
+  const ranges = createNuveRanges(address, signal, callbacks.rateLimited, {
+    sequential: aioStreams,
+    stream: aioStreams && callbacks.rangeMode === 'stream',
+    bufferedSeconds: () =>
+      preparing || video.paused
+        ? 0
+        : bufferAhead(video, video.currentTime) / (Math.abs(video.playbackRate) || 1),
+  });
+  const audio = createNuveAudio(ranges, {
+    maxBufferAhead: aioStreams ? AIOSTREAMS_BUFFER : undefined,
+  });
   const remotePlaybackDisabled = video.disableRemotePlayback;
   if (!globalThis.MediaSource && globalThis.ManagedMediaSource) video.disableRemotePlayback = true;
   let playing, subtitles, captionJob, activeCaption, selectedAudio, preferredFormat;
-  let preparing = false;
+  let loadingSubtitles = false;
   let prioritizingDestination = false;
   let internalPosition = null;
   let destination = initialTime;
@@ -84,7 +98,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
           job.signal.throwIfAborted();
           if ('time' in cue) {
             captionThrough = cue.time;
-            while (cue.time > captionTime() + CAPTION_AHEAD) await waitForTime(video, job.signal);
+            while (cue.time > captionTime() + captionAhead) await waitForTime(video, job.signal);
           } else {
             captionFrom = Math.max(captionFrom, captionTime() - 30);
             cues = cues.filter((entry) => entry.end >= captionFrom);
@@ -112,7 +126,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
   function updateSubtitles(at) {
     if (
       activeCaption?.supported &&
-      (!captionJob || at < captionFrom || at > captionThrough + CAPTION_AHEAD)
+      (!captionJob || at < captionFrom || at > captionThrough + captionAhead)
     )
       selectSubtitle(activeCaption);
   }
@@ -122,6 +136,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
     playing?.abort();
     const job = new AbortController();
     let positioned = false;
+    let reportingFailure = false;
     playing = job;
     destination = at;
     preparing = true;
@@ -133,6 +148,41 @@ export function mountNuve(video, address, initialTime, callbacks) {
       if (job.signal.aborted || video.currentTime === time) return;
       internalPosition = time;
       video.currentTime = time;
+    }
+    function reportFailure(stage) {
+      if (job.signal.aborted || reportingFailure) return;
+      reportingFailure = true;
+      const remaining = () => bufferAhead(video, video.currentTime);
+      if (
+        !aioStreams ||
+        stage !== 'lectura' ||
+        !ranges.stats()?.esperaServicio?.agotado ||
+        preparing ||
+        video.paused ||
+        remaining() <= BUFFER_END_TOLERANCE
+      ) {
+        callbacks.failed(stage);
+        return;
+      }
+      callbacks.diagnostic?.('nuve_bufer_restante_tras_503', {
+        bufferSegundos: Math.round(remaining() * 10) / 10,
+      });
+      const drain = new AbortController();
+      const signal = AbortSignal.any([job.signal, drain.signal]);
+      const finish = () => {
+        if (signal.aborted) return;
+        drain.abort();
+        callbacks.failed(stage);
+      };
+      video.addEventListener(
+        'timeupdate',
+        () => {
+          if (remaining() <= BUFFER_END_TOLERANCE) finish();
+        },
+        { signal },
+      );
+      for (const event of ['waiting', 'pause', 'ended', 'error'])
+        video.addEventListener(event, finish, { signal });
     }
     void audio
       .play(video, at, job.signal, {
@@ -160,15 +210,14 @@ export function mountNuve(video, address, initialTime, callbacks) {
           preparing = false;
           prioritizingDestination = false;
           if (seeking) updateSubtitles(positioned ? video.currentTime : time);
+          if (aioStreams) loadSubtitles();
           callbacks.ready(autoplay || (positioned && !video.paused));
         },
         onFailure(detail) {
-          if (!job.signal.aborted) callbacks.failed(detail.etapa);
+          reportFailure(detail.etapa);
         },
       })
-      .catch(() => {
-        if (!job.signal.aborted) callbacks.failed('lectura');
-      });
+      .catch(() => reportFailure('lectura'));
   }
 
   video.addEventListener(
@@ -187,7 +236,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
           destino: Math.round(at * 10) / 10,
           finBufer: end === null ? null : Math.round(end * 10) / 10,
         });
-      if (containsTime(video, at)) {
+      if (bufferAhead(video, at) > 0) {
         diagnostic('en_bufer');
         updateSubtitles(at);
         return;
@@ -206,7 +255,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
       // Al llegar los fragmentos al destino, el navegador completa el salto sobre este búfer.
       seekTimer = setTimeout(() => {
         cancelNearbySeek();
-        if (!containsTime(video, at)) restart();
+        if (!bufferAhead(video, at)) restart();
       }, NEARBY_SEEK_TIMEOUT_MS);
     },
     { signal },
@@ -214,25 +263,30 @@ export function mountNuve(video, address, initialTime, callbacks) {
   video.addEventListener(
     'seeked',
     () => {
-      if (seekTimer === undefined || !containsTime(video, video.currentTime)) return;
+      if (seekTimer === undefined || !bufferAhead(video, video.currentTime)) return;
       cancelNearbySeek();
       updateSubtitles(video.currentTime);
     },
     { signal },
   );
+  function loadSubtitles() {
+    if (loadingSubtitles) return;
+    loadingSubtitles = true;
+    void openNuveSubtitles(aioStreams ? ranges.subtitles : ranges, signal)
+      .then((result) => {
+        if (signal.aborted) return;
+        subtitles = result;
+        callbacks.subtitleTracks(result.tracks);
+      })
+      .catch(() => {
+        if (!signal.aborted) {
+          callbacks.subtitleStatus('No se pudieron identificar los subtítulos integrados.', true);
+          callbacks.subtitleTracks([]);
+        }
+      });
+  }
   run(initialTime, true);
-  void openNuveSubtitles(ranges, signal)
-    .then((result) => {
-      if (signal.aborted) return;
-      subtitles = result;
-      callbacks.subtitleTracks(result.tracks);
-    })
-    .catch(() => {
-      if (!signal.aborted) {
-        callbacks.subtitleStatus('No se pudieron identificar los subtítulos integrados.', true);
-        callbacks.subtitleTracks([]);
-      }
-    });
+  if (!aioStreams) loadSubtitles();
 
   return {
     rangeStats: ranges.stats,

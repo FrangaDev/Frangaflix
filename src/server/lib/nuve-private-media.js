@@ -1,6 +1,7 @@
 // @ts-check
 import { sessionToken } from './auth.js';
 import { MEDIA_PASS_TTL_MS, redirectMediaTarget } from './media-pass.js';
+import { aioStreamsMediaTarget } from './aiostreams-media.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -30,10 +31,18 @@ async function ticketKey(request, secret) {
 export async function nuveTicketSigner(request, secret) {
   const key = await ticketKey(request, secret);
   const expires = Date.now() + MEDIA_PASS_TTL_MS;
-  return async (url, headers, ranges = false) => {
-    const target = redirectMediaTarget(url);
+  return async (url, headers, ranges = false, aioOrigin = '') => {
+    const target = aioOrigin ? aioStreamsMediaTarget(url, aioOrigin) : redirectMediaTarget(url);
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const payload = encoder.encode(JSON.stringify({ url: target.href, headers, ranges, expires }));
+    const payload = encoder.encode(
+      JSON.stringify({
+        url: target.href,
+        headers,
+        ranges,
+        expires,
+        ...(aioOrigin ? { aioOrigin } : {}),
+      }),
+    );
     const ciphertext = new Uint8Array(
       await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, payload),
     );
@@ -53,7 +62,8 @@ export async function readNuveTicket(request, ticket, secret) {
     key,
     decode(ciphertext),
   );
-  const { url, headers, ranges, expires } = JSON.parse(decoder.decode(clear));
+  const { url, headers, ranges, expires, aioOrigin } = JSON.parse(decoder.decode(clear));
   if (!Number.isFinite(expires) || expires <= Date.now()) throw Error('Pase vencido');
-  return { target: redirectMediaTarget(url), headers, ranges };
+  const target = aioOrigin ? aioStreamsMediaTarget(url, aioOrigin) : redirectMediaTarget(url);
+  return { target, headers, ranges, aioOrigin };
 }

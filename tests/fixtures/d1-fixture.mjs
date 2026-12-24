@@ -10,6 +10,7 @@ export async function database() {
     '0004_account_addons.sql',
     '0005_production_addons.sql',
     '0006_lat_add.sql',
+    '0007_aiostreams.sql',
   ])
     sqlite.exec(await readFile(new URL('../../migrations/' + name, import.meta.url), 'utf8'));
   const DB = {

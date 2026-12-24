@@ -1,7 +1,7 @@
 // @ts-check
 import { describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { createPlayer } from '../../src/client/features/player/index.js';
+import { createControls, createPlayer } from '../../src/client/features/player/index.js';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { createTiming, createSubtitleMatch } from '../../src/client/features/subtitles/index.js';
 import { createPlaybackState } from '../../src/client/core/playback-state.js';
@@ -160,14 +160,118 @@ const play = (player) =>
   player.play({ id: '1', type: 'movie', title: 'Prueba' }, { season: 1, episode: 1 }, 0, () => {});
 
 describe('capas de transporte en el reproductor', () => {
-  it.each(['nuve', 'lat_add'])('selecciona subtítulos integrados de %s', async (provider) => {
+  it.each(['nuve', 'aiostreams'])(
+    'controla el motor portable de %s y mantiene el destino del salto',
+    async (provider) => {
+      const url = ORIGIN + '/api/frame/direct?n=fixture';
+      const state = {
+        phase: 'ready',
+        position: 5,
+        duration: 100,
+        paused: false,
+        width: 1920,
+        height: 1080,
+        audio: 1,
+        tracks: [
+          { id: 1, type: 'audio', lang: 'eng' },
+          { id: 2, type: 'audio', lang: 'spa', title: 'Español latino' },
+          { id: 1, type: 'sub', lang: 'spa' },
+        ],
+      };
+      const bridge = {
+        geometry: vi.fn(async () => {}),
+        open: vi.fn(async () => 'fixture'),
+        status: vi.fn(async () => ({ ...state })),
+        command: vi.fn(async () => {}),
+        close: vi.fn(async () => {}),
+        copyDiagnostic: vi.fn(async () => true),
+      };
+      let chrome;
+      const controls = {
+        mount: (...args) => chrome.mount(...args),
+        unmount: () => chrome?.unmount(),
+        get current() {
+          return chrome?.current;
+        },
+      };
+      const fixture = harness(
+        [],
+        async () => ({
+          provider,
+          sources: [{ url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] }],
+          subtitles: [],
+        }),
+        { controls },
+      );
+      const { host, player, get } = fixture;
+      const window = host.document.defaultView;
+      host.Event = window.Event;
+      host.addEventListener = window.addEventListener.bind(window);
+      host.frangaflixDesktop = bridge;
+      chrome = createControls({ preferences: { get: () => undefined, set() {} } }, host);
+      await play(player);
+      await vi.waitFor(() => assert.equal(get('audio-select').options.length, 2));
+      const root = get('player');
+      assert.ok(root.querySelector('.portable-video'));
+      assert.equal(root.querySelector('.fx-time').textContent, '0:05 / 1:40');
+      root.querySelector('.fx-forward').click();
+      assert.equal(root.querySelector('.fx-time').textContent, '0:15 / 1:40');
+      assert.deepEqual(bridge.command.mock.lastCall, ['fixture', 'seek', 15]);
+
+      get('audio-select').value = '2';
+      get('audio-select').emit('change');
+      assert.deepEqual(bridge.command.mock.lastCall, ['fixture', 'audio', 2]);
+      get('subtitle-select').value = 'nuve:1';
+      get('subtitle-select').emit('change');
+      assert.deepEqual(bridge.command.mock.lastCall, ['fixture', 'subtitle', 1]);
+
+      state.seeking = true;
+      fixture.advance(250);
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.equal(root.querySelector('.fx-time').textContent, '0:15 / 1:40');
+      state.seeking = false;
+      state.position = 15;
+      fixture.advance(250);
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.equal(root.querySelector('.fx-time').textContent, '0:15 / 1:40');
+      if (provider === 'aiostreams') {
+        const button = get('portable-torbox');
+        const address = get('portable-torbox-address');
+        assert.equal(button.hidden, false);
+        button.click();
+        address.value = 'https://fixture.tb-cdn.cx/video';
+        get('portable-torbox-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await vi.waitFor(() => assert.equal(bridge.open.mock.calls.length, 2));
+        assert.equal(bridge.open.mock.lastCall[0].cdnAddress, 'https://fixture.tb-cdn.cx/video');
+        assert.equal(bridge.open.mock.lastCall[0].start, 0);
+        assert.equal(address.value, '');
+        get('portable-diagnostic').click();
+        const report = bridge.copyDiagnostic.mock.lastCall[0];
+        assert.deepEqual(
+          JSON.parse(report).pruebas.map(({ conexion }) => conexion),
+          ['pages', 'torbox_directo'],
+        );
+        assert.doesNotMatch(report, /tb-cdn|fixture/);
+        button.click();
+        await vi.waitFor(() => assert.equal(bridge.open.mock.calls.length, 3));
+        assert.equal(bridge.open.mock.lastCall[0].cdnAddress, null);
+      }
+      player.stop();
+      assert.deepEqual(bridge.close.mock.lastCall, ['fixture']);
+    },
+  );
+
+  it.each(['nuve', 'lat_add', 'aiostreams'])('elige audio y subtítulos de %s', async (provider) => {
     const url = ORIGIN + '/api/frame/direct?n=fixture';
     const source = { url, provider, type: 'mkv', transports: [{ kind: 'signed', url }] };
     let callbacks;
     const subtitle = vi.fn();
+    const audio = vi.fn();
     vi.mocked(mountNuve).mockImplementation((_video, _address, _start, events) => {
       callbacks = events;
-      return { subtitle, dispose() {} };
+      return { audio, subtitle, dispose() {} };
     });
     const search = vi.fn();
     const { player, preferences, video, get, host } = harness(
@@ -180,10 +284,34 @@ describe('capas de transporte en el reproductor', () => {
         Object.assign(this, { startTime: start, endTime: end, text });
       }
     };
+    if (provider === 'aiostreams') {
+      host.fetch = async () =>
+        Response.json({ format: 'mkv', signedUrl: '/api/frame/direct?n=cdn' });
+    }
     preferences.autoSubtitles = true;
     preferences.subtitle = 'es-419';
     await play(player);
     await vi.dynamicImportSettled();
+    if (provider === 'aiostreams') {
+      assert.equal(vi.mocked(mountNuve).mock.lastCall[1], ORIGIN + '/api/frame/direct?n=cdn');
+    }
+    callbacks.audioTracks(
+      [
+        { number: 1, language: 'es-419', label: 'Español latino' },
+        { number: 2, language: 'en', label: 'Inglés' },
+      ],
+      { number: 2 },
+    );
+    const audioSelect = get('audio-select');
+    assert.equal(audioSelect.disabled, false);
+    assert.deepEqual(
+      [...audioSelect.options].map((option) => option.textContent),
+      ['Español latino', 'Inglés'],
+    );
+    assert.equal(audioSelect.value, '2');
+    audioSelect.value = '1';
+    audioSelect.onchange();
+    assert.equal(audio.mock.lastCall[0], 1);
     video().readyState = 1;
     video().emit('loadedmetadata');
     assert.equal(search.mock.calls.length, 0);
@@ -271,6 +399,243 @@ describe('capas de transporte en el reproductor', () => {
     assert.ok(resolve.mock.calls.at(-1)[5].has('nuve'));
     assert.equal(player.sourceChoices().provider, 'royal_champion');
     assert.equal(instances[0].config.startPosition, 309.2);
+    player.stop();
+  });
+
+  it.each([true, false])(
+    'recupera LAT-ADD en el destino del salto (guardado: %s)',
+    async (saved) => {
+      const latSource = (ticket) => {
+        const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
+        return {
+          url,
+          provider: 'lat_add',
+          type: 'mkv',
+          transports: [
+            { kind: 'direct', url: `https://media.test/${ticket}.mkv` },
+            { kind: 'signed', url },
+          ],
+        };
+      };
+      const royal = { ...layered('royal'), provider: 'royal_champion' };
+      const resolve = vi
+        .fn()
+        .mockResolvedValueOnce({
+          provider: 'lat_add',
+          sources: [latSource('first'), latSource('second'), royal],
+        })
+        .mockResolvedValueOnce({ provider: 'lat_add', sources: [latSource('renewed')] })
+        .mockResolvedValueOnce({ provider: 'lat_add', sources: [latSource('manual-retry')] })
+        .mockResolvedValueOnce({ provider: 'royal_champion', sources: [royal] });
+      vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
+        events.preparing(time, false);
+        return {
+          dispose() {},
+          rangeStats: () => ({
+            binario: { ultimoFallo: 'http_503' },
+            bloques: { solicitudes: 0 },
+          }),
+        };
+      });
+      const { player, get, video, instances } = harness([], resolve, {
+        resume: createPlaybackState(),
+      });
+      await new Promise(setImmediate);
+      const select = get('provider-select');
+      const option = select.ownerDocument.createElement('option');
+      option.value = 'lat_add';
+      select.append(option);
+      await player.play({ id: '1396', type: 'movie' }, null, 20, () => {}, {
+        ...(saved ? { resume: { provider: 'lat_add' } } : {}),
+      });
+      await vi.dynamicImportSettled();
+      const mounted = () => vi.mocked(mountNuve).mock.lastCall;
+      assert.match(mounted()[1], /n=first$/);
+      mounted()[3].ready(true);
+      video().emit('playing');
+
+      mounted()[3].preparing(622.9, true);
+      video().currentTime = 0;
+      mounted()[3].failed('lectura');
+      await vi.dynamicImportSettled();
+      assert.match(mounted()[1], /n=second$/);
+      assert.equal(mounted()[2], 622.9);
+      assert.equal(resolve.mock.calls.length, 1);
+
+      mounted()[3].failed('lectura');
+      await new Promise(setImmediate);
+      await vi.dynamicImportSettled();
+      assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+      assert.match(mounted()[1], /n=renewed$/);
+      assert.equal(mounted()[2], 622.9);
+
+      mounted()[3].failed('lectura');
+      assert.equal(resolve.mock.calls.length, 2);
+      assert.equal(instances.length, 0);
+      assert.match(get('diagnostic-message').textContent, /LAT-ADD sigue seleccionado/);
+      assert.match(get('diagnostic-message').textContent, /Última respuesta de lectura: HTTP 503/);
+      assert.doesNotMatch(video().src, /media\.test/);
+      get('diagnostic-retry').click();
+      await new Promise(setImmediate);
+      await vi.dynamicImportSettled();
+      assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+      assert.match(mounted()[1], /n=manual-retry$/);
+      assert.equal(mounted()[2], 622.9);
+
+      get('diagnostic-alternative').click();
+      await new Promise(setImmediate);
+      assert.equal(resolve.mock.calls.at(-1)[2], '');
+      assert.ok(resolve.mock.calls.at(-1)[5].has('lat_add'));
+      assert.equal(instances[0].config.startPosition, 622.9);
+      player.stop();
+    },
+  );
+
+  it('muestra el 429 de la consulta inicial de LAT-ADD y permite retomar en el mismo minuto', async () => {
+    const url = `${ORIGIN}/api/frame/direct?n=renewed`;
+    const resolve = vi
+      .fn()
+      .mockRejectedValueOnce(
+        Object.assign(Error('Respuesta privada'), {
+          code: 'ADDON_RATE_LIMITED',
+          status: 502,
+          upstreamStatus: 429,
+        }),
+      )
+      .mockResolvedValueOnce({
+        provider: 'lat_add',
+        sources: [{ url, provider: 'lat_add', type: 'mkv', transports: [{ kind: 'signed', url }] }],
+      });
+    const { player, get, instances } = harness([], resolve, { resume: createPlaybackState() });
+    vi.mocked(mountNuve).mockReturnValue({ dispose() {} });
+    await new Promise(setImmediate);
+    const select = get('provider-select');
+    const option = select.ownerDocument.createElement('option');
+    option.value = 'lat_add';
+    select.append(option);
+
+    await player.play({ id: '1405', type: 'tv' }, { season: 2, episode: 12 }, 2940, () => {}, {
+      resume: { provider: 'lat_add' },
+    });
+    assert.match(get('diagnostic-message').textContent, /consultas de fuentes.*HTTP 429/);
+    assert.doesNotMatch(get('diagnostic-message').textContent, /Respuesta privada/);
+    assert.equal(resolve.mock.calls.length, 1);
+    assert.equal(instances.length, 0);
+
+    option.remove();
+    get('diagnostic-retry').click();
+    await new Promise(setImmediate);
+    await vi.dynamicImportSettled();
+    assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+    assert.equal(vi.mocked(mountNuve).mock.lastCall[2], 2940);
+    player.stop();
+  });
+
+  it('mantiene LAT-ADD en el minuto guardado cuando el origen sigue limitando la lectura', async () => {
+    const source = (ticket) => {
+      const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
+      return { url, provider: 'lat_add', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    };
+    const resolve = vi.fn().mockResolvedValue({
+      provider: 'lat_add',
+      sources: [source('first'), source('second')],
+    });
+    const { player, get, video, instances, advance, host } = harness([], resolve, {
+      resume: createPlaybackState(),
+    });
+    const until = host.Date.now() + 60000;
+    vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
+      events.preparing(time, false);
+      return {
+        dispose() {},
+        rangeStats: () => ({ limiteSolicitudes: { hasta: until, agotado: true } }),
+      };
+    });
+    await new Promise(setImmediate);
+    const select = get('provider-select');
+    const option = select.ownerDocument.createElement('option');
+    option.value = 'lat_add';
+    select.append(option);
+    await player.play({ id: '1405', type: 'tv' }, { season: 2, episode: 12 }, 2920, () => {}, {
+      resume: { provider: 'lat_add' },
+    });
+    await vi.dynamicImportSettled();
+    const mounted = () => vi.mocked(mountNuve).mock.lastCall;
+    mounted()[3].ready(true);
+    video().currentTime = 2940;
+    video().emit('playing');
+    mounted()[3].failed('lectura');
+
+    assert.match(get('diagnostic-message').textContent, /HTTP 429.*LAT-ADD sigue seleccionado/);
+    assert.match(mounted()[1], /n=first$/);
+    assert.equal(resolve.mock.calls.length, 1);
+    assert.equal(instances.length, 0);
+    get('diagnostic-retry').click();
+    assert.match(get('diagnostic-message').textContent, /Reintentá en 60 s/);
+    assert.equal(resolve.mock.calls.length, 1);
+
+    advance(60000);
+    get('diagnostic-retry').click();
+    await new Promise(setImmediate);
+    await vi.dynamicImportSettled();
+    assert.equal(resolve.mock.calls.at(-1)[2], 'lat_add');
+    assert.equal(mounted()[2], 2940);
+    player.stop();
+  });
+
+  it('ofrece otra fuente de AIOStreams en el mismo minuto después de la espera del 503', async () => {
+    const source = (ticket) => {
+      const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
+      return { url, provider: 'aiostreams', type: 'mkv', transports: [{ kind: 'signed', url }] };
+    };
+    const royal = { ...layered('royal'), provider: 'royal_champion' };
+    const resolve = vi.fn().mockResolvedValue({
+      provider: 'aiostreams',
+      sources: [source('first'), royal, source('second')],
+    });
+    const { player, get, video, instances, advance, host } = harness([], resolve, {
+      resume: createPlaybackState(),
+    });
+    const until = host.Date.now() + 4000;
+    vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
+      events.preparing(time, false);
+      return {
+        dispose() {},
+        rangeStats: () => ({ esperaServicio: { hasta: until, agotado: true } }),
+      };
+    });
+    await new Promise(setImmediate);
+    host.fetch = async () => Response.json({ format: 'mkv', upstreamStatus: 206 });
+    const select = get('provider-select');
+    const option = select.ownerDocument.createElement('option');
+    option.value = 'aiostreams';
+    select.append(option);
+    await player.play({ id: '1', type: 'movie' }, null, 20, () => {}, {
+      resume: { provider: 'aiostreams' },
+    });
+    await vi.dynamicImportSettled();
+    const mounted = () => vi.mocked(mountNuve).mock.lastCall;
+    mounted()[3].ready(true);
+    video().emit('playing');
+    mounted()[3].preparing(533.5, true);
+    video().currentTime = 0;
+    mounted()[3].failed('lectura');
+
+    const alternative = get('diagnostic-alternative');
+    assert.equal(alternative.textContent, 'Otra fuente de AIOStreams');
+    assert.match(mounted()[1], /n=first$/);
+    alternative.click();
+    assert.match(get('diagnostic-message').textContent, /en 4 s/);
+    advance(4000);
+    assert.match(mounted()[1], /n=first$/);
+
+    alternative.click();
+    await vi.dynamicImportSettled();
+    await vi.waitFor(() => assert.match(mounted()[1], /n=second$/));
+    assert.equal(mounted()[2], 533.5);
+    assert.equal(player.sourceChoices().provider, 'aiostreams');
+    assert.equal(resolve.mock.calls.length, 1);
+    assert.equal(instances.length, 0);
     player.stop();
   });
 

@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, expect, it, vi } from 'vitest';
-import { nuveOutputFormats } from '../../src/client/features/player/nuve-audio.js';
+import { createNuveAudio, nuveOutputFormats } from '../../src/client/features/player/nuve-audio.js';
 
 describe('formatos de salida de Nuve+', () => {
   it('consulta hvc1, el identificador HEVC que escribe el muxer MP4, y ofrece AAC cuando Opus no se admite', () => {
@@ -28,4 +28,23 @@ describe('formatos de salida de Nuve+', () => {
       expect.objectContaining({ name: 'mp4', mime, encodeAudio: null }),
     );
   });
+});
+
+it('informa como fallo de lectura el error al obtener el tamaño del archivo', async () => {
+  const size = vi.fn().mockRejectedValue(new Error('No se pudo leer el primer rango'));
+  const read = vi.fn();
+  const audio = createNuveAudio({ size, read });
+  const onFailure = vi.fn();
+
+  try {
+    await audio.play(document.createElement('video'), 2504, new AbortController().signal, {
+      onFailure,
+    });
+
+    expect(size).toHaveBeenCalled();
+    expect(read).not.toHaveBeenCalled();
+    expect(onFailure).toHaveBeenCalledWith({ etapa: 'lectura' });
+  } finally {
+    audio.dispose();
+  }
 });

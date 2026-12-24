@@ -5,10 +5,16 @@ import {
   usesAddonRanges,
 } from '../../shared/personal-addons.js';
 import { addonError } from './account-addons.js';
-import { extractionText } from './extracted-sources.js';
+import { extractionText, ExtractionResponseTooLarge } from './extracted-sources.js';
 import { redirectMediaTarget } from './media-pass.js';
+import { aioStreamsMediaTarget, allowsAioStreamsHost } from './aiostreams-media.js';
 
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
+const AIOSTREAMS_STREAM_LIMIT = 4 * 1024 * 1024;
+const MAX_PLAYBACK_SOURCES = 48;
+const FULL_HD = /\b(?:1080p|1920\s*[x×]\s*1080|fhd|full[ -]?hd)\b/i;
+const OTHER_RESOLUTION =
+  /\b(?:8k|4k|uhd|qhd|2k|1080i|(?:4320|2160|1440|720|576|480|360|240)[pi])\b/i;
 const NUVE_UHD = /(?:^|[^a-z0-9])(?:4k|uhd|2160p|(?:3840|4096)\s*[x×]\s*\d{3,4})(?![a-z0-9])/i;
 
 const addonRules = {
@@ -29,50 +35,85 @@ const addonRules = {
     allowsHost: (host) => host === 'lat-add.lzid.me',
     identity: /\blat[. _-]*add\b/i,
   },
+  aiostreams: {
+    allowsHost: allowsAioStreamsHost,
+    identity: /aiostreams/i,
+  },
 };
 
-function allowedEndpoint(provider, url, path) {
+function allowedEndpoint(provider, url, path, hosts) {
   return (
-    addonRules[provider]?.allowsHost(url.hostname) &&
+    addonRules[provider]?.allowsHost(url.hostname, hosts) &&
     url.protocol === 'https:' &&
     !url.port &&
     !url.username &&
     !url.password &&
     !url.hash &&
     url.href.length <= 4096 &&
+    (provider !== 'aiostreams' || /^\/stremio\/[^/]+\/[^/]+\//.test(url.pathname)) &&
     url.pathname.endsWith(path)
   );
 }
 
-function manifestUrl(provider, value) {
+function manifestUrl(provider, value, hosts) {
+  let url;
   try {
     if (typeof value !== 'string' || value.length > 3000) throw Error();
-    const url = new URL(value.trim().replace(/^stremio:\/\//i, 'https://'));
-    const suffix = url.pathname.match(MANIFEST_PATH)?.[0];
-    if (!suffix || !allowedEndpoint(provider, url, suffix)) throw Error();
-    return url;
+    url = new URL(value.trim().replace(/^stremio:\/\//i, 'https://'));
   } catch {
     throw addonError('Pegá un enlace de instalación válido para este complemento.', 400);
   }
+  if (provider === 'aiostreams' && !allowsAioStreamsHost(url.hostname, hosts))
+    throw diagnosis('AIOSTREAMS_INSTANCE', undefined, 422);
+  const suffix = url.pathname.match(MANIFEST_PATH)?.[0];
+  if (!suffix || !allowedEndpoint(provider, url, suffix, hosts))
+    throw addonError('Pegá un enlace de instalación válido para este complemento.', 400);
+  return url;
 }
 
-function diagnosis(code, message, status = 502) {
-  return Object.assign(addonError(message, status), { code });
+function diagnosis(code, message = personalAddonErrors[code], status = 502) {
+  return addonError(message, status, code);
 }
 
-async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
+async function waitForRetry(signal) {
+  signal.throwIfAborted();
+  let timer;
+  let cancel;
+  try {
+    await new Promise((resolve, reject) => {
+      timer = setTimeout(resolve, 1000);
+      cancel = () => reject(signal.reason);
+      signal.addEventListener('abort', cancel, { once: true });
+    });
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+async function fetchAddon(provider, target, parent, limit, timeout = 10000, hosts) {
   parent.throwIfAborted();
   const deadline = AbortSignal.timeout(timeout);
   const signal = AbortSignal.any([parent, deadline]);
   const stream = target.pathname.match(/\/stream\/(?:movie|series)\/[\w:.]+\.json$/)?.[0];
+  const aioStream = provider === 'aiostreams' && Boolean(stream);
+  let retryStream = (provider === 'lat_add' && Boolean(stream)) || aioStream;
   let url = new URL(target);
   try {
     for (let redirects = 0; redirects <= 3; redirects++) {
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json' },
-        redirect: 'manual',
-        signal,
-      });
+      const request = () =>
+        fetch(url, { headers: { Accept: 'application/json' }, redirect: 'manual', signal });
+      let response = await request();
+      if (
+        retryStream &&
+        [502, 503, 504].includes(response.status) &&
+        !response.headers.has('Retry-After')
+      ) {
+        retryStream = false;
+        await response.body?.cancel();
+        if (aioStream) await waitForRetry(signal);
+        response = await request();
+      }
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const location = response.headers.get('Location');
         await response.body?.cancel();
@@ -85,7 +126,13 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
         const suffix = stream
           ? stream + (next?.pathname.endsWith('/') ? '/' : '')
           : next?.pathname.match(MANIFEST_PATH)?.[0];
-        if (!next || !suffix || !allowedEndpoint(provider, next, suffix) || redirects === 3)
+        if (
+          !next ||
+          !suffix ||
+          !allowedEndpoint(provider, next, suffix, hosts) ||
+          redirects === 3 ||
+          (provider === 'aiostreams' && next.origin !== target.origin)
+        )
           throw diagnosis(
             'ADDON_REDIRECT',
             'El enlace salió del proveedor o no pudo abrirse. Copiá de nuevo el enlace de instalación.',
@@ -96,20 +143,25 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
       }
       if (!response.ok) {
         await response.body?.cancel();
-        if ([401, 403, 404, 410].includes(response.status))
-          throw addonError('El complemento rechazó el enlace. Revisalo o generá uno nuevo.', 422);
-        if (response.status === 429)
-          throw diagnosis(
-            'ADDON_RATE_LIMITED',
-            'El complemento limitó las consultas. Reintentá en unos minutos.',
-          );
-        throw addonError('El complemento no respondió. Reintentá en unos minutos.', 502);
+        const status = response.status;
+        const error = [401, 403, 404, 410].includes(status)
+          ? diagnosis('ADDON_LINK_REJECTED', undefined, 422)
+          : diagnosis(status === 429 ? 'ADDON_RATE_LIMITED' : 'ADDON_UPSTREAM_HTTP');
+        throw Object.assign(error, { upstreamStatus: status });
       }
-      let data;
+      let data, body;
       try {
-        data = JSON.parse(await extractionText(response, limit));
-      } catch {
+        body = await extractionText(response, limit);
+        data = JSON.parse(body);
+      } catch (error) {
         signal.throwIfAborted();
+        if (aioStream) {
+          let code = 'ADDON_NETWORK';
+          if (error instanceof ExtractionResponseTooLarge) code = 'AIOSTREAMS_RESPONSE_TOO_LARGE';
+          else if (body?.trimStart().startsWith('<')) code = 'AIOSTREAMS_RESPONSE_HTML';
+          else if (error instanceof SyntaxError) code = 'AIOSTREAMS_RESPONSE_JSON';
+          throw Object.assign(diagnosis(code), { upstreamStatus: response.status });
+        }
         throw diagnosis(
           'ADDON_RESPONSE_FORMAT',
           stream
@@ -118,7 +170,11 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
           stream ? 502 : 422,
         );
       }
-      return { data, url };
+      if (aioStream && !Array.isArray(data?.streams))
+        throw Object.assign(diagnosis('AIOSTREAMS_RESPONSE_SCHEMA'), {
+          upstreamStatus: response.status,
+        });
+      return { data, url, status: response.status };
     }
   } catch (error) {
     parent.throwIfAborted();
@@ -135,9 +191,16 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000) {
   }
 }
 
-export async function validateAddon(provider, value, signal) {
-  const url = manifestUrl(provider, value);
-  const { data: info, url: canonical } = await fetchAddon(provider, url, signal, 96_000);
+export async function validateAddon(provider, value, signal, hosts) {
+  const url = manifestUrl(provider, value, hosts);
+  const { data: info, url: canonical } = await fetchAddon(
+    provider,
+    url,
+    signal,
+    96_000,
+    10000,
+    hosts,
+  );
   const streams = Array.isArray(info?.resources)
     ? info.resources.find((resource) => resource === 'stream' || resource?.name === 'stream')
     : null;
@@ -168,6 +231,29 @@ function mediaAddress(value) {
   } catch {
     return '';
   }
+}
+
+function aioStreams1080p(raw, path) {
+  const filename = decodeURIComponent(path.split('/').at(-1));
+  for (const value of [
+    raw.streamData?.parsedFile?.resolution,
+    raw.resolution,
+    raw.quality,
+    raw.behaviorHints?.filename,
+    raw.streamData?.filename,
+    filename,
+    raw.name,
+    raw.title,
+    raw.description,
+  ]) {
+    if (typeof value !== 'string' && typeof value !== 'number') continue;
+    const label = String(value).slice(0, 700).trim();
+    if (OTHER_RESOLUTION.test(label)) return false;
+    if (FULL_HD.test(label)) return true;
+    if (/^\d{3,4}$/.test(label)) return label === '1080';
+    if (/\b\d{3,5}\s*[x×]\s*\d{3,5}\b/i.test(label)) return false;
+  }
+  return false;
 }
 
 const personalMediaHeaders = {
@@ -204,10 +290,10 @@ function streamHeaders(raw, secrets, usePrivateMedia) {
   return headers;
 }
 
-export async function lookupAddon(provider, config, params, signal) {
-  const manifest = manifestUrl(provider, config.url);
+export async function lookupAddon(provider, config, params, signal, hosts) {
+  const manifest = manifestUrl(provider, config.url, hosts);
   const accepted = config.originalUrl
-    ? [manifest, manifestUrl(provider, config.originalUrl)]
+    ? [manifest, manifestUrl(provider, config.originalUrl, hosts)]
     : [manifest];
   const secrets = accepted
     .flatMap((url) => [
@@ -223,7 +309,7 @@ export async function lookupAddon(provider, config, params, signal) {
   const season = params.get('season') || '1',
     episode = params.get('episode') || '1';
   if (tv && ![season, episode].every((value) => /^[1-9]\d{0,3}$/.test(value)))
-    throw addonError('Episodio no válido.', 400);
+    throw diagnosis('ADDON_INVALID_EPISODE', undefined, 400);
   if (config.idType === 'imdb' && !/^tt\d{1,12}$/.test(imdb))
     throw Object.assign(
       addonError('No se pudo identificar el título en IMDb para el complemento.', 422),
@@ -236,7 +322,15 @@ export async function lookupAddon(provider, config, params, signal) {
     MANIFEST_PATH,
     '/stream/' + (tv ? 'series' : 'movie') + '/' + videoId + '.json',
   );
-  const { data } = await fetchAddon(provider, query, signal, 512_000, 14000);
+  const aioOrigin = provider === 'aiostreams' ? manifest.origin : '';
+  const { data, status } = await fetchAddon(
+    provider,
+    query,
+    signal,
+    aioOrigin ? AIOSTREAMS_STREAM_LIMIT : 512_000,
+    aioOrigin ? 40000 : 14000,
+    hosts,
+  );
   const nuve = provider === 'nuve';
   const latAdd = provider === 'lat_add';
   const usePrivateMedia = usesAddonRanges(provider);
@@ -245,19 +339,72 @@ export async function lookupAddon(provider, config, params, signal) {
   const sources = [],
     seen = new Set();
   let excludedUhd = false;
-  for (const raw of (Array.isArray(data?.streams) ? data.streams : []).slice(0, 48)) {
+  const entries = Array.isArray(data?.streams) ? data.streams : [];
+  const stats = aioOrigin
+    ? {
+        total: entries.length,
+        revisadas: 0,
+        avisos: 0,
+        p2p: 0,
+        externas: 0,
+        sinEnlace: 0,
+        destino: 0,
+        formato: 0,
+        encabezados: 0,
+        calidad: 0,
+      }
+    : null;
+  for (const raw of stats ? entries : entries.slice(0, MAX_PLAYBACK_SOURCES)) {
+    if (stats) {
+      stats.revisadas++;
+      if (['error', 'statistic', 'info'].includes(raw?.streamData?.type)) {
+        stats.avisos++;
+        continue;
+      }
+      if (raw?.externalUrl) {
+        stats.externas++;
+        continue;
+      }
+      if (!raw?.url) {
+        if (raw?.infoHash) stats.p2p++;
+        else stats.sinEnlace++;
+        continue;
+      }
+    }
     const url = mediaAddress(raw?.url);
-    if (!url || seen.has(url)) continue;
+    if (!url) {
+      if (stats) stats.formato++;
+      continue;
+    }
+    if (seen.has(url)) continue;
+    const path = new URL(url).pathname;
+    if (stats) {
+      if (!aioStreams1080p(raw, path)) {
+        stats.calidad++;
+        continue;
+      }
+      try {
+        aioStreamsMediaTarget(url, aioOrigin);
+      } catch {
+        stats.destino++;
+        continue;
+      }
+    }
     const presentation = [raw.name, raw.title, raw.description, raw.behaviorHints?.filename]
       .filter((value) => typeof value === 'string')
       .join(' ')
       .slice(0, 700);
-    const path = new URL(url).pathname;
-    if (/\.(?:avi|torrent|html?)$/i.test(path) || (!nuve && raw.externalUrl)) continue;
+    if (/\.(?:avi|torrent|html?)$/i.test(path) || (!nuve && raw.externalUrl)) {
+      if (stats) stats.formato++;
+      continue;
+    }
     const urlHasSecret = exposesSecret(url, secrets);
     if (!usePrivateMedia && urlHasSecret) continue;
     const headers = streamHeaders(raw, secrets, usePrivateMedia);
-    if (!headers) continue;
+    if (!headers) {
+      if (stats) stats.encabezados++;
+      continue;
+    }
     if (nuve) {
       const declared = [raw.quality, raw.resolution]
         .filter((value) => typeof value === 'string' || typeof value === 'number')
@@ -274,7 +421,10 @@ export async function lookupAddon(provider, config, params, signal) {
       }
     }
     const webm =
-      /\.webm$/i.test(path) || raw.type === 'webm' || /video\/webm/i.test(raw.mimeType || '');
+      /\.webm$/i.test(path) ||
+      raw.type === 'webm' ||
+      /video\/webm/i.test(raw.mimeType || '') ||
+      Boolean(aioOrigin && /\.webm$/i.test(raw.behaviorHints?.filename || ''));
     const mkv =
       /\.mkv$/i.test(path) ||
       (usePrivateMedia &&
@@ -286,9 +436,10 @@ export async function lookupAddon(provider, config, params, signal) {
       /\.m3u8(?:\b|$)|\bhls\b/i.test(path + ' ' + presentation) ||
       (usePrivateMedia && (raw.type === 'hls' || /mpegurl/i.test(raw.mimeType || '')));
     const type = hls ? 'hls' : mkv ? 'mkv' : 'mp4';
-    const quality =
-      presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
-      'Auto';
+    const quality = stats
+      ? '1080p'
+      : presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
+        'Auto';
     const language = /\b(?:latino|latam|español|castellano)\b/i.test(presentation)
       ? 'es'
       : /\b(?:english|ingl[eé]s)\b/i.test(presentation)
@@ -302,12 +453,13 @@ export async function lookupAddon(provider, config, params, signal) {
       quality,
       language,
       headers,
-      ...(usePrivateMedia && (urlHasSecret || Object.keys(headers).length)
+      ...(usePrivateMedia && (aioOrigin || urlHasSecret || Object.keys(headers).length)
         ? { privateMedia: true }
         : {}),
       provider,
       server: personalAddons[provider].name,
     });
+    if (sources.length >= MAX_PLAYBACK_SOURCES) break;
   }
   if (nuve && !sources.length && excludedUhd)
     throw diagnosis('ADDON_UHD_ONLY', personalAddonErrors.ADDON_UHD_ONLY, 422);
@@ -323,5 +475,17 @@ export async function lookupAddon(provider, config, params, signal) {
     const code = data.streams.length ? 'LAT_ADD_UNSUPPORTED_STREAMS' : 'LAT_ADD_NO_STREAMS';
     throw diagnosis(code, personalAddonErrors[code], 422);
   }
-  return { success: sources.length > 0, provider, sources };
+  if (stats && !sources.length) {
+    let code = 'AIOSTREAMS_UNSUPPORTED_STREAMS';
+    if (!stats.total) code = 'AIOSTREAMS_NO_STREAMS';
+    else if (stats.avisos === stats.total) code = 'AIOSTREAMS_NOTICES';
+    else if (stats.avisos + stats.p2p === stats.total) code = 'AIOSTREAMS_P2P_ONLY';
+    else if (stats.calidad && !stats.destino && !stats.formato && !stats.encabezados)
+      code = 'AIOSTREAMS_NO_1080P';
+    throw Object.assign(diagnosis(code, undefined, 422), {
+      upstreamStatus: status,
+      aioStreams: stats,
+    });
+  }
+  return { success: sources.length > 0, provider, sources, ...(aioOrigin ? { aioOrigin } : {}) };
 }

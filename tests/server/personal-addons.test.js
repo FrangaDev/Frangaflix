@@ -9,6 +9,8 @@ const origin = 'https://frangaflix.test';
 const nuve = 'https://api.nuvehub.app/fixture-personal-key/manifest.json?auth=fixture-value';
 const latam = 'https://addonlatam.duckdns.org/fixture-other-key/manifest.json';
 const latAdd = 'https://lat-add.lzid.me/fixture-lat-add-key/manifest.json';
+const midnight = 'https://aiostreamsfortheweebsstable.midnightignite.me';
+const aio = midnight + '/stremio/u/fixture-profile/manifest.json?v=fixture';
 const movie = '/api/frame/stream?id=603&type=movie&provider=nuve';
 const episode = '/api/frame/stream?id=1396&type=tv&provider=addon_latam&season=2&episode=3';
 const latAddEpisode = episode.replace('addon_latam', 'lat_add') + '&imdb=tt0903747';
@@ -220,6 +222,21 @@ describe('complementos privados de la cuenta', () => {
     expect(part.status).toBe(200);
     expect(part.headers.get('X-Nuve-Range')).toBe('bytes 0-3/4');
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(ebml);
+    for (const [value, expected] of [
+      ['12', '12'],
+      ['inválido', null],
+    ]) {
+      upstream.mockResolvedValueOnce(
+        new Response('Límite del origen', {
+          status: 429,
+          headers: { 'Retry-After': value },
+        }),
+      );
+      const throttled = await request(binary, 'alice', null, null, 'bytes=0-3');
+      expect(throttled.status).toBe(502);
+      expect(throttled.headers.get('Retry-After')).toBe(expected);
+      expect(await throttled.json()).toEqual({ success: false, upstreamStatus: 429 });
+    }
     const variants = [
       [{ streams: [] }, 422, 'LAT_ADD_NO_STREAMS'],
       [{ streams: [{ infoHash: 'fixture' }] }, 422, 'LAT_ADD_UNSUPPORTED_STREAMS'],
@@ -235,6 +252,402 @@ describe('complementos privados de la cuenta', () => {
       (await request('/api/account/addons', 'alice', { provider: 'lat_add', url: null })).status,
     ).toBe(200);
     expect((await request(latAddEpisode, 'alice')).status).toBe(403);
+  });
+
+  it('recupera una caída temporal de LAT-ADD y conserva el diagnóstico de las demás consultas', async () => {
+    const { request } = await fixture();
+    expect((await request(latAddEpisode, 'alice')).status).toBe(403);
+    expect(await (await request(latAddEpisode, 'alice')).json()).toMatchObject({
+      code: 'ADDON_NOT_CONNECTED',
+    });
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ name: 'LAT-ADD', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'lat_add', url: latAdd })).status,
+    ).toBe(200);
+
+    upstream
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(
+        Response.json({ streams: [{ url: 'https://media.example/test.mkv' }] }),
+      );
+    const recovered = await request(latAddEpisode, 'alice');
+    expect(recovered.status).toBe(200);
+    expect((await recovered.json()).sources).toHaveLength(1);
+    expect(String(upstream.mock.calls[1][0])).toEqual(String(upstream.mock.calls[2][0]));
+
+    for (const [http, status, code] of [
+      [503, 502, 'ADDON_UPSTREAM_HTTP'],
+      [429, 502, 'ADDON_RATE_LIMITED'],
+      [403, 422, 'ADDON_LINK_REJECTED'],
+    ]) {
+      const before = upstream.mock.calls.length;
+      upstream.mockResolvedValueOnce(
+        new Response('Respuesta privada del proveedor', {
+          status: http,
+          headers: http === 503 ? { 'Retry-After': '30' } : {},
+        }),
+      );
+      const failure = await request(latAddEpisode, 'alice');
+      expect(failure.status).toBe(status);
+      const data = await failure.json();
+      expect(data).toMatchObject({ code, upstreamStatus: http });
+      expect(data.error).not.toContain('Respuesta privada');
+      expect(upstream).toHaveBeenCalledTimes(before + 1);
+    }
+  });
+
+  it('conecta AIOStreams y entrega el MKV de TorBox con un pase reutilizable de la sesión', async () => {
+    const { request, sqlite } = await fixture();
+    const streams = latAddEpisode.replace('lat_add', 'aiostreams');
+    const resolver = midnight + '/api/v1/debrid/playback/fixture-secret/file/token/episode';
+    const cdn = 'https://store-fixture.wnam.tb-cdn.io/video?token=fixture-cdn-token';
+    const rejected = 'https://wrong.example/video.mkv';
+    const ebml = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3);
+    const upstream = vi.fn(async (input, options) => {
+      const url = new URL(input);
+      expect(options.redirect).toBe('manual');
+      if (url.href === aio) {
+        return Response.json({
+          id: 'aiostreams.fixture',
+          name: 'Streams del usuario',
+          resources: ['stream'],
+        });
+      }
+      if (url.pathname.includes('/stream/')) {
+        expect(url.href).toBe(
+          midnight + '/stremio/u/fixture-profile/stream/series/tt0903747:2:3.json?v=fixture',
+        );
+        return Response.json({
+          streams: [
+            { url: resolver, title: '1080p', behaviorHints: { filename: 'episode.mkv' } },
+            { url: rejected },
+            { url: midnight + '/static/no-streams.mkv' },
+            { infoHash: 'fixture-torrent' },
+          ],
+        });
+      }
+      if (url.href === resolver)
+        return new Response(null, { status: 307, headers: { Location: cdn } });
+      expect(url.href).toBe(cdn);
+      expect(options.headers.Range).toMatch(/^bytes=0-(?:3|4095)$/);
+      return new Response(ebml, { status: 206, headers: { 'Content-Range': 'bytes 0-3/4' } });
+    });
+    vi.stubGlobal('fetch', upstream);
+    const addons = '/api/account/addons';
+    expect(
+      (
+        await request(addons, 'alice', {
+          provider: 'aiostreams',
+          url: rejected.replace('video.mkv', 'manifest.json'),
+        })
+      ).status,
+    ).toBe(422);
+    expect(upstream).not.toHaveBeenCalled();
+    const saved = await request(addons, 'alice', {
+      provider: 'aiostreams',
+      url: aio.replace('https:', 'stremio:'),
+    });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ connected: ['aiostreams'] });
+    expect(await (await request(addons, 'bob')).json()).toEqual({ connected: [] });
+    expect(
+      JSON.stringify(sqlite.prepare('SELECT encrypted_config FROM account_aiostreams').all()),
+    ).not.toContain('fixture-profile');
+    expect((await request(streams, 'bob')).status).toBe(403);
+    const result = await (await request(streams, 'alice')).json();
+    expect(result.sources).toMatchObject([
+      { provider: 'aiostreams', quality: '1080p', type: 'mkv' },
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(
+      /fixture-secret|fixture-cdn-token|midnightignite|wrong\.example/,
+    );
+
+    const original = result.sources[0].signedUrl;
+    expect(original).toBe(result.sources[0].url);
+    const prefix = await (await request(original + '&inspect=prefix', 'alice')).json();
+    expect(prefix).toMatchObject({ format: 'mkv', upstreamStatus: 206, rangeMode: 'stream' });
+    expect(prefix.signedUrl).toMatch(/^\/api\/frame\/direct\?n=/);
+    expect(prefix.signedUrl).not.toBe(original);
+    const binary = prefix.signedUrl + '&inspect=binary';
+    expect((await request(binary, 'bob', null, null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(binary, 'bob', null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(binary, 'alice', null, 'bytes=0-2097152')).status).toBe(400);
+    const part = await request(binary, 'alice', null, null, 'bytes=0-3');
+    expect(part.status).toBe(200);
+    expect(part.headers.get('X-FGX-Media')).toBe('buffer');
+    expect(new Uint8Array(await part.arrayBuffer())).toEqual(ebml);
+    const streaming = new TransformStream();
+    upstream.mockResolvedValueOnce(
+      new Response(streaming.readable, {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-3/4', 'Content-Length': '4' },
+      }),
+    );
+    const forwarded = await request(binary, 'alice', null, null, 'bytes=0-3');
+    expect(forwarded.headers.get('X-FGX-Media')).toBe('stream');
+    expect(forwarded.headers.get('X-Nuve-Range')).toBe('bytes 0-3/4');
+    const reading = forwarded.arrayBuffer();
+    const writer = streaming.writable.getWriter();
+    await writer.write(ebml);
+    await writer.close();
+    expect(new Uint8Array(await reading)).toEqual(ebml);
+    upstream.mockResolvedValueOnce(
+      new Response(ebml, {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-3/4', 'Content-Length': '5' },
+      }),
+    );
+    expect((await request(binary, 'alice', null, null, 'bytes=0-3')).status).toBe(502);
+    const partial = await request(binary, 'alice', null, 'bytes=0-3');
+    expect(partial.status).toBe(206);
+    expect(partial.headers.get('Content-Range')).toBe('bytes 0-3/4');
+    expect(partial.headers.get('Content-Length')).toBe('4');
+    expect(new Uint8Array(await partial.arrayBuffer())).toEqual(ebml);
+    upstream.mockResolvedValueOnce(
+      new Response(null, { status: 503, headers: { 'Retry-After': '2' } }),
+    );
+    const unavailable = await request(binary, 'alice', null, 'bytes=0-3');
+    expect(unavailable.status).toBe(502);
+    expect(unavailable.headers.get('Retry-After')).toBe('2');
+    expect(await unavailable.json()).toEqual({
+      success: false,
+      upstreamStatus: 503,
+      upstreamHop: 'torbox_cdn',
+    });
+    expect(
+      upstream.mock.calls.map(([url]) => String(url)).filter((url) => url === resolver),
+    ).toHaveLength(1);
+
+    upstream.mockResolvedValueOnce(
+      new Response(null, { status: 307, headers: { Location: rejected } }),
+    );
+    const beforeRedirect = upstream.mock.calls.length;
+    const denied = await request(original + '&inspect=prefix', 'alice');
+    expect(denied.status).toBe(502);
+    expect(await denied.json()).toEqual({
+      success: false,
+      code: 'AIOSTREAMS_MEDIA_REDIRECT_DESTINATION',
+      upstreamStatus: 307,
+    });
+    expect(upstream).toHaveBeenCalledTimes(beforeRedirect + 1);
+  });
+
+  it('lee fuentes de TorBox después de los avisos y conserva los motivos de descarte', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    const addons = '/api/account/addons';
+    expect((await request(addons, 'alice', { provider: 'aiostreams', url: aio })).status).toBe(200);
+
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    const torrentio =
+      'https://torrentio.strem.fun/resolve/torbox/fixture-secret/fixture-hash/file/undefined/movie.mkv';
+    const torbox =
+      'https://api.torbox.app/v1/api/torrents/requestdl?token=fixture-token-for-test&torrent_id=12&file_id=1&redirect=true';
+    const cdn = 'https://fixture.latm.tb-cdn.cx/video';
+    const notice = {
+      externalUrl: 'https://github.com/Viren070/AIOStreams',
+      streamData: { type: 'statistic' },
+    };
+    upstream.mockResolvedValueOnce(
+      Response.json({
+        streams: [
+          ...Array(49).fill(notice),
+          { url: torrentio, title: '1080p' },
+          { url: torbox, title: '1080p' },
+          { url: torrentio.replace('/torbox/', '/other/'), title: '1080p' },
+          { url: torbox.replace('/requestdl', '/mylist'), title: '1080p' },
+          { url: torbox.replace('redirect=true', 'redirect=false'), title: '1080p' },
+        ],
+      }),
+    );
+    const valid = await request(streams, 'alice');
+    expect(valid.status).toBe(200);
+    const found = (await valid.json()).sources;
+    expect(found).toHaveLength(2);
+    expect(JSON.stringify(found)).not.toMatch(
+      /torrentio\.strem\.fun|api\.torbox\.app|fixture-secret|fixture-token/,
+    );
+
+    const ebml = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3);
+    upstream
+      .mockResolvedValueOnce(new Response(null, { status: 307, headers: { Location: torbox } }))
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { Location: cdn } }))
+      .mockResolvedValueOnce(
+        new Response(ebml, { status: 206, headers: { 'Content-Range': 'bytes 0-3/4' } }),
+      );
+    const prefix = await request(found[0].signedUrl + '&inspect=prefix', 'alice');
+    expect(await prefix.json()).toMatchObject({
+      format: 'mkv',
+      signedUrl: expect.stringMatching(/^\/api\/frame\/direct\?n=/),
+    });
+    expect(upstream.mock.calls.slice(-3).map(([url]) => String(url))).toEqual([
+      torrentio,
+      torbox,
+      cdn,
+    ]);
+
+    upstream.mockResolvedValueOnce(
+      new Response(null, {
+        status: 302,
+        headers: { Location: '/videos/downloading_v3.mp4' },
+      }),
+    );
+    const beforeNotice = upstream.mock.calls.length;
+    const pending = await request(found[0].signedUrl + '&inspect=prefix', 'alice');
+    expect(pending.status).toBe(502);
+    expect(await pending.json()).toEqual({
+      success: false,
+      code: 'AIOSTREAMS_MEDIA_PENDING',
+      upstreamStatus: 302,
+    });
+    expect(upstream).toHaveBeenCalledTimes(beforeNotice + 1);
+
+    for (const [entries, code, counts] of [
+      [[notice], 'AIOSTREAMS_NOTICES', { avisos: 1, p2p: 0 }],
+      [[notice, { infoHash: 'fixture-hash' }], 'AIOSTREAMS_P2P_ONLY', { avisos: 1, p2p: 1 }],
+      [
+        [
+          notice,
+          { url: 'https://fixture.example/private.mkv', title: '1080p' },
+          {
+            url: cdn,
+            title: '1080p',
+            behaviorHints: { proxyHeaders: { request: { Cookie: 'private-fixture' } } },
+          },
+        ],
+        'AIOSTREAMS_UNSUPPORTED_STREAMS',
+        { avisos: 1, destino: 1, encabezados: 1 },
+      ],
+    ]) {
+      upstream.mockResolvedValueOnce(Response.json({ streams: entries }));
+      const failure = await request(streams, 'alice');
+      expect(failure.status).toBe(422);
+      const data = await failure.json();
+      expect(data).toMatchObject({
+        code,
+        upstreamStatus: 200,
+        aioStreams: { total: entries.length, ...counts },
+      });
+      expect(JSON.stringify(data)).not.toMatch(/fixture\.example|fixture-hash|private-fixture/);
+    }
+  });
+
+  it('reintenta una consulta de AIOStreams tras un 503 transitorio y respeta Retry-After', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          streams: [{ url: 'https://fixture.tb-cdn.cx/movie.mkv', title: '1080p' }],
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 503, headers: { 'Retry-After': '60' } }));
+    vi.stubGlobal('fetch', upstream);
+    await request('/api/account/addons', 'alice', { provider: 'aiostreams', url: aio });
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    expect((await request(streams, 'alice')).status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(3);
+    const failure = await request(streams, 'alice');
+    expect(await failure.json()).toMatchObject({
+      code: 'ADDON_UPSTREAM_HTTP',
+      upstreamStatus: 503,
+    });
+    expect(upstream).toHaveBeenCalledTimes(4);
+  });
+
+  it('busca todas las fuentes de AIOStreams y limita la ficha a 1080p', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'aiostreams', url: aio })).status,
+    ).toBe(200);
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    const cdn = 'https://fixture.latm.tb-cdn.cx/';
+    const nonMatching = [
+      { url: cdn + '720.mkv', title: '720p' },
+      { url: cdn + 'unknown.mkv' },
+      { url: cdn + 'hd.mkv', title: '1080i' },
+      { url: cdn + '4k.mkv', resolution: '2160p', title: '1080p de referencia' },
+    ];
+    upstream.mockResolvedValueOnce(
+      Response.json({
+        streams: [
+          ...Array.from({ length: 300 }, (_, index) => ({
+            url: cdn + index + '.mkv',
+            title: '4K',
+          })),
+          ...nonMatching,
+          { url: cdn + 'full%20hd.mkv' },
+          { url: cdn + '1920x1080.mp4' },
+          { url: cdn + 'parsed.mkv', streamData: { parsedFile: { resolution: '1080p' } } },
+        ],
+      }),
+    );
+    const success = await request(streams, 'alice');
+    expect(success.status).toBe(200);
+    expect((await success.json()).sources.map(({ quality, type }) => [quality, type])).toEqual([
+      ['1080p', 'mkv'],
+      ['1080p', 'mp4'],
+      ['1080p', 'mkv'],
+    ]);
+
+    upstream.mockResolvedValueOnce(Response.json({ streams: nonMatching }));
+    const empty = await request(streams, 'alice');
+    expect(empty.status).toBe(422);
+    expect(await empty.json()).toMatchObject({
+      code: 'AIOSTREAMS_NO_1080P',
+      aioStreams: { calidad: 4 },
+    });
+  });
+
+  it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {
+    const { request } = await fixture();
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }));
+    vi.stubGlobal('fetch', upstream);
+    expect(
+      (await request('/api/account/addons', 'alice', { provider: 'aiostreams', url: aio })).status,
+    ).toBe(200);
+
+    const streams = '/api/frame/stream?id=969681&type=movie&provider=aiostreams&imdb=tt0133093';
+    const longList = Response.json({
+      streams: [{ url: 'https://fixture.wnam.tb-cdn.io/movie.mkv', title: '1080p' }],
+      diagnostics: 'fixture'.repeat(90_000),
+    });
+    expect((await longList.clone().arrayBuffer()).byteLength).toBeGreaterThan(512_000);
+    upstream.mockResolvedValueOnce(longList);
+    const valid = await request(streams, 'alice');
+    expect(valid.status).toBe(200);
+    expect((await valid.json()).sources).toMatchObject([{ provider: 'aiostreams', type: 'mkv' }]);
+
+    for (const [body, code] of [
+      [new Response('   <html>respuesta privada</html>'), 'AIOSTREAMS_RESPONSE_HTML'],
+      [new Response('{"streams": [respuesta privada'), 'AIOSTREAMS_RESPONSE_JSON'],
+      [Response.json({ message: 'respuesta privada' }), 'AIOSTREAMS_RESPONSE_SCHEMA'],
+      [
+        new Response('respuesta privada', { headers: { 'Content-Length': '4194305' } }),
+        'AIOSTREAMS_RESPONSE_TOO_LARGE',
+      ],
+    ]) {
+      upstream.mockResolvedValueOnce(body);
+      const failure = await request(streams, 'alice');
+      expect(failure.status).toBe(502);
+      const diagnosis = await failure.json();
+      expect(diagnosis).toMatchObject({ code, upstreamStatus: 200 });
+      expect(JSON.stringify(diagnosis)).not.toContain('respuesta privada');
+    }
   });
 
   it('informa cuando Nuve+ solo entrega opciones 4K', async () => {
