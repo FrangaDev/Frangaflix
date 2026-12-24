@@ -611,6 +611,40 @@ describe('complementos privados de la cuenta', () => {
     });
   });
 
+  it('conecta LatinoBrid y entrega únicamente fuentes privadas Full HD', async () => {
+    const { request } = await fixture();
+    const url = 'https://latinobrid.stremx.net/config_prueba/manifest.json';
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ name: 'LatinoBrid', resources: ['stream'] }))
+      .mockResolvedValueOnce(
+        Response.json({
+          streams: [
+            { title: '720p', url: 'https://fixture.tb-cdn.io/low.mkv' },
+            { title: '2160p', url: 'https://fixture.tb-cdn.io/high.mkv' },
+            { title: '1080p', url: 'https://example.org/invalid.mkv' },
+            { title: '1080p', url: 'https://latinobrid.stremx.net/config_prueba/play/file.mkv' },
+            { title: '1080p', url: 'https://fixture.tb-cdn.io/movie.mkv' },
+          ],
+        }),
+      );
+    vi.stubGlobal('fetch', upstream);
+    const save = (link) =>
+      request('/api/account/addons', 'alice', { provider: 'latinobrid', url: link });
+    expect((await save(url.replace('.net/', '.net.example.org/'))).status).toBe(400);
+    expect(await (await save(url)).json()).toEqual({ connected: ['latinobrid'] });
+    const result = await (
+      await request(
+        '/api/frame/stream?id=969681&type=movie&provider=latinobrid&imdb=tt0133093',
+        'alice',
+      )
+    ).json();
+    expect(result.sources).toHaveLength(2);
+    for (const source of result.sources)
+      expect(source).toMatchObject({ provider: 'latinobrid', quality: '1080p', type: 'mkv' });
+    expect(JSON.stringify(result)).not.toMatch(/config_prueba|fixture.tb-cdn/);
+  });
+
   it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {
     const { request } = await fixture();
     const upstream = vi

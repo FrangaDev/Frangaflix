@@ -50,6 +50,7 @@ const displayPriority = [
   'nuve',
   'lat_add',
   'aiostreams',
+  'latinobrid',
   'giant',
   'super_barbarian',
   'bowler',

@@ -1,4 +1,5 @@
 // @ts-check
+import { usesTorBoxTransport } from '../../../shared/personal-addons.js';
 import { createNuveAudio } from './nuve-audio.js';
 import { createNuveRanges } from './nuve-ranges.js';
 import { openNuveSubtitles } from './nuve-subtitles.js';
@@ -38,7 +39,7 @@ function bufferAhead(video, time) {
 export function mountNuve(video, address, initialTime, callbacks) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  const aioStreams = callbacks.provider === 'aiostreams';
+  const aioStreams = usesTorBoxTransport(callbacks.provider);
   const captionAhead = aioStreams ? AIOSTREAMS_BUFFER : 15;
   let preparing = false;
   const ranges = createNuveRanges(address, signal, callbacks.rateLimited, {

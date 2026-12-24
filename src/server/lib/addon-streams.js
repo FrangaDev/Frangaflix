@@ -2,6 +2,7 @@
 import {
   personalAddons,
   personalAddonErrors,
+  usesTorBoxTransport,
   usesAddonRanges,
 } from '../../shared/personal-addons.js';
 import { addonError } from './account-addons.js';
@@ -35,6 +36,10 @@ const addonRules = {
     allowsHost: (host) => host === 'lat-add.lzid.me',
     identity: /\blat[. _-]*add\b/i,
   },
+  latinobrid: {
+    allowsHost: (host) => host === 'latinobrid.stremx.net',
+    identity: /latino[. _-]*brid/i,
+  },
   aiostreams: {
     allowsHost: allowsAioStreamsHost,
     identity: /aiostreams/i,
@@ -50,6 +55,8 @@ function allowedEndpoint(provider, url, path, hosts) {
     !url.password &&
     !url.hash &&
     url.href.length <= 4096 &&
+    (provider !== 'latinobrid' ||
+      (!url.search && /^\/[\w=-]+\/(?:manifest\.json\/?|stream\/)/.test(url.pathname))) &&
     (provider !== 'aiostreams' || /^\/stremio\/[^/]+\/[^/]+\//.test(url.pathname)) &&
     url.pathname.endsWith(path)
   );
@@ -96,7 +103,7 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000, host
   const deadline = AbortSignal.timeout(timeout);
   const signal = AbortSignal.any([parent, deadline]);
   const stream = target.pathname.match(/\/stream\/(?:movie|series)\/[\w:.]+\.json$/)?.[0];
-  const aioStream = provider === 'aiostreams' && Boolean(stream);
+  const aioStream = usesTorBoxTransport(provider) && Boolean(stream);
   let retryStream = (provider === 'lat_add' && Boolean(stream)) || aioStream;
   let url = new URL(target);
   try {
@@ -131,7 +138,7 @@ async function fetchAddon(provider, target, parent, limit, timeout = 10000, host
           !suffix ||
           !allowedEndpoint(provider, next, suffix, hosts) ||
           redirects === 3 ||
-          (provider === 'aiostreams' && next.origin !== target.origin)
+          (usesTorBoxTransport(provider) && next.origin !== target.origin)
         )
           throw diagnosis(
             'ADDON_REDIRECT',
@@ -322,7 +329,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
     MANIFEST_PATH,
     '/stream/' + (tv ? 'series' : 'movie') + '/' + videoId + '.json',
   );
-  const aioOrigin = provider === 'aiostreams' ? manifest.origin : '';
+  const aioOrigin = usesTorBoxTransport(provider) ? manifest.origin : '';
   const { data, status } = await fetchAddon(
     provider,
     query,

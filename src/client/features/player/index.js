@@ -17,6 +17,7 @@ import {
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
   personalAddonErrors,
+  usesTorBoxTransport,
   personalAddonLookupMessage,
   personalAddons,
   usesAddonRanges,
@@ -105,10 +106,10 @@ export function createPlayer(dependencies, host = globalThis) {
   const keptAddon = () =>
     pinnedAddon || (manualSourceChoice && usesAddonRanges(currentProvider) ? currentProvider : '');
   const nextAioStreamsSource = () =>
-    aioStreamsRangeUnavailable && keptAddon() === 'aiostreams'
+    aioStreamsRangeUnavailable && usesTorBoxTransport(keptAddon())
       ? sources.findIndex(
           (source) =>
-            (source.provider || currentProvider) === 'aiostreams' && !triedSources.has(source.url),
+            (source.provider || currentProvider) === keptAddon() && !triedSources.has(source.url),
         )
       : -1;
   const announceSources = () =>
@@ -193,7 +194,9 @@ export function createPlayer(dependencies, host = globalThis) {
     el('diagnostics').hidden = !error;
     el('diagnostic-message').textContent = error ? message : '';
     el('diagnostic-alternative').textContent =
-      error && nextAioStreamsSource() >= 0 ? 'Otra fuente de AIOStreams' : 'Cambiar fuente';
+      error && nextAioStreamsSource() >= 0
+        ? `Otra fuente de ${personalAddons[keptAddon()].name}`
+        : 'Cambiar fuente';
     el('player-status').textContent = message;
     el('player-status').classList.toggle('error', error);
   }
@@ -980,7 +983,7 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
-    const aioStreams = source.provider === 'aiostreams';
+    const aioStreams = usesTorBoxTransport(source.provider);
     const desktop = environment.window.frangaflixDesktop;
     if (desktop?.geometry && nuveFile && (source.provider === 'nuve' || aioStreams)) {
       const attempt = aioStreams
@@ -1121,7 +1124,7 @@ export function createPlayer(dependencies, host = globalThis) {
                   {
                     version: 'FGX-110-portable',
                     motor: 'mpv',
-                    proveedor: 'aiostreams',
+                    proveedor: source.provider,
                     id: activeMedia.id,
                     tipo: activeMedia.type,
                     pruebas: portableAttempts,
@@ -1540,19 +1543,19 @@ export function createPlayer(dependencies, host = globalThis) {
       const http = inspected.upstreamStatus >= 400 ? inspected.upstreamStatus : inspected.http;
       if (http === 429) {
         fail(
-          'El servidor limitó las solicitudes de video de AIOStreams (HTTP 429).',
+          `El servidor limitó las solicitudes de video de ${addonName} (HTTP 429).`,
           environment.Date.now() + Math.max(1000, inspected.retryAfter ?? 3000),
         );
         return;
       }
       if (http === 503 && Number.isFinite(inspected.retryAfter)) {
         fail(
-          'El servidor de AIOStreams pidió esperar antes de reintentar (HTTP 503).',
+          `El servidor de ${addonName} pidió esperar antes de reintentar (HTTP 503).`,
           environment.Date.now() + Math.max(1000, inspected.retryAfter),
         );
         return;
       }
-      const probeFailure = aioStreamsProbeFailure(inspected);
+      const probeFailure = aioStreamsProbeFailure(inspected).replaceAll('AIOStreams', addonName);
       if (probeFailure) {
         fail(probeFailure);
         return;
@@ -2618,7 +2621,7 @@ export function createPlayer(dependencies, host = globalThis) {
       dependencies.sourceHealth?.record(currentProvider, false);
     }
     const refresh =
-      (pinned === 'lat_add' || pinned === 'aiostreams') &&
+      (pinned === 'lat_add' || usesTorBoxTransport(pinned)) &&
       !addonRefreshed &&
       !castFailure &&
       !addonRetryAt;
@@ -2631,7 +2634,7 @@ export function createPlayer(dependencies, host = globalThis) {
           : 'Podés reintentar en este minuto';
       const alternative =
         nextAioStreamsSource() >= 0
-          ? 'probar otra fuente de AIOStreams cuando termine la espera'
+          ? `probar otra fuente de ${personalAddons[keptAddon()].name} cuando termine la espera`
           : 'elegir otro proveedor';
       status(
         (recoveryCause ? recoveryCause + ' ' : '') +
@@ -2876,7 +2879,10 @@ export function createPlayer(dependencies, host = globalThis) {
     if (activeMedia && next >= 0) {
       const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
       if (seconds > 0) {
-        status(`${recoveryCause} Podés probar otra fuente de AIOStreams en ${seconds} s.`, true);
+        status(
+          `${recoveryCause} Podés probar otra fuente de ${personalAddons[keptAddon()].name} en ${seconds} s.`,
+          true,
+        );
         return;
       }
       mount(next, addonFailureTime ?? requestedStart, generation, progressCallback);

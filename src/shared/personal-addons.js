@@ -3,11 +3,13 @@ export const personalAddons = Object.freeze({
   nuve: { name: 'Nuve+', website: 'https://nuvehub.app/' },
   addon_latam: { name: 'Addon Latam', website: 'https://addonlatampagina.duckdns.org/' },
   lat_add: { name: 'LAT-ADD', website: 'https://lat-add.lzid.me/' },
+  latinobrid: { name: 'LatinoBrid', website: 'https://latinobrid.stremx.net/' },
   aiostreams: { name: 'AIOStreams', website: 'https://aiostreams.org/' },
 });
 
 export const isPersonalAddon = (id) => typeof id === 'string' && Object.hasOwn(personalAddons, id);
-export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add' || id === 'aiostreams';
+export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add' || usesTorBoxTransport(id);
+export const usesTorBoxTransport = (id) => id === 'aiostreams' || id === 'latinobrid';
 
 export const personalAddonErrors = Object.freeze({
   ADDON_SESSION_REQUIRED: 'Iniciá sesión en esta versión de Frangaflix y volvé a reproducir.',
@@ -82,7 +84,12 @@ export function aioStreamCounters(value) {
 
 export function personalAddonLookupMessage(error) {
   if (!Object.hasOwn(personalAddonErrors, error?.code || '')) return '';
-  const message = personalAddonErrors[error.code];
+  const message =
+    error.provider === 'latinobrid'
+      ? personalAddonErrors[error.code]
+          .replaceAll('AIOStreams', 'LatinoBrid')
+          .replaceAll('Midnight', 'LatinoBrid')
+      : personalAddonErrors[error.code];
   const http = error.upstreamStatus || error.status;
   return ['ADDON_UPSTREAM_HTTP', 'ADDON_LOOKUP_HTTP', 'ADDON_RATE_LIMITED'].includes(error.code) &&
     Number.isInteger(http) &&

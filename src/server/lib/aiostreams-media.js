@@ -13,6 +13,9 @@ const publicInstances = new Set([
   'aio.atbphosting.com',
   'aiostreams.12312023.xyz',
 ]);
+const latinoOrigin = 'https://latinobrid.stremx.net';
+const latinoPlayback =
+  /^\/(?:[\w=-]+\/)?(?:api\/)?(?:play|playback|resolve|download|stream|redirect|proxy)\/[^/]/;
 const playbackPath = /^\/api\/v\d+\/(?:debrid\/playback\/|proxy\/)[^/]/;
 const torBoxCdn = /\.(?:tb-cdn\.(?:cx|earth|io|pw|sh|st|to)|torbox\.app)$/;
 const torrentioTorBoxPath =
@@ -46,7 +49,8 @@ function isTorBoxFileRequest(target) {
 export function aioStreamsMediaTarget(value, origin) {
   const target = redirectMediaTarget(value);
   if (
-    (target.origin === origin && playbackPath.test(target.pathname)) ||
+    (target.origin === origin &&
+      (origin === latinoOrigin ? latinoPlayback : playbackPath).test(target.pathname)) ||
     (target.hostname === 'torrentio.strem.fun' &&
       !target.search &&
       torrentioTorBoxPath.test(target.pathname)) ||
@@ -72,7 +76,7 @@ export function aioStreamsMediaNotice(target, origin) {
 }
 
 export function aioStreamsMediaHop(target, origin) {
-  if (target.origin === origin) return 'aiostreams';
+  if (target.origin === origin) return origin === latinoOrigin ? 'latinobrid' : 'aiostreams';
   if (target.hostname === 'torrentio.strem.fun') return 'torrentio';
   if (target.hostname === 'api.torbox.app') return 'torbox_api';
   if (torBoxCdn.test(target.hostname)) return 'torbox_cdn';
