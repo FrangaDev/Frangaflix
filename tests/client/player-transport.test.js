@@ -583,35 +583,45 @@ describe('capas de transporte en el reproductor', () => {
     player.stop();
   });
 
-  it('ofrece otra fuente de AIOStreams en el mismo minuto después de la espera del 503', async () => {
+  async function interruptedTorBox(provider, http = 503) {
     const source = (ticket) => {
       const url = `${ORIGIN}/api/frame/direct?n=${ticket}`;
-      return { url, provider: 'aiostreams', type: 'mkv', transports: [{ kind: 'signed', url }] };
+      return {
+        url,
+        sourceId: ticket,
+        provider,
+        type: 'mkv',
+        transports: [{ kind: 'signed', url }],
+      };
     };
     const royal = { ...layered('royal'), provider: 'royal_champion' };
     const resolve = vi.fn().mockResolvedValue({
-      provider: 'aiostreams',
+      provider,
       sources: [source('first'), royal, source('second')],
     });
     const { player, get, video, instances, advance, host } = harness([], resolve, {
       resume: createPlaybackState(),
     });
-    const until = host.Date.now() + 4000;
+
     vi.mocked(mountNuve).mockImplementation((_video, _url, time, events) => {
       events.preparing(time, false);
       return {
+        subtitle: vi.fn(),
         dispose() {},
-        rangeStats: () => ({ esperaServicio: { hasta: until, agotado: true } }),
+        rangeStats: () =>
+          http !== 503
+            ? { binario: { ultimoFallo: 'http_' + http } }
+            : { esperaServicio: { hasta: host.Date.now() + 4000, agotado: true } },
       };
     });
     await new Promise(setImmediate);
     host.fetch = async () => Response.json({ format: 'mkv', upstreamStatus: 206 });
     const select = get('provider-select');
     const option = select.ownerDocument.createElement('option');
-    option.value = 'aiostreams';
+    option.value = provider;
     select.append(option);
     await player.play({ id: '1', type: 'movie' }, null, 20, () => {}, {
-      resume: { provider: 'aiostreams' },
+      resume: { provider },
     });
     await vi.dynamicImportSettled();
     const mounted = () => vi.mocked(mountNuve).mock.lastCall;
@@ -619,25 +629,77 @@ describe('capas de transporte en el reproductor', () => {
     video().emit('playing');
     mounted()[3].preparing(533.5, true);
     video().currentTime = 0;
+    return { player, get, instances, advance, mounted, resolve, source };
+  }
+
+  it('cancela la espera al cerrar el reproductor', async () => {
+    const { player, advance, mounted, resolve } = await interruptedTorBox('latinobrid');
     mounted()[3].failed('lectura');
-
-    const alternative = get('diagnostic-alternative');
-    assert.equal(alternative.textContent, 'Otra fuente de AIOStreams');
-    assert.match(mounted()[1], /n=first$/);
-    alternative.click();
-    assert.match(get('diagnostic-message').textContent, /en 4 s/);
-    advance(4000);
-    assert.match(mounted()[1], /n=first$/);
-
-    alternative.click();
-    await vi.dynamicImportSettled();
-    await vi.waitFor(() => assert.match(mounted()[1], /n=second$/));
-    assert.equal(mounted()[2], 533.5);
-    assert.equal(player.sourceChoices().provider, 'aiostreams');
-    assert.equal(resolve.mock.calls.length, 1);
-    assert.equal(instances.length, 0);
+    const before = vi.mocked(mountNuve).mock.calls.length;
     player.stop();
+    advance(60000);
+    await vi.dynamicImportSettled();
+    assert.equal(vi.mocked(mountNuve).mock.calls.length, before);
+    assert.equal(resolve.mock.calls.length, 1);
   });
+
+  it.each([401, 403, 410])(
+    'renueva el enlace tras HTTP %i y conserva el archivo aunque cambie el orden',
+    async (http) => {
+      const { player, mounted, resolve, source } = await interruptedTorBox('latinobrid', http);
+      resolve.mockResolvedValueOnce({
+        provider: 'latinobrid',
+        sources: [source('second'), { ...source('new'), sourceId: 'first' }],
+      });
+      mounted()[3].failed('lectura');
+      await vi.dynamicImportSettled();
+      await vi.waitFor(() => assert.match(mounted()[1], /n=new$/));
+      assert.equal(mounted()[2], 533.5);
+      assert.equal(resolve.mock.calls[1][2], 'latinobrid');
+      mounted()[3].failed('lectura');
+      await vi.dynamicImportSettled();
+      await vi.waitFor(() => assert.match(mounted()[1], /n=second$/));
+      assert.equal(resolve.mock.calls.length, 2);
+      player.stop();
+    },
+  );
+
+  it.each(['aiostreams', 'latinobrid'])(
+    'recupera %s en el mismo minuto tras dos 503',
+    async (provider) => {
+      const { player, get, instances, advance, mounted, resolve } =
+        await interruptedTorBox(provider);
+      const track = { label: 'Latino', lang: 'es', supported: true, number: 2 };
+      mounted()[3].subtitleTracks([track]);
+      get('subtitle-select').value = 'nuve:2';
+      get('subtitle-select').onchange();
+      mounted()[3].failed('lectura');
+
+      const before = vi.mocked(mountNuve).mock.calls.length;
+      advance(3999);
+      assert.equal(vi.mocked(mountNuve).mock.calls.length, before);
+      advance(1);
+      await vi.dynamicImportSettled();
+      await vi.waitFor(() => assert.equal(vi.mocked(mountNuve).mock.calls.length, before + 1));
+      assert.match(mounted()[1], /n=first$/);
+      assert.equal(mounted()[2], 533.5);
+      mounted()[3].failed('lectura');
+      advance(4000);
+      await vi.dynamicImportSettled();
+      await vi.waitFor(() => assert.match(mounted()[1], /n=second$/));
+      assert.equal(mounted()[2], 533.5);
+      mounted()[3].subtitleTracks([{ ...track, number: 7 }]);
+      assert.equal(get('subtitle-select').value, 'nuve:7');
+      assert.equal(player.sourceChoices().provider, provider);
+      assert.equal(resolve.mock.calls.length, 1);
+      assert.equal(instances.length, 0);
+      mounted()[3].failed('lectura');
+      advance(60000);
+      assert.equal(vi.mocked(mountNuve).mock.calls.length, before + 2);
+      assert.match(get('diagnostic-message').textContent, /sigue seleccionado/);
+      player.stop();
+    },
+  );
 
   it('Royal Champion combina calidades de otros manifiestos y conserva el segundo al elegir', async () => {
     const alpha = { ...layered('alpha'), server: 'Royal Champion I · Alpha' };

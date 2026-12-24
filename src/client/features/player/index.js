@@ -57,11 +57,14 @@ export function createPlayer(dependencies, host = globalThis) {
     nuveProbe = null,
     pinnedAddon = '',
     addonRefreshed = false,
+    serviceRetries = 0,
+    serviceTimer = null,
     addonFailureTime = null,
     addonRetryAt = 0,
     aioStreamsRangeUnavailable = false,
     nuveSubtitles = [],
     nuveSubtitle = '',
+    pendingTrack = null,
     captionCues = [],
     subtitleSearchAbort = null,
     activeMedia = null,
@@ -665,6 +668,9 @@ export function createPlayer(dependencies, host = globalThis) {
     resumeProvider = false;
     pinnedAddon = '';
     addonRefreshed = false;
+    pendingTrack = null;
+    serviceRetries = 0;
+    environment.clearTimeout(serviceTimer);
     addonFailureTime = null;
     addonRetryAt = 0;
     aioStreamsRangeUnavailable = false;
@@ -862,6 +868,7 @@ export function createPlayer(dependencies, host = globalThis) {
 
   function configureSubtitleSelection(v, source, token) {
     el('subtitle-select').onchange = () => {
+      pendingTrack = null;
       const selected = el('subtitle-select').value;
       if (selected.startsWith('nuve:')) {
         const track = nuveSubtitles.find(({ number }) => selected === 'nuve:' + number);
@@ -937,6 +944,7 @@ export function createPlayer(dependencies, host = globalThis) {
     cdnAddress = null,
   ) {
     if (token !== generation) return;
+    environment.clearTimeout(serviceTimer);
     addonFailureTime = null;
     addonRetryAt = 0;
     aioStreamsRangeUnavailable = false;
@@ -945,9 +953,8 @@ export function createPlayer(dependencies, host = globalThis) {
     environment.clearInterval(watchdogTimer);
     watchdogTimer = null;
     const preservedCues = nuveSubtitle ? [] : [...captionCues];
-    const previousNuveSubtitle = nuveSubtitles.find(
-      ({ number }) => nuveSubtitle === 'nuve:' + number,
-    );
+    pendingTrack =
+      nuveSubtitles.find(({ number }) => nuveSubtitle === 'nuve:' + number) ?? pendingTrack;
     sourceGeneration++;
     const sourceTicket = sourceGeneration;
     playingSince = 0;
@@ -1293,9 +1300,10 @@ export function createPlayer(dependencies, host = globalThis) {
         transport: transport?.kind,
       });
     };
-    const fail = (reason, retryAt = 0) => {
+    const fail = (reason, retryAt = 0, http = 0) => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
       failed = true;
+      const time = !nuveSeeking && v.currentTime > 0 ? v.currentTime : lastPosition;
       if (isNuveMkv) {
         nuvePlayback?.dispose();
         nuvePlayback = null;
@@ -1321,8 +1329,12 @@ export function createPlayer(dependencies, host = globalThis) {
       streamInfo();
       environment.clearInterval(watchdogTimer);
       watchdogTimer = null;
-      const time = !nuveSeeking && v.currentTime > 0 ? v.currentTime : lastPosition;
-      if (layers && layer + 1 < layers.length && !(isNuveMkv && source.provider === 'lat_add')) {
+      if (
+        !(aioStreams && (retryAt || http)) &&
+        layers &&
+        layer + 1 < layers.length &&
+        !(isNuveMkv && source.provider === 'lat_add')
+      ) {
         // Otra capa de la misma fuente, en el mismo minuto, antes de cambiar de fuente.
         status(
           'La conexión ' +
@@ -1339,7 +1351,7 @@ export function createPlayer(dependencies, host = globalThis) {
       if (keptAddon()) addonFailureTime = time;
       addonRetryAt = retryAt;
       status(recoveryCause + ' Probando otra fuente…');
-      recover(index, lastPosition, token, onProgress);
+      recover(index, time, token, onProgress, false, http);
     };
     const armStartupTimeout = (delay) => {
       environment.clearTimeout(loadTimer);
@@ -1489,14 +1501,16 @@ export function createPlayer(dependencies, host = globalThis) {
         if (!v.seeking) lastPosition = v.currentTime;
         if (v.readyState >= 2) environment.clearTimeout(loadTimer);
         if (!v.seeking && v.readyState >= 3) environment.clearTimeout(stallTimer);
-        if (
-          playingSince &&
-          environment.Date.now() - playingSince >= 45000 &&
-          !healthyProviders.has(currentProvider)
-        ) {
-          healthyProviders.add(currentProvider);
-          dependencies.sourceHealth?.record(currentProvider, true);
-          recordQoE(true);
+        if (playingSince && environment.Date.now() - playingSince >= 45000 && !v.paused) {
+          if (aioStreams) {
+            serviceRetries = 0;
+            addonRefreshed = false;
+          }
+          if (!healthyProviders.has(currentProvider)) {
+            healthyProviders.add(currentProvider);
+            dependencies.sourceHealth?.record(currentProvider, true);
+            recordQoE(true);
+          }
         }
         onProgress(v.currentTime, v.duration);
         streamInfo();
@@ -1532,7 +1546,7 @@ export function createPlayer(dependencies, host = globalThis) {
           },
           { once: true },
         );
-    } else if (!previousNuveSubtitle) captions(el('subtitle-select').value, token, v);
+    } else if (!pendingTrack) captions(el('subtitle-select').value, token, v);
     v.addEventListener('ended', () => {
       if (current()) {
         recordQoE(true);
@@ -1548,16 +1562,17 @@ export function createPlayer(dependencies, host = globalThis) {
         );
         return;
       }
-      if (http === 503 && Number.isFinite(inspected.retryAfter)) {
+      if (http === 503) {
         fail(
-          `El servidor de ${addonName} pidió esperar antes de reintentar (HTTP 503).`,
-          environment.Date.now() + Math.max(1000, inspected.retryAfter),
+          `El servidor de ${addonName} no está disponible temporalmente (HTTP 503).`,
+          environment.Date.now() + Math.max(1000, inspected.retryAfter ?? 4000),
+          503,
         );
         return;
       }
       const probeFailure = aioStreamsProbeFailure(inspected).replaceAll('AIOStreams', addonName);
       if (probeFailure) {
-        fail(probeFailure);
+        fail(probeFailure, 0, http);
         return;
       }
     }
@@ -1594,11 +1609,15 @@ export function createPlayer(dependencies, host = globalThis) {
               nuveSubtitles = tracks;
               waitingForNuveSubtitles = false;
               subtitleOptions();
+              const previousNuveSubtitle = pendingTrack;
+              pendingTrack = null;
               const previous =
                 previousNuveSubtitle &&
                 tracks.find(
-                  ({ label, lang }) =>
-                    label === previousNuveSubtitle.label && lang === previousNuveSubtitle.lang,
+                  ({ label, lang, supported }) =>
+                    supported !== false &&
+                    label === previousNuveSubtitle.label &&
+                    lang === previousNuveSubtitle.lang,
                 );
               if (previous) selectNuveSubtitle(previous);
               else beginCaptions();
@@ -1659,12 +1678,20 @@ export function createPlayer(dependencies, host = globalThis) {
               }
               if (ranges?.esperaServicio?.agotado) {
                 aioStreamsRangeUnavailable = aioStreams;
-                fail(nuveReadUnavailable(addonName, ranges.ultimo503), ranges.esperaServicio.hasta);
+                fail(
+                  nuveReadUnavailable(addonName, ranges.ultimo503),
+                  ranges.esperaServicio.hasta,
+                  503,
+                );
                 return;
               }
               const last = ranges?.bloques?.solicitudes ? ranges.bloques : ranges?.binario;
               const http = /^http_([345]\d{2})$/.exec(last?.ultimoFallo || '')?.[1];
-              fail(http ? `${reason} Última respuesta de lectura: HTTP ${http}.` : reason);
+              fail(
+                http ? `${reason} Última respuesta de lectura: HTTP ${http}.` : reason,
+                0,
+                Number(http) || 0,
+              );
             },
           });
         })
@@ -2585,7 +2612,7 @@ export function createPlayer(dependencies, host = globalThis) {
         true,
       );
   }
-  async function recover(index, start, token, onProgress, castFailure = false) {
+  async function recover(index, start, token, onProgress, castFailure = false, http = 0) {
     if (token !== generation || resolving) return;
     environment.clearTimeout(loadTimer);
     environment.clearTimeout(stallTimer);
@@ -2595,6 +2622,35 @@ export function createPlayer(dependencies, host = globalThis) {
     const time = castFailure
       ? start
       : (addonFailureTime ?? (video?.currentTime > 0 ? video.currentTime : start));
+    environment.clearTimeout(serviceTimer);
+    const torbox = usesTorBoxTransport(pinned) && !castFailure;
+    if (torbox && http === 503) {
+      aioStreamsRangeUnavailable = true;
+      const now = environment.Date.now();
+      addonRetryAt = Math.max(now + 1000, addonRetryAt || now + 4000);
+      const delay = addonRetryAt - now;
+      if (serviceRetries < 2 && delay <= 60000) {
+        const attempt = ++serviceRetries;
+        status(
+          `${recoveryCause} Reintentando en ${Math.ceil(delay / 1000)} s · intento ${attempt} de 2…`,
+        );
+        serviceTimer = environment.setTimeout(() => {
+          if (
+            token !== generation ||
+            sourceGeneration !== recoveringSource ||
+            lookup !== sourceLookup ||
+            keptAddon() !== pinned ||
+            dependencies.cast?.isRemote?.(video)
+          )
+            return;
+          addonRetryAt = 0;
+          if (attempt === 1) mount(index, time, token, onProgress);
+          else void recover(index, time, token, onProgress);
+        }, delay);
+        return true;
+      }
+    }
+    const renewFirst = torbox && !addonRefreshed && [401, 403, 410].includes(http);
     const next =
       sources
         .map((source, index) => ({ source, index }))
@@ -2610,7 +2666,7 @@ export function createPlayer(dependencies, host = globalThis) {
               (dependencies.cast?.compatibilityRank?.(b.source) || 0)
             : 0,
         )[0]?.index ?? -1;
-    if (next >= 0) {
+    if (next >= 0 && !renewFirst) {
       status('Cambiando a otra fuente · retomando el mismo minuto…');
       mount(next, time, token, onProgress);
       return true;
@@ -2626,6 +2682,10 @@ export function createPlayer(dependencies, host = globalThis) {
       !castFailure &&
       !addonRetryAt;
     const keepSelected = (lookupFailure = '') => {
+      if (renewFirst && next >= 0) {
+        mount(next, time, token, onProgress);
+        return true;
+      }
       addonFailureTime = time;
       const seconds = Math.ceil((addonRetryAt - environment.Date.now()) / 1000);
       const retry =
@@ -2702,6 +2762,7 @@ export function createPlayer(dependencies, host = globalThis) {
       for (const provider of data.exhaustedProviders || [data.provider])
         triedProviders.add(provider);
       currentProvider = data.provider;
+      const failedId = sources[index]?.sourceId;
       sources = rankPlaybackSources(currentProvider, refreshedSources || data.sources || []);
       options(
         el('source-select'),
@@ -2711,7 +2772,9 @@ export function createPlayer(dependencies, host = globalThis) {
         ]),
       );
       resolving = false;
-      mount(0, time, token, onProgress);
+      const preferred =
+        refresh && failedId ? sources.findIndex((s) => s.sourceId === failedId) : -1;
+      mount(Math.max(0, preferred), time, token, onProgress);
       listenAdditional(data, token, lookup);
       return true;
     } catch (error) {

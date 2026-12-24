@@ -218,3 +218,9 @@ Si FrameXTV falla o supera dos segundos, el servidor devuelve el inventario loca
 En Automático, LatinoBrid y AIOStreams tienen prioridad en ese orden durante los primeros dos segundos de consulta. Se conserva la mejor respuesta disponible mientras se espera a un proveedor preferido. Si ninguno responde a tiempo, gana la primera fuente utilizable. Se respetan exclusiones, caídas y el período de recuperación. En manual solo se consulta el proveedor elegido.
 
 La salud local distingue las fuentes privadas mediante un identificador HMAC por cuenta, proveedor, contenido y ruta. Cuando varias opciones comparten ruta se incluye la consulta en el cálculo, por lo que una firma renovada puede reiniciar su historial.
+
+## Recuperación web de AIOStreams y LatinoBrid
+
+Con el complemento seleccionado o ya en reproducción, al agotarse los reintentos de lectura por HTTP 503 se respeta la espera del servidor. Si no se conoce el plazo se esperan cuatro segundos. La primera recuperación vuelve a abrir la fuente. Tras otro 503 se espera de nuevo y se prueba otra fuente del complemento o se vuelve a consultar si no queda ninguna. Una espera mayor a un minuto o un tercer 503 requieren intervención manual. HTTP 429 conserva su pausa manual.
+
+Ante HTTP 401, 403 o 410 se vuelve a consultar una vez el mismo complemento y se busca el identificador del archivo anterior. Una reproducción estable durante 45 segundos restablece el presupuesto de recuperación. Se reutilizan el segundo de reproducción o salto, el idioma de audio preferido y el subtítulo integrado compatible con la misma etiqueta e idioma cuando está disponible.
