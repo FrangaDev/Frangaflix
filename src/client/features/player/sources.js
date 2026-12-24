@@ -5,6 +5,7 @@ import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-s
 import {
   compareFrameProviderDisplay,
   fallbackFrameProviders,
+  featuredProviders,
   isRetiredFrameProvider,
 } from '../../../shared/frame-providers.js';
 import { createQueryPool } from './query-pool.js';
@@ -541,24 +542,61 @@ export function createSources(dependencies, host = globalThis) {
    * Corre hasta PROVIDER_CONCURRENCY consultas y devuelve la primera fuente utilizable.
    * @returns {Promise<any>}
    */
-  function firstUsable(providers, query, signal) {
+  function firstUsable(providers, query, signal, priority) {
     return new Promise((resolve, reject) => {
       let next = 0,
         running = 0,
         done = false,
         lastError = null;
+      const pending = new Set(priority);
+      let candidate,
+        timer,
+        expired = false,
+        best = Infinity;
+      const abort = () => settle(reject, signal.reason);
       const settle = (callback, value) => {
+        signal.removeEventListener('abort', abort);
+        if (timer !== undefined) environment.clearTimeout(timer);
         if (done) return;
         done = true;
         callback(value);
       };
-      signal.addEventListener('abort', () => settle(reject, signal.reason), { once: true });
+      if (signal.aborted) return abort();
+      signal.addEventListener('abort', abort, { once: true });
+      const choose = () => {
+        if (candidate && (expired || !priority.slice(0, best).some((id) => pending.has(id))))
+          settle(resolve, candidate);
+      };
+      if (priority.length)
+        timer = environment.setTimeout(
+          () => {
+            expired = true;
+            choose();
+          },
+          Math.min(2000, automaticTimeout / 2),
+        );
       const launch = () => {
         while (!done && running < PROVIDER_CONCURRENCY && next < providers.length) {
           running++;
-          query(providers[next++]).then(
-            (value) => settle(resolve, value),
+          const provider = providers[next++];
+          query(provider).then(
+            (value) => {
+              pending.delete(provider);
+              const rank = priority.includes(provider)
+                ? priority.indexOf(provider)
+                : priority.length;
+              if (rank < best) {
+                candidate = value;
+                best = rank;
+              }
+              choose();
+            },
             (error) => {
+              pending.delete(provider);
+              if (candidate) {
+                choose();
+                return;
+              }
               lastError = error;
               running--;
               if (next >= providers.length && running === 0) settle(reject, lastError);
@@ -590,7 +628,19 @@ export function createSources(dependencies, host = globalThis) {
       isPersonalAddon(selected)
         ? Object.assign(Error(personalAddonErrors.ADDON_TIMEOUT), { code: 'ADDON_TIMEOUT' })
         : Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
-    const providers = ordered.filter((provider) => !excluded.has(provider)),
+    const priority = selected
+      ? []
+      : featuredProviders.filter(
+          (id) =>
+            ranked.includes(id) &&
+            !excluded.has(id) &&
+            !reportedDown.has(id) &&
+            !dependencies.sourceHealth?.coolingDown?.(id),
+        );
+    const providers = [
+        ...priority,
+        ...ordered.filter((provider) => !excluded.has(provider) && !priority.includes(provider)),
+      ],
       attemptedProviders = [],
       diagnostics = [],
       exhausted = new Set(),
@@ -687,7 +737,7 @@ export function createSources(dependencies, host = globalThis) {
       }
     };
     try {
-      const result = await firstUsable(providers, query, signal);
+      const result = await firstUsable(providers, query, signal, priority);
       exhausted.add(result.provider);
       for (const [provider, controller] of controllers) {
         if (provider !== result.provider) controller.abort();

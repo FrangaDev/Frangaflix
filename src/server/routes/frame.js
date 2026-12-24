@@ -1,4 +1,4 @@
-import { isRetiredFrameProvider } from '../../shared/frame-providers.js';
+import { fallbackFrameProviders, isRetiredFrameProvider } from '../../shared/frame-providers.js';
 import { catalogRoute } from '../lib/catalog-addons.js';
 import { attachSourceTransport } from '../lib/client-source-transport.js';
 import { recoverProvider } from '../lib/provider-recovery.js';
@@ -99,6 +99,72 @@ function catalogProviders(data, personal) {
     byId.set(id, { id, name: personalAddons[id].name, category: 'movie_tv', status: 'available' });
   return { ...data, providers: [...byId.values()] };
 }
+async function providerInventory(request, target, env, user) {
+  const personal = listAddons(env, user).catch(() => []);
+  let data;
+  try {
+    const response = await fetch(target, {
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(2000)]),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw Error('Inventario no disponible');
+    }
+    data = JSON.parse(await extractionText(response, 5_000_000));
+    if (data?.success === false || !Array.isArray(data?.providers))
+      throw Error('Inventario inválido');
+  } catch (error) {
+    if (request.signal.aborted) throw error;
+    data = {
+      success: true,
+      degraded: true,
+      providers: Object.entries(fallbackFrameProviders).map(([id, name]) => ({
+        id,
+        name,
+        category: 'movie_tv',
+        status: 'unknown',
+      })),
+    };
+  }
+  return json(rewrite(catalogProviders(data, await personal), new URL(request.url).origin));
+}
+
+async function identifyPrivateSources(data, params, user, secret) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const scope = [
+    user.id,
+    data.provider,
+    ...['type', 'id', 'season', 'episode'].map((k) => params.get(k)),
+  ];
+  const paths = data.sources.map(({ url }) => {
+    const u = new URL(url);
+    return u.origin + u.pathname;
+  });
+  await Promise.all(
+    data.sources.map(async (source, i) => {
+      const path = paths[i];
+      const identity = paths.indexOf(path) === paths.lastIndexOf(path) ? path : source.url;
+      const signature = await crypto.subtle.sign(
+        'HMAC',
+        key,
+        encoder.encode(JSON.stringify([...scope, identity])),
+      );
+      source.sourceId = Array.from(new Uint8Array(signature, 0, 16), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('');
+    }),
+  );
+}
+
 function mediaPath(path) {
   const target = new URL(path, UPSTREAM);
   if (
@@ -175,6 +241,7 @@ async function streamPayload(
           language,
           provider,
           server,
+          ...(source.sourceId ? { sourceId: source.sourceId } : {}),
           url: source.privateMedia ? signedUrl : url,
           signedUrl,
         };
@@ -530,6 +597,13 @@ export async function frameRoute(request, env = {}, user = null) {
             request.signal,
             env.AIOSTREAMS_HOSTS,
           );
+          if (data.aioOrigin)
+            await identifyPrivateSources(
+              data,
+              target.searchParams,
+              user,
+              env.ADDONS_ENCRYPTION_KEY,
+            );
           return json(
             await streamPayload(data, request, incoming.origin, env, provider, access.grantId),
           );
@@ -570,6 +644,7 @@ export async function frameRoute(request, env = {}, user = null) {
       const data = await resolveServerStream(target, request.signal);
       return json(await streamPayload(data, request, incoming.origin, env));
     }
+    if (route === 'providers') return await providerInventory(request, target, env, user);
     const headers = { Accept: route === 'media' ? '*/*' : 'application/json' };
     if (route === 'media' && !rangeHeader(request, headers))
       return json({ success: false, error: 'Rango no válido' }, 400);
@@ -614,10 +689,6 @@ export async function frameRoute(request, env = {}, user = null) {
     }
     if (route !== 'media') {
       const data = JSON.parse(await extractionText(response, 5_000_000));
-      if (route === 'providers') {
-        const personal = await listAddons(env, user).catch(() => []);
-        return json(rewrite(catalogProviders(data, personal), incoming.origin));
-      }
       if (
         route === 'stream' &&
         (data.success === false || (data.success === true && !data.sources?.length))

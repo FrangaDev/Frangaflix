@@ -210,3 +210,11 @@ sus límites están en [api-y-autenticacion.md](api-y-autenticacion.md). El inte
 5 s y se cancela con la búsqueda. Fallar al firmar no elimina fuentes ni sus capas anteriores.
 
 El orden visual de proveedores comienza con LatinoBrid y AIOStreams cuando están disponibles. Automático conserva su función y su posición.
+
+## Inventario y prioridad personal
+
+Si FrameXTV falla o supera dos segundos, el servidor devuelve el inventario local con `degraded: true`. Los complementos personales se resuelven en paralelo según los permisos de la cuenta.
+
+En Automático, LatinoBrid y AIOStreams tienen prioridad en ese orden durante los primeros dos segundos de consulta. Se conserva la mejor respuesta disponible mientras se espera a un proveedor preferido. Si ninguno responde a tiempo, gana la primera fuente utilizable. Se respetan exclusiones, caídas y el período de recuperación. En manual solo se consulta el proveedor elegido.
+
+La salud local distingue las fuentes privadas mediante un identificador HMAC por cuenta, proveedor, contenido y ruta. Cuando varias opciones comparten ruta se incluye la consulta en el cálculo, por lo que una firma renovada puede reiniciar su historial.

@@ -720,6 +720,7 @@ describe('complementos privados de la cuenta', () => {
       )
     ).json();
     expect(result.sources).toHaveLength(4);
+    expect(new Set(result.sources.map((s) => s.sourceId)).size).toBe(4);
     for (const source of result.sources)
       expect(source).toMatchObject({ provider: 'latinobrid', quality: '1080p', type: 'mkv' });
     expect(JSON.stringify(result)).not.toMatch(/config_prueba|fixture.tb-cdn/);
@@ -731,6 +732,13 @@ describe('complementos privados de la cuenta', () => {
       'alice',
     );
     expect(await failed.json()).toMatchObject({ aioStreams: { destino: 1, otroDominio: 1 } });
+    upstream.mockImplementation(async () => new Response('', { status: 503 }));
+    for (const user of ['alice', 'bob']) {
+      const inventory = await (await request('/api/frame/providers', user)).json();
+      expect(inventory.degraded).toBe(true);
+      expect(inventory.providers.some((p) => p.id === 'latinobrid')).toBe(user === 'alice');
+      expect(JSON.stringify(inventory)).not.toContain('config_prueba');
+    }
   });
 
   it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {

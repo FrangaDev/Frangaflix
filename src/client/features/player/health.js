@@ -1,4 +1,5 @@
 // @ts-check
+import { usesTorBoxTransport } from '../../../shared/personal-addons.js';
 import { fallbackFrameProviders } from '../../../shared/frame-providers.js';
 import { browserEnvironment } from '../../core/environment.js';
 
@@ -42,13 +43,16 @@ export function createSourceHealth(host = globalThis) {
     };
     writeKey(providerStorage, data);
   }
+  function coolingDown(provider, data = read(), now = environment.Date.now()) {
+    const h = data[provider] || {};
+    return h.lastFailure > 0 && h.lastFailure >= h.lastSuccess && now - h.lastFailure < 600000;
+  }
   function order(providers = defaults) {
     const data = read(),
       now = environment.Date.now();
     const score = (p) => {
       const h = data[p] || {},
-        cooldown =
-          h.lastFailure > 0 && h.lastFailure >= h.lastSuccess && now - h.lastFailure < 600000;
+        cooldown = coolingDown(p, data, now);
       // La rapidez sólo desempata de forma acotada: un proveedor que no logra reproducir
       // no puede subir por haber respondido rápido sin fuentes.
       const queryBonus = Number.isFinite(Number(h.queryMs))
@@ -106,6 +110,8 @@ export function createSourceHealth(host = globalThis) {
     }
   }
   function sourceKey(provider, source = {}) {
+    if (usesTorBoxTransport(provider) && /^[a-f0-9]{32}$/.test(source.sourceId))
+      return [provider, 'privado', source.sourceId].join('|');
     const host = serverHost(source);
     const label = String(source.server || source.name || source.transport || 'fuente')
       .toLowerCase()
@@ -185,6 +191,7 @@ export function createSourceHealth(host = globalThis) {
     record,
     recordQuery,
     order,
+    coolingDown,
     read,
     recordSource,
     orderSources,
