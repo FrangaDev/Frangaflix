@@ -243,3 +243,5 @@ Inicio conserva en memoria una versión por fila pública. Se reutiliza cuando c
 ## Presentación y biblioteca (FGX-129)
 
 Las tarjetas muestran progreso parcial sin superponer la sinopsis al pasar el puntero o enfocar con teclado. Mi lista permite filtrar por estado y marcar películas vistas. Para evitar considerar terminada una serie por un único capítulo se requieren los episodios disponibles en la ficha en memoria y sus marcas de visto. No se consultan fichas en masa. El historial de la cuenta agrupa por día local y cuenta las reproducciones completas y parciales de las páginas cargadas. Las transiciones adicionales respetan la preferencia de movimiento reducido.
+
+En Seguir viendo, el foco de teclado y el puntero muestran el icono de reproducción. La barra de progreso tiene extremos redondeados y un degradado de color.

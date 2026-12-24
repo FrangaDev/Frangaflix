@@ -211,3 +211,55 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
     animation: fx-arrive 0.24s ease-out;
   }
 }
+
+/* Seguir viendo */
+#resume .watch-progress {
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff24;
+}
+#resume .watch-progress::-webkit-progress-bar {
+  background: transparent;
+}
+#resume .watch-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #ed1749, #ff7797);
+  border-radius: inherit;
+}
+#resume .watch-progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #ed1749, #ff7797);
+  border-radius: inherit;
+}
+#resume .card-wrap:focus-within .card-meta {
+  color: white;
+}
+#resume .card .poster::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #ffffff85;
+  border-radius: 50%;
+  background: #10121bcc
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M7 4L20 12L7 20Z'/%3E%3C/svg%3E")
+    center / 24px no-repeat;
+  box-shadow: 0 4px 18px #0007;
+  pointer-events: none;
+  opacity: 0;
+}
+#resume .card:focus-visible .poster::after {
+  opacity: 1;
+}
+@media (hover: hover) {
+  #resume .card:hover .poster::after {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #resume .card .poster::after {
+    transition: opacity 160ms ease;
+  }
+}
