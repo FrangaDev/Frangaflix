@@ -1,0 +1,9 @@
+# Catálogos públicos
+
+En Tu cuenta → Administración → Catálogos de Cinemeta, el administrador elige y ordena las filas de películas y series populares, nuevas y destacadas. Los cambios se guardan en app_settings por entorno. La portada se actualiza al guardar y el resto de usuarios recibe el orden al recargar. Desmarcar todo desactiva las listas.
+
+Se habilitan las dos listas populares inicialmente. Los tipos y rutas corresponden al [manifiesto público de Cinemeta](https://v3-cinemeta.strem.io/manifest.json). El servidor solo admite identificadores predefinidos y el CDN del complemento. No se requieren claves de terceros. No se garantiza disponibilidad ilimitada.
+
+Las filas se cargan de a dos, con hasta 12 títulos por fila y tres consultas simultáneas de fichas por fila. Se descartan títulos sin identificador TMDB verificable. Las filas públicas se reutilizan en la caché local del centro de datos de Pages durante tres horas o cinco minutos si hay menos de seis títulos. Los datos personales no se incluyen.
+
+El buscador usa las listas populares habilitadas como respaldo de la primera página si la consulta habitual falla o no da resultados. Se conservan el catálogo previo, las fuentes de reproducción y el historial. Los títulos y las sinopsis de Cinemeta pueden estar en inglés.

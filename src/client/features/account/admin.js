@@ -1,4 +1,5 @@
 // @ts-check
+import { mountCatalogSettings } from './catalog-settings.js';
 import { featuredProviders } from '../../../shared/frame-providers.js';
 import { personalAddons } from '../../../shared/personal-addons.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -61,6 +62,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
     target = null;
   const authorized = () =>
     dependencies.account.mode === 'account' && dependencies.account.user?.isAdmin === true;
+  mountCatalogSettings(panel, environment, authorized);
   const message = (text, error = false) => {
     q('[data-admin-status]').textContent = text;
     q('[data-admin-status]').classList.toggle('error', error);

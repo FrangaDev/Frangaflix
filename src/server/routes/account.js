@@ -1,4 +1,5 @@
 import { sanitizePlaybackState } from '../lib/resume-state.js';
+import { editCatalog } from '../lib/catalog-addons.js';
 import { authenticate, login, logout, changePassword } from '../lib/auth.js';
 import { adminRoute, adminSettingsRoute } from '../lib/account-admin.js';
 import { readSettings } from '../lib/settings.js';
@@ -155,6 +156,7 @@ export async function accountRoute(request, env, options) {
         '/api/account/addons',
         '/api/account/admin/users',
         '/api/account/admin/settings',
+        '/api/account/admin/catalog',
       ].includes(route)
     )
       return reply({ error: 'Ruta no encontrada.' }, 404);
@@ -197,6 +199,8 @@ export async function accountRoute(request, env, options) {
     }
     if (route === '/api/account/admin/users')
       return await adminRoute(request, env, await authenticate(request, env, options));
+    if (route === '/api/account/admin/catalog')
+      return await editCatalog(request, env, await authenticate(request, env, options));
     if (route === '/api/account/admin/settings')
       return await adminSettingsRoute(request, env, await authenticate(request, env, options));
     if (route === '/api/account/addons') {

@@ -1,4 +1,5 @@
 // @ts-check
+import { catalogSections, createPublicLists } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { rankForYou } from './for-you.js';
 import { createHeroCarousel } from './hero-carousel.js';
@@ -362,6 +363,8 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const content = el('content');
     const personalized = renderForYou();
     if (personalized) content.append(personalized);
+    for (const row of catalogSections(state))
+      content.append(rail(row.title, normalized(row.results), { eyebrow: 'CINEMETA' }));
     const trending = items('discovery_trending', 'trending_movies');
     if (trending.length)
       content.append(
@@ -429,5 +432,12 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     renderPlatforms();
     if (!state.platforms[selectedPlatform]) void loadPlatform(selectedPlatform);
   }
-  return { load, render, hero };
+  const loadPublic = createPublicLists(dependencies, state, () => {
+    if (state.searchTerm || !['home', 'movie', 'tv'].includes(state.view)) return;
+    const content = el('content');
+    const saved = rememberInteraction(content);
+    dependencies.catalog.render();
+    restoreInteraction(content, saved);
+  });
+  return { load, render, hero, loadPublic };
 }

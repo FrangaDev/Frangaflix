@@ -1,4 +1,5 @@
 // @ts-check
+
 import { browserEnvironment } from '../../core/environment.js';
 import { EMBED_ORIGIN } from '../../core/config.js';
 import { createCatalogState } from './state.js';
@@ -217,9 +218,21 @@ export function createCatalog(dependencies, host = globalThis) {
   dependencies.dom.$('help-close').onclick = () => dependencies.dom.$('help-dialog').close();
   dependencies.filters.bind(controller.render, controller.allCatalogItems);
   environment.window.addEventListener('frangaflix:library-updated', controller.refreshLibrary);
+  environment.window.addEventListener(
+    'frangaflix:catalog-updated',
+    controller.discovery.loadPublic,
+  );
+  let loadedFor;
+  function refreshLists() {
+    const owner = dependencies.account?.user?.id;
+    if (owner && owner !== loadedFor) void controller.discovery.loadPublic();
+    loadedFor = owner;
+  }
+  environment.window.addEventListener('frangaflix:library-updated', refreshLists);
   controller.start = () => {
     if (dependencies.account)
       dependencies.account.ready.then(() => {
+        refreshLists();
         controller.refreshLibrary();
         controller.init();
       });

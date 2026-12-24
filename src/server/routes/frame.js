@@ -1,4 +1,5 @@
 import { isRetiredFrameProvider } from '../../shared/frame-providers.js';
+import { catalogRoute } from '../lib/catalog-addons.js';
 import { attachSourceTransport } from '../lib/client-source-transport.js';
 import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
@@ -451,6 +452,7 @@ export async function frameRoute(request, env = {}, user = null) {
   if (request.headers.get('Origin') && request.headers.get('Origin') !== incoming.origin)
     return json({ success: false, error: 'Origen no permitido' }, 403);
   if (route === 'direct') return directRoute(request, incoming, env, user);
+  if (route === 'catalog') return catalogRoute(request, env);
   if (route === 'discovery') return discoveryRoute(request);
   try {
     let target;

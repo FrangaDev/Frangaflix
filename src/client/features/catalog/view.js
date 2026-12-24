@@ -1,4 +1,5 @@
 // @ts-check
+import { catalogSections } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { posterArtwork } from '../../core/artwork.js';
 
@@ -261,6 +262,12 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     if (catalogState.view === 'anime' && dependencies.catalog.anime) {
       dependencies.catalog.anime.render();
       return;
+    }
+    for (const row of catalogSections(catalogState)) {
+      const matches = row.results
+        .map(dependencies.media.normalize)
+        .filter((m) => m.type === catalogState.view);
+      if (matches.length) dependencies.catalog.grid(matches, row.title + ' · Cinemeta');
     }
     if (!catalogState.catalog) return;
     const sections =

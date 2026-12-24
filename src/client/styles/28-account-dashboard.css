@@ -113,3 +113,30 @@ body.tv-mode #account-dialog .account-switch,
 body.tv-mode #account-dialog .account-diagnostics {
   font-size: 16px;
 }
+.catalog-settings {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.catalog-settings summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.catalog-settings > div > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.catalog-settings label {
+  flex: 1;
+}
+.catalog-settings > div button {
+  width: 36px;
+  min-height: 36px;
+  padding: 4px;
+}
+.catalog-settings button:disabled {
+  opacity: 0.4;
+}

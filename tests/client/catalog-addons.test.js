@@ -1,0 +1,42 @@
+import { it, expect, vi } from 'vitest';
+import {
+  catalogSections,
+  createPublicLists,
+  searchPublicLists,
+} from '../../src/client/features/catalog/public-lists.js';
+import { mountCatalogSettings } from '../../src/client/features/account/catalog-settings.js';
+it('respeta el orden y mantiene el catálogo existente si una lista falla', async () => {
+  const state = { discoveryRails: { discovery_weekly: { results: [1] } } };
+  const api = vi
+    .fn()
+    .mockResolvedValueOnce({ lists: ['series_top', 'movie_year', 'movie_top'] })
+    .mockResolvedValueOnce({ results: [2] })
+    .mockRejectedValueOnce(Error())
+    .mockResolvedValueOnce({ results: [3] });
+  const load = createPublicLists({ api }, state, vi.fn());
+  await load();
+  expect(catalogSections(state).map((row) => row.id)).toEqual(['series_top', 'movie_top']);
+  api.mockResolvedValueOnce({ lists: [] });
+  await load();
+  expect(state.discoveryRails).toEqual({ discovery_weekly: { results: [1] } });
+});
+it('busca solo en el tipo habilitado', async () => {
+  const api = vi.fn().mockResolvedValue({ results: [{ id: '1396' }] });
+  await searchPublicLists(api, ['movie_top', 'series_top'], 'Breaking Bad', 'tv');
+  expect(api).toHaveBeenCalledExactlyOnceWith('/catalog?list=series_top&q=Breaking%20Bad');
+});
+it('guarda el orden de las filas que selecciona el administrador', async () => {
+  const panel = document.createElement('div');
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ lists: ['movie_top', 'series_top'] }))
+    .mockResolvedValueOnce(Response.json({ lists: ['series_top', 'movie_top'] }));
+  mountCatalogSettings(panel, { window, Event, AbortSignal, fetch }, () => true);
+  const section = panel.querySelector('details');
+  section.open = true;
+  await vi.waitFor(() => expect(section.querySelectorAll('input')).toHaveLength(6));
+  section.querySelector('[aria-label="Subir Series populares"]').click();
+  section.querySelector('.primary').click();
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(fetch.mock.calls[1][1].body).lists).toEqual(['series_top', 'movie_top']);
+});

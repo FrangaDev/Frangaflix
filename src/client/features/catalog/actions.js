@@ -1,4 +1,5 @@
 // @ts-check
+import { searchPublicLists } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { backdropArtwork, posterArtwork } from '../../core/artwork.js';
 import { EMBED_ORIGIN } from '../../core/config.js';
@@ -335,9 +336,26 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
             );
         catalogState.totalPages = 1;
       } else {
-        const data = await dependencies.api(
-          `/api/search?q=${encodeURIComponent(q)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
-        );
+        let failure;
+        let data = await dependencies
+          .api(
+            `/api/search?q=${encodeURIComponent(q)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
+          )
+          .catch((error) => {
+            failure = error;
+            return null;
+          });
+        if (ticket !== catalogState.request) return;
+        if (!append && !data?.results?.length && ![401, 403, 429].includes(failure?.status)) {
+          data =
+            (await searchPublicLists(
+              dependencies.api,
+              catalogState.publicLists,
+              q,
+              catalogState.view,
+            )) || data;
+        }
+        if (!data) throw failure;
         if (ticket !== catalogState.request) return;
         let fresh = (data.results || [])
           .filter((m) => m.type !== 'anime' && m.media_type !== 'person')
