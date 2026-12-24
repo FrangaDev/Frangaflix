@@ -8,7 +8,11 @@ import {
 import { addonError } from './account-addons.js';
 import { extractionText, ExtractionResponseTooLarge } from './extracted-sources.js';
 import { redirectMediaTarget } from './media-pass.js';
-import { aioStreamsMediaTarget, allowsAioStreamsHost } from './aiostreams-media.js';
+import {
+  rejectedLatinoTarget,
+  aioStreamsMediaTarget,
+  allowsAioStreamsHost,
+} from './aiostreams-media.js';
 
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
 const AIOSTREAMS_STREAM_LIMIT = 4 * 1024 * 1024;
@@ -394,6 +398,10 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
         aioStreamsMediaTarget(url, aioOrigin);
       } catch {
         stats.destino++;
+        if (provider === 'latinobrid') {
+          const key = rejectedLatinoTarget(url);
+          stats[key] = (stats[key] || 0) + 1;
+        }
         continue;
       }
     }

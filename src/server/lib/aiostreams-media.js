@@ -14,8 +14,30 @@ const publicInstances = new Set([
   'aiostreams.12312023.xyz',
 ]);
 const latinoOrigin = 'https://latinobrid.stremx.net';
-const latinoPlayback =
-  /^\/(?:[\w=-]+\/)?(?:api\/)?(?:play|playback|resolve|download|stream|redirect|proxy)\/[^/]/;
+// El complemento puede entregar rutas opacas o resolver el archivo por parámetros.
+function latinoPlayback(target) {
+  const path = decodeURIComponent(target.pathname);
+  if (
+    /\.(?:json|html?)\/?$|\/(?:configure|manifest|catalog|meta|subtitles|admin|settings)(?:\/|$)/i.test(
+      path,
+    )
+  )
+    return false;
+  return (
+    path !== '/' &&
+    (path.slice(1).includes('/') || target.search.length > 1 || /^\/[\w=-]{16,}$/.test(path))
+  );
+}
+
+export function rejectedLatinoTarget(value) {
+  const target = new URL(value);
+  if (target.origin === latinoOrigin) return 'rutaLatinoBrid';
+  if (target.hostname === 'api.torbox.app') return 'apiTorBox';
+  if (target.hostname.includes('.tb-cdn.')) return 'cdnTorBox';
+  if (target.hostname.endsWith('.stremx.net')) return 'otroStremx';
+  return 'otroDominio';
+}
+
 const playbackPath = /^\/api\/v\d+\/(?:debrid\/playback\/|proxy\/)[^/]/;
 const torBoxCdn = /\.(?:tb-cdn\.(?:cx|earth|io|pw|sh|st|to)|torbox\.app)$/;
 const torrentioTorBoxPath =
@@ -50,7 +72,7 @@ export function aioStreamsMediaTarget(value, origin) {
   const target = redirectMediaTarget(value);
   if (
     (target.origin === origin &&
-      (origin === latinoOrigin ? latinoPlayback : playbackPath).test(target.pathname)) ||
+      (origin === latinoOrigin ? latinoPlayback(target) : playbackPath.test(target.pathname))) ||
     (target.hostname === 'torrentio.strem.fun' &&
       !target.search &&
       torrentioTorBoxPath.test(target.pathname)) ||

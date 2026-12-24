@@ -624,6 +624,12 @@ describe('complementos privados de la cuenta', () => {
             { title: '2160p', url: 'https://fixture.tb-cdn.io/high.mkv' },
             { title: '1080p', url: 'https://example.org/invalid.mkv' },
             { title: '1080p', url: 'https://latinobrid.stremx.net/config_prueba/play/file.mkv' },
+            { title: '1080p', url: 'https://latinobrid.stremx.net/api/v1/video/file.mkv' },
+            {
+              title: '1080p movie.mkv',
+              url: 'https://latinobrid.stremx.net/resolve?id=example&file=movie.mkv',
+            },
+            { title: '1080p', url: 'https://latinobrid.stremx.net/config_prueba/manifest.json' },
             { title: '1080p', url: 'https://fixture.tb-cdn.io/movie.mkv' },
           ],
         }),
@@ -639,10 +645,18 @@ describe('complementos privados de la cuenta', () => {
         'alice',
       )
     ).json();
-    expect(result.sources).toHaveLength(2);
+    expect(result.sources).toHaveLength(4);
     for (const source of result.sources)
       expect(source).toMatchObject({ provider: 'latinobrid', quality: '1080p', type: 'mkv' });
     expect(JSON.stringify(result)).not.toMatch(/config_prueba|fixture.tb-cdn/);
+    upstream.mockResolvedValueOnce(
+      Response.json({ streams: [{ title: '1080p', url: 'https://example.org/private.mkv' }] }),
+    );
+    const failed = await request(
+      '/api/frame/stream?id=969682&type=movie&provider=latinobrid&imdb=tt0133094',
+      'alice',
+    );
+    expect(await failed.json()).toMatchObject({ aioStreams: { destino: 1, otroDominio: 1 } });
   });
 
   it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {

@@ -75,7 +75,12 @@ const aioStreamCounterNames = [
 export function aioStreamCounters(value) {
   if (!value || !Number.isSafeInteger(value.total) || value.total < 0) return null;
   return Object.fromEntries(
-    aioStreamCounterNames.map((name) => {
+    [
+      ...aioStreamCounterNames,
+      ...['rutaLatinoBrid', 'apiTorBox', 'cdnTorBox', 'otroStremx', 'otroDominio'].filter((name) =>
+        Object.hasOwn(value, name),
+      ),
+    ].map((name) => {
       const count = value[name];
       return [name, Number.isSafeInteger(count) && count >= 0 && count <= value.total ? count : 0];
     }),
