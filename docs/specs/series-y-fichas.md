@@ -105,3 +105,7 @@ cuenta limpia el estado visible y carga los descartes de su propietario.
 La primera consulta sigue dependiendo de la red y de servicios externos. En las
 series con temporadas por año hay que confirmar todas las listas del proveedor.
 Abrir una ficha no confirma la disponibilidad de video ni acelera su servidor.
+
+## Identidad y progreso (FGX-129)
+
+La ficha mantiene el título en texto e intenta mostrar el logo de MetaHub con el identificador IMDb confirmado. La miniatura del episodio que coincide con el progreso parcial muestra su barra. El tráiler sigue requiriendo una acción explícita.

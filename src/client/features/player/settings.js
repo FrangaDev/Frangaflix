@@ -230,6 +230,50 @@ export function createSettings(dependencies, host = globalThis) {
     for (const radio of qualityChoices.querySelectorAll('input'))
       radio.checked = radio.value === qualitySelect.value;
   }
+  for (const id of ['audio-select', 'subtitle-select']) {
+    const select = el(id);
+    const tracks = environment.document.createElement('div');
+    tracks.className = 'track-choices';
+    tracks.setAttribute('role', 'group');
+    tracks.setAttribute('aria-label', id === 'audio-select' ? 'Audio' : 'Subtítulos');
+    select.parentElement.after(tracks);
+    function renderTracks() {
+      const options = [...select.options].filter(
+        (o) => !o.hidden && !o.disabled && !o.closest('optgroup[disabled]'),
+      );
+      const visible = !select.disabled && options.length > 1 && options.length <= 8;
+      tracks.hidden = !visible;
+      select.classList.toggle('track-replaced', visible);
+      const restore = tracks.contains(environment.document.activeElement);
+      tracks.replaceChildren();
+      if (!visible) return;
+      for (const option of options) {
+        const button = environment.document.createElement('button');
+        button.type = 'button';
+        button.textContent = option.label || option.textContent;
+        button.setAttribute('aria-pressed', String(option.selected));
+        button.onclick = () => {
+          if (option.selected) return;
+          select.selectedIndex = option.index;
+          select.dispatchEvent(
+            new environment.document.defaultView.Event('change', { bubbles: true }),
+          );
+        };
+        tracks.append(button);
+        if (restore && option.selected) button.focus({ preventScroll: true });
+      }
+    }
+    select.addEventListener('change', renderTracks);
+    if (environment.window.MutationObserver)
+      new environment.window.MutationObserver(renderTracks).observe(select, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['disabled', 'hidden', 'selected', 'label'],
+      });
+    renderTracks();
+    panes.get(id === 'audio-select' ? 'audio' : 'subtitles').refreshTracks = renderTracks;
+  }
   function refresh() {
     dependencies.aspectRatio?.render(aspectChoices);
     dependencies.downloads?.render(downloads, dependencies.player?.getDownloadState?.());
@@ -249,6 +293,7 @@ export function createSettings(dependencies, host = globalThis) {
   function showPane(id) {
     if (!panes.has(id)) return;
     activePane = id;
+    panes.get(id).refreshTracks?.();
     hub.hidden = true;
     for (const [name, pane] of panes) pane.hidden = name !== id;
     panel.scrollTop = 0;

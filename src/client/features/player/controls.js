@@ -1,4 +1,5 @@
 // @ts-check
+import { createSeekPreview } from './seek-preview.js';
 import { browserEnvironment } from '../../core/environment.js';
 
 import { captionFontSize } from './caption-wrap.js';
@@ -55,7 +56,7 @@ export function createControls(dependencies, host = globalThis) {
       <div class="fx-bottom">
         <div class="fx-seek-row">
           <div class="fx-track"><output class="fx-seek-preview" hidden></output><input class="fx-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Posición del video" disabled></div>
-          <button class="fx-time" aria-label="Mostrar tiempo restante">0:00 / 0:00</button>
+          <span class="fx-reserve" hidden></span><button class="fx-time" aria-label="Mostrar tiempo restante">0:00 / 0:00</button>
         </div>
         <div class="fx-button-row">
           <div class="fx-transport">
@@ -82,6 +83,21 @@ export function createControls(dependencies, host = globalThis) {
       controller = new environment.AbortController(),
       listen = (target, name, handler, options = {}) =>
         target.addEventListener(name, handler, { ...options, signal: controller.signal });
+    if (!native && media.backdrop) {
+      const art = environment.document.createElement('img');
+      art.className = 'fx-loading-art';
+      art.alt = '';
+      art.src = media.backdrop;
+      art.onerror = () => art.remove();
+      root.prepend(art);
+      listen(v, 'playing', () => art.remove(), { once: true });
+      if (v.readyState >= 2 && !v.paused) art.remove();
+    }
+    const preview = createSeekPreview(v, q('.fx-seek-preview'), clock);
+    if (!native)
+      listen(v, 'timeupdate', () => {
+        if (playback() === v) preview.sample();
+      });
     const toolbar = q('.fx-bottom'),
       center = q('.fx-center');
     if (native) {
@@ -159,6 +175,11 @@ export function createControls(dependencies, host = globalThis) {
         pending?.duration ||
         (Number.isFinite(playback().duration) ? playback().duration : Infinity);
       jump(clamp((pending?.time ?? playback().currentTime) + seconds, 0, end));
+      if (!environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+        q(seconds > 0 ? '.fx-forward' : '.fx-back').animate?.(
+          [{ scale: '1' }, { scale: '1.22' }, { scale: '1' }],
+          { duration: 260 },
+        );
       announce((seconds > 0 ? '+' : '') + seconds + ' s');
       show();
     }
@@ -286,6 +307,9 @@ export function createControls(dependencies, host = globalThis) {
         loaded = duration ? clamp((buffered / duration) * 100, played, 100) : 0;
       q('.fx-seek').style.setProperty('--fx-played', played + '%');
       q('.fx-seek').style.setProperty('--fx-loaded', loaded + '%');
+      const reserve = q('.fx-reserve');
+      reserve.hidden = !(buffered > time);
+      reserve.textContent = 'Búfer ' + Math.floor(Math.max(0, buffered - time)) + ' s';
       q('.fx-time').textContent =
         clock(time) +
         ' / ' +
@@ -380,15 +404,28 @@ export function createControls(dependencies, host = globalThis) {
       q('.fx-seek-preview').hidden = true;
       show();
     }
+    listen(q('.fx-seek'), 'pointermove', (event) => {
+      const range = event.currentTarget;
+      if (seeking || range.disabled || event.pointerType === 'touch') return;
+      const rect = range.getBoundingClientRect();
+      if (rect.width)
+        preview.show(
+          clamp((event.clientX - rect.left) / rect.width, 0, 1),
+          pendingSeek?.duration || playback().duration,
+        );
+    });
+    listen(q('.fx-seek'), 'pointerleave', () => {
+      if (!seeking) q('.fx-seek-preview').hidden = true;
+    });
     listen(q('.fx-seek'), 'pointerdown', () => {
       seeking = true;
       show();
     });
     listen(q('.fx-seek'), 'input', () => {
       seeking = true;
-      q('.fx-seek-preview').hidden = false;
-      q('.fx-seek-preview').textContent = clock(
-        (Number(q('.fx-seek').value) / 1000) * (pendingSeek?.duration || playback().duration),
+      preview.show(
+        Number(q('.fx-seek').value) / 1000,
+        pendingSeek?.duration || playback().duration,
       );
       show();
     });

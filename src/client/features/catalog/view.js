@@ -1,4 +1,5 @@
 // @ts-check
+import { libraryState, progressBar } from './library-view.js';
 import { createPlayAction } from './play-action.js';
 import { catalogSections } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -48,9 +49,18 @@ export function createCard(dependencies, catalogState, host = globalThis) {
             ' min'
           : '';
     b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
+    const poster = b.querySelector('.poster');
+    if (container !== dependencies.dom.$('resume')) progressBar(poster, saved);
+    if (m.overview) {
+      const synopsis = environment.document.createElement('span');
+      synopsis.className = 'card-synopsis';
+      synopsis.textContent = String(m.overview).slice(0, 240);
+      poster.append(synopsis);
+    }
     const img = b.querySelector('img');
     if (img) {
       img.decoding = 'async';
+      img.addEventListener('load', () => img.classList.add('art-ready'), { once: true });
       posterArtwork(img, m.poster, '(max-width: 760px) 42vw, (max-width: 1100px) 22vw, 220px');
       img.addEventListener('error', () => {
         if (img.srcset && img.currentSrc !== img.src) img.removeAttribute('srcset');
@@ -114,6 +124,31 @@ export function createCard(dependencies, catalogState, host = globalThis) {
           });
         }
       };
+      if (
+        m.type === 'movie' &&
+        catalogState.view === 'favorites' &&
+        dependencies.catalog.toggleWatched
+      ) {
+        const quick = environment.document.createElement('button');
+        const done = !!dependencies.store.watched?.[key];
+        quick.type = 'button';
+        quick.className = 'quick-watched';
+        quick.disabled = favorite.disabled;
+        quick.title = (done ? 'Desmarcar como vista' : 'Marcar como vista') + ' · ' + m.title;
+        quick.setAttribute('aria-label', quick.title);
+        quick.setAttribute('aria-pressed', String(done));
+        quick.textContent = '✓';
+        quick.onclick = () => {
+          dependencies.catalog.toggleWatched(m, { season: 1, episode: 1 });
+          dependencies.catalog.render();
+          (
+            environment.document.querySelectorAll('.quick-watched')[position] ||
+            dependencies.dom.$('favorites-type')
+          )?.focus({ preventScroll: true });
+        };
+        const position = container.querySelectorAll('.quick-watched').length;
+        actions.append(quick);
+      }
       actions.append(favorite);
       wrap.append(actions);
     }
@@ -209,6 +244,7 @@ export function createGrid(dependencies, catalogState, host = globalThis) {
  */
 export function createRender(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
+  let libraryFilter = 'all';
   function render() {
     environment.document.body.classList.toggle(
       'discovery-home',
@@ -270,6 +306,7 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     }
     dependencies.dom.$('more').hidden = true;
     dependencies.catalog.syncNewEpisodes();
+    const content = dependencies.dom.$('content');
     if (catalogState.searchTerm) {
       const results = filterSaved(catalogState.results);
       dependencies.catalog.grid(results);
@@ -282,9 +319,51 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     }
     if (catalogState.view === 'favorites') {
       const saved = Object.values(dependencies.store.favorites);
-      const filtered = filterSaved(saved);
+      const titles = filterSaved(saved);
+      const groups = titles.map((m) =>
+        libraryState(
+          m,
+          dependencies.store,
+          m.type + ':' + m.id,
+          m.type === 'tv' ? dependencies.metadata?.get?.(m)?.episodes : null,
+        ),
+      );
+      const tabs = environment.document.createElement('div');
+      tabs.className = 'library-tabs';
+      tabs.setAttribute('role', 'group');
+      tabs.setAttribute('aria-label', 'Estado de reproducción');
+      for (const [value, label] of Object.entries({
+        all: 'Todo',
+        pending: 'Pendientes',
+        watching: 'Viendo',
+        finished: 'Finalizados',
+      })) {
+        const tab = environment.document.createElement('button');
+        tab.type = 'button';
+        tab.dataset.library = value;
+        tab.setAttribute('aria-pressed', String(value === libraryFilter));
+        tab.textContent =
+          label +
+          ' · ' +
+          (value === 'all' ? titles.length : groups.filter((g) => g === value).length);
+        tab.onclick = () => {
+          libraryFilter = value;
+          render();
+          content.querySelector('[data-library="' + value + '"]')?.focus({ preventScroll: true });
+        };
+        tabs.append(tab);
+      }
+      if (titles.length) content.append(tabs);
+      const filtered = titles.filter(
+        (_, i) => libraryFilter === 'all' || groups[i] === libraryFilter,
+      );
       if (filtered.length) dependencies.catalog.grid(filtered);
-      else if (saved.length)
+      else if (titles.length) {
+        const empty = environment.document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'Todavía no hay títulos en esta categoría.';
+        content.append(empty);
+      } else if (saved.length)
         dependencies.dom.$('content').innerHTML =
           '<p class="empty">' +
           (favoriteType === 'tv' ? 'No tenés series guardadas.' : 'No tenés películas guardadas.') +

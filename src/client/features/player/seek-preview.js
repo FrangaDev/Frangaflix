@@ -1,0 +1,42 @@
+// Muestreo acotado del video ya decodificado. Nunca busca ni abre otra conexión.
+export function createSeekPreview(video, output, clock) {
+  const frames = new Map();
+  let disabled = false;
+  function sample() {
+    if (
+      disabled ||
+      video.paused ||
+      video.seeking ||
+      video.readyState < 2 ||
+      !video.videoWidth ||
+      !video.videoHeight
+    )
+      return;
+    const slot = Math.floor(video.currentTime / 10);
+    if (frames.has(slot)) return;
+    try {
+      const canvas = output.ownerDocument.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = Math.min(
+        100,
+        Math.max(1, Math.round((160 * video.videoHeight) / video.videoWidth)),
+      );
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (frames.size >= 96) frames.delete(frames.keys().next().value);
+      frames.set(slot, { canvas, time: video.currentTime });
+    } catch {
+      disabled = true;
+    }
+  }
+  function show(ratio, duration) {
+    const time = ratio * duration;
+    output.hidden = false;
+    output.style.left = 'clamp(25%, ' + ratio * 100 + '%, 75%)';
+    output.textContent = clock(time);
+    const near = [frames.get(Math.floor(time / 10)), frames.get(Math.round(time / 10))].find(
+      (f) => f && Math.abs(f.time - time) <= 5,
+    );
+    if (near) output.prepend(near.canvas);
+  }
+  return { sample, show };
+}

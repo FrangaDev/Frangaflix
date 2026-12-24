@@ -129,3 +129,7 @@ La fila muestra doce títulos recientes por tanda. «Ver más» agrega la tanda 
 Tu cuenta permite consultar las reproducciones nuevas por orden de inicio, con fecha y hora locales, título, temporada y episodio cuando corresponda. Visto usa el mismo umbral que Seguir viendo. Parcial identifica el resto. La consulta está paginada en grupos de 25 sesiones.
 
 El primer avance válido registra la sesión. Las actualizaciones posteriores solo notifican su finalización. Al repetir el título desde otra sesión se genera una entrada nueva. El historial no reconstruye fechas anteriores a su activación ni almacena enlaces de reproducción. Los registros pendientes se guardan por cuenta en el navegador hasta un máximo de 200. Se reintenta al iniciar sesión, volver a estar en línea y abrir el historial. En modo local solo se conservan las últimas 200 sesiones en ese navegador.
+
+## Controles visuales (FGX-129)
+
+El fondo de carga se retira al iniciar el video. El indicador en segundos refleja la reserva continua desde la posición actual cuando hay espacio. Para la vista previa se conservan en memoria hasta 96 miniaturas por montaje, a lo sumo una por intervalo de diez segundos. Si no hay un cuadro a cinco segundos o menos se muestra la hora. No hay descargas ni saltos para crear miniaturas. Para dos a ocho pistas disponibles se ofrecen botones que delegan al selector original.

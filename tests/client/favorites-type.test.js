@@ -46,6 +46,11 @@ describe('tipo de título en Mi lista', () => {
     render();
     expect(get('favorites-type-label').hidden).toBe(false);
     expect(ids()).toEqual(['1', '2', '3']);
+    deps.metadata = { get: () => ({ episodes: [{ season: 1, episode: 1 }] }) };
+    deps.store.watched = { 'tv:2:1:1': {} };
+    get('content').querySelector('[data-library="finished"]').click();
+    expect(ids()).toEqual(['2']);
+    get('content').querySelector('[data-library="all"]').click();
     get('favorites-type').value = 'movie';
     get('favorites-type').dispatchEvent(new window.Event('change'));
     expect(ids()).toEqual(['1', '3']);

@@ -1,4 +1,5 @@
 // @ts-check
+import { progressBar } from './library-view.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { selectEpisodeItems } from './episode-query.js';
 
@@ -155,6 +156,9 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
         image.onerror = () => image.remove();
         thumbnail.append(image);
       }
+      const saved = dependencies.store.playbackHistory?.[dependencies.media.key?.(current)];
+      if (!seen && saved?.season === item.season && saved.episode === item.episode)
+        progressBar(thumbnail, saved);
       if (seen) {
         const badge = environment.document.createElement('span');
         badge.className = 'episode-seen-badge';

@@ -188,6 +188,8 @@ it('muestra una sola sesión por reproducción y registra una repetición por se
   panel.ontoggle();
   await waitFor(() => panel.querySelectorAll('li').length === 2, 'historial');
   assert.match(panel.textContent, /T2 E9/);
+  assert.ok(panel.querySelector('li h4'));
+  assert.match(panel.querySelector('.viewing-totals').textContent, /2 reproducciones/);
   assert.match(panel.textContent, /Visto/);
   assert.match(panel.textContent, /Parcial/);
   assert.equal(panel.querySelector('b'), null);

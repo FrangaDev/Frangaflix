@@ -239,3 +239,7 @@ controladas, sin depender de disponibilidad de proveedores externos.
 El respaldo local, la portada remota y el descubrimiento se solicitan en paralelo. Si el remoto llega primero, el respaldo tardío se descarta. Cinemeta conserva dos consultas concurrentes y agrupa los resultados que llegan dentro de 75 ms. Cuando se completan las consultas se muestran los cambios pendientes. Los filtros agrupan actualizaciones de metadatos durante 150 ms y conservan el selector de años mientras sus opciones sigan iguales.
 
 Inicio conserva en memoria una versión por fila pública. Se reutiliza cuando coinciden los títulos filtrados y sus datos, el orden, los indicadores de favoritos y progreso y la cuenta. Para ti se recalcula con la biblioteca actual. Se conservan en memoria hasta 1024 direcciones de imagen ya validadas, sin parámetros de consulta. No se persisten en el navegador.
+
+## Presentación y biblioteca (FGX-129)
+
+Las tarjetas ofrecen sinopsis al pasar el puntero o enfocar con teclado y muestran progreso parcial. Mi lista permite filtrar por estado y marcar películas vistas. Para evitar considerar terminada una serie por un único capítulo se requieren los episodios disponibles en la ficha en memoria y sus marcas de visto. No se consultan fichas en masa. El historial de la cuenta agrupa por día local y cuenta las reproducciones completas y parciales de las páginas cargadas. Las transiciones adicionales respetan la preferencia de movimiento reducido.

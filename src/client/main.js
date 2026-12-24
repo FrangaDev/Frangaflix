@@ -162,6 +162,9 @@ store = createStore({
   },
 });
 catalog = createCatalog({
+  get metadata() {
+    return metadata;
+  },
   get account() {
     return account;
   },

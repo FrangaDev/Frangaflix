@@ -87,6 +87,7 @@ describe('controls', () => {
       root = el('player').children[0],
       q = (s) => root.querySelector(s);
     assert.equal(video.controls, false);
+    assert.equal(q('.fx-reserve').textContent, 'Búfer 60 s');
     assert.equal(video.playbackRate, 1.5);
     assert.equal(video.volume, 0.6);
     assert.equal(q('.fx-title').textContent, 'Prueba · T1 E2');

@@ -97,6 +97,7 @@ export function mountViewings(dialog, environment, api, owner) {
     persist(id);
     void send(item);
   }
+  const day = new Intl.DateTimeFormat('es-AR', { dateStyle: 'full' });
   function add(item) {
     const row = environment.document.createElement('li');
     const title = environment.document.createElement('strong');
@@ -104,10 +105,22 @@ export function mountViewings(dialog, environment, api, owner) {
       item.title + (item.type === 'tv' ? ' · T' + item.season + ' E' + item.episode : '');
     const meta = environment.document.createElement('span');
     meta.textContent = date.format(item.started) + (item.completed ? ' · Visto' : ' · Parcial');
+    const label = day.format(item.started);
+    if (list.lastElementChild?.dataset.day !== label) {
+      const heading = environment.document.createElement('h4');
+      heading.textContent = label;
+      row.append(heading);
+    }
+    row.dataset.day = label;
+    row.dataset.completed = String(!!item.completed);
     row.append(title, meta);
     list.append(row);
   }
+  const totals = environment.document.createElement('p');
+  totals.className = 'viewing-totals';
+  list.before(totals);
   function close() {
+    totals.textContent = '';
     generation++;
     panel.open = false;
     list.replaceChildren();
@@ -120,7 +133,10 @@ export function mountViewings(dialog, environment, api, owner) {
       ticket = ++generation;
     if (!id || !panel.open) return;
     const current = () => ticket === generation && panel.open && id === owner();
-    if (!before) list.replaceChildren();
+    if (!before) {
+      list.replaceChildren();
+      totals.textContent = '';
+    }
     status.textContent = 'Cargando historial…';
     more.hidden = true;
     try {
@@ -133,6 +149,17 @@ export function mountViewings(dialog, environment, api, owner) {
       if (!current()) return;
       if (id !== 'local' && page.owner !== id) throw Error('La sesión cambió');
       page.items.forEach(add);
+      const count = list.children.length;
+      const completed = list.querySelectorAll('[data-completed="true"]').length;
+      totals.textContent = count
+        ? 'En este historial · ' +
+          count +
+          ' reproducciones · ' +
+          completed +
+          ' completas · ' +
+          (count - completed) +
+          ' parciales'
+        : '';
       status.textContent =
         id !== 'local' && queue(id).size
           ? 'Hay reproducciones pendientes de sincronizar.'
