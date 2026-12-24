@@ -1,0 +1,77 @@
+const sessionPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const pageSize = 25;
+export async function viewingSessions(request, db, user, readBody, reply) {
+  if (request.method === 'GET') {
+    const cursor = new URL(request.url).searchParams.get('before');
+    const [time, id, ...extra] = (cursor ?? '').split('.');
+    if (cursor !== null && (!/^\d{1,14}$/.test(time) || !sessionPattern.test(id) || extra.length))
+      return reply({ error: 'Página no válida.' }, 400);
+    const { results } = await db
+      .prepare(
+        `SELECT session_id AS session, started_at AS started, media_type AS type, title, season, episode, completed
+      FROM viewing_sessions WHERE user_id=? AND (started_at,session_id)<(?,?)
+      ORDER BY started_at DESC,session_id DESC LIMIT ?`,
+      )
+      .bind(user.id, cursor ? Number(time) : 1e14, id || '', pageSize + 1)
+      .all();
+    const items = results.slice(0, pageSize);
+    const last = items.at(-1);
+    return reply({
+      owner: user.id,
+      items,
+      next: results.length > pageSize ? last.started + '.' + last.session : null,
+    });
+  }
+  if (request.method !== 'POST') return reply({ error: 'Método no permitido.' }, 405);
+  if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))
+    return reply({ error: 'Se requiere JSON.' }, 415);
+  let data;
+  try {
+    data = JSON.parse(new TextDecoder().decode(await readBody(request, 4096)));
+  } catch {
+    return reply({ error: 'Registro no válido.' }, 400);
+  }
+  if (data?.owner !== user.id) return reply({ error: 'La sesión cambió.' }, 403);
+  const { session, started, type, id, title, season, episode, completed } = data;
+  const tv = type === 'tv';
+  if (
+    typeof session !== 'string' ||
+    !sessionPattern.test(session) ||
+    !Number.isSafeInteger(started) ||
+    started <= 0 ||
+    started > Date.now() + 300000 ||
+    (!tv && type !== 'movie') ||
+    typeof id !== 'string' ||
+    !/^\d{1,12}$/.test(id) ||
+    typeof title !== 'string' ||
+    !title.trim() ||
+    title.length > 300 ||
+    (tv &&
+      (!Number.isInteger(season) ||
+        season < 1 ||
+        season > 1000 ||
+        !Number.isInteger(episode) ||
+        episode < 1 ||
+        episode > 10000)) ||
+    typeof completed !== 'boolean'
+  )
+    return reply({ error: 'Reproducción no válida.' }, 400);
+  await db
+    .prepare(
+      `INSERT INTO viewing_sessions(user_id,session_id,started_at,media_type,media_id,title,season,episode,completed)
+    VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,session_id) DO UPDATE SET completed=1 WHERE excluded.completed=1`,
+    )
+    .bind(
+      user.id,
+      session,
+      started,
+      type,
+      id,
+      title.trim(),
+      tv ? season : null,
+      tv ? episode : null,
+      Number(completed),
+    )
+    .run();
+  return reply({ ok: true });
+}

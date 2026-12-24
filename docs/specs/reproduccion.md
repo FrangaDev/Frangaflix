@@ -123,3 +123,9 @@ autenticado; fuera de esa lista conserva directa/FrameXTV. Ver fuentes.md.
 En reproducción directa se conserva el progreso anterior hasta recibir una posición positiva de la sesión activa. Las actualizaciones del video local durante una búsqueda o antes de empezar a reproducir no reemplazan la posición. Una duración transitoria de cero conserva la última duración válida. Se guarda el primer avance y cualquier cambio de estado de finalización de inmediato. Se considera completado el título cuando queda como máximo el 5 % de su duración y como máximo 30 segundos.
 
 La fila muestra doce títulos recientes por tanda. «Ver más» agrega la tanda siguiente y enfoca la primera tarjeta nueva. Cada tarjeta de contenido en curso indica los minutos restantes o, si falta la duración, el punto de reanudación. El título emergente y el nombre accesible de la tarjeta incluyen la posición exacta en segundos.
+
+## Historial de reproducción
+
+Tu cuenta permite consultar las reproducciones nuevas por orden de inicio, con fecha y hora locales, título, temporada y episodio cuando corresponda. Visto usa el mismo umbral que Seguir viendo. Parcial identifica el resto. La consulta está paginada en grupos de 25 sesiones.
+
+El primer avance válido registra la sesión. Las actualizaciones posteriores solo notifican su finalización. Al repetir el título desde otra sesión se genera una entrada nueva. El historial no reconstruye fechas anteriores a su activación ni almacena enlaces de reproducción. Los registros pendientes se guardan por cuenta en el navegador hasta un máximo de 200. Se reintenta al iniciar sesión, volver a estar en línea y abrir el historial. En modo local solo se conservan las últimas 200 sesiones en ese navegador.

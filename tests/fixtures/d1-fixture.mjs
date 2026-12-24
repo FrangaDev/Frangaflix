@@ -13,6 +13,7 @@ export async function database() {
     '0007_aiostreams.sql',
     '0008_latinobrid.sql',
     '0009_addon_shares.sql',
+    '0010_viewing_sessions.sql',
   ])
     sqlite.exec(await readFile(new URL('../../migrations/' + name, import.meta.url), 'utf8'));
   const DB = {

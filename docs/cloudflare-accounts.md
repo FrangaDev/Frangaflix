@@ -195,3 +195,7 @@ numeración del proveedor de video; no se convierten años a temporadas por orde
 Los enlaces de reproducción esperan la lista confirmada antes de pedir video.
 La equivalencia de enlaces antiguos por año solo se aplica cuando se identifica
 un episodio único por título (y fecha, si hace falta). No requiere migrar D1.
+
+## Historial por sesión
+
+Aplicar `migrations/0010_viewing_sessions.sql` a la base D1 vinculada como `DB`. Agrega una tabla y su índice sin alterar `library_records`. Las consultas de `/api/account/viewings` usan el usuario de la sesión autenticada. La clave de sesión permite reintentar escrituras sin duplicar reproducciones. El borrado de la cuenta elimina sus sesiones por clave foránea.

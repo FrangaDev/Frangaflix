@@ -68,6 +68,35 @@ describe('accounts', () => {
     );
     const alice = await signIn('alice'),
       bob = await signIn('bob');
+    const viewing = {
+      owner: 'alice',
+      session: crypto.randomUUID(),
+      started: Date.now(),
+      type: 'tv',
+      id: '42',
+      title: 'Serie',
+      season: 1,
+      episode: 7,
+      completed: false,
+    };
+    const postViewing = (value, who = alice) => call('viewings', 'POST', value, who);
+    assert.equal((await postViewing(viewing, bob)).status, 403);
+    assert.equal((await postViewing({ ...viewing, episode: 0 })).status, 400);
+    assert.equal((await postViewing(viewing)).status, 200);
+    await postViewing({ ...viewing, completed: true });
+    await postViewing(viewing);
+    const page = async (who, after = '') =>
+      (await call('viewings' + after, 'GET', null, who)).json();
+    const firstPage = await page(alice);
+    assert.equal(firstPage.items.length, 1);
+    assert.equal(firstPage.items[0].completed, 1);
+    assert.deepEqual((await page(bob)).items, []);
+    for (let i = 0; i < 25; i++) await postViewing({ ...viewing, session: crypto.randomUUID() });
+    const a = await page(alice);
+    assert.equal(a.items.length, 25);
+    const b = await page(alice, '?before=' + a.next);
+    assert.equal(b.items.length, 1);
+    assert.equal(new Set([...a.items, ...b.items].map((item) => item.session)).size, 26);
     const providerRequest = new Request('https://frangaflix.pages.dev/api/frame/providers');
     assert.equal(
       (await middleware({ request: providerRequest, env, next: () => new Response('unexpected') }))

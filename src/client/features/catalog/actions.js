@@ -647,6 +647,7 @@ export function createPlayEmbed(dependencies, catalogState, host = globalThis) {
     f.referrerPolicy = 'strict-origin-when-cross-origin';
     f.src = url.href;
     catalogState.frame = f;
+    catalogState.playbackSession = { owner: dependencies.account?.user?.id };
     dependencies.dom.$('player').append(f);
     dependencies.dom.$('player-shell').hidden = false;
     dependencies.dom.$('player').hidden = false;
@@ -699,6 +700,16 @@ export function createRecordProgress(dependencies, catalogState, host = globalTh
     entry.completed =
       entry.duration > 0 && time >= entry.duration - Math.min(30, entry.duration * 0.05);
     entry.dismissed = false;
+    const session = catalogState.playbackSession;
+    if (
+      session &&
+      session.owner === dependencies.account?.user?.id &&
+      (!session.logged || (entry.completed && !session.finished))
+    ) {
+      session.logged = true;
+      session.finished = entry.completed;
+      dependencies.account?.recordViewing?.(session, m, nums, entry.completed);
+    }
     if (entry.completed && !dependencies.store.watched[dependencies.media.episodeKey(m, nums)]) {
       dependencies.store.watched[dependencies.media.episodeKey(m, nums)] = {
         season: nums.season,
@@ -830,7 +841,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
       const playback = same ? old?.playback : nextEpisodeSettings(old?.playback);
       const key = dependencies.media.key(m);
       const owner = dependencies.account?.user?.id;
-      const session = {};
+      const session = { owner };
       catalogState.playbackSession = session;
       const current = () =>
         catalogState.playbackSession === session && dependencies.account?.user?.id === owner;

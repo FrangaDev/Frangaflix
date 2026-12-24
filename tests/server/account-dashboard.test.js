@@ -168,3 +168,29 @@ describe('panel de cuenta', () => {
     assert.match(q('[data-diagnostics] li').textContent, /^✕ <img/);
   });
 });
+
+it('muestra una sola sesión por reproducción y registra una repetición por separado', async () => {
+  const { env, sqlite } = await setup();
+  const { account, q, open } = await browser(env, 'juan');
+  const session = {},
+    media = { type: 'tv', id: '17', title: 'Serie <b>prueba</b>' },
+    nums = { season: 2, episode: 9 };
+  account.recordViewing(session, media, nums, false);
+  account.recordViewing(session, media, nums, true);
+  account.recordViewing({}, media, nums, false);
+  await waitFor(
+    () => sqlite.prepare('SELECT COUNT(*) AS n FROM viewing_sessions').get().n === 2,
+    'dos sesiones',
+  );
+  await open();
+  const panel = q('.account-viewings');
+  panel.open = true;
+  panel.ontoggle();
+  await waitFor(() => panel.querySelectorAll('li').length === 2, 'historial');
+  assert.match(panel.textContent, /T2 E9/);
+  assert.match(panel.textContent, /Visto/);
+  assert.match(panel.textContent, /Parcial/);
+  assert.equal(panel.querySelector('b'), null);
+  q('[data-account-close]').click();
+  assert.equal(panel.querySelectorAll('li').length, 0);
+});

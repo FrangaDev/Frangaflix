@@ -129,9 +129,15 @@ it('protege el avance ante aperturas fallidas, cambios de episodio y eventos atr
   const saved = { ...media, season: 1, episode: 2, time: 257, duration: 600 };
   const store = { playbackHistory: { 'tv:9': saved }, watched: {}, save: () => {} };
   let episode = 3;
-  const attempts = [];
+  const attempts = [],
+    viewings = [];
   const deps = {
     store,
+    account: {
+      mode: 'account',
+      user: { id: 'test' },
+      recordViewing: (session, m, nums, completed) => viewings.push([nums.episode, completed]),
+    },
     dom: { $: get },
     media: { key: () => 'tv:9', episodeKey: () => 'tv:9:1:4' },
     catalog: { episodeNumbers: () => ({ season: 1, episode }), renderEpisodes() {} },
@@ -169,4 +175,8 @@ it('protege el avance ante aperturas fallidas, cambios de episodio y eventos atr
   deps.catalog.stop();
   attempts[1].progress(1, 20);
   expect(store.playbackHistory['tv:9'].time).toBe(20);
+  expect(viewings).toEqual([
+    [4, false],
+    [4, true],
+  ]);
 });
