@@ -1,7 +1,20 @@
 // @ts-check
+import { createPlayAction } from './play-action.js';
 import { catalogSections } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { posterArtwork } from '../../core/artwork.js';
+
+function resumeLabel(saved) {
+  const episode = saved.type === 'tv' ? 'T' + saved.season + ' E' + saved.episode + ' · ' : '';
+  if (saved.upNext) return episode + 'Siguiente episodio';
+  if (saved.duration > saved.time) {
+    const minutes = Math.ceil((saved.duration - saved.time) / 60);
+    return episode + (minutes === 1 ? 'Queda 1 min' : 'Quedan ' + minutes + ' min');
+  }
+  return episode + 'Desde ' + resumeClock(saved.time);
+}
+
+const { clock: resumeClock } = createPlayAction();
 
 function favoriteState(button, selected) {
   button.setAttribute('aria-pressed', String(selected));
@@ -105,12 +118,19 @@ export function createCard(dependencies, catalogState, host = globalThis) {
       wrap.append(actions);
     }
     if (container === dependencies.dom.$('resume')) {
-      b.setAttribute(
-        'aria-label',
-        (saved?.upNext ? 'Empezar siguiente episodio de ' : 'Continuar ') +
+      const label = saved ? resumeLabel(saved) : '';
+      const action = saved?.upNext
+        ? 'Empezar siguiente episodio de ' + m.title + ' · T' + saved.season + ' E' + saved.episode
+        : 'Continuar ' +
           m.title +
-          (m.type === 'tv' ? ' · T' + saved.season + ' E' + saved.episode : ''),
-      );
+          (saved?.time > 0 ? ' desde ' + resumeClock(saved.time) : '') +
+          (saved?.duration > saved?.time
+            ? ' · ' + label
+            : m.type === 'tv' && saved
+              ? ' · T' + saved.season + ' E' + saved.episode
+              : '');
+      b.setAttribute('aria-label', action);
+      b.title = action;
       const title = b.querySelector('.card-title'),
         meta = b.querySelector('.card-meta'),
         detail = environment.document.createElement('button');
@@ -122,6 +142,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
       detail.onclick = () => dependencies.catalog.openDetail(m);
       title.remove();
       meta.remove();
+      meta.textContent = label;
       wrap.append(detail, meta);
       const remove = environment.document.createElement('button');
       remove.className = 'remove-history';
@@ -223,12 +244,30 @@ export function createRender(dependencies, catalogState, host = globalThis) {
         (m) =>
           !m.completed && !m.dismissed && (m.time > 0 || (m.type === 'tv' && m.upNext === true)),
       )
-      .sort((a, b) => b.updated - a.updated)
-      .slice(0, 12);
+      .sort((a, b) => b.updated - a.updated);
     dependencies.dom.$('resume-section').hidden =
       catalogState.view !== 'home' || !!catalogState.searchTerm || !recent.length;
-    if (!dependencies.dom.$('resume-section').hidden)
-      recent.forEach((m) => dependencies.catalog.card(m, dependencies.dom.$('resume')));
+    if (!dependencies.dom.$('resume-section').hidden) {
+      const rail = dependencies.dom.$('resume');
+      function appendPage(start) {
+        const more = environment.document.createElement('button');
+        const page = recent.slice(start, start + 12);
+        for (const item of page) dependencies.catalog.card(item, rail);
+        const end = start + page.length;
+        if (end < recent.length) {
+          more.type = 'button';
+          more.className = 'resume-more';
+          more.textContent = 'Ver más (' + (recent.length - end) + ')';
+          more.onclick = () => {
+            more.remove();
+            appendPage(end);
+            rail.querySelectorAll('.card')[end]?.focus();
+          };
+          rail.append(more);
+        }
+      }
+      appendPage(0);
+    }
     dependencies.dom.$('more').hidden = true;
     dependencies.catalog.syncNewEpisodes();
     if (catalogState.searchTerm) {

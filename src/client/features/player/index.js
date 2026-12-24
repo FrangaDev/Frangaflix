@@ -1529,7 +1529,7 @@ export function createPlayer(dependencies, host = globalThis) {
             recordQoE(true);
           }
         }
-        onProgress(v.currentTime, v.duration);
+        if (!v.seeking && metric.firstPlayingAt) onProgress(v.currentTime, v.duration);
         streamInfo();
       }
     });

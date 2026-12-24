@@ -15,6 +15,7 @@ export function createCatalogState() {
     frame: null,
     timeout: null,
     lastSaved: 0,
+    playbackSession: null,
     routeSync: false,
     libraryMode: undefined,
   };

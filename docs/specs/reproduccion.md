@@ -117,3 +117,9 @@ indefinida, pero no convierte una fuente caída en una fuente reproducible. Cada
 pasa por las capas Frangaflix o FrameXTV consume una solicitud de Function y la verificación de
 sesión correspondiente. El respaldo del navegador agrega transporte firmado para los CDNs conocidos mediante un lote
 autenticado; fuera de esa lista conserva directa/FrameXTV. Ver fuentes.md.
+
+## Seguir viendo
+
+En reproducción directa se conserva el progreso anterior hasta recibir una posición positiva de la sesión activa. Las actualizaciones del video local durante una búsqueda o antes de empezar a reproducir no reemplazan la posición. Una duración transitoria de cero conserva la última duración válida. Se guarda el primer avance y cualquier cambio de estado de finalización de inmediato. Se considera completado el título cuando queda como máximo el 5 % de su duración y como máximo 30 segundos.
+
+La fila muestra doce títulos recientes por tanda. «Ver más» agrega la tanda siguiente y enfoca la primera tarjeta nueva. Cada tarjeta de contenido en curso indica los minutos restantes o, si falta la duración, el punto de reanudación. El título emergente y el nombre accesible de la tarjeta incluyen la posición exacta en segundos.
