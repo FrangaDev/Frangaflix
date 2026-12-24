@@ -1,4 +1,5 @@
 // @ts-check
+import { grantsFor, storageScope, missingShares } from './addon-shares.js';
 import { isPersonalAddon } from '../../shared/personal-addons.js';
 
 const encoder = new TextEncoder();
@@ -13,7 +14,8 @@ export const addonsEnabled = (env) =>
 const previewQueries = {
   list: `SELECT provider FROM account_addons WHERE user_id = ?
          UNION ALL SELECT 'lat_add' FROM account_lat_add WHERE user_id = ? AND storage_scope = 'preview'
-         UNION ALL SELECT 'aiostreams' FROM account_aiostreams WHERE user_id = ? AND storage_scope = 'preview'`,
+         UNION ALL SELECT 'aiostreams' FROM account_aiostreams WHERE user_id = ? AND storage_scope = 'preview'
+         UNION ALL SELECT 'latinobrid' FROM account_latinobrid WHERE user_id = ? AND storage_scope = 'preview'`,
   read: 'SELECT encrypted_config FROM account_addons WHERE user_id = ? AND provider = ?',
   remove: 'DELETE FROM account_addons WHERE user_id = ? AND provider = ?',
   save: `INSERT INTO account_addons (user_id, provider, encrypted_config) VALUES (?, ?, ?)
@@ -23,7 +25,8 @@ const previewQueries = {
 const productionQueries = {
   list: `SELECT provider FROM account_addons_production WHERE user_id = ?
          UNION ALL SELECT 'lat_add' FROM account_lat_add WHERE user_id = ? AND storage_scope = 'production'
-         UNION ALL SELECT 'aiostreams' FROM account_aiostreams WHERE user_id = ? AND storage_scope = 'production'`,
+         UNION ALL SELECT 'aiostreams' FROM account_aiostreams WHERE user_id = ? AND storage_scope = 'production'
+         UNION ALL SELECT 'latinobrid' FROM account_latinobrid WHERE user_id = ? AND storage_scope = 'production'`,
   read: 'SELECT encrypted_config FROM account_addons_production WHERE user_id = ? AND provider = ?',
   remove: 'DELETE FROM account_addons_production WHERE user_id = ? AND provider = ?',
   save: `INSERT INTO account_addons_production (user_id, provider, encrypted_config) VALUES (?, ?, ?)
@@ -43,14 +46,26 @@ const aioStreamsQueries = {
          ON CONFLICT(user_id, storage_scope) DO UPDATE SET encrypted_config = excluded.encrypted_config`,
 };
 
+const latinoBridQueries = {
+  read: 'SELECT encrypted_config FROM account_latinobrid WHERE user_id = ? AND storage_scope = ?',
+  remove: 'DELETE FROM account_latinobrid WHERE user_id = ? AND storage_scope = ?',
+  save: `INSERT INTO account_latinobrid (user_id, storage_scope, encrypted_config) VALUES (?, ?, ?)
+         ON CONFLICT(user_id, storage_scope) DO UPDATE SET encrypted_config = excluded.encrypted_config`,
+};
+
 function queries(env) {
   return env.ADDONS_STORAGE_SCOPE === 'production' ? productionQueries : previewQueries;
 }
 
 function addonStatement(env, operation, user, provider, ...values) {
-  if (provider === 'lat_add' || provider === 'aiostreams') {
+  if (provider === 'lat_add' || provider === 'aiostreams' || provider === 'latinobrid') {
     const scope = env.ADDONS_STORAGE_SCOPE === 'production' ? 'production' : 'preview';
-    const scoped = provider === 'lat_add' ? latAddQueries : aioStreamsQueries;
+    const scoped =
+      provider === 'lat_add'
+        ? latAddQueries
+        : provider === 'latinobrid'
+          ? latinoBridQueries
+          : aioStreamsQueries;
     return env.DB.prepare(scoped[operation]).bind(user.id, scope, ...values);
   }
   return env.DB.prepare(queries(env)[operation]).bind(user.id, provider, ...values);
@@ -67,15 +82,44 @@ export function addonError(message, status, code = '') {
   return Object.assign(Error(message), { status, ...(code ? { code } : {}) });
 }
 
-export async function listAddons(env, user) {
+export async function ownAddons(env, user) {
   if (!user || !addonsEnabled(env)) return [];
-  const { results } = await env.DB.prepare(queries(env).list).bind(user.id, user.id, user.id).all();
+  const { results } = await env.DB.prepare(queries(env).list)
+    .bind(user.id, user.id, user.id, user.id)
+    .all();
   return results.map((row) => row.provider).filter(isPersonalAddon);
+}
+
+export async function addonStatus(env, user) {
+  const own = await ownAddons(env, user);
+  const shared = addonsEnabled(env)
+    ? (await grantsFor(env, user)).map((row) => row.provider).filter((id) => !own.includes(id))
+    : [];
+  return { connected: [...own, ...shared], ...(shared.length ? { shared } : {}) };
+}
+export async function listAddons(env, user) {
+  return (await addonStatus(env, user)).connected;
+}
+export async function playbackAddon(env, user, provider) {
+  const own = await readAddon(env, user, provider);
+  if (own) return { config: own };
+  const grant = (await grantsFor(env, user)).find((row) => row.provider === provider);
+  if (!grant) return null;
+  const config = await readAddon(env, { id: grant.owner_id }, provider);
+  return config ? { config, grantId: grant.grant_id } : null;
 }
 
 export async function saveAddon(env, user, provider, config) {
   if (config === null) {
-    await addonStatement(env, 'remove', user, provider).run();
+    await env.DB.batch([
+      addonStatement(env, 'remove', user, provider),
+      env.DB.prepare(
+        'DELETE FROM account_addon_shares WHERE owner_id=? AND provider=? AND storage_scope=?',
+      ).bind(user.id, provider, storageScope(env)),
+    ]).catch((error) => {
+      if (!missingShares(error)) throw error;
+      return addonStatement(env, 'remove', user, provider).run();
+    });
     return;
   }
   const key = await encryptionKey(env);

@@ -12,6 +12,7 @@ import {
   aioStreamCounters,
   isPersonalAddon,
   personalAddonErrors,
+  usesTorBoxTransport,
   personalAddonLookupMessage,
 } from '../../../shared/personal-addons.js';
 
@@ -287,7 +288,7 @@ export function createSources(dependencies, host = globalThis) {
     const apiSignal = environment.AbortSignal.any([
       parent,
       environment.AbortSignal.timeout(
-        provider === 'movy' || provider === 'aiostreams' ? 45000 : 25000,
+        provider === 'movy' || usesTorBoxTransport(provider) ? 45000 : 25000,
       ),
     ]);
     let hedgeTimer;
@@ -329,7 +330,9 @@ export function createSources(dependencies, host = globalThis) {
               : { 401: 'ADDON_SESSION_REQUIRED', 429: 'ADDON_RATE_LIMITED' }[response.status] ||
                 'ADDON_LOOKUP_HTTP';
             error.upstreamStatus = movyHttpStatus(detail?.upstreamStatus);
-            if (provider === 'aiostreams') error.aioStreams = aioStreamCounters(detail?.aioStreams);
+            error.provider = provider;
+            if (usesTorBoxTransport(provider))
+              error.aioStreams = aioStreamCounters(detail?.aioStreams);
             error.message = personalAddonLookupMessage(error);
           }
           if (provider === 'movy') {
@@ -703,6 +706,7 @@ export function createSources(dependencies, host = globalThis) {
       failure.status = movyHttpStatus(error?.status);
       if (error?.attempts) failure.attempts = error.attempts;
       if (Object.hasOwn(personalAddonErrors, error?.code || '')) {
+        failure.provider = error.provider;
         failure.code = error.code;
         failure.upstreamStatus = movyHttpStatus(error.upstreamStatus);
         if (error.aioStreams) failure.aioStreams = error.aioStreams;

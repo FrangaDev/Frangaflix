@@ -10,7 +10,7 @@ const MAX_SERVER_WAIT_MS = 12000;
 const PAGES_RETRY_DELAY_MS = 4000;
 const PAGES_RETRY_MARGIN_MS = 2000;
 const PAGES_RETRY_BUFFER_SECONDS = (PAGES_RETRY_DELAY_MS + PAGES_RETRY_MARGIN_MS) / 1000;
-const AIOSTREAMS_HOPS = ['aiostreams', 'torrentio', 'torbox_api', 'torbox_cdn'];
+const AIOSTREAMS_HOPS = ['latinobrid', 'aiostreams', 'torrentio', 'torbox_api', 'torbox_cdn'];
 
 class RangeErrorHTTP extends Error {
   constructor(status, retryAfter, http) {

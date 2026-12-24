@@ -99,13 +99,16 @@ describe('saltos de Nuve+', () => {
     },
   );
 
-  it('cancela el aviso pendiente del 503 de AIOStreams al cerrar el reproductor', () => {
-    const { video, playback, play, failed } = fixture({ tracks: [] }, false, 'aiostreams');
-    play.mock.lastCall[3].onFailure({ etapa: 'lectura' });
-    playback.dispose();
-    video.dispatchEvent(new Event('waiting'));
-    expect(failed).not.toHaveBeenCalled();
-  });
+  it.each(['aiostreams', 'latinobrid'])(
+    'cancela el aviso pendiente del 503 de %s al cerrar el reproductor',
+    (provider) => {
+      const { video, playback, play, failed } = fixture({ tracks: [] }, false, provider);
+      play.mock.lastCall[3].onFailure({ etapa: 'lectura' });
+      playback.dispose();
+      video.dispatchEvent(new Event('waiting'));
+      expect(failed).not.toHaveBeenCalled();
+    },
+  );
 
   it('conserva el avance si se reproduce antes de completar la reserva', () => {
     const { video, playback, play, seek, readySeek, ready } = fixture({ tracks: [] }, true);

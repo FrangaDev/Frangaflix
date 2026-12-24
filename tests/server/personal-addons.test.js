@@ -28,7 +28,7 @@ async function fixture() {
   function request(path, owner, body, range, binaryRange) {
     return app.fetch(
       new Request(origin + path, {
-        method: body ? 'PUT' : 'GET',
+        method: body ? (body.action ? 'PATCH' : 'PUT') : 'GET',
         headers: {
           ...(owner ? { Cookie: SESSION_COOKIE + '=' + tokens[owner] } : {}),
           ...(body ? { Origin: origin, 'Content-Type': 'application/json' } : {}),
@@ -40,9 +40,83 @@ async function fixture() {
       env,
     );
   }
-  return { request, sqlite };
+  return { request, sqlite, env };
 }
 describe('complementos privados de la cuenta', () => {
+  it('inicia permisos desde una base anterior a la migración 0009', async () => {
+    const { env, request, sqlite } = await fixture();
+    env.ADMIN_USERNAME = 'alice';
+    sqlite.exec('DROP TABLE account_addon_shares');
+    await saveAddon(env, { id: 'alice' }, 'aiostreams', { url: aio, idType: 'imdb' });
+    expect(await listAddons(env, { id: 'alice' })).toEqual(['aiostreams']);
+    const path = '/api/account/admin/users';
+    expect((await request(path, 'alice')).status).toBe(200);
+    expect(
+      (
+        await request(path, 'alice', {
+          id: 'bob',
+          action: 'share',
+          provider: 'aiostreams',
+          enabled: true,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await listAddons(env, { id: 'bob' })).toEqual(['aiostreams']);
+  });
+  it.each(['aiostreams', 'latinobrid'])(
+    'comparte %s sin divulgar enlaces y revoca pases activos',
+    async (provider) => {
+      const { request, env } = await fixture();
+      env.ADMIN_USERNAME = 'alice';
+      const admin = '/api/account/admin/users';
+      const status = '/api/account/addons';
+      const owner = { id: 'alice' };
+      const share = { action: 'share', id: 'bob', provider, enabled: true };
+      const url =
+        provider === 'aiostreams'
+          ? aio
+          : 'https://latinobrid.stremx.net/private_config/manifest.json';
+      await saveAddon(env, owner, provider, { url, idType: 'imdb' });
+      expect((await request(admin, 'bob', share)).status).toBe(403);
+      expect((await request(admin, 'alice', { ...share, provider: 'nuve' })).status).toBe(400);
+      expect((await request(admin, 'alice', share)).status).toBe(200);
+      expect(await (await request(status, 'bob')).json()).toEqual({
+        connected: [provider],
+        shared: [provider],
+      });
+      const panel = await (await request(admin, 'alice')).json();
+      expect(panel.users.find((u) => u.id === 'bob').shared).toEqual([provider]);
+      expect(JSON.stringify(panel)).not.toContain(url);
+      env.ADDONS_STORAGE_SCOPE = 'production';
+      expect(await (await request(status, 'bob')).json()).toEqual({ connected: [] });
+      env.ADDONS_STORAGE_SCOPE = 'preview';
+      const upstream = vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({
+            streams: [{ title: '1080p', url: 'https://fixture.tb-cdn.io/private.mkv' }],
+          }),
+        )
+        .mockResolvedValueOnce(new Response('video', { headers: { 'Content-Type': 'video/mp4' } }));
+      vi.stubGlobal('fetch', upstream);
+      const stream = movie.replace('nuve', provider) + '&imdb=tt0133093';
+      const data = await (await request(stream, 'bob')).json();
+      expect(JSON.stringify(data)).not.toMatch(/fixture-profile|private_config|tb-cdn/);
+      const ticket = data.sources[0].signedUrl;
+      expect((await request(ticket, 'bob')).status).toBe(200);
+      expect((await request(admin, 'alice', { ...share, enabled: false })).status).toBe(200);
+      expect((await request(ticket, 'bob')).status).toBe(403);
+      expect((await request(stream, 'bob')).status).toBe(403);
+      expect((await request(admin, 'alice', share)).status).toBe(200);
+      expect((await request(ticket, 'bob')).status).toBe(403);
+      await saveAddon(env, { id: 'bob' }, provider, { url, idType: 'imdb' });
+      expect(await (await request(status, 'bob')).json()).toEqual({ connected: [provider] });
+      await saveAddon(env, owner, provider, null);
+      expect(await (await request(status, 'bob')).json()).toEqual({ connected: [provider] });
+      expect(upstream).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('conserva las conexiones de preview y producción con claves distintas en la misma D1', async () => {
     const { env, user } = await database();
     await user('alice', 'alice');
@@ -609,6 +683,54 @@ describe('complementos privados de la cuenta', () => {
       code: 'AIOSTREAMS_NO_1080P',
       aioStreams: { calidad: 4 },
     });
+  });
+
+  it('conecta LatinoBrid y entrega únicamente fuentes privadas Full HD', async () => {
+    const { request } = await fixture();
+    const url = 'https://latinobrid.stremx.net/config_prueba/manifest.json';
+    const upstream = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ name: 'LatinoBrid', resources: ['stream'] }))
+      .mockResolvedValueOnce(
+        Response.json({
+          streams: [
+            { title: '720p', url: 'https://fixture.tb-cdn.io/low.mkv' },
+            { title: '2160p', url: 'https://fixture.tb-cdn.io/high.mkv' },
+            { title: '1080p', url: 'https://example.org/invalid.mkv' },
+            { title: '1080p', url: 'https://latinobrid.stremx.net/config_prueba/play/file.mkv' },
+            { title: '1080p', url: 'https://latinobrid.stremx.net/api/v1/video/file.mkv' },
+            {
+              title: '1080p movie.mkv',
+              url: 'https://latinobrid.stremx.net/resolve?id=example&file=movie.mkv',
+            },
+            { title: '1080p', url: 'https://latinobrid.stremx.net/config_prueba/manifest.json' },
+            { title: '1080p', url: 'https://fixture.tb-cdn.io/movie.mkv' },
+          ],
+        }),
+      );
+    vi.stubGlobal('fetch', upstream);
+    const save = (link) =>
+      request('/api/account/addons', 'alice', { provider: 'latinobrid', url: link });
+    expect((await save(url.replace('.net/', '.net.example.org/'))).status).toBe(400);
+    expect(await (await save(url)).json()).toEqual({ connected: ['latinobrid'] });
+    const result = await (
+      await request(
+        '/api/frame/stream?id=969681&type=movie&provider=latinobrid&imdb=tt0133093',
+        'alice',
+      )
+    ).json();
+    expect(result.sources).toHaveLength(4);
+    for (const source of result.sources)
+      expect(source).toMatchObject({ provider: 'latinobrid', quality: '1080p', type: 'mkv' });
+    expect(JSON.stringify(result)).not.toMatch(/config_prueba|fixture.tb-cdn/);
+    upstream.mockResolvedValueOnce(
+      Response.json({ streams: [{ title: '1080p', url: 'https://example.org/private.mkv' }] }),
+    );
+    const failed = await request(
+      '/api/frame/stream?id=969682&type=movie&provider=latinobrid&imdb=tt0133094',
+      'alice',
+    );
+    expect(await failed.json()).toMatchObject({ aioStreams: { destino: 1, otroDominio: 1 } });
   });
 
   it('acepta una lista extendida de AIOStreams y distingue las respuestas inválidas', async () => {

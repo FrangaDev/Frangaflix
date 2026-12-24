@@ -13,6 +13,31 @@ const publicInstances = new Set([
   'aio.atbphosting.com',
   'aiostreams.12312023.xyz',
 ]);
+const latinoOrigin = 'https://latinobrid.stremx.net';
+// El complemento puede entregar rutas opacas o resolver el archivo por parámetros.
+function latinoPlayback(target) {
+  const path = decodeURIComponent(target.pathname);
+  if (
+    /\.(?:json|html?)\/?$|\/(?:configure|manifest|catalog|meta|subtitles|admin|settings)(?:\/|$)/i.test(
+      path,
+    )
+  )
+    return false;
+  return (
+    path !== '/' &&
+    (path.slice(1).includes('/') || target.search.length > 1 || /^\/[\w=-]{16,}$/.test(path))
+  );
+}
+
+export function rejectedLatinoTarget(value) {
+  const target = new URL(value);
+  if (target.origin === latinoOrigin) return 'rutaLatinoBrid';
+  if (target.hostname === 'api.torbox.app') return 'apiTorBox';
+  if (target.hostname.includes('.tb-cdn.')) return 'cdnTorBox';
+  if (target.hostname.endsWith('.stremx.net')) return 'otroStremx';
+  return 'otroDominio';
+}
+
 const playbackPath = /^\/api\/v\d+\/(?:debrid\/playback\/|proxy\/)[^/]/;
 const torBoxCdn = /\.(?:tb-cdn\.(?:cx|earth|io|pw|sh|st|to)|torbox\.app)$/;
 const torrentioTorBoxPath =
@@ -46,7 +71,8 @@ function isTorBoxFileRequest(target) {
 export function aioStreamsMediaTarget(value, origin) {
   const target = redirectMediaTarget(value);
   if (
-    (target.origin === origin && playbackPath.test(target.pathname)) ||
+    (target.origin === origin &&
+      (origin === latinoOrigin ? latinoPlayback(target) : playbackPath.test(target.pathname))) ||
     (target.hostname === 'torrentio.strem.fun' &&
       !target.search &&
       torrentioTorBoxPath.test(target.pathname)) ||
@@ -72,7 +98,7 @@ export function aioStreamsMediaNotice(target, origin) {
 }
 
 export function aioStreamsMediaHop(target, origin) {
-  if (target.origin === origin) return 'aiostreams';
+  if (target.origin === origin) return origin === latinoOrigin ? 'latinobrid' : 'aiostreams';
   if (target.hostname === 'torrentio.strem.fun') return 'torrentio';
   if (target.hostname === 'api.torbox.app') return 'torbox_api';
   if (torBoxCdn.test(target.hostname)) return 'torbox_cdn';

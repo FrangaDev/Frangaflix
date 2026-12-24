@@ -88,16 +88,17 @@ describe('Laboratorio experimental de fuentes', () => {
     lab.destroy();
     lab = createSourceLab({ sources: resolver, fallback: browserFallback }, host);
     lab.ready();
-    lab.setConnectedAddons(['nuve', 'addon_latam', 'lat_add', 'aiostreams']);
+    lab.setConnectedAddons(['nuve', 'addon_latam', 'lat_add', 'latinobrid', 'aiostreams']);
     expect([...get('provider').options].map((option) => option.textContent)).toEqual([
       'movy',
       'barbarian',
       'Nuve+',
       'Addon Latam',
       'LAT-ADD',
+      'LatinoBrid',
       'AIOStreams',
     ]);
-    for (const provider of ['nuve', 'addon_latam', 'lat_add', 'aiostreams']) {
+    for (const provider of ['nuve', 'addon_latam', 'lat_add', 'latinobrid', 'aiostreams']) {
       get('mode').value = 'fallback';
       get('provider').value = provider;
       get('provider').dispatchEvent(new Event('change'));
@@ -112,7 +113,7 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
-  const rangedAddons = ['nuve', 'lat_add', 'aiostreams'];
+  const rangedAddons = ['nuve', 'lat_add', 'latinobrid', 'aiostreams'];
   it.each(rangedAddons)('permite elegir las pistas de %s', async (provider) => {
     lab.destroy();
     let now = 0;

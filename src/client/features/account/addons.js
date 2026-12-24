@@ -20,14 +20,20 @@ export function mountAddons(dialog, { api, owner, changed }) {
     busy = false,
     loaded = false;
   const connected = new Set(),
+    shared = new Set(),
     forms = [];
   function render() {
     for (const { id, state, input, submit, remove } of forms) {
-      const active = connected.has(id);
-      state.textContent = active ? 'Conectado' : 'Sin conectar';
+      const inherited = shared.has(id);
+      const active = connected.has(id) && !inherited;
+      state.textContent = inherited
+        ? 'Compartido por administración'
+        : active
+          ? 'Conectado'
+          : 'Sin conectar';
       input.disabled = !loaded || busy;
       submit.disabled = !loaded || busy;
-      submit.textContent = active ? 'Actualizar enlace' : 'Conectar';
+      submit.textContent = inherited ? 'Usar mi enlace' : active ? 'Actualizar enlace' : 'Conectar';
       remove.hidden = !active;
       remove.disabled = busy;
     }
@@ -54,6 +60,8 @@ export function mountAddons(dialog, { api, owner, changed }) {
       if (input) changed();
       if (attempt !== generation) return;
       connected.clear();
+      shared.clear();
+      for (const id of response.shared || []) shared.add(id);
       for (const id of response.connected) connected.add(id);
       loaded = true;
       if (input) forms.find((form) => form.id === input.provider).input.value = '';
@@ -121,6 +129,7 @@ export function mountAddons(dialog, { api, owner, changed }) {
     panel.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
     connected.clear();
+    shared.clear();
     loaded = busy = false;
     for (const { input } of forms) input.value = '';
     status.textContent = '';

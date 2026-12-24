@@ -15,6 +15,7 @@ import {
   isPersonalAddon,
   personalAddons,
   personalAddonErrors,
+  usesTorBoxTransport,
   personalAddonLookupMessage,
   usesAddonRanges,
 } from '../../../shared/personal-addons.js';
@@ -138,7 +139,12 @@ export function createSourceLab(dependencies, host = globalThis) {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
       {
-        version: identity?.provider === 'aiostreams' ? 'FGX-112' : 'FGX-106',
+        version:
+          identity?.provider === 'latinobrid'
+            ? 'FGX-113'
+            : identity?.provider === 'aiostreams'
+              ? 'FGX-112'
+              : 'FGX-106',
         consulta: identity,
         prueba: {
           ...attempt,
@@ -319,7 +325,9 @@ export function createSourceLab(dependencies, host = globalThis) {
       const movyCode = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error.code : '';
       const addonCode =
         personal && Object.hasOwn(personalAddonErrors, error?.code || '') ? error.code : '';
-      const aioStreams = provider === 'aiostreams' ? aioStreamCounters(error?.aioStreams) : null;
+      const aioStreams = usesTorBoxTransport(provider)
+        ? aioStreamCounters(error?.aioStreams)
+        : null;
       const status = movyHttpStatus(error?.status);
       get('status').textContent =
         MOVY_ERRORS[movyCode] ||
@@ -354,7 +362,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     const start = finite(get('start').value);
     const nuveFile = signedAddonFile(source, transport, environment);
     const addonName = personalAddons[source.provider]?.name || 'Nuve+';
-    const aioStreams = source.provider === 'aiostreams';
+    const aioStreams = usesTorBoxTransport(source.provider);
     let playbackURL = transport.url;
     let isHls = source.type === 'hls';
     let usesNuvePlayback = false;
@@ -480,7 +488,12 @@ export function createSourceLab(dependencies, host = globalThis) {
         ...(aioStreams && format.code ? { codigo: format.code } : {}),
         ...(format.failure ? { fallo: format.failure } : {}),
       });
-      const probeFailure = aioStreams ? aioStreamsProbeFailure(format) : '';
+      const probeFailure = aioStreams
+        ? aioStreamsProbeFailure(format).replaceAll(
+            'AIOStreams',
+            personalAddons[source.provider].name,
+          )
+        : '';
       if (probeFailure) {
         get('status').textContent = probeFailure;
         stopPlayback();

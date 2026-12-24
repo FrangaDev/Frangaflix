@@ -2,7 +2,7 @@ import { sanitizePlaybackState } from '../lib/resume-state.js';
 import { authenticate, login, logout, changePassword } from '../lib/auth.js';
 import { adminRoute, adminSettingsRoute } from '../lib/account-admin.js';
 import { readSettings } from '../lib/settings.js';
-import { addonsEnabled, listAddons, saveAddon } from '../lib/account-addons.js';
+import { addonsEnabled, addonStatus, saveAddon } from '../lib/account-addons.js';
 import { validateAddon } from '../lib/addon-streams.js';
 import { isPersonalAddon } from '../../shared/personal-addons.js';
 const collections = new Set(['favorites', 'history', 'watched']);
@@ -203,7 +203,7 @@ export async function accountRoute(request, env, options) {
       const user = await authenticate(request, env, options);
       if (!addonsEnabled(env))
         return reply({ error: 'Los complementos están pendientes de configuración.' }, 503);
-      if (request.method === 'GET') return reply({ connected: await listAddons(env, user) });
+      if (request.method === 'GET') return reply(await addonStatus(env, user));
       if (request.method !== 'PUT') return reply({ error: 'Método no permitido.' }, 405);
       if (request.headers.get('Origin') !== url.origin)
         return reply({ error: 'Origen no permitido.' }, 403);
@@ -226,7 +226,7 @@ export async function accountRoute(request, env, options) {
           : await validateAddon(input.provider, input.url, request.signal, env.AIOSTREAMS_HOSTS);
       request.signal.throwIfAborted();
       await saveAddon(env, user, input.provider, config);
-      return reply({ connected: await listAddons(env, user) });
+      return reply(await addonStatus(env, user));
     }
     if (
       request.method !== 'GET' &&
