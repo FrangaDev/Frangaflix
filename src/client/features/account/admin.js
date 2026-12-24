@@ -1,4 +1,5 @@
 // @ts-check
+import { personalAddons } from '../../../shared/personal-addons.js';
 import { browserEnvironment } from '../../core/environment.js';
 
 /**
@@ -66,7 +67,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   function setBusy(value) {
     busy = value;
     for (const control of dialog.querySelectorAll('button:not([data-admin-close])'))
-      control.disabled = value;
+      control.disabled = value || control.hasAttribute('data-unavailable');
   }
   function clearPassword() {
     target = null;
@@ -257,6 +258,33 @@ export function createAccountAdmin(dependencies, host = globalThis) {
         actions.append(toggle);
       }
       row.append(actions);
+      if (!user.isSelf && data.shareable) {
+        const group = environment.document.createElement('div');
+        group.className = 'admin-shares';
+        const title = environment.document.createElement('span');
+        title.textContent = 'Compartir mis complementos';
+        group.append(title);
+        for (const provider of ['aiostreams', 'latinobrid']) {
+          const name = personalAddons[provider].name;
+          const enabled = user.shared.includes(provider);
+          const connected = data.shareable.includes(provider);
+          const control = environment.document.createElement('button');
+          control.type = 'button';
+          control.setAttribute('role', 'switch');
+          control.setAttribute('aria-checked', String(enabled));
+          control.setAttribute('aria-label', 'Compartir ' + name + ' con ' + user.username);
+          if (!enabled && (!user.active || !connected)) control.dataset.unavailable = '';
+          control.textContent =
+            name + ' · ' + (enabled ? 'Sí' : !connected ? 'Sin conectar' : 'No');
+          control.onclick = () =>
+            mutate(
+              { action: 'share', id: user.id, provider, enabled: !enabled },
+              name + (enabled ? ' desactivado para ' : ' compartido con ') + user.username + '.',
+            );
+          group.append(control);
+        }
+        row.append(group);
+      }
       list.append(row);
     }
     setBusy(busy);
@@ -275,8 +303,10 @@ export function createAccountAdmin(dependencies, host = globalThis) {
         await dependencies.account.refreshSession();
         return;
       }
-      create.reset();
-      clearPassword();
+      if (body.action !== 'share') {
+        create.reset();
+        clearPassword();
+      }
       await load();
       message(success);
     } catch (error) {

@@ -7,7 +7,8 @@ import { resolveServerStream } from '../lib/stream-recovery.js';
 import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
 import { discoveryRoute } from '../lib/discovery.js';
 import { extractionText } from '../lib/extracted-sources.js';
-import { listAddons, readAddon } from '../lib/account-addons.js';
+import { grantsFor } from '../lib/addon-shares.js';
+import { listAddons, playbackAddon } from '../lib/account-addons.js';
 import { lookupAddon } from '../lib/addon-streams.js';
 import { aioStreamsMediaHop } from '../lib/aiostreams-media.js';
 import { fetchSignedMedia, SignedMediaRedirectError } from '../lib/signed-media.js';
@@ -128,7 +129,14 @@ function upstreamTarget(source) {
  * Agrega a cada fuente su URL directa y, con sesión, la capa firmada de Pages.
  * @returns {Promise<any>}
  */
-async function streamPayload(data, request, origin, env, personalProvider = null) {
+async function streamPayload(
+  data,
+  request,
+  origin,
+  env,
+  personalProvider = null,
+  grantId = undefined,
+) {
   const { aioOrigin, ...payload } = data;
   const out = rewrite(payload, origin),
     { frameProxy } = await readSettings(env),
@@ -136,7 +144,7 @@ async function streamPayload(data, request, origin, env, personalProvider = null
   out.transport = { frameProxy };
   if (!Array.isArray(data?.sources)) return out;
   const issue = usesAddonRanges(personalProvider)
-    ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY)
+    ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY, grantId)
     : null;
   out.sources = await Promise.all(
     data.sources.map(async (source, index) => {
@@ -249,7 +257,7 @@ function mediaHeaders(response) {
  * @param {object} env Bindings de Pages.
  * @returns {Promise<Response>}
  */
-async function directRoute(request, incoming, env) {
+async function directRoute(request, incoming, env, user) {
   let target, pass, opened;
   const ticket = incoming.searchParams.get('n');
   const inspection = incoming.searchParams.get('inspect');
@@ -264,6 +272,8 @@ async function directRoute(request, incoming, env) {
       )
         throw Error('Pase no válido');
       opened = await readNuveTicket(request, ticket, env.ADDONS_ENCRYPTION_KEY);
+      if (opened.grantId && !(await grantsFor(env, user, opened.grantId)).length)
+        throw Error('Permiso revocado');
       target = opened.target;
       pass = { redirects: 3, aioOrigin: opened.aioOrigin };
     } else {
@@ -341,7 +351,7 @@ async function directRoute(request, incoming, env) {
       const details = await inspectNuvePrefix(response);
       if (opened?.aioOrigin) details.rangeMode = 'stream';
       if (opened?.aioOrigin && target.href !== opened.target.href) {
-        const issue = await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY);
+        const issue = await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY, opened.grantId);
         const mediaRequest = { ...result.headers };
         delete mediaRequest.Range;
         delete mediaRequest['Accept-Encoding'];
@@ -370,7 +380,9 @@ async function directRoute(request, incoming, env) {
       : await response.text();
     if (!text.trimStart().startsWith('#EXTM3U') || text.length > MAX_PLAYLIST_LENGTH)
       return json({ success: false, error: 'Lista multimedia no válida' }, 502);
-    const issue = opened ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY) : null;
+    const issue = opened
+      ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY, opened.grantId)
+      : null;
     const signer = issue ? null : await passSigner(request);
     const rewritten = await rewritePlaylist(text, (value) => {
       const child = new URL(value, target);
@@ -432,7 +444,7 @@ export async function frameRoute(request, env = {}, user = null) {
   if (request.method !== 'GET') return json({ success: false, error: 'Método no permitido' }, 405);
   if (request.headers.get('Origin') && request.headers.get('Origin') !== incoming.origin)
     return json({ success: false, error: 'Origen no permitido' }, 403);
-  if (route === 'direct') return directRoute(request, incoming, env);
+  if (route === 'direct') return directRoute(request, incoming, env, user);
   if (route === 'discovery') return discoveryRoute(request);
   try {
     let target;
@@ -493,8 +505,8 @@ export async function frameRoute(request, env = {}, user = null) {
         return json({ success: false, error: 'Este proveedor fue retirado.' }, 404);
       if (isPersonalAddon(provider)) {
         try {
-          const config = await readAddon(env, user, provider);
-          if (!config)
+          const access = await playbackAddon(env, user, provider);
+          if (!access)
             return json(
               {
                 success: false,
@@ -505,12 +517,14 @@ export async function frameRoute(request, env = {}, user = null) {
             );
           const data = await lookupAddon(
             provider,
-            config,
+            access.config,
             target.searchParams,
             request.signal,
             env.AIOSTREAMS_HOSTS,
           );
-          return json(await streamPayload(data, request, incoming.origin, env, provider));
+          return json(
+            await streamPayload(data, request, incoming.origin, env, provider, access.grantId),
+          );
         } catch (error) {
           if (error.status)
             return json(

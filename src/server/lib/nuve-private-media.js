@@ -28,7 +28,7 @@ async function ticketKey(request, secret) {
   return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
-export async function nuveTicketSigner(request, secret) {
+export async function nuveTicketSigner(request, secret, grantId = undefined) {
   const key = await ticketKey(request, secret);
   const expires = Date.now() + MEDIA_PASS_TTL_MS;
   return async (url, headers, ranges = false, aioOrigin = '') => {
@@ -40,6 +40,7 @@ export async function nuveTicketSigner(request, secret) {
         headers,
         ranges,
         expires,
+        grantId,
         ...(aioOrigin ? { aioOrigin } : {}),
       }),
     );
@@ -62,8 +63,8 @@ export async function readNuveTicket(request, ticket, secret) {
     key,
     decode(ciphertext),
   );
-  const { url, headers, ranges, expires, aioOrigin } = JSON.parse(decoder.decode(clear));
+  const { url, headers, ranges, expires, aioOrigin, grantId } = JSON.parse(decoder.decode(clear));
   if (!Number.isFinite(expires) || expires <= Date.now()) throw Error('Pase vencido');
   const target = aioOrigin ? aioStreamsMediaTarget(url, aioOrigin) : redirectMediaTarget(url);
-  return { target, headers, ranges, aioOrigin };
+  return { target, headers, ranges, aioOrigin, grantId };
 }

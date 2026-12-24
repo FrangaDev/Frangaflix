@@ -1,4 +1,5 @@
 // @ts-check
+import { grantsFor, storageScope, missingShares } from './addon-shares.js';
 import { isPersonalAddon } from '../../shared/personal-addons.js';
 
 const encoder = new TextEncoder();
@@ -81,7 +82,7 @@ export function addonError(message, status, code = '') {
   return Object.assign(Error(message), { status, ...(code ? { code } : {}) });
 }
 
-export async function listAddons(env, user) {
+export async function ownAddons(env, user) {
   if (!user || !addonsEnabled(env)) return [];
   const { results } = await env.DB.prepare(queries(env).list)
     .bind(user.id, user.id, user.id, user.id)
@@ -89,9 +90,36 @@ export async function listAddons(env, user) {
   return results.map((row) => row.provider).filter(isPersonalAddon);
 }
 
+export async function addonStatus(env, user) {
+  const own = await ownAddons(env, user);
+  const shared = addonsEnabled(env)
+    ? (await grantsFor(env, user)).map((row) => row.provider).filter((id) => !own.includes(id))
+    : [];
+  return { connected: [...own, ...shared], ...(shared.length ? { shared } : {}) };
+}
+export async function listAddons(env, user) {
+  return (await addonStatus(env, user)).connected;
+}
+export async function playbackAddon(env, user, provider) {
+  const own = await readAddon(env, user, provider);
+  if (own) return { config: own };
+  const grant = (await grantsFor(env, user)).find((row) => row.provider === provider);
+  if (!grant) return null;
+  const config = await readAddon(env, { id: grant.owner_id }, provider);
+  return config ? { config, grantId: grant.grant_id } : null;
+}
+
 export async function saveAddon(env, user, provider, config) {
   if (config === null) {
-    await addonStatement(env, 'remove', user, provider).run();
+    await env.DB.batch([
+      addonStatement(env, 'remove', user, provider),
+      env.DB.prepare(
+        'DELETE FROM account_addon_shares WHERE owner_id=? AND provider=? AND storage_scope=?',
+      ).bind(user.id, provider, storageScope(env)),
+    ]).catch((error) => {
+      if (!missingShares(error)) throw error;
+      return addonStatement(env, 'remove', user, provider).run();
+    });
     return;
   }
   const key = await encryptionKey(env);

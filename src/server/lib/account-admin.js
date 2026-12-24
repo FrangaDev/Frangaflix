@@ -1,3 +1,6 @@
+import { ownedGrants, setGrant } from './addon-shares.js';
+import { addonsEnabled, ownAddons } from './account-addons.js';
+import { usesTorBoxTransport } from '../../shared/personal-addons.js';
 import { passwordHash, randomHex, PASSWORD_ITERATIONS, sessionCookie } from './auth.js';
 import { readSettings, saveFrameProxy } from './settings.js';
 const reply = (data, status = 200, headers = {}) =>
@@ -56,9 +59,15 @@ export async function adminRoute(request, env, user) {
     const { results } = await env.DB.prepare(
       'SELECT id, username, active, created_at AS createdAt FROM accounts ORDER BY username',
     ).all();
+    const sharing = addonsEnabled(env);
+    const grants = sharing ? await ownedGrants(env, user) : [];
     return reply({
+      ...(sharing ? { shareable: (await ownAddons(env, user)).filter(usesTorBoxTransport) } : {}),
       users: results.map((account) => ({
         ...account,
+        ...(sharing
+          ? { shared: grants.filter((g) => g.recipient_id === account.id).map((g) => g.provider) }
+          : {}),
         active: account.active === 1,
         isSelf: account.id === user.id,
       })),
@@ -74,6 +83,17 @@ export async function adminRoute(request, env, user) {
     body = await bodyJSON(request);
   } catch (error) {
     return reply({ error: error instanceof SyntaxError ? 'JSON no válido.' : error.message }, 400);
+  }
+  if (request.method === 'PATCH' && body.action === 'share') {
+    if (!addonsEnabled(env) || !(await setGrant(env, user, body)))
+      return reply(
+        {
+          error:
+            'No se pudo compartir. Verificá la cuenta, la conexión del complemento y los permisos existentes.',
+        },
+        400,
+      );
+    return reply({ ok: true });
   }
   if (request.method === 'POST') {
     if (Object.keys(body).some((key) => !['username', 'password'].includes(key)))
