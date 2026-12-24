@@ -233,3 +233,9 @@ La actualización conserva el año seleccionado, el foco por título/acción y e
 horizontal de las secciones reemplazadas. Si una sugerencia deja de pertenecer al resultado,
 el foco vuelve al encabezado de Para ti. Las verificaciones de estas carreras usan respuestas
 controladas, sin depender de disponibilidad de proveedores externos.
+
+## Carga inicial y actualizaciones
+
+El respaldo local, la portada remota y el descubrimiento se solicitan en paralelo. Si el remoto llega primero, el respaldo tardío se descarta. Cinemeta conserva dos consultas concurrentes y agrupa los resultados que llegan dentro de 75 ms. Cuando se completan las consultas se muestran los cambios pendientes. Los filtros agrupan actualizaciones de metadatos durante 150 ms y conservan el selector de años mientras sus opciones sigan iguales.
+
+Inicio conserva en memoria una versión por fila pública. Se reutiliza cuando coinciden los títulos filtrados y sus datos, el orden, los indicadores de favoritos y progreso y la cuenta. Para ti se recalcula con la biblioteca actual. Se conservan en memoria hasta 1024 direcciones de imagen ya validadas, sin parámetros de consulta. No se persisten en el navegador.

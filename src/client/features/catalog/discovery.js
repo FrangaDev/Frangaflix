@@ -26,6 +26,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   const document = environment.document;
   const el = dependencies.dom.$;
   const scrollPositions = new Map();
+  const railCache = new Map();
   let selectedPlatform = 'netflix';
   let pending = new Set();
   let failed = new Map();
@@ -70,6 +71,35 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   }
 
   function rail(title, selection, options = {}) {
+    const filtered = dependencies.filters.apply(selection);
+    // Cada fila pública conserva una sola versión. Para ti se calcula con la biblioteca actual.
+    const reusable = !options.personal;
+    const signature =
+      reusable &&
+      JSON.stringify([
+        dependencies.account?.user?.id,
+        dependencies.account?.mode,
+        options,
+        filtered,
+        filtered.map((item) => {
+          const key = item.type + ':' + item.id;
+          const saved = dependencies.store.playbackHistory?.[key];
+          return [
+            !!dependencies.store.favorites?.[key],
+            saved?.season,
+            saved?.episode,
+            saved?.upNext,
+            Math.floor(saved?.time / 60),
+            saved?.time > 0,
+          ];
+        }),
+      ]);
+    const cached = railCache.get(title);
+    if (reusable && cached?.signature === signature) {
+      cached.section.style.animation = 'none';
+      restoreScroll(cached.track, title);
+      return cached.section;
+    }
     const section = node(
       'section',
       `discovery-section${options.ranking ? ' discovery-ranking' : ''}`,
@@ -102,7 +132,6 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       arrows.append(arrow);
     }
     head.append(arrows);
-    const filtered = dependencies.filters.apply(selection);
     filtered.forEach((item, index) => {
       dependencies.catalog.card(item, track);
       if (options.ranking) {
@@ -119,12 +148,16 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       move(event.key === 'ArrowLeft' ? -1 : 1);
     };
     section.append(head, track);
+    if (reusable) railCache.set(title, { signature, section, track });
+    restoreScroll(track, title);
+    return section;
+  }
+  function restoreScroll(track, title) {
     track.scrollLeft = scrollPositions.get(title) || 0;
     // Restaurar tras insertar en el documento para conservar el desplazamiento al guardar.
     environment.queueMicrotask(() => {
       if (track.isConnected) track.scrollLeft = scrollPositions.get(title) || 0;
     });
-    return section;
   }
 
   function rememberInteraction(root) {
@@ -309,15 +342,20 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       thriller_movies: 'Thriller',
       comedy_movies: 'Comedy',
     };
-    const candidates = Object.entries({ ...state.catalog?.rails, ...state.discoveryRails })
-      .filter(([key]) => key !== 'discovery_upcoming')
-      .flatMap(([key, group]) =>
-        normalized(group?.results).map((item) =>
-          categoryGenres[key]
-            ? { ...item, genres: [...(item.genres || []), categoryGenres[key]] }
-            : item,
-        ),
-      );
+    const hasSignals = [library.favorites, library.playbackHistory, library.watched].some(
+      (records) => records && Object.keys(records).length,
+    );
+    const candidates = !hasSignals
+      ? []
+      : Object.entries({ ...state.catalog?.rails, ...state.discoveryRails })
+          .filter(([key]) => key !== 'discovery_upcoming')
+          .flatMap(([key, group]) =>
+            normalized(group?.results).map((item) =>
+              categoryGenres[key]
+                ? { ...item, genres: [...(item.genres || []), categoryGenres[key]] }
+                : item,
+            ),
+          );
     const profile = rankForYou({
       favorites: library.favorites,
       history: library.playbackHistory,
@@ -326,7 +364,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       metadata: dependencies.metadata,
     });
     const section = profile.results.length
-      ? rail('Para ti', profile.results)
+      ? rail('Para ti', profile.results, { personal: true })
       : node('section', 'discovery-section');
     section.classList.add('for-you-section');
     section.setAttribute('aria-label', 'Para ti');

@@ -18,10 +18,17 @@ export function createPublicLists(dependencies, state, refresh) {
     if (current !== revision || !validLists(lists)) return;
     for (const key of Object.keys(catalogLists))
       if (!lists.includes(key)) delete state.discoveryRails[key];
+    const previous = state.publicLists || [];
     state.publicLists = lists;
-    refresh();
+    if (previous.length && previous.join() !== lists.join()) refresh();
     if (!lists.length) return;
-    let index = 0;
+    let index = 0,
+      timer;
+    function flush() {
+      clearTimeout(timer);
+      timer = undefined;
+      if (current === revision) refresh();
+    }
     async function worker() {
       while (current === revision && index < lists.length) {
         const id = lists[index++];
@@ -29,11 +36,12 @@ export function createPublicLists(dependencies, state, refresh) {
         if (current !== revision) return;
         if (result?.results?.length) {
           state.discoveryRails[id] = result;
-          refresh();
+          timer ??= setTimeout(flush, 75);
         }
       }
     }
     await Promise.all([worker(), worker()]);
+    if (timer !== undefined) flush();
   };
 }
 

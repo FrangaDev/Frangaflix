@@ -51,6 +51,9 @@ export function createFilters(dependencies, host = globalThis) {
     const years = [...new Set(items.map((m) => String(m.year)).filter((y) => /^\d{4}$/.test(y)))]
       .sort()
       .reverse();
+    const options = el('filter-year').options;
+    if (options.length === years.length + 1 && years.every((y, i) => options[i + 1].value === y))
+      return;
     el('filter-year').replaceChildren();
     for (const [value, label] of [['', 'Todos los años'], ...years.map((y) => [y, y])]) {
       const o = environment.document.createElement('option');
@@ -67,6 +70,7 @@ export function createFilters(dependencies, host = globalThis) {
     const items = getItems()
       .filter((m) => !dependencies.metadata.get(m))
       .slice(0, 80);
+    let timer;
     let done = 0,
       index = 0;
     const worker = async () => {
@@ -79,7 +83,10 @@ export function createFilters(dependencies, host = globalThis) {
         }
         done++;
         el('filter-status').textContent = 'Completando fichas: ' + done + ' / ' + items.length;
-        redraw();
+        timer ??= environment.setTimeout(() => {
+          timer = undefined;
+          redraw();
+        }, 150);
       }
     };
     await Promise.allSettled(Array.from({ length: 4 }, worker));
@@ -91,6 +98,7 @@ export function createFilters(dependencies, host = globalThis) {
         // Conservar los idiomas ya conocidos si falla la consulta adicional.
       }
     }
+    environment.clearTimeout(timer);
     controller = null;
     el('enrich-catalog').disabled = false;
     const all = getItems(),

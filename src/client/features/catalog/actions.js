@@ -260,30 +260,44 @@ export function createAllCatalogItems(dependencies, catalogState) {
 export function createInit(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   async function init() {
-    let fallback = null;
-    try {
-      fallback = await environment.fetch('/catalog.json').then((r) => r.json());
-      catalogState.catalog = fallback;
-      dependencies.catalog.setHero(catalogState.catalog.hero);
+    let updated = false;
+    function display(data) {
+      catalogState.catalog = data;
+      if (
+        !dependencies.catalog.discovery ||
+        catalogState.view !== 'home' ||
+        catalogState.searchTerm
+      )
+        dependencies.catalog.setHero(data.hero);
       dependencies.catalog.render();
-      dependencies.dom.notice('Actualizando catálogo…');
-    } catch {
-      // Continuar con el catálogo remoto si el respaldo local no está disponible.
     }
+    const fallback = environment
+      .fetch('/catalog.json', { signal: environment.AbortSignal.timeout(6000) })
+      .then((response) => response.json())
+      .then((data) => {
+        if (updated || !data?.rails) return false;
+        display(data);
+        if (!catalogState.discoveryRails?.discovery_trending?.results?.length)
+          dependencies.dom.notice('Actualizando catálogo…');
+        return true;
+      })
+      .catch(() => false);
     void dependencies.catalog.discovery?.load();
     try {
-      catalogState.catalog = await dependencies.api('/api/home');
-      dependencies.catalog.setHero(catalogState.catalog.hero);
-      dependencies.catalog.render();
+      const data = await dependencies.api('/api/home');
+      if (!data?.rails) throw Error('Catálogo no válido');
+      display(data);
+      updated = true;
       dependencies.dom.notice(
         'Catálogo actualizado · La disponibilidad se comprueba al reproducir.',
       );
     } catch {
+      const available = await fallback;
       const discovered = !!catalogState.discoveryRails?.discovery_trending?.results?.length;
       dependencies.dom.notice(
         discovered
           ? 'Catálogo actualizado · La disponibilidad se comprueba al reproducir.'
-          : fallback
+          : available
             ? 'No pudimos actualizar el catálogo. Podés seguir explorando o buscar un título.'
             : 'No pudimos cargar el catálogo. Recargá la página para reintentar.',
         !discovered,

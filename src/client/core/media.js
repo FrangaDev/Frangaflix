@@ -9,10 +9,18 @@ import { browserEnvironment } from './environment.js';
 export function createMedia(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
   const key = (m) => `${m.type}:${m.id}`;
+  const images = new Map();
   function image(value) {
+    if (typeof value !== 'string' || !value) return '';
+    if (images.has(value)) return images.get(value);
     try {
       new environment.URL(value);
-      return dependencies.metadata?.safeImage(value) || '';
+      const safe = dependencies.metadata?.safeImage(value) || '';
+      if (safe && value.length <= 2048 && !value.includes('?')) {
+        if (images.size >= 1024) images.delete(images.keys().next().value);
+        images.set(value, safe);
+      }
+      return safe;
     } catch {
       return '';
     }

@@ -171,3 +171,28 @@ describe('regresiones del PR review: cargas concurrentes del catálogo', () => {
     expect(f.document.activeElement).toBe(f.document.querySelector('.discovery-platforms .card'));
   });
 });
+
+it('reutiliza las filas sin cambios y actualiza favoritos y metadatos', () => {
+  const f = fixture(vi.fn());
+  const card = vi.spyOn(f.deps.catalog, 'card');
+  f.deps.catalog.render();
+  const initial = f.get('content').querySelector('.discovery-ranking .card');
+  expect(initial).toBeTruthy();
+  card.mockClear();
+  f.deps.catalog.render();
+  expect(card).not.toHaveBeenCalled();
+  expect(f.get('content').querySelector('.discovery-ranking .card')).toBe(initial);
+  f.deps.store.favorites = { 'movie:1': movie };
+  f.deps.catalog.render();
+  expect(
+    f
+      .get('content')
+      .querySelector('.discovery-ranking .card-favorite')
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  f.state.catalog.rails.trending_movies.results = [{ ...movie, title: 'Actualizada' }];
+  f.deps.catalog.render();
+  expect(f.get('content').querySelector('.discovery-ranking .card').textContent).toContain(
+    'Actualizada',
+  );
+});
