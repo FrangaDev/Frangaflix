@@ -204,7 +204,7 @@ describe('complementos privados de la cuenta', () => {
     expect(JSON.stringify(stored)).not.toMatch(/fixture-|https|manifest/);
     const aliceProviders = await (await request('/api/frame/api/providers', 'alice')).json();
     const bobProviders = await (await request('/api/frame/api/providers', 'bob')).json();
-    expect(aliceProviders.providers.map((p) => p.id)).toContain('nuve');
+    expect(aliceProviders.providers.map((p) => p.id)).not.toContain('nuve');
     expect(aliceProviders.providers.map((p) => p.id)).not.toContain('addon_latam');
     expect(bobProviders.providers.map((p) => p.id)).toContain('addon_latam');
     const beforeForbidden = upstream.mock.calls.length;

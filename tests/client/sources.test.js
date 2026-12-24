@@ -130,6 +130,7 @@ describe('sources', () => {
     const inventory = [
       ['movy', 'Movy'],
       ['nuve', 'Nuve+'],
+      ['lat_add', 'LAT-ADD'],
       ['legacy_hunter', 'Headhunter XXXI'],
       ['super_pekka', 'Super PEKKA XVII'],
       ['ice_wizard', 'Ice Wizard I'],
@@ -145,7 +146,6 @@ describe('sources', () => {
       'royal_champion',
       'addon_latam',
       'movy',
-      'nuve',
       'giant',
       'super_barbarian',
       'dragon_rider',

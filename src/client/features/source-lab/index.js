@@ -13,6 +13,7 @@ import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
   aioStreamCounters,
   isPersonalAddon,
+  visibleProvider,
   personalAddons,
   personalAddonErrors,
   usesTorBoxTransport,
@@ -77,7 +78,7 @@ export function createSourceLab(dependencies, host = globalThis) {
   const bindings = new environment.AbortController();
   const providers = [
     ...new Set([...dependencies.sources.providerList(), ...Object.keys(personalAddons)]),
-  ];
+  ].filter((id) => visibleProvider(id));
   let connectedAddons = null;
   let queryController,
     unsubscribe,

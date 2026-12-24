@@ -1,5 +1,5 @@
 // @ts-check
-import { personalAddons } from '../../../shared/personal-addons.js';
+import { personalAddons, visibleProvider } from '../../../shared/personal-addons.js';
 
 export function mountAddons(dialog, { api, owner, changed }) {
   const document = dialog.ownerDocument;
@@ -80,6 +80,7 @@ export function mountAddons(dialog, { api, owner, changed }) {
     }
   }
   for (const [id, addon] of Object.entries(personalAddons)) {
+    if (!visibleProvider(id)) continue;
     const form = document.createElement('form');
     form.className = 'account-addon';
     const top = document.createElement('div');

@@ -11,6 +11,7 @@ import { createQueryPool } from './query-pool.js';
 import {
   aioStreamCounters,
   isPersonalAddon,
+  visibleProvider,
   personalAddonErrors,
   usesTorBoxTransport,
   personalAddonLookupMessage,
@@ -487,6 +488,7 @@ export function createSources(dependencies, host = globalThis) {
         (item) =>
           item?.category === 'movie_tv' &&
           /^[a-z0-9_]{1,50}$/.test(item.id) &&
+          visibleProvider(item.id, item.name) &&
           !isRetiredFrameProvider(item.id, item.name),
       )
       .map(({ id, name, status, tagline }) => ({

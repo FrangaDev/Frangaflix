@@ -7,6 +7,11 @@ export const personalAddons = Object.freeze({
   aiostreams: { name: 'AIOStreams', website: 'https://aiostreams.org/' },
 });
 
+// Conservar configuraciones anteriores sin ofrecer Nuve+ ni LAT-ADD en la interfaz.
+export const visibleProvider = (id, name = '') =>
+  id !== 'nuve' &&
+  id !== 'lat_add' &&
+  !/^(?:lat[._ -]*add|nuve\s*(?:\+|plus)?)$/i.test(String(name).trim());
 export const isPersonalAddon = (id) => typeof id === 'string' && Object.hasOwn(personalAddons, id);
 export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add' || usesTorBoxTransport(id);
 export const usesTorBoxTransport = (id) => id === 'aiostreams' || id === 'latinobrid';

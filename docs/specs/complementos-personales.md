@@ -1,7 +1,7 @@
 # Complementos personales de reproducción
 
 En **Tu cuenta → Administrar complementos**, cada usuario pega el enlace personal de
-instalación de Nuve+, Addon Latam, LAT-ADD o AIOStreams. Puede conectar, actualizar o desconectar cada uno.
+instalación de Addon Latam, LatinoBrid o AIOStreams. Puede conectar, actualizar o desconectar cada uno.
 Frangaflix valida el manifiesto contra el proveedor antes de cambiar la configuración.
 Un manifiesto rechazado deja activa la conexión anterior. El menú de servidores se
 actualiza al conectar o desconectar.
@@ -216,3 +216,5 @@ conexiones. Si se cambia la clave de un entorno, se deben volver a conectar sus 
 Los proveedores requieren enlaces personales válidos y pueden limitar el acceso a
 algunos títulos. La compatibilidad efectiva depende del formato, el servidor de
 medios y el navegador.
+
+Nuve+ y LAT-ADD quedan ocultos en Complementos, el laboratorio y el selector de fuentes. Se conservan las conexiones previas y el motor multimedia compartido.

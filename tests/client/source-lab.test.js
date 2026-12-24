@@ -92,13 +92,11 @@ describe('Laboratorio experimental de fuentes', () => {
     expect([...get('provider').options].map((option) => option.textContent)).toEqual([
       'movy',
       'barbarian',
-      'Nuve+',
       'Addon Latam',
-      'LAT-ADD',
       'LatinoBrid',
       'AIOStreams',
     ]);
-    for (const provider of ['nuve', 'addon_latam', 'lat_add', 'latinobrid', 'aiostreams']) {
+    for (const provider of ['addon_latam', 'latinobrid', 'aiostreams']) {
       get('mode').value = 'fallback';
       get('provider').value = provider;
       get('provider').dispatchEvent(new Event('change'));
@@ -113,7 +111,7 @@ describe('Laboratorio experimental de fuentes', () => {
     expect(browserFallback.resolve).not.toHaveBeenCalled();
   });
 
-  const rangedAddons = ['nuve', 'lat_add', 'latinobrid', 'aiostreams'];
+  const rangedAddons = ['latinobrid', 'aiostreams'];
   it.each(rangedAddons)('permite elegir las pistas de %s', async (provider) => {
     lab.destroy();
     let now = 0;
@@ -217,13 +215,13 @@ describe('Laboratorio experimental de fuentes', () => {
   });
 
   it('explica una conexión faltante y conserva sólo códigos seguros en el diagnóstico', async () => {
-    get('provider').value = 'nuve';
+    get('provider').value = 'addon_latam';
     get('provider').dispatchEvent(new Event('change'));
     lab.setConnectedAddons([]);
     await query();
     expect(get('status').textContent).toContain('Conectá este complemento');
     expect(resolver.resolve).not.toHaveBeenCalled();
-    lab.setConnectedAddons(['nuve']);
+    lab.setConnectedAddons(['addon_latam']);
     resolver.resolve.mockRejectedValueOnce(
       Object.assign(Error('https://private.test/?token=secret'), {
         code: 'ADDON_NETWORK',
@@ -528,7 +526,8 @@ describe('Laboratorio experimental de fuentes', () => {
     lab.ready();
     const ids = [...get('provider').options].map((option) => option.value);
     expect(ids).toContain('movy');
-    expect(ids).toContain('nuve');
+    expect(ids).not.toContain('nuve');
+    expect(ids).not.toContain('lat_add');
     expect(ids).toContain('addon_latam');
     expect(ids).not.toContain('miner');
     expect(ids).not.toContain('valkyrie');

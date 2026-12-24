@@ -47,8 +47,6 @@ const displayPriority = [
   'royal_champion',
   'addon_latam',
   'movy',
-  'nuve',
-  'lat_add',
   'aiostreams',
   'latinobrid',
   'giant',

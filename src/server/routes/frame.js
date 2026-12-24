@@ -16,7 +16,12 @@ import { nuveMediaBody } from '../lib/nuve-media-body.js';
 import { inspectNuvePrefix, NUVE_PREFIX_BYTES } from '../lib/nuve-media-format.js';
 import { nuveBinaryChunk, nuveChunk, nuveChunkRange } from '../lib/nuve-chunk.js';
 import { nuveTicketSigner, readNuveTicket } from '../lib/nuve-private-media.js';
-import { isPersonalAddon, personalAddons, usesAddonRanges } from '../../shared/personal-addons.js';
+import {
+  isPersonalAddon,
+  personalAddons,
+  usesAddonRanges,
+  visibleProvider,
+} from '../../shared/personal-addons.js';
 import { retryAfterMs } from '../../shared/seed-request.js';
 const UPSTREAM = 'https://api.framextv.tech';
 const API_TIMEOUT_MS = 22000;
@@ -72,6 +77,7 @@ function catalogProviders(data, personal) {
       .filter(
         (provider) =>
           provider?.id &&
+          visibleProvider(provider.id, provider.name) &&
           !isPersonalAddon(provider.id) &&
           !isRetiredFrameProvider(provider.id, provider.name),
       )
@@ -88,7 +94,7 @@ function catalogProviders(data, personal) {
       status: id === 'movy' ? 'available' : 'unknown',
     });
   }
-  for (const id of personal)
+  for (const id of personal.filter((id) => visibleProvider(id)))
     byId.set(id, { id, name: personalAddons[id].name, category: 'movie_tv', status: 'available' });
   return { ...data, providers: [...byId.values()] };
 }
