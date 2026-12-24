@@ -51,12 +51,6 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
     const poster = b.querySelector('.poster');
     if (container !== dependencies.dom.$('resume')) progressBar(poster, saved);
-    if (m.overview) {
-      const synopsis = environment.document.createElement('span');
-      synopsis.className = 'card-synopsis';
-      synopsis.textContent = String(m.overview).slice(0, 240);
-      poster.append(synopsis);
-    }
     const img = b.querySelector('img');
     if (img) {
       img.decoding = 'async';

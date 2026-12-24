@@ -108,4 +108,4 @@ Abrir una ficha no confirma la disponibilidad de video ni acelera su servidor.
 
 ## Identidad y progreso (FGX-129)
 
-La ficha mantiene el título en texto e intenta mostrar el logo de MetaHub con el identificador IMDb confirmado. La miniatura del episodio que coincide con el progreso parcial muestra su barra. El tráiler sigue requiriendo una acción explícita.
+La ficha muestra el título original en texto sin sustituirlo ni acompañarlo con un logotipo. La miniatura del episodio que coincide con el progreso parcial muestra su barra. El tráiler sigue requiriendo una acción explícita.

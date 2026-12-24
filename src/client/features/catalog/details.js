@@ -138,20 +138,6 @@ export function createDetails(dependencies, host = globalThis) {
       if (signal.aborted || current !== media) return;
       details = data;
       media.imdb = data.imdb;
-      const heading = el('detail-info')?.querySelector('h2');
-      if (heading && /^tt\d{6,12}$/.test(data.imdb)) {
-        const logo = environment.document.createElement('img');
-        logo.className = 'title-logo';
-        logo.alt = '';
-        logo.hidden = true;
-        logo.onload = () => {
-          logo.hidden = false;
-          heading.classList.add('with-logo');
-        };
-        logo.onerror = () => logo.remove();
-        heading.before(logo);
-        logo.src = 'https://images.metahub.space/logo/medium/' + data.imdb + '/img';
-      }
       el('extended-info').replaceChildren();
       const info = environment.document.createElement('p');
       info.className = 'fine';
