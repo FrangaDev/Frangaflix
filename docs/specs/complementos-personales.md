@@ -165,8 +165,17 @@ del resolutor de Torrentio para TorBox y de la ruta de archivo de la API oficial
 mediante pases opacos. Al resolver un archivo redirigido, el reproductor reutiliza el pase
 del CDN para los rangos siguientes. Los archivos MKV y WebM usan el lector compartido
 de pistas integradas. Los MP4 y las listas HLS usan sus modos de reproducción existentes.
-El lector de archivos de AIOStreams pide un rango a la vez y reserva hasta 24 segundos de
-video por delante. El reproductor y el laboratorio consultan la cabecera del archivo en Pages.
+El lector de archivos de AIOStreams y LatinoBrid pide un rango a la vez. Ajusta la reserva
+objetivo de 24 a 32 segundos según el caudal de bloques de audio y video de al menos 1 MiB,
+el consumo medio del archivo y la velocidad de reproducción. El cálculo por tamaño puede
+reducir el objetivo hasta 12 segundos. No se adelantan solicitudes paralelas.
+
+Los saltos dentro del búfer reutilizan el video disponible. Hasta 12 segundos más allá del
+final cargado se espera de 1,5 a 4 segundos antes de reiniciar la conversión. Los saltos
+lejanos consecutivos se agrupan durante 150 ms. Los controles mantienen el destino y la
+duración mientras cambia el flujo y permiten corregir el minuto durante la carga.
+
+El reproductor y el laboratorio consultan la cabecera del archivo en Pages.
 Cuando el servidor anuncia `rangeMode: stream`, el cliente pide el rango con `X-Nuve-Range`.
 Pages comprueba la respuesta 206 y el intervalo del proveedor. Si conoce la longitud y coincide,
 transmite el cuerpo como HTTP 200 con el intervalo en `X-Nuve-Range`. El navegador valida el

@@ -1643,6 +1643,12 @@ export function createPlayer(dependencies, host = globalThis) {
               }
             },
             preparing(position, seeking) {
+              if (!current() || failed) return;
+              if (aioStreams && seeking)
+                dependencies.controls?.current?.setPendingSeek?.(position, (at) => {
+                  lastPosition = at;
+                  nuvePlayback?.redirectSeek(at);
+                });
               nuveSeeking = seeking;
               lastPosition = position;
               environment.clearTimeout(stallTimer);
@@ -1654,6 +1660,8 @@ export function createPlayer(dependencies, host = globalThis) {
               );
             },
             ready(autoplay) {
+              if (!current() || failed) return;
+              if (aioStreams) dependencies.controls?.current?.setPendingSeek?.(null);
               const wasSeeking = nuveSeeking;
               nuveSeeking = false;
               environment.clearTimeout(loadTimer);

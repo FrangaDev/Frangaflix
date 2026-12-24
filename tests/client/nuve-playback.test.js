@@ -212,3 +212,43 @@ describe('saltos de Nuve+', () => {
     playback.dispose();
   });
 });
+
+it.each(['aiostreams', 'latinobrid'])(
+  'agrupa destinos de %s y permite corregir el salto en curso',
+  (provider) => {
+    vi.useFakeTimers();
+    const { playback, seek, play, readySeek, video } = fixture(undefined, true, provider);
+    seek(60);
+    seek(75);
+    seek(90);
+    vi.advanceTimersByTime(149);
+    expect(play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(play.mock.lastCall[1]).toBe(90);
+    const signal = play.mock.lastCall[2];
+    playback.redirectSeek(100);
+    expect(signal.aborted).toBe(true);
+    readySeek();
+    vi.advanceTimersByTime(150);
+    readySeek();
+    expect(video.currentTime).toBe(100);
+    expect(play).toHaveBeenCalledTimes(3);
+    playback.dispose();
+  },
+);
+it('aprovecha la reserva y limita la espera de un salto cercano sin datos', () => {
+  vi.useFakeTimers();
+  const { playback, seek, play, complete } = fixture(undefined, false, 'aiostreams');
+  seek(19);
+  seek(31);
+  complete(35);
+  vi.advanceTimersByTime(4000);
+  expect(play).toHaveBeenCalledTimes(1);
+  seek(41);
+  vi.advanceTimersByTime(3000);
+  expect(play.mock.lastCall[1]).toBe(41);
+  seek(80);
+  playback.dispose();
+  vi.advanceTimersByTime(10000);
+  expect(play).toHaveBeenCalledTimes(2);
+});

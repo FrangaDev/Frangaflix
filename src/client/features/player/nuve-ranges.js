@@ -78,6 +78,7 @@ export function createNuveRanges(
   fallback.searchParams.set('inspect', 'chunk');
   const blocks = new Map();
   const prefetches = new Set();
+  let throughput = 0;
   const stats = {
     binario: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, incompleto: null },
     bloques: { solicitudes: 0, bytes: 0, ms: 0, fallos: 0, ultimoFallo: null, reintentos: 0 },
@@ -198,6 +199,10 @@ export function createNuveRanges(
     if (retry > 1) stats.reintentosConBufer503++;
     try {
       const bytes = await fetchRange(start, end, block, active);
+      if (sequential && !entry.subtitles && bytes.length >= MIB) {
+        const speed = (bytes.length * 1000) / Math.max(1, performance.now() - started);
+        throughput = throughput ? throughput * 0.7 + speed * 0.3 : speed;
+      }
       counters.bytes += bytes.length;
       return bytes;
     } catch (error) {
@@ -474,6 +479,7 @@ export function createNuveRanges(
 
   return {
     cancelPrefetches,
+    bytesPerSecond: () => throughput,
     size,
     read,
     subtitles: { size, read: (start, end, signal) => read(start, end, signal, false, sequential) },

@@ -93,6 +93,18 @@ describe('controls', () => {
     assert.equal(q('.fx-seek').value, '250');
     assert.equal(q('.fx-resume').hidden, false);
     assert.equal(q('.fx-resume-time').textContent, '14:55');
+    const destinations = [];
+    api.setPendingSeek(130, (at) => destinations.push(at));
+    video.currentTime = 0;
+    video.duration = NaN;
+    video.emit('durationchange');
+    assert.equal(q('.fx-time').textContent, '2:10 / 4:00');
+    q('.fx-forward').click();
+    assert.deepEqual(destinations, [140]);
+    assert.equal(q('.fx-time').textContent, '2:20 / 4:00');
+    video.currentTime = 140;
+    video.duration = 240;
+    api.setPendingSeek(null);
     q('.fx-restart').click();
     assert.equal(video.currentTime, 0);
     assert.equal(q('.fx-resume').hidden, true);

@@ -145,9 +145,20 @@ export function createControls(dependencies, host = globalThis) {
       q('.fx-busy-text').textContent = message || '';
       q('.fx-busy').hidden = !message;
     }
+    let pendingSeek = null;
+    function jump(at) {
+      if (pendingSeek && playback() === v) {
+        pendingSeek.time = at;
+        pendingSeek.redirect(at);
+        update();
+      } else playback().currentTime = at;
+    }
     function seek(seconds) {
-      const end = Number.isFinite(playback().duration) ? playback().duration : Infinity;
-      playback().currentTime = clamp(playback().currentTime + seconds, 0, end);
+      const pending = playback() === v && pendingSeek;
+      const end =
+        pending?.duration ||
+        (Number.isFinite(playback().duration) ? playback().duration : Infinity);
+      jump(clamp((pending?.time ?? playback().currentTime) + seconds, 0, end));
       announce((seconds > 0 ? '+' : '') + seconds + ' s');
       show();
     }
@@ -253,9 +264,14 @@ export function createControls(dependencies, host = globalThis) {
     }
     function update() {
       layoutCaptions();
+      const pending = playback() === v && pendingSeek;
       const duration =
-          Number.isFinite(playback().duration) && playback().duration > 0 ? playback().duration : 0,
-        time = Number.isFinite(playback().currentTime) ? playback().currentTime : 0;
+          pending?.duration ||
+          (Number.isFinite(playback().duration) && playback().duration > 0
+            ? playback().duration
+            : 0),
+        time =
+          pending?.time ?? (Number.isFinite(playback().currentTime) ? playback().currentTime : 0);
       q('.fx-seek').disabled = !duration;
       q('.fx-seek').setAttribute('aria-valuetext', clock(time) + ' de ' + clock(duration));
       if (!seeking) q('.fx-seek').value = duration ? Math.round((time / duration) * 1000) : 0;
@@ -335,7 +351,7 @@ export function createControls(dependencies, host = globalThis) {
       show();
     });
     listen(q('.fx-restart'), 'click', () => {
-      playback().currentTime = 0;
+      jump(0);
       resumeBox.hidden = true;
       environment.clearTimeout(resumeTimer);
       announce('Reproduciendo desde el inicio');
@@ -358,12 +374,9 @@ export function createControls(dependencies, host = globalThis) {
     function commit() {
       if (!seeking) return;
       seeking = false;
-      if (Number.isFinite(playback().duration))
-        playback().currentTime = clamp(
-          (Number(q('.fx-seek').value) / 1000) * playback().duration,
-          0,
-          playback().duration,
-        );
+      const duration = pendingSeek?.duration || playback().duration;
+      if (Number.isFinite(duration))
+        jump(clamp((Number(q('.fx-seek').value) / 1000) * duration, 0, duration));
       q('.fx-seek-preview').hidden = true;
       show();
     }
@@ -375,7 +388,7 @@ export function createControls(dependencies, host = globalThis) {
       seeking = true;
       q('.fx-seek-preview').hidden = false;
       q('.fx-seek-preview').textContent = clock(
-        (Number(q('.fx-seek').value) / 1000) * playback().duration,
+        (Number(q('.fx-seek').value) / 1000) * (pendingSeek?.duration || playback().duration),
       );
       show();
     });
@@ -539,6 +552,17 @@ export function createControls(dependencies, host = globalThis) {
     syncProvider();
     const api = {
       video: v,
+      setPendingSeek(time, redirect) {
+        pendingSeek =
+          time === null
+            ? null
+            : {
+                time,
+                redirect,
+                duration: pendingSeek?.duration || (Number.isFinite(v.duration) ? v.duration : 0),
+              };
+        update();
+      },
       seek,
       toggle,
       focusRemote() {

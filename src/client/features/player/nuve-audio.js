@@ -177,7 +177,7 @@ async function playContainer(video, tracks, container, timing, signal, events) {
       buffered = true;
       events.onEvent('nuve_audio_bufer_listo', {
         formato: container.name,
-        objetivoSegundos: Math.round(bufferAhead),
+        objetivoSegundos: Math.round(bufferAhead()),
         reservaInicialSegundos: Math.round((end - position) * 10) / 10,
       });
       events.onReady(position);
@@ -197,10 +197,10 @@ async function playContainer(video, tracks, container, timing, signal, events) {
             const mediaTime = () => Math.max(video.currentTime, start);
             while (
               buffer.buffered.length &&
-              buffer.buffered.end(buffer.buffered.length - 1) - mediaTime() > bufferAhead
+              buffer.buffered.end(buffer.buffered.length - 1) - mediaTime() > bufferAhead()
             )
               await waitFor(video, 'timeupdate', signal);
-            const removeBefore = mediaTime() - Math.min(BUFFER_BEHIND, bufferAhead);
+            const removeBefore = mediaTime() - Math.min(BUFFER_BEHIND, bufferAhead());
             if (buffer.buffered.length && removeBefore - buffer.buffered.start(0) > 10) {
               await waitFor(buffer, 'updateend', signal, () => buffer.remove(0, removeBefore));
             }
@@ -292,6 +292,12 @@ async function playContainer(video, tracks, container, timing, signal, events) {
   }
 }
 
+export function torBoxBufferTarget(speed, bitrate, rate = 1) {
+  if (!(speed > 0 && bitrate > 0)) return 24;
+  const capacity = speed / (bitrate * (Math.abs(rate) || 1));
+  return Math.round(24 + 8 * Math.max(0, Math.min(1, 2 - capacity)));
+}
+
 export function createNuveAudio(ranges, { maxBufferAhead = BUFFER_AHEAD } = {}) {
   let activeRead;
   async function readFromRanges(operation) {
@@ -338,6 +344,7 @@ export function createNuveAudio(ranges, { maxBufferAhead = BUFFER_AHEAD } = {}) 
           await playNuveAudio(video, input, (error) => job.error === error, start, signal, {
             ...events,
             maxBufferAhead,
+            bytesPerSecond: ranges.bytesPerSecond,
             onStream(streaming) {
               job.streaming = streaming;
             },
@@ -544,10 +551,17 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
     );
     const duration = await input.getDurationFromMetadata([videoTrack, audioTrack]);
     const size = await input.source.getSizeOrNull();
-    const bufferAhead = Math.min(
+    const limit = Math.min(
       events.maxBufferAhead,
       duration > 0 && size ? Math.max(12, (BUFFER_TARGET_BYTES * duration) / size) : 24,
     );
+    const bufferAhead = () =>
+      events.adaptive && events.bytesPerSecond
+        ? Math.min(
+            limit,
+            torBoxBufferTarget(events.bytesPerSecond(), size / duration, video.playbackRate),
+          )
+        : limit;
     const tracks = { input, videoTrack, audioTrack, isReadError, MediaPipeline };
     let keyTime;
     stage = 'convertir';
