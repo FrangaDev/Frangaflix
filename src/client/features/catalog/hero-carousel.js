@@ -28,6 +28,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   let choices = [];
   let index = 0;
   let timer;
+  let progress;
   let paused = false;
   let hovered = false;
   let focused = false;
@@ -70,6 +71,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   }
   function schedule() {
     environment.clearTimeout(timer);
+    progress?.remove();
     const running = choices.length > 1 && !paused && !reducedMotion?.matches;
     if (pause) {
       const label = paused ? 'Reanudar destacados' : 'Pausar destacados';
@@ -90,6 +92,9 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       !dependencies.isHome()
     )
       return;
+    progress = document.createElement('span');
+    progress.style.animationDuration = INTERVAL_MS + 'ms';
+    dots[index].append(progress);
     timer = environment.setTimeout(() => {
       if (
         !root.hidden &&
@@ -144,7 +149,9 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     }
     currentKey = key;
     root.style.backgroundImage = 'none';
-    root.querySelector('h1').textContent = item.title;
+    const title = root.querySelector('h1');
+    title.textContent = item.title;
+    title.classList.toggle('long-title', item.title.length > 32);
     root.querySelector('.eyebrow').textContent = 'EN EL FOCO';
     dependencies.dom.$('hero-description').textContent =
       item.overview || 'Encontrá tu próxima historia entre las tendencias de la semana.';
@@ -260,6 +267,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
         return;
       gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
       environment.clearTimeout(timer);
+      progress?.remove();
       root.setPointerCapture?.(event.pointerId);
     };
     root.onpointercancel = () => {

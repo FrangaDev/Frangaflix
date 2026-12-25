@@ -83,6 +83,16 @@ describe('carrusel de destacados', () => {
     await tick();
     expect(f.title()).toBe('Destacado 1');
   });
+  it('sincroniza la barra del destacado con el avance automático', async () => {
+    const f = fixture();
+    const bars = () => f.root.querySelectorAll('.hero-dot span');
+    expect(bars()).toHaveLength(1);
+    await tick();
+    expect(bars()[0].parentElement.getAttribute('aria-pressed')).toBe('true');
+    f.control('Pausar destacados').click();
+    expect(bars()).toHaveLength(0);
+    expect(fixture(true).root.querySelector('.hero-dot span')).toBeNull();
+  });
   it('la pausa manual persiste al actualizar los datos y se puede reanudar', async () => {
     const f = fixture();
     f.control('Pausar destacados').click();

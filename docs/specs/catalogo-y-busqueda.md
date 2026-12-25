@@ -255,3 +255,7 @@ Tu cuenta muestra el tiempo de reproducción de los últimos 7 y 30 días con co
 ## Exploración (FGX-134)
 
 El catálogo incluye búsqueda por actuación y dirección mediante el primer resultado de persona, próximos estrenos de películas y filtros de películas y series por plataforma en Argentina. Se reutiliza el servicio de metadatos de descubrimiento. La búsqueda general conserva sus consultas recientes por cuenta. Las colecciones identificadas se ordenan por fecha de estreno y se conservan las sagas locales. Si no hay datos de colección la ficha funciona sin esa sección.
+
+### Inicio panorámico (FGX-135)
+
+En Inicio web, el destacado visible ocupa el ancho disponible desde arriba. El texto y los controles se adaptan al ancho. La barra activa sigue el ciclo de siete segundos y queda estática al suspender el avance. En escritorio, si no hay filas personales visibles, los filtros y la exploración cerrados comparten una línea. TV conserva su presentación.
