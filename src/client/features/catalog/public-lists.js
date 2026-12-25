@@ -34,7 +34,10 @@ export function createPublicLists(dependencies, state, refresh) {
         const id = lists[index++];
         const result = await dependencies.api('/catalog?list=' + id).catch(() => null);
         if (current !== revision) return;
-        if (result?.results?.length) {
+        if (
+          result?.results?.length &&
+          JSON.stringify(state.discoveryRails[id]?.results) !== JSON.stringify(result.results)
+        ) {
           state.discoveryRails[id] = result;
           timer ??= setTimeout(flush, 75);
         }

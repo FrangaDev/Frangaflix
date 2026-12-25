@@ -54,3 +54,16 @@ it('los botones de audio cambian la pista mediante el selector existente', () =>
   expect(audio.value).toBe('b');
   expect(changed).toHaveBeenCalledOnce();
 });
+it('recupera el cuadro anterior al cruzar el límite entre intervalos', () => {
+  const { document } = browserFixture();
+  const output = document.createElement('output');
+  const canvas = document.createElement('canvas');
+  canvas.getContext = () => ({ drawImage: vi.fn() });
+  const create = vi.spyOn(document, 'createElement').mockReturnValueOnce(canvas);
+  const video = { readyState: 3, currentTime: 19, videoWidth: 720, videoHeight: 480 };
+  const preview = createSeekPreview(video, output, String);
+  preview.sample();
+  create.mockRestore();
+  preview.show(0.21, 100);
+  expect(output.firstChild).toBe(canvas);
+});

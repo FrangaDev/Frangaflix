@@ -13,6 +13,11 @@ export function createMetadata(dependencies, host = globalThis) {
   const cache = new Map(),
     extrasCache = new Map(),
     origin = 'https://v3-cinemeta.strem.io';
+  function remember(map, key, detail) {
+    map.delete(key);
+    map.set(key, detail);
+    if (map.size > 80) map.delete(map.keys().next().value);
+  }
   const genreNames = {
     Action: 'Acción',
     Adventure: 'Aventura',
@@ -97,7 +102,7 @@ export function createMetadata(dependencies, host = globalThis) {
     if (!refresh && cache.has(key)) return cache.get(key);
     if (media.type === 'tv' && dependencies.series) {
       const detail = await dependencies.series.resolve(media, parent);
-      cache.set(key, detail);
+      remember(cache, key, detail);
       return detail;
     }
     let id = media.imdb;
@@ -123,7 +128,7 @@ export function createMetadata(dependencies, host = globalThis) {
         ...(meta.trailerStreams || []).map((t) => t.ytId),
       ].filter((id) => /^[\w-]{11}$/.test(id || '')),
     };
-    cache.set(key, detail);
+    remember(cache, key, detail);
     return detail;
   }
   function castMembers(items) {
@@ -184,7 +189,7 @@ export function createMetadata(dependencies, host = globalThis) {
       if (suggestions.length === 12) break;
     }
     const detail = { cast: castMembers(data.cast), suggestions };
-    if (!parent.aborted) extrasCache.set(key, detail);
+    if (!parent.aborted) remember(extrasCache, key, detail);
     return detail;
   }
   function get(media) {

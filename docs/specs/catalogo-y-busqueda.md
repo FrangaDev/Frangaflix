@@ -259,3 +259,9 @@ El catálogo incluye búsqueda por actuación y dirección mediante el primer re
 ### Inicio panorámico (FGX-135)
 
 En Inicio web, el destacado visible ocupa el ancho disponible desde arriba. El texto y los controles se adaptan al ancho. La barra activa sigue el ciclo de siete segundos y queda estática al suspender el avance. En escritorio, si no hay filas personales visibles, los filtros y la exploración cerrados comparten una línea. TV conserva su presentación.
+
+### Personalizar inicio y reproducción web (FGX-136)
+
+El orden de las filas de descubrimiento y el filtro de terminados se guardan por cuenta en el navegador. Los destacados respetan el filtro. Solo se ocultan series si se conocen sus episodios y están todos vistos. Seguir viendo usa la miniatura del episodio en caché, el fondo o el póster, en ese orden. Para ti puede incluir una fila adicional por afinidad de género con un título reciente cuando hay suficientes resultados diferentes.
+
+El Top 10 destaca el puesto y las novedades indican su procedencia. Al interactuar se preparan hasta dos portadas adicionales por evento salvo con ahorro de datos. Se conservan hasta 32 filas públicas y 80 entradas por caché de fichas y extras. El reproductor muestra el cuadro disponible más cercano dentro de cinco segundos sin buscar en la fuente ni abrir conexiones.

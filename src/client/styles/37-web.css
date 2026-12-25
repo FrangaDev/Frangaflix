@@ -1,0 +1,258 @@
+#home-layout,
+.home-badge {
+  display: none;
+}
+body.discovery-home:not(.tv-mode) #home-layout {
+  display: block;
+  margin: 0 0 22px;
+  font: 600 14px/1.4 var(--font-ui);
+  & summary {
+    cursor: pointer;
+    width: fit-content;
+    color: #d7d8e2;
+    padding: 10px 0;
+  }
+  & summary:hover {
+    color: white;
+  }
+  &[open] {
+    padding: 10px 18px;
+    background: #191b24;
+    border-radius: 16px;
+  }
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+  }
+  & input {
+    width: 18px;
+    height: 18px;
+    accent-color: #eb2450;
+  }
+  & ol {
+    list-style: none;
+    padding: 0;
+    max-height: 48svh;
+    overflow-y: auto;
+  }
+  & li {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 0;
+    border-top: 1px solid #ffffff12;
+  }
+  & li span {
+    flex: 1;
+  }
+  & button {
+    min-width: 42px;
+    min-height: 42px;
+    background: #30323f;
+    border-radius: 10px;
+  }
+  & button:disabled {
+    opacity: 0.35;
+  }
+  & button:enabled:hover {
+    background: #484c5e;
+  }
+}
+body:not(.tv-mode) {
+  & .because-row {
+    margin: 32px 0 0;
+  }
+  & .home-badge {
+    display: block;
+    position: absolute;
+    bottom: 9px;
+    left: 8px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #bf163ddd;
+    color: white;
+    font: 700 11px/1.3 var(--font-ui);
+  }
+  & .home-badge ~ .home-badge {
+    display: none;
+  }
+  & :is(.discovery-track, #resume, #related-titles) {
+    scroll-snap-type: x proximity;
+    overscroll-behavior-inline: contain;
+  }
+  & :is(.discovery-track, #resume, #related-titles) > .card-wrap {
+    scroll-snap-align: start;
+  }
+  & .discovery-ranking .discovery-track > .card-wrap {
+    flex-basis: clamp(204px, 20vw, 345px);
+    padding-left: clamp(52px, 5vw, 86px);
+  }
+  & .discovery-ranking .card-poster-actions {
+    left: clamp(52px, 5vw, 86px);
+  }
+  & .discovery-rank {
+    top: auto;
+    bottom: 48px;
+    transform: none;
+    font: 900 clamp(118px, 12vw, 208px) / 0.92 var(--font-ui);
+    letter-spacing: -0.095em;
+    color: #101116;
+    -webkit-text-stroke: 2px #d6d9e8;
+    text-shadow: 0 4px 22px #0009;
+  }
+  & .card-wrap:nth-child(10) .discovery-rank {
+    font-size: clamp(85px, 8.5vw, 150px);
+  }
+  & #resume > .card-wrap {
+    flex: 0 0 clamp(235px, 25vw, 430px);
+    max-width: 80vw;
+  }
+  & #resume .poster {
+    aspect-ratio: 16/9;
+    border-radius: 14px;
+  }
+  & #resume .poster img {
+    object-fit: cover;
+    object-position: center 32%;
+  }
+  & #resume .card .poster::after {
+    opacity: 0.86;
+    width: 42px;
+    height: 42px;
+  }
+  & #resume .card:hover .poster::after {
+    opacity: 1;
+    background-color: #bd163c;
+  }
+  & #resume .resume-detail {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  & #resume .card-meta {
+    font-size: 13px;
+    color: #c4c6d0;
+  }
+  & #resume .watch-progress {
+    width: 100%;
+  }
+  & #detail.has-backdrop:not(.cinema) #detail-backdrop {
+    height: clamp(345px, 37vw, 590px);
+  }
+  & #detail-backdrop::after {
+    background:
+      linear-gradient(0deg, #030303, transparent 74%),
+      linear-gradient(90deg, #03030399, transparent 75%);
+  }
+  & #detail.has-backdrop:not(.cinema) #detail-summary {
+    margin-top: clamp(-168px, -10vw, -92px);
+  }
+  & #episode-browser #season-picker {
+    background: #262834;
+    border: 1px solid #ffffff26;
+    border-radius: 12px;
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  & #episode-browser .episode-thumb {
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  & #episode-browser .episode-card.current {
+    background: linear-gradient(110deg, #471928, #211d2a);
+    box-shadow: inset 3px 0 #ff4269;
+  }
+  & #episode-browser .episode-meta {
+    line-height: 1.5;
+  }
+  & #related-section {
+    padding-top: 24px;
+    border-top: 1px solid #ffffff1c;
+  }
+  & #related-heading {
+    font: 750 clamp(21px, 2vw, 30px) / 1.2 var(--font-ui);
+  }
+  & #player-shell:not(.portable-player) {
+    & .fx-busy {
+      background: #101116db;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 6px 28px #0006;
+    }
+    & .fx-spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid #ff436833;
+      border-top-color: #ff4368;
+      border-right-color: #ff8ba3;
+    }
+    & .fx-seek-preview canvas {
+      border: 2px solid #ffffffbb;
+      border-radius: 9px;
+      box-shadow: 0 4px 22px #0009;
+    }
+    & :is(#audio-select, #subtitle-select) {
+      width: 100%;
+      min-height: 44px;
+      background: #262834;
+      color: white;
+      border: 1px solid #ffffff30;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font: 600 14px var(--font-ui);
+    }
+    & :is(#audio-select, #subtitle-select):focus {
+      outline: 2px solid #ff8ba3;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & :is(#resume, #related-titles) {
+      scroll-behavior: smooth;
+    }
+    & .card .poster {
+      transition:
+        transform 0.24s var(--glass-ease),
+        box-shadow 0.24s;
+    }
+    &
+      #player-shell:not(.portable-player)
+      :is(.fx-busy, .fx-seek-preview, #player-settings-panel):not([hidden]) {
+      animation: fx-reveal 0.2s ease-out;
+    }
+    @media (hover: hover) {
+      & .card:hover .poster {
+        transform: scale(1.025);
+        box-shadow: 0 10px 20px #0007;
+      }
+    }
+  }
+}
+@keyframes fx-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+body:not(.tv-mode)
+  #player-shell:not(.portable-player)
+  #player-settings-panel
+  .track-choices
+  button {
+  min-height: 46px;
+  border: 1px solid #ffffff17;
+  font-weight: 550;
+  &:hover {
+    background: #ffffff1f;
+  }
+  &[aria-pressed='true'] {
+    background: linear-gradient(100deg, #521d31, #291d2b);
+    border-color: #ff668b88;
+    color: #fff;
+    &::after {
+      color: #ff93b2;
+      font-weight: 800;
+    }
+  }
+}

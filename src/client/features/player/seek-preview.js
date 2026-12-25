@@ -33,9 +33,10 @@ export function createSeekPreview(video, output, clock) {
     output.hidden = false;
     output.style.left = 'clamp(25%, ' + ratio * 100 + '%, 75%)';
     output.textContent = clock(time);
-    const near = [frames.get(Math.floor(time / 10)), frames.get(Math.round(time / 10))].find(
-      (f) => f && Math.abs(f.time - time) <= 5,
-    );
+    const slot = Math.floor(time / 10);
+    const near = [frames.get(slot), frames.get(slot - 1), frames.get(slot + 1)]
+      .filter((f) => f && Math.abs(f.time - time) <= 5)
+      .sort((a, b) => Math.abs(a.time - time) - Math.abs(b.time - time))[0];
     if (near) output.prepend(near.canvas);
   }
   return { sample, show };

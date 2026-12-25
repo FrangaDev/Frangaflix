@@ -42,14 +42,15 @@ describe('pósters verticales de Inicio', () => {
     expect(movie.poster).toContain('/w500/poster.jpg');
     await f.window.happyDOM.close();
   });
-  it('conserva el póster y la acción de continuar en Seguir viendo y las grillas', async () => {
+  it('mantiene las grillas verticales y permite continuar desde la panorámica', async () => {
     const f = fixture();
     f.deps.catalog.card(movie, f.get('content'));
     f.deps.catalog.card(movie, f.get('resume'));
-    for (const container of [f.get('content'), f.get('resume')]) {
-      expect(container.querySelector('.card-landscape')).toBeNull();
-      expect(container.querySelector('img').src).toBe(movie.poster);
-    }
+    expect(f.get('content').querySelector('img').src).toBe(movie.poster);
+    const img = f.get('resume').querySelector('img');
+    expect(img.src).toBe(movie.backdrop);
+    img.dispatchEvent(new f.window.Event('error'));
+    expect(img.src).toBe(movie.poster);
     f.get('resume').querySelector('.card').click();
     expect(f.deps.catalog.resumeWatching).toHaveBeenCalledWith(movie);
     await f.window.happyDOM.close();

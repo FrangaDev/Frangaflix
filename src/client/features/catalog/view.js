@@ -39,6 +39,16 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     b.className = 'card';
     b.title = m.title;
     const saved = dependencies.store.playbackHistory[dependencies.media.key(m)];
+    const resume =
+      container === dependencies.dom.$('resume') &&
+      !environment.document.body.classList.contains('tv-mode');
+    const episodeImage =
+      resume &&
+      m.type === 'tv' &&
+      dependencies.metadata
+        ?.get?.(m)
+        ?.episodes?.find((e) => e.season === saved?.season && e.episode === saved?.episode)?.image;
+    const artwork = (resume && (episodeImage || m.backdrop)) || m.poster;
     const progressLabel =
       saved?.upNext && m.type === 'tv'
         ? ` · T${saved.season} E${saved.episode} · Siguiente episodio`
@@ -48,18 +58,29 @@ export function createCard(dependencies, catalogState, host = globalThis) {
             Math.floor(saved.time / 60) +
             ' min'
           : '';
-    b.innerHTML = `<span class="poster">${m.poster ? `<img src="${dependencies.dom.esc(m.poster)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
+    b.innerHTML = `<span class="poster">${artwork ? `<img src="${dependencies.dom.esc(artwork)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
     const poster = b.querySelector('.poster');
     if (container !== dependencies.dom.$('resume')) progressBar(poster, saved);
     const img = b.querySelector('img');
     if (img) {
       img.decoding = 'async';
       img.addEventListener('load', () => img.classList.add('art-ready'), { once: true });
-      posterArtwork(img, m.poster, '(max-width: 760px) 42vw, (max-width: 1100px) 22vw, 220px');
+      const fallback = [...new Set(resume ? [m.backdrop, m.poster] : [])].filter(
+        (url) => url && url !== artwork,
+      );
+      if (artwork === m.poster)
+        posterArtwork(img, m.poster, '(max-width: 760px) 42vw, (max-width: 1100px) 22vw, 220px');
       img.addEventListener('error', () => {
         if (img.srcset && img.currentSrc !== img.src) img.removeAttribute('srcset');
+        else if (fallback.length) img.src = fallback.shift();
         else img.remove();
       });
+    }
+    if (saved?.upNext && m.type === 'tv') {
+      const badge = environment.document.createElement('span');
+      badge.className = 'home-badge';
+      badge.textContent = 'Siguiente episodio';
+      poster.append(badge);
     }
     b.onclick = () =>
       m.type === 'anime'

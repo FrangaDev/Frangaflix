@@ -107,3 +107,14 @@ describe('Para ti según la biblioteca actual', () => {
     expect(rankForYou({ candidates }).results).toEqual([]);
   });
 });
+it('explica afinidades por género sin duplicar Para ti', () => {
+  const profile = rankForYou({
+    history: { 'movie:1': movie(1, ['Acción'], { time: 170 }) },
+    candidates: Array.from({ length: 30 }, (_, i) => movie(i + 2, ['Action'])),
+  });
+  expect(profile.because.title).toBe('Película 1');
+  expect(profile.because.items).toHaveLength(10);
+  expect(profile.because.items.some((item) => ids(profile).includes('movie:' + item.id))).toBe(
+    false,
+  );
+});

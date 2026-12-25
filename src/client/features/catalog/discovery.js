@@ -1,4 +1,5 @@
 // @ts-check
+import { homeLayout } from './home-layout.js';
 import { catalogSections, createPublicLists } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { rankForYou } from './for-you.js';
@@ -26,6 +27,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   const document = environment.document;
   const el = dependencies.dom.$;
   const scrollPositions = new Map();
+  const layout = homeLayout(environment, dependencies);
   const railCache = new Map();
   let selectedPlatform = 'netflix';
   let pending = new Set();
@@ -64,14 +66,17 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   );
   function hero(fallback) {
     const choices = items('discovery_trending', 'trending_movies')
-      .filter((item) => item.backdrop)
+      .filter((item) => item.backdrop && layout.visible(item))
       .slice(0, 5);
-    if (!choices.length && fallback) choices.push(dependencies.media.normalize(fallback));
+    if (!choices.length && fallback) {
+      const item = dependencies.media.normalize(fallback);
+      if (layout.visible(item)) choices.push(item);
+    }
     heroCarousel.render(choices);
   }
 
   function rail(title, selection, options = {}) {
-    const filtered = dependencies.filters.apply(selection);
+    const filtered = dependencies.filters.apply(selection).filter(layout.visible);
     // Cada fila pública conserva una sola versión. Para ti se calcula con la biblioteca actual.
     const reusable = !options.personal;
     const signature =
@@ -134,6 +139,10 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     head.append(arrows);
     filtered.forEach((item, index) => {
       dependencies.catalog.card(item, track);
+      if (options.fresh && track.lastElementChild)
+        track.lastElementChild
+          .querySelector('.poster')
+          ?.append(node('span', 'home-badge', 'Recién añadido'));
       if (options.ranking) {
         const rank = node('span', 'discovery-rank', String(index + 1));
         rank.setAttribute('aria-hidden', 'true');
@@ -148,7 +157,23 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       move(event.key === 'ArrowLeft' ? -1 : 1);
     };
     section.append(head, track);
-    if (reusable) railCache.set(title, { signature, section, track });
+    if (!document.body.classList.contains('tv-mode')) {
+      const images = track.querySelectorAll('.poster img');
+      for (const img of images) img.fetchPriority = 'low';
+      const prepare = () => {
+        if (environment.navigator?.connection?.saveData) return;
+        const width = track.firstElementChild?.clientWidth;
+        if (!width) return;
+        const next = Math.ceil((track.scrollLeft + track.clientWidth) / width);
+        for (const img of [...images].slice(next, next + 2)) img.loading = 'eager';
+      };
+      track.addEventListener('pointerenter', prepare, { once: true });
+      track.addEventListener('focusin', prepare, { once: true });
+    }
+    if (reusable) {
+      railCache.set(title, { signature, section, track });
+      if (railCache.size > 32) railCache.delete(railCache.keys().next().value);
+    }
     restoreScroll(track, title);
     return section;
   }
@@ -394,6 +419,13 @@ export function createDiscovery(dependencies, state, host = globalThis) {
             : 'Guardá títulos en Mi lista o empezá a ver algo para recibir recomendaciones.',
         ),
       );
+    if (profile.because && !document.body.classList.contains('tv-mode')) {
+      const related = rail('Porque viste ' + profile.because.title, profile.because.items, {
+        personal: true,
+      });
+      related.classList.add('because-row');
+      section.append(related);
+    }
     return section;
   }
 
@@ -488,8 +520,12 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         ];
     for (const [key, title] of collections) {
       const selection = items(key, key);
-      if (selection.length) content.append(rail(title, selection));
+      if (selection.length)
+        content.append(
+          rail(title, selection, { fresh: key === 'discovery_recent' || key === 'new_releases' }),
+        );
     }
+    layout.arrange(content);
     hero(state.catalog?.hero);
     hasRendered = true;
   }

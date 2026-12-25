@@ -56,7 +56,7 @@ function genres(item, metadata) {
 /**
  * Ordena candidatos con señales de la biblioteca actual; no hace red ni modifica datos.
  * @param {object} input Favoritos, historial, vistos, candidatos y caché de metadatos de la cuenta.
- * @returns {{results: object[], hasFavorites: boolean, hasHistory: boolean}} Recomendaciones únicas.
+ * @returns {{results: object[], hasFavorites: boolean, hasHistory: boolean, because?:object}} Recomendaciones únicas.
  */
 export function rankForYou({
   favorites = {},
@@ -156,7 +156,25 @@ export function rankForYou({
     });
   }
   scored.sort((a, b) => b.score - a.score || identity(a.item).localeCompare(identity(b.item)));
+  let because;
+  for (const [key, record] of recent.slice(0, 12)) {
+    if (!record?.completed && !(record?.time >= MIN_WATCHED_SECONDS)) continue;
+    const seed = signals.get(key)?.item;
+    if (!seed?.title) continue;
+    const tags = new Set(genres(seed, metadata));
+    if (!tags.size) continue;
+    const items = scored
+      .slice(MAX_RESULTS, MAX_RESULTS + 120)
+      .map((x) => x.item)
+      .filter((item) => genres(item, metadata).some((tag) => tags.has(tag)))
+      .slice(0, 12);
+    if (items.length) {
+      because = { title: seed.title, items };
+      break;
+    }
+  }
   return {
+    ...(because ? { because } : {}),
     results: scored.slice(0, MAX_RESULTS).map(({ item }) => item),
     hasFavorites,
     hasHistory,
