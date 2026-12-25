@@ -139,3 +139,18 @@ describe('explorador de episodios', () => {
     expect(f.document.activeElement.dataset.episodeFocus).toBe('seen:1:1');
   });
 });
+it('distingue temporada completa de temporada al día con episodios futuros', () => {
+  const f = fixture(),
+    status = f.get('season-state');
+  expect(status.textContent).toContain('Pendiente');
+  f.watched['105248:1:1'] = true;
+  f.browser.render();
+  expect(status.textContent).toContain('En progreso');
+  for (let i = 1; i <= 40; i++) f.watched['105248:1:' + i] = true;
+  f.browser.render();
+  expect(status.textContent).toContain('Completa');
+  f.get('season').value = '2';
+  f.watched['105248:2:1'] = true;
+  f.browser.render();
+  expect(status.textContent).toContain('Al día');
+});

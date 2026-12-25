@@ -1,3 +1,4 @@
+import { audit } from './activity.js';
 import { catalogLists, defaultLists, validLists } from '../../shared/catalog-addons.js';
 import { extractionText } from './extracted-sources.js';
 
@@ -32,6 +33,7 @@ export async function editCatalog(request, env, user) {
   )
     .bind(settingsKey(env), JSON.stringify(input.lists), Date.now(), user.username)
     .run();
+  await audit(env.DB, user, 'Actualizó catálogos');
   return reply({ lists: input.lists });
 }
 
@@ -84,6 +86,7 @@ function normalize(meta, type, imdb) {
     title: meta.name.slice(0, 220),
     year: String(meta.releaseInfo || meta.year || '').match(/^\d{4}/)?.[0] || '',
     rating: String(meta.imdbRating || '').slice(0, 5),
+    ...(image(meta.logo) ? { logo: image(meta.logo) } : {}),
     poster: image(meta.poster),
     backdrop: image(meta.background),
     overview: typeof meta.description === 'string' ? meta.description.slice(0, 1600) : '',

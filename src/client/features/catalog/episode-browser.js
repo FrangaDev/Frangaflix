@@ -30,6 +30,7 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
     if (el('season-seen')) {
       el('season-seen').hidden = true;
       el('series-progress').textContent = '';
+      el('season-state')?.replaceChildren();
     }
     clearSearch();
     displaySeason = null;
@@ -108,6 +109,26 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
       (e) => !dependencies.store.watched[dependencies.media.episodeKey(current, e)],
     );
     const remaining = pending.filter((e) => e.season === season);
+    const status = el('season-state');
+    if (status) {
+      const available = released.filter((e) => e.season === season).length;
+      const total = details.episodes.filter((e) => e.season === season).length;
+      const seen = available - remaining.length;
+      const text = !available
+        ? 'Próximamente'
+        : !seen
+          ? 'Pendiente'
+          : seen === total
+            ? 'Completa'
+            : seen === available
+              ? 'Al día'
+              : 'En progreso';
+      const bar = environment.document.createElement('progress');
+      bar.max = total || 1;
+      bar.value = seen;
+      bar.setAttribute('aria-label', 'Temporada ' + season);
+      status.replaceChildren('T' + season + ' · ' + text + ' · ' + seen + ' de ' + total, bar);
+    }
     const mark = el('season-seen');
     if (mark) {
       mark.hidden = !remaining.length;

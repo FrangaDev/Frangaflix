@@ -109,3 +109,9 @@ Abrir una ficha no confirma la disponibilidad de video ni acelera su servidor.
 ## Identidad y progreso (FGX-129)
 
 La ficha muestra el título original en texto sin sustituirlo ni acompañarlo con un logotipo. La miniatura del episodio que coincide con el progreso parcial muestra su barra. El tráiler sigue requiriendo una acción explícita.
+
+### Series y presentación web (FGX-137)
+
+El indicador de temporada distingue pendiente, en progreso, al día, completa y próximamente según episodios conocidos y vistos. El calendario de 90 días agrupa por mes y abre la ficha en el episodio elegido. Se reconocen marcas adicionales de introducción y resumen, manteniendo la cuenta regresiva de diez segundos si el avance automático está activo.
+
+La portada puede mostrar el logo aportado por el catálogo o identificado mediante IMDb, conservando el título. Las fichas usan la imagen disponible para iluminar el fondo. Las animaciones de marca, entrada y espera respetan movimiento reducido.

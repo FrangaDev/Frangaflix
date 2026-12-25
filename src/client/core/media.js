@@ -41,6 +41,7 @@ export function createMedia(dependencies, host = globalThis) {
       backdrop: image(
         m.backdrop || (m.backdrop_path ? 'https://image.tmdb.org/t/p/w1280' + m.backdrop_path : ''),
       ),
+      ...(m.logo && image(m.logo) ? { logo: image(m.logo) } : {}),
       overview: m.overview || '',
       imdb: m.imdb || m.imdb_id || '',
       genres: m.genres || [],

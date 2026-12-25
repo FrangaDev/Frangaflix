@@ -72,7 +72,18 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       const item = dependencies.media.normalize(fallback);
       if (layout.visible(item)) choices.push(item);
     }
-    heroCarousel.render(choices);
+    const publicItems = catalogSections(state).flatMap((row) => row.results);
+    heroCarousel.render(
+      choices.map((item) => {
+        if (item.logo || !publicItems.length) return item;
+        const match = publicItems.find(
+          (candidate) => candidate.type === item.type && String(candidate.id) === String(item.id),
+        );
+        if (!match) return item;
+        const extra = dependencies.media.normalize(match);
+        return { ...item, logo: extra.logo, imdb: item.imdb || extra.imdb };
+      }),
+    );
   }
 
   function rail(title, selection, options = {}) {

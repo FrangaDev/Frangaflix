@@ -1,3 +1,4 @@
+import { audit } from './activity.js';
 import { ownedGrants, setGrant } from './addon-shares.js';
 import { addonsEnabled, ownAddons } from './account-addons.js';
 import { usesTorBoxTransport } from '../../shared/personal-addons.js';
@@ -94,6 +95,7 @@ export async function adminRoute(request, env, user) {
         },
         400,
       );
+    await audit(env.DB, user, (body.enabled ? 'Compartió ' : 'Retiró ') + body.provider, body.id);
     return reply({ ok: true });
   }
   if (request.method === 'POST') {
@@ -115,6 +117,7 @@ export async function adminRoute(request, env, user) {
       .bind(id, input.username, digest, salt, PASSWORD_ITERATIONS, Date.now())
       .run();
     if (!result.meta.changes) return reply({ error: 'Ese nombre de usuario ya existe.' }, 409);
+    await audit(env.DB, user, 'Creó cuenta', id);
     return reply({ user: { id, username: input.username, active: true } }, 201);
   }
   if (
@@ -144,6 +147,7 @@ export async function adminRoute(request, env, user) {
       ).bind(digest, salt, PASSWORD_ITERATIONS, target.id),
       env.DB.prepare('DELETE FROM account_sessions WHERE user_id = ?').bind(target.id),
     ]);
+    await audit(env.DB, user, 'Restableció contraseña', target.id);
     const signedOut = target.id === user.id;
     return reply(
       { ok: true, signedOut },
@@ -158,6 +162,12 @@ export async function adminRoute(request, env, user) {
     ),
     env.DB.prepare('DELETE FROM account_sessions WHERE user_id = ?').bind(target.id),
   ]);
+  await audit(
+    env.DB,
+    user,
+    body.action === 'enable' ? 'Habilitó cuenta' : 'Deshabilitó cuenta',
+    target.id,
+  );
   return reply({ ok: true });
 }
 
@@ -190,9 +200,17 @@ export async function adminSettingsRoute(request, env, user) {
     (body.limitGB === undefined ||
       (Number.isInteger(body.limitGB) && body.limitGB >= 1 && body.limitGB <= 999))
   ) {
-    return reply({ settings: await saveLimit(env, body.torboxLimit, user, body.limitGB) });
+    {
+      const settings = await saveLimit(env, body.torboxLimit, user, body.limitGB);
+      await audit(env.DB, user, 'Cambió límite de TorBox');
+      return reply({ settings });
+    }
   }
   if (Object.keys(body).some((key) => key !== 'frameProxy') || typeof body.frameProxy !== 'boolean')
     return reply({ error: 'Ajuste no válido.' }, 400);
-  return reply({ settings: await saveFrameProxy(env, body.frameProxy, user) });
+  {
+    const settings = await saveFrameProxy(env, body.frameProxy, user);
+    await audit(env.DB, user, 'Cambió respaldo de FrameXTV');
+    return reply({ settings });
+  }
 }

@@ -171,3 +171,40 @@ it('controla dispositivos, sesiones, concurrencia y cuota mensual', async () => 
   assert.equal((await call('session', 'GET', undefined, one)).status, 401);
   assert.equal((await call('session', 'GET', undefined, two)).status, 401);
 });
+
+it('la actividad y la bitácora son privadas y al pausar se borra el título', async () => {
+  const { call, signIn, sqlite } = await setup();
+  const admin = await signIn('frangallardo', 'admin6pass'),
+    viewer = await signIn('juan', 'amigo6');
+  assert.equal((await call('admin/control', 'GET', undefined, viewer)).status, 403);
+  const body = {
+    owner: 'u1',
+    provider: 'latinobrid',
+    seconds: 0,
+    bytes: 0,
+    playing: true,
+    failure: false,
+    title: 'Serie · T2 E3',
+    player: '00000000-0000-0000-0000-000000000001',
+  };
+  assert.equal((await call('usage', 'POST', body, viewer)).status, 200);
+  assert.equal(
+    (
+      await call(
+        'admin/control',
+        'PUT',
+        { action: 'limits', id: 'u1', monthly: 25, simultaneous: 1 },
+        admin,
+      )
+    ).status,
+    200,
+  );
+  const data = await (await call('admin/control', 'GET', undefined, admin)).json();
+  assert.equal(data.live[0].title, body.title);
+  assert.equal(data.history[0].target, 'juan');
+  assert.equal(data.history[0].actor, 'frangallardo');
+  assert.equal(data.series[0].provider, 'latinobrid');
+  assert.equal((await call('usage', 'POST', { ...body, playing: false }, viewer)).status, 200);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM live_titles').get().n, 0);
+  sqlite.close();
+});

@@ -1,5 +1,5 @@
 // Solo tiempo de reproducción efectiva. No contar saltos ni esperas.
-export function trackUsage(video, source, account, env, current, onDenied) {
+export function trackUsage(video, source, account, env, current, onDenied, title = '') {
   const owner = account?.user?.id;
   if (!owner || !account?.reportUsage) return;
   let since = 0,
@@ -24,6 +24,7 @@ export function trackUsage(video, source, account, env, current, onDenied) {
     Promise.resolve(
       account.reportUsage({
         player,
+        ...(title && playing && !seconds ? { title } : {}),
         owner,
         provider,
         playing,

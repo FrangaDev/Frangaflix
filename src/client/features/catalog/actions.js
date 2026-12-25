@@ -469,6 +469,19 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
       detail.classList.remove('has-backdrop');
     };
     root.append(image);
+    if (!environment.document.body.classList.contains('tv-mode')) {
+      const halo = image.cloneNode(false);
+      halo.className = 'detail-halo';
+      halo.setAttribute('aria-hidden', 'true');
+      root.append(halo);
+      image.addEventListener(
+        'load',
+        () => {
+          halo.src = image.currentSrc || image.src;
+        },
+        { once: true },
+      );
+    }
     backdropArtwork(image, media.backdrop, environment);
   }
   function openDetail(input, options = {}) {

@@ -1,3 +1,4 @@
+import { audit, activity } from './activity.js';
 import { hash, sessionToken, randomHex } from './auth.js';
 const token = (request) => hash(sessionToken(request));
 export async function device(request, db, session) {
@@ -44,7 +45,7 @@ export async function control(request, db, user, bodyJSON, reply) {
         .bind(now - 30 * 86400000)
         .all()
     ).results;
-    return reply({ users, devices, top });
+    return reply({ users, devices, top, ...(await activity(db, now)) });
   }
   if (request.method !== 'PUT' || request.headers.get('Origin') !== new URL(request.url).origin)
     return reply({ error: 'Operación no permitida.' }, 403);
@@ -77,6 +78,7 @@ export async function control(request, db, user, bodyJSON, reply) {
       .bind(id, await token(request), data.device, data.device)
       .run();
   } else return reply({ error: 'Revisá los límites o el dispositivo.' }, 400);
+  await audit(db, user, action === 'limits' ? 'Actualizó límites' : 'Cerró sesiones', id);
   return reply({ ok: true });
 }
 
@@ -109,6 +111,8 @@ export async function checkPlayer(request, db, user, data, reply) {
     if (usage.bytes >= limit.monthly * 1e9)
       return reply({ error: 'Alcanzaste el límite mensual de datos.' }, 429);
   }
+  if (data.seconds === 0)
+    await db.prepare('DELETE FROM active_players WHERE expires<=?').bind(now).run();
   const count = limit?.simultaneous || 0;
   const result = await db
     .prepare(
@@ -120,6 +124,14 @@ export async function checkPlayer(request, db, user, data, reply) {
     .run();
   if (!result.meta.changes)
     return reply({ error: 'Alcanzaste el límite de reproducciones simultáneas.' }, 429);
+  if (typeof data.title === 'string' && data.title.trim() && data.seconds === 0) {
+    await db
+      .prepare(
+        'INSERT OR REPLACE INTO live_titles(token_hash,player,title,provider) SELECT token_hash,player,?,? FROM active_players WHERE token_hash=? AND player=?',
+      )
+      .bind(data.title.trim().slice(0, 150), data.provider, key, player)
+      .run();
+  }
 }
 
 export async function playbackBlock(request, env, user) {

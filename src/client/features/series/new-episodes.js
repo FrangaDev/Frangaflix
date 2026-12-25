@@ -129,7 +129,19 @@ export function createNewEpisodes(dependencies, host = globalThis) {
     const summary = environment.document.createElement('summary');
     summary.textContent = 'Calendario · próximos 90 días (' + upcoming.length + ')';
     calendar.replaceChildren(summary);
+    let previous = '';
     for (const { media, e, time } of upcoming) {
+      const month = new environment.Date(time).toLocaleDateString('es-AR', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: /^\d{4}-\d{2}-\d{2}$/.test(e.released) ? 'UTC' : undefined,
+      });
+      if (month !== previous) {
+        const heading = environment.document.createElement('h4');
+        heading.textContent = month;
+        calendar.append(heading);
+        previous = month;
+      }
       const item = environment.document.createElement('button');
       item.type = 'button';
       const date = new environment.Date(time).toLocaleDateString('es-AR', {
@@ -138,7 +150,8 @@ export function createNewEpisodes(dependencies, host = globalThis) {
         timeZone: /^\d{4}-\d{2}-\d{2}$/.test(e.released) ? 'UTC' : undefined,
       });
       item.textContent = date + ' · ' + media.title + ' · T' + e.season + ' E' + e.episode;
-      item.onclick = () => dependencies.catalog.openDetail(media);
+      item.onclick = () =>
+        dependencies.catalog.openDetail(media, { season: e.season, episode: e.episode });
       calendar.append(item);
     }
   }

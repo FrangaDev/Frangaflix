@@ -151,6 +151,26 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     root.style.backgroundImage = 'none';
     const title = root.querySelector('h1');
     title.textContent = item.title;
+    root.querySelector('.featured-logo')?.remove();
+    if (!document.body.classList.contains('tv-mode')) {
+      const url =
+        item.logo ||
+        (/^tt\d{5,12}$/.test(item.imdb)
+          ? 'https://images.metahub.space/logo/medium/' + item.imdb + '/img'
+          : null);
+      if (url) {
+        const logo = document.createElement('img');
+        logo.className = 'featured-logo';
+        logo.alt = '';
+        logo.hidden = true;
+        logo.onload = () => {
+          logo.hidden = false;
+        };
+        logo.onerror = () => logo.remove();
+        title.before(logo);
+        logo.src = url;
+      }
+    }
     title.classList.toggle('long-title', item.title.length > 32);
     root.querySelector('.eyebrow').textContent = 'EN EL FOCO';
     dependencies.dom.$('hero-description').textContent =

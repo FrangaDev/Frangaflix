@@ -529,6 +529,10 @@ export function createAccount(dependencies, host = globalThis) {
   environment.setInterval(() => {
     if (!environment.document.hidden && state.mode === 'account') flush();
   }, 30000);
+  environment.setInterval(() => {
+    if (!environment.document.hidden && state.mode === 'account')
+      void api('session').catch(() => {});
+  }, 60000);
   const ready = initialize();
   return {
     ready,

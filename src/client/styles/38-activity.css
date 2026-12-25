@@ -1,0 +1,171 @@
+.brand-intro,
+.detail-halo,
+#season-state {
+  display: none;
+}
+body:not(.tv-mode) {
+  & #season-state:not(:empty) {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    font: 650 14px var(--font-ui);
+    margin: 12px 0 18px;
+  }
+  & #season-state progress {
+    width: min(100%, 230px);
+    height: 7px;
+    accent-color: #fa476b;
+  }
+  & .upcoming-shows h4 {
+    text-transform: capitalize;
+    grid-column: 1/-1;
+    margin: 14px 0 6px;
+    color: #ffafbf;
+  }
+  & .upcoming-shows button:hover {
+    background: #333544;
+  }
+  & #player-shell:not(.portable-player) .fx-skip {
+    background: #fafafa;
+    color: #17181d;
+    border-radius: 9px;
+    font-weight: 700;
+    box-shadow: 0 5px 24px #0006;
+  }
+  & #next-episode-countdown {
+    height: 6px;
+    accent-color: #ff375e;
+  }
+  & #detail-backdrop .detail-halo {
+    display: block;
+    inset: 35% 8% auto;
+    width: 84%;
+    height: 75%;
+    filter: blur(48px) saturate(1.65);
+    opacity: 0.36;
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+  & #hero .featured-logo:not([hidden]) {
+    display: block;
+    max-width: 90%;
+    width: auto;
+    height: clamp(74px, 10vw, 148px);
+    object-fit: contain;
+    object-position: left center;
+    filter: drop-shadow(0 3px 12px #0007);
+    margin-bottom: 14px;
+  }
+  & #hero .featured-logo:not([hidden]) + h1 {
+    font-size: clamp(18px, 1.6vw, 28px) !important;
+    letter-spacing: -0.015em;
+  }
+  & #admin-dialog .activity-chart,
+  & #admin-dialog .audit-log {
+    margin-block: 18px;
+    min-width: 0;
+  }
+  & #admin-dialog .activity-chart button {
+    font-size: 13px;
+    padding: 8px 12px;
+    margin: 2px;
+    border-radius: 9px;
+  }
+  & #admin-dialog .activity-chart button[aria-pressed='true'] {
+    color: white;
+    background: #ac2040;
+  }
+  & .activity-bars {
+    margin-top: 14px;
+    display: grid;
+    gap: 8px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .activity-bars > div {
+    display: grid;
+    grid-template-columns: 78px 1fr 94px;
+    gap: 8px;
+    align-items: center;
+  }
+  & .activity-bars span:last-child {
+    text-align: right;
+  }
+  & .activity-bars meter {
+    width: 100%;
+    height: 18px;
+    min-width: 0;
+  }
+  & .activity-bars meter::-webkit-meter-bar {
+    background: #ffffff12;
+    border: none;
+  }
+  & .activity-bars meter::-webkit-meter-optimum-value {
+    background: linear-gradient(90deg, #ed2451, #ff9dba);
+  }
+  & .audit-log {
+    max-height: 340px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  & .audit-log p {
+    padding-block: 9px;
+    border-bottom: 1px solid #ffffff17;
+  }
+  & .poster:has(img:not(.art-ready)),
+  & #hero:not(:has(.hero-artwork)) {
+    background: linear-gradient(105deg, #1c1e27 30%, #343745 46%, #1c1e27 65%);
+    background-size: 240% 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .brand-intro {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #101116;
+      color: white;
+      font: 900 clamp(30px, 7vw, 86px) var(--font-ui);
+      letter-spacing: -0.06em;
+      pointer-events: none;
+      animation: brand-arrive 0.8s ease-out forwards;
+    }
+    & .brand-intro span {
+      color: #ff3056;
+    }
+    & .poster:has(img:not(.art-ready)),
+    & #hero:not(:has(.hero-artwork)) {
+      animation: art-shimmer 1.6s linear 4;
+    }
+    & #detail[open]:not(.cinema) #detail-summary,
+    & #content > .discovery-section:first-child {
+      animation: page-arrive 0.28s ease-out;
+    }
+  }
+}
+@keyframes art-shimmer {
+  to {
+    background-position: -170% 0;
+  }
+}
+@keyframes page-arrive {
+  from {
+    opacity: 0.45;
+    transform: translateY(5px);
+  }
+}
+@keyframes brand-arrive {
+  0% {
+    letter-spacing: 0.05em;
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

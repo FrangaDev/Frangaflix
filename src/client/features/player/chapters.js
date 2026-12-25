@@ -23,7 +23,9 @@ export function skipAt(video, episode, time, duration) {
       time >= end
     )
       continue;
-    if (/^(intro|introducción|opening|op)$/i.test(label)) return { end, label: 'Saltar intro' };
-    if (/^(recap|previously on|resumen)$/i.test(label)) return { end, label: 'Saltar resumen' };
+    if (/^(intro|introducci[oó]n|opening(?: credits)?|op|cr[eé]ditos iniciales)$/i.test(label))
+      return { end, label: 'Saltar intro' };
+    if (/^(recap|previously on|resumen|anteriormente|en el episodio anterior)$/i.test(label))
+      return { end, label: 'Saltar resumen' };
   }
 }

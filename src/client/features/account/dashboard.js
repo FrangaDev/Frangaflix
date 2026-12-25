@@ -1,3 +1,4 @@
+import { chart } from './charts.js';
 export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
   const doc = env.document;
   const node = (tag, text = '') => {
@@ -15,6 +16,7 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
   users.dataset.usersPane = '';
   settings.prepend(lab);
   dialog.append(nav, overview, users, devices, settings);
+  let mode = 0;
   let timer,
     epoch = 0;
   const panes = [overview, users, devices, settings];
@@ -55,15 +57,23 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         index === 0 ? request('usage') : null,
       ]);
       if (!valid()) return;
+      const restoreTab = root.querySelector('.activity-chart')?.contains(doc.activeElement);
       root.replaceChildren();
       if (index === 0) {
-        const live = usage.users.filter((u) => u.live);
+        const live = data.live ?? usage.users.filter((u) => u.live);
+        const connected = new Set(
+          data.devices
+            .filter((d) => d.seen > Date.now() - 90000)
+            .map((d) => data.users.find((u) => u.id === d.id)?.username)
+            .filter(Boolean),
+        );
+        for (const u of live) connected.add(u.username);
         const metrics = node('div');
         metrics.className = 'dash-metrics';
         for (const [name, value] of [
           ['Cuentas', data.users.length],
           ['En reproducción', live.length],
-          ['Sesiones', data.devices.length],
+          ['Conectados', connected.size],
         ]) {
           const card = node('div');
           card.append(node('strong', value), node('span', name));
@@ -71,9 +81,24 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         }
         root.append(
           metrics,
+          node('h3', 'Conectados'),
+          node('p', [...connected].join(' · ') || 'Sin conexiones recientes'),
           node('h3', 'Reproduciendo ahora'),
-          node('p', live.map((u) => u.username).join(' · ') || 'Sin actividad reciente'),
-          node('small', 'Se actualiza cada 30 s · Actividad de los últimos 75 s'),
+          node(
+            'p',
+            live
+              .map((u) => [u.username, u.title, u.provider].filter(Boolean).join(' · '))
+              .join(' / ') || 'Sin actividad reciente',
+          ),
+          node(
+            'small',
+            'Actualización cada 30 s · Conexiones recientes (90 s) · Reproducción (75 s)',
+          ),
+        );
+        root.append(
+          chart(node, data, mode, (i) => {
+            mode = i;
+          }),
         );
         const grid = node('div');
         grid.className = 'dash-grid';
@@ -106,7 +131,42 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
               e.failures,
           ),
         );
+        const providers = new Map();
+        for (const r of data.series || []) {
+          if (r.day < data.day - 29) continue;
+          const p = providers.get(r.provider) || { seconds: 0, failures: 0 };
+          p.seconds += r.seconds;
+          p.failures += r.failures;
+          providers.set(r.provider, p);
+        }
+        block(
+          'Proveedores · 30 días',
+          [...providers]
+            .sort((a, b) => b[1].seconds - a[1].seconds)
+            .map(
+              ([name, p]) =>
+                name + ' · ' + (p.seconds / 3600).toFixed(1) + ' h · ' + p.failures + ' errores',
+            ),
+        );
         root.append(grid);
+        const log = node('article');
+        log.className = 'audit-log';
+        log.append(node('h3', 'Acciones administrativas'));
+        for (const e of data.history || [])
+          log.append(
+            node(
+              'p',
+              [new Date(e.created).toLocaleString('es-AR'), e.actor, e.action, e.target]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+          );
+        if (!data.history?.length) log.append(node('p', 'Sin acciones registradas'));
+        root.append(log);
+        if (restoreTab)
+          root
+            .querySelector('.activity-chart [aria-pressed="true"]')
+            ?.focus({ preventScroll: true });
         timer = env.setTimeout(() => load(index), 30000);
         return;
       }

@@ -1361,8 +1361,17 @@ export function createPlayer(dependencies, host = globalThis) {
         metric.waitingAt = 0;
       }
     };
-    finishUsage = trackUsage(v, source, dependencies.account, environment, current, (message) =>
-      status(message, true),
+    finishUsage = trackUsage(
+      v,
+      source,
+      dependencies.account,
+      environment,
+      current,
+      (message) => status(message, true),
+      (activeMedia?.title || '').slice(0, 120) +
+        (activeMedia?.type === 'tv' && activeEpisode?.episode
+          ? ' · T' + activeEpisode.season + ' E' + activeEpisode.episode
+          : ''),
     );
     const recordQoE = (ok) => {
       if (metric.recorded) return;
