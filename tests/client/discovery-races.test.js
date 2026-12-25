@@ -217,3 +217,27 @@ it('actualiza las tendencias sin bloquear la portada ni mezclar cuentas', async 
   expect(f.document.querySelector('.community-row')).toBeNull();
   expect(trends).toHaveBeenCalledTimes(2);
 });
+
+it('separa las próximas películas de la búsqueda y reutiliza los estrenos ya consultados', async () => {
+  const upcoming = deferred();
+  const api = vi.fn((path) =>
+    path.includes('explore=upcoming') ? upcoming.promise : Promise.resolve({ results: [series] }),
+  );
+  const f = fixture(api);
+  f.get('upcoming-films').click();
+  f.get('person-name').value = 'Julia';
+  f.get('person-form').onsubmit({ preventDefault() {} });
+  await settle();
+  upcoming.resolve({
+    results: [
+      { ...movie, date: '2099-02-01' },
+      { ...movie, id: '5', title: 'Primera', date: '2099-01-01' },
+    ],
+  });
+  await settle();
+  expect(f.get('film-premieres-list').querySelector('.card').title).toBe('Primera');
+  expect(f.get('explore-results').querySelector('.card').title).toBe('Serie');
+  f.get('upcoming-films').click();
+  await settle();
+  expect(api.mock.calls.filter(([path]) => path.includes('explore=upcoming'))).toHaveLength(1);
+});

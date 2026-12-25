@@ -1,4 +1,5 @@
 // @ts-check
+import { countdown, releaseTime } from '../../core/release-date.js';
 import { homeLayout } from './home-layout.js';
 import { catalogSections, createPublicLists } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -482,14 +483,16 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     return section;
   }
 
-  let exploreTicket = 0;
+  let exploreTicket = 0,
+    filmTicket = 0;
   const selections = new Map();
   async function explore(mode) {
-    const ticket = ++exploreTicket,
+    const films = mode === 'upcoming';
+    const ticket = films ? ++filmTicket : ++exploreTicket,
       platform = mode === 'tv' || mode === 'movie',
       query = platform ? el('watch-provider').value : el('person-name').value.trim();
-    const status = el('explore-status'),
-      target = el('explore-results');
+    const status = el(films ? 'film-premieres-status' : 'explore-status'),
+      target = el(films ? 'film-premieres-list' : 'explore-results');
     target.replaceChildren();
     status.textContent = 'Consultando…';
     try {
@@ -511,13 +514,17 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         selections.delete(path);
         throw error;
       });
-      if (ticket !== exploreTicket) return;
+      if (ticket !== (films ? filmTicket : exploreTicket)) return;
       const matches = platform
         ? dependencies.filters.apply(data.results.map(dependencies.media.normalize))
-        : data.results;
+        : films
+          ? data.results
+              .filter((item) => item.type === 'movie' && Number.isFinite(releaseTime(item.date)))
+              .sort((a, b) => releaseTime(a.date) - releaseTime(b.date))
+          : data.results;
       status.textContent =
         (mode === 'upcoming'
-          ? 'Próximos estrenos'
+          ? 'Fechas de estreno estimadas'
           : platform
             ? el('watch-provider').selectedOptions[0].textContent + ' · Argentina'
             : data.name || query) +
@@ -529,11 +536,19 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         dependencies.catalog.card(item, target);
         if (mode === 'upcoming' && raw.date) {
           const meta = target.lastElementChild?.querySelector('.card-meta');
-          if (meta) meta.textContent = raw.date.split('-').reverse().join('/') + ' · Película';
+          if (meta)
+            meta.textContent =
+              new Date(releaseTime(raw.date)).toLocaleDateString('es-AR', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              }) +
+              ' · ' +
+              countdown(raw.date, environment.Date.now());
         }
       }
     } catch {
-      if (ticket === exploreTicket)
+      if (ticket === (films ? filmTicket : exploreTicket))
         status.textContent = 'No se pudo consultar el catálogo. Volvé a intentarlo.';
     }
   }
@@ -546,9 +561,12 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       event.preventDefault();
       void explore(el('person-role').value);
     };
-    el('upcoming-films').onclick = () => explore('upcoming');
+    el('upcoming-films').onclick = () => {
+      void explore('upcoming');
+      el('film-premieres').scrollIntoView?.({ block: 'nearest' });
+    };
     el('explore').ontoggle = () => {
-      if (el('explore').open && !exploreTicket) void explore('upcoming');
+      if (el('explore').open) void explore('upcoming');
     };
   }
   function render() {

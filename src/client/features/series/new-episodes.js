@@ -1,4 +1,6 @@
 // @ts-check
+import { createAgenda } from './release-calendar.js';
+import { releaseTime, countdown } from '../../core/release-date.js';
 import { browserEnvironment } from '../../core/environment.js';
 
 /**
@@ -18,7 +20,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       seen = new Set();
     return (episodes || [])
       .filter((e) => {
-        const stamp = environment.Date.parse(e.released || ''),
+        const stamp = releaseTime(e.released),
           id = e.season + ':' + e.episode;
         if (
           !Number.isInteger(e.season) ||
@@ -107,54 +109,10 @@ export function createNewEpisodes(dependencies, host = globalThis) {
   const calendar = environment.document.createElement('details');
   calendar.className = 'upcoming-shows';
   list.before(calendar);
-  let agendaKey = '';
-  function agenda(groups) {
-    const now = environment.Date.now();
-    const upcoming = groups
-      .flatMap(({ media, record }) =>
-        (record?.episodes || []).map((e) => ({
-          media,
-          e,
-          time: environment.Date.parse(e.released),
-        })),
-      )
-      .filter((x) => x.time > now && x.time <= now + 90 * 86400000)
-      .sort((a, b) => a.time - b.time);
-    const key = JSON.stringify(
-      upcoming.map(({ media, e, time }) => [media.id, media.title, e.season, e.episode, time]),
-    );
-    if (key === agendaKey) return;
-    agendaKey = key;
-    calendar.hidden = !upcoming.length;
-    const summary = environment.document.createElement('summary');
-    summary.textContent = 'Calendario · próximos 90 días (' + upcoming.length + ')';
-    calendar.replaceChildren(summary);
-    let previous = '';
-    for (const { media, e, time } of upcoming) {
-      const month = new environment.Date(time).toLocaleDateString('es-AR', {
-        month: 'long',
-        year: 'numeric',
-        timeZone: /^\d{4}-\d{2}-\d{2}$/.test(e.released) ? 'UTC' : undefined,
-      });
-      if (month !== previous) {
-        const heading = environment.document.createElement('h4');
-        heading.textContent = month;
-        calendar.append(heading);
-        previous = month;
-      }
-      const item = environment.document.createElement('button');
-      item.type = 'button';
-      const date = new environment.Date(time).toLocaleDateString('es-AR', {
-        day: 'numeric',
-        month: 'short',
-        timeZone: /^\d{4}-\d{2}-\d{2}$/.test(e.released) ? 'UTC' : undefined,
-      });
-      item.textContent = date + ' · ' + media.title + ' · T' + e.season + ' E' + e.episode;
-      item.onclick = () =>
-        dependencies.catalog.openDetail(media, { season: e.season, episode: e.episode });
-      calendar.append(item);
-    }
-  }
+  const agenda = createAgenda(environment, calendar, dependencies.catalog);
+  const heading = environment.document.getElementById('new-episodes-heading');
+  let renderedDay;
+
   function render() {
     const groups = series().map((media) => ({ media, record: cache.get(media.id) })),
       cards = groups
@@ -169,7 +127,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
             media,
             episodes,
             released: episodes.reduce(
-              (latest, episode) => Math.max(latest, environment.Date.parse(episode.released)),
+              (latest, episode) => Math.max(latest, releaseTime(episode.released)),
               0,
             ),
           }));
@@ -187,7 +145,18 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       ' · ' +
       episodeCount +
       (episodeCount === 1 ? ' capítulo' : ' capítulos');
-    agenda(groups);
+    agenda.update(groups);
+    renderedDay = new Date(environment.Date.now()).toDateString();
+    const today = cards.reduce(
+      (n, card) =>
+        n +
+        card.episodes.filter((e) => countdown(e.released, environment.Date.now()) === 'Hoy').length,
+      0,
+    );
+    if (heading)
+      heading.textContent = today
+        ? 'Hoy · ' + today + (today === 1 ? ' capítulo nuevo' : ' capítulos nuevos')
+        : 'Calendario y capítulos de tu lista';
     badge.hidden = !cards.length;
     count.textContent = totals;
     restore.hidden = !Object.keys(dismissed).length;
@@ -372,8 +341,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       signature = '';
       list.replaceChildren();
       dismissed = readDismissed(next.owner);
-      calendar.open = false;
-      agendaKey = '';
+      agenda.reset();
       root.open = false;
     }
     state = next;
@@ -398,6 +366,15 @@ export function createNewEpisodes(dependencies, host = globalThis) {
     limit += 12;
     render();
   };
+  environment.setInterval(() => {
+    if (
+      state.visible &&
+      !root.hidden &&
+      !environment.document.hidden &&
+      (agenda.tick() || renderedDay !== new Date(environment.Date.now()).toDateString())
+    )
+      render();
+  }, 60000);
   environment.setInterval(
     () => {
       if (!environment.document.hidden) refresh();

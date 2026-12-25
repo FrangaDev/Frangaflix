@@ -112,6 +112,12 @@ La ficha muestra el título original en texto sin sustituirlo ni acompañarlo co
 
 ### Series y presentación web (FGX-137)
 
-El indicador de temporada distingue pendiente, en progreso, al día, completa y próximamente según episodios conocidos y vistos. El calendario de 90 días agrupa por mes y abre la ficha en el episodio elegido. Se reconocen marcas adicionales de introducción y resumen, manteniendo la cuenta regresiva de diez segundos si el avance automático está activo.
+El indicador de temporada distingue pendiente, en progreso, al día, completa y próximamente según episodios conocidos y vistos. El calendario de 90 días agrupa por semana y día y abre la ficha en el episodio elegido. Se reconocen marcas adicionales de introducción y resumen, manteniendo la cuenta regresiva de diez segundos si el avance automático está activo.
 
 La portada puede mostrar el logo aportado por el catálogo o identificado mediante IMDb, conservando el título. Las fichas usan la imagen disponible para iluminar el fondo. Las animaciones de marca, entrada y espera respetan movimiento reducido.
+
+## Calendario semanal y avisos (FGX-143)
+
+En Inicio y Mi lista se agrupan los próximos episodios de las series guardadas por semanas de lunes a domingo con estrenos conocidos, hasta 90 días. Se puede consultar todo el período. Las fechas sin hora se interpretan como el día civil local. Cuando hay un instante preciso se muestra la hora del dispositivo y, durante el día del estreno, el tiempo restante en horas y minutos.
+
+Al llegar el estreno pasa al bloque de avisos internos si está pendiente. El reloj se actualiza cada minuto en la página visible sin pedir metadatos nuevos. Los avisos de hoy se destacan en el encabezado. No se envían notificaciones fuera de la página. Las fechas no garantizan disponibilidad de fuentes.

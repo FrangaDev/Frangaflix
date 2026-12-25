@@ -292,3 +292,67 @@ it('separa el calendario de los episodios ya estrenados', async () => {
   );
   expect(get('new-episodes-count').textContent).toContain('2 capítulos');
 });
+
+it('agrupa de lunes a domingo y conserva el acceso a los 90 días sin mezclar cuentas', async () => {
+  const { api, get, state, episodes } = notifications();
+  for (const [episode, released] of [
+    [3, '2026-10-25'],
+    [4, '2026-10-26'],
+    [5, '2027-02-20'],
+    [3, '2026-10-25'],
+  ])
+    episodes.push({ season: 1, episode, released });
+  api.sync(state('ana'));
+  await tick();
+  const calendar = get('new-episodes-section').querySelector('.upcoming-shows');
+  const picker = calendar.querySelector('select');
+  expect(picker.options.length).toBe(3);
+  expect(calendar.querySelector('button').textContent).toContain('T1 E3');
+  picker.selectedIndex = 1;
+  picker.onchange();
+  expect(calendar.querySelector('button').textContent).toContain('T1 E4');
+  picker.value = 'all';
+  picker.onchange();
+  expect(calendar.querySelectorAll('button')).toHaveLength(2);
+  api.sync({ ...state('otra'), favorites: {} });
+  expect(calendar.querySelectorAll('button')).toHaveLength(0);
+});
+it('pasa de la cuenta regresiva al aviso al llegar la hora, sin volver a consultar metadatos', async () => {
+  const { document, window, get } = browserFixture();
+  const now = new Date(2026, 9, 22, 12).getTime();
+  let clock = now;
+  const timers = new Map(),
+    openDetail = vi.fn(),
+    load = vi.fn(async () => ({
+      episodes: [{ season: 2, episode: 4, released: new Date(now + 60000).toISOString() }],
+    }));
+  const api = createNewEpisodes(
+    { catalog: { openDetail }, metadata: { load, safeImage: () => '' } },
+    {
+      document,
+      window,
+      AbortController,
+      Date: class extends Date {
+        static now() {
+          return clock;
+        }
+      },
+      setInterval: (fn, ms) => timers.set(ms, fn),
+      queueMicrotask() {},
+    },
+  );
+  const media = { type: 'tv', id: '3', title: 'Mi serie' };
+  api.sync({ owner: 'ana', favorites: { 'tv:3': media }, watched: {}, history: {}, visible: true });
+  await tick();
+  const calendar = get('new-episodes-section').querySelector('.upcoming-shows');
+  expect(calendar.textContent).toContain('En 1 min');
+  calendar.querySelector('button').click();
+  expect(openDetail).toHaveBeenCalledWith(media, { season: 2, episode: 4 });
+  Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  clock += 60000;
+  timers.get(60000)();
+  expect(calendar.hidden).toBe(true);
+  expect(get('new-episodes-heading').textContent).toContain('Hoy');
+  expect(get('new-episodes-count').textContent).toBe('1 aviso · 1 capítulo');
+  expect(load).toHaveBeenCalledTimes(1);
+});

@@ -18,7 +18,7 @@ body:not(.tv-mode) {
     accent-color: #fa476b;
   }
   & .upcoming-shows h4 {
-    text-transform: capitalize;
+    text-transform: none;
     grid-column: 1/-1;
     margin: 14px 0 6px;
     color: #ffafbf;

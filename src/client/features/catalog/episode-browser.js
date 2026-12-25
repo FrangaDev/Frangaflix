@@ -1,4 +1,5 @@
 // @ts-check
+import { releaseTime, countdown } from '../../core/release-date.js';
 import { progressBar } from './library-view.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { selectEpisodeItems } from './episode-query.js';
@@ -103,7 +104,7 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
       resetScroll = true;
     }
     const released = details.episodes.filter(
-      (e) => !(environment.Date.parse(e.released) > environment.Date.now()),
+      (e) => !(releaseTime(e.released) > environment.Date.now()),
     );
     const pending = released.filter(
       (e) => !dependencies.store.watched[dependencies.media.episodeKey(current, e)],
@@ -176,8 +177,8 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
         : '';
     }
     const nextRelease = details.episodes
-      .filter((e) => e.season > 0 && environment.Date.parse(e.released) > environment.Date.now())
-      .sort((a, b) => environment.Date.parse(a.released) - environment.Date.parse(b.released))[0];
+      .filter((e) => e.season > 0 && releaseTime(e.released) > environment.Date.now())
+      .sort((a, b) => releaseTime(a.released) - releaseTime(b.released))[0];
     if (nextRelease && el('series-progress')) {
       const summary = el('series-progress');
       summary.textContent = [
@@ -187,9 +188,9 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
           ' E' +
           nextRelease.episode +
           ' · ' +
-          new environment.Date(nextRelease.released).toLocaleDateString('es-AR', {
-            timeZone: 'UTC',
-          }),
+          new environment.Date(releaseTime(nextRelease.released)).toLocaleDateString('es-AR') +
+          ' · ' +
+          countdown(nextRelease.released, environment.Date.now()),
       ]
         .filter(Boolean)
         .join(' · ');
@@ -207,8 +208,7 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
     el('episode-scroll-controls').hidden = view !== 'grid';
     const list = selectEpisodeItems(details.episodes, { season, query, descending });
     const chosen = details.episodes.find((e) => e.season === season && e.episode === episode);
-    const futureChosen =
-      chosen?.released && environment.Date.parse(chosen.released) > environment.Date.now();
+    const futureChosen = chosen?.released && releaseTime(chosen.released) > environment.Date.now();
     el('play').disabled = !chosen || !!futureChosen;
     el('play').textContent = futureChosen ? 'Próximamente' : '▶ Reproducir';
     el('play').removeAttribute('aria-busy');
@@ -216,8 +216,7 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
     el('next').disabled = !dependencies.metadata.next(details.episodes, season, episode);
     dependencies.catalog.updatePlayAction?.();
     for (const item of list.slice(0, displayLimit)) {
-      const future =
-          item.released && environment.Date.parse(item.released) > environment.Date.now(),
+      const future = item.released && releaseTime(item.released) > environment.Date.now(),
         seen = !!dependencies.store.watched[dependencies.media.episodeKey(current, item)];
       const row = environment.document.createElement('div');
       row.className = 'episode-row';
@@ -278,8 +277,8 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
       meta.textContent = [
         seen ? '✓ Visto' : '',
         item.runtime ? item.runtime + (item.runtimeExact ? '' : ' · duración general') : '',
-        Number.isFinite(environment.Date.parse(item.released))
-          ? new environment.Date(item.released).toLocaleDateString('es-AR')
+        Number.isFinite(releaseTime(item.released))
+          ? new environment.Date(releaseTime(item.released)).toLocaleDateString('es-AR')
           : '',
         future ? 'Próximamente' : '',
       ]

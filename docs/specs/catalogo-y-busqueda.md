@@ -281,3 +281,7 @@ Seguir viendo conserva la ficha y quitar, sin botón de Mi lista. Las imágenes 
 Las doce reproducciones válidas más recientes reciben un refuerzo decreciente de hasta 0,75 sobre el peso base. Se excluyen también títulos con siguiente episodio pendiente. Con seis o más sugerencias, Porque viste puede reservar hasta un tercio, con un máximo de doce, priorizando géneros compartidos con una reproducción reciente. No repite las tarjetas de Para ti.
 
 En cuentas autenticadas, Tendencias en Frangaflix muestra hasta diez títulos de la semana presentes en el catálogo cargado. Se aplican las mismas exclusiones personales antes de reservar la fila. No aparece si no hay coincidencias visibles. El inicio no espera la respuesta y el cálculo personal funciona aunque falle la consulta.
+
+## Películas próximas (FGX-143)
+
+El desplegable Explorar conserva un carrusel propio de próximas películas con fecha y cuenta regresiva, independiente de búsquedas de personas o plataformas. Se reutilizan la consulta de estrenos existente y su caché de cinco minutos. La apertura de la portada por sí sola no inicia esa carga.
