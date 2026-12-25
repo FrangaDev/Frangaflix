@@ -297,3 +297,19 @@
 .download-job button {
   margin: 4px 8px 4px 0;
 }
+
+.settings-pane #sync-mark,
+.settings-pane #sync-apply {
+  width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 9px 12px;
+  height: auto;
+  margin: 4px 0;
+}
+.settings-pane #sync-result {
+  overflow-wrap: anywhere;
+}
+.settings-pane #sync-warning {
+  color: #ffcf89;
+}

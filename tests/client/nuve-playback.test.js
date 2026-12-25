@@ -277,3 +277,16 @@ it('suspende las lecturas de TorBox durante la pausa y permite volver a reproduc
   expect(ranges.setPaused).toHaveBeenLastCalledWith(false);
   playback.dispose();
 });
+
+it('agrupa sin esperar cuatro segundos si el caudal no alcanza para el salto', () => {
+  vi.useFakeTimers();
+  const { playback, seek, play } = fixture(undefined, false, 'aiostreams');
+  vi.mocked(createNuveRanges).mock.results.at(-1).value.bytesPerSecond = () => 100;
+  play.mock.lastCall[3].onBitrate(200);
+  seek(33);
+  seek(36);
+  vi.advanceTimersByTime(150);
+  expect(play).toHaveBeenCalledTimes(2);
+  expect(play.mock.lastCall[1]).toBe(36);
+  playback.dispose();
+});

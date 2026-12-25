@@ -308,6 +308,11 @@ export function mountNuve(video, address, initialTime, callbacks) {
         bitrate > 0 && speed > 0
           ? Math.max(900, 600 + ((at - end) * 1000 * bitrate) / speed)
           : 1500 + (at - end) * 250;
+      if (aioStreams && speed > 0 && bitrate > 0 && estimate > 4000) {
+        diagnostic('salto_por_velocidad');
+        scheduleRestart(at, !video.paused);
+        return;
+      }
       seekTimer = setTimeout(
         () => {
           cancelNearbySeek();

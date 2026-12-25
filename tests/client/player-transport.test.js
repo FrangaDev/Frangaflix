@@ -1558,3 +1558,21 @@ it('cambia de tarjeta conservando el segundo de reproducción', async () => {
   assert.equal(instances.at(-1).config.startPosition, 123.5);
   player.stop();
 });
+
+it('reconecta HLS en el destino tras cinco segundos de espera sin cambiar de fuente durante el salto', async () => {
+  const { player, instances, video, advance } = harness([layered('destino')]);
+  await play(player);
+  const v = video();
+  const hls = instances.at(-1);
+  hls.startLoad = vi.fn();
+  v.paused = false;
+  v.emit('playing');
+  v.currentTime = 250;
+  v.seeking = true;
+  v.emit('waiting');
+  advance(5000);
+  assert.equal(hls.startLoad.mock.calls[0][0], 250);
+  advance(15000);
+  assert.equal(video(), v);
+  player.stop();
+});

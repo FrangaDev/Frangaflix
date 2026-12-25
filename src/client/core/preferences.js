@@ -111,5 +111,32 @@ export function createPreferences(host = globalThis, owner = () => null) {
       /* Si el almacenamiento está bloqueado sigue vigente la selección manual. */
     }
   }
-  return { seriesProvider, get: (name) => storage(name).data[name], set, snapshot, restore };
+  function seriesSource(media, provider, value) {
+    if (
+      media?.type !== 'tv' ||
+      !/^\d+$/.test(String(media.id)) ||
+      !/^[a-z0-9_]{1,50}$/.test(provider || '')
+    )
+      return;
+    const key = 'frangaflix-series-source:' + (owner() || 'local');
+    const id = media.id + ':' + provider;
+    try {
+      const rows = JSON.parse(environment.localStorage.getItem(key) || '[]');
+      if (!Array.isArray(rows)) return;
+      if (value === undefined) return rows.find((row) => row?.[0] === id)?.[1];
+      const next = rows.filter((row) => row?.[0] !== id);
+      if (value) next.unshift([id, value]);
+      environment.localStorage.setItem(key, JSON.stringify(next.slice(0, 100)));
+    } catch {
+      /* La memoria local es opcional. */
+    }
+  }
+  return {
+    seriesSource,
+    seriesProvider,
+    get: (name) => storage(name).data[name],
+    set,
+    snapshot,
+    restore,
+  };
 }

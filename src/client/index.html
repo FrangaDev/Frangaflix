@@ -573,6 +573,14 @@
                 >Sin desfase</output
               >
             </div>
+            <p id="sync-warning" role="status" hidden>
+              Posible desfase de subtítulos. Comprobá una frase.
+            </p>
+            <button type="button" id="sync-mark">Marcar inicio del diálogo al escucharlo</button>
+            <p id="sync-result" class="fine" role="status"></p>
+            <button id="sync-apply" type="button" hidden>
+              Aplicar ajuste a esta frase y al resto de la pista
+            </button>
             <label id="subtitle-language-filter" class="subtitle-language-filter"
               ><input id="subtitle-show-other-languages" type="checkbox" /> Mostrar otros
               idiomas</label

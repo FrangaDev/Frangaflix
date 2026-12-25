@@ -151,3 +151,13 @@ El lector secuencial de TorBox suspende nuevas descargas en pausa y permite leer
 ## FGX-140
 
 El motor y la biblioteca HLS se cargan en paralelo al iniciar la primera reproducción. Si se cierra la ficha durante la carga, el título se descarta. El perfil equilibrado HLS usa información de conexión y memoria si existe. En ahorro de datos o equipos de hasta 4 GB limita el objetivo a 45 segundos. TorBox conserva su adaptación por rendimiento medido. La clasificación lee el historial una vez por lote.
+
+## FGX-141
+
+En web, al recibir la lista se excluyen conexiones vacías y respuestas identificadas como HTML o JSON. Se relegan fallos de los últimos diez minutos. No se descargan fragmentos de prueba para cada candidato.
+
+Tras 45 segundos de reproducción estable o al finalizar, se recuerda en el navegador la última opción de la serie por cuenta y proveedor, hasta 100 combinaciones. Se usa el identificador opaco cuando está disponible y, entre episodios, se compara formato, resolución, códecs, edición e idiomas. En calidad automática se prioriza la coincidencia sin fallos recientes. El perfil de máxima calidad mantiene su orden. Un corte posterior rectifica la estadística.
+
+Para TorBox se agrupan destinos durante 150 ms si esperar el llenado del búfer cercano costaría más de cuatro segundos según el caudal medido. HLS puede reanudar la carga a los cinco segundos de espera durante un salto. Se mantiene la posición de recuperación y se respetan los límites del servidor.
+
+En Subtítulos, el reproductor advierte si las marcas de la pista activa quedan fuera del reloj por al menos 750 ms en cuatro muestras consecutivas. Esto no identifica el contenido hablado. El usuario puede marcar el inicio del diálogo, comprobar la frase más cercana en diez segundos y aplicar un cambio en pasos de medio segundo a la pista. Nada se ajusta sin confirmación.

@@ -12,6 +12,7 @@ export function balancedBuffer(nav) {
     return { maxBufferLength: 75, maxMaxBufferLength: 150, maxBufferSize: 96e6 };
   return {};
 }
+import { identity, prioritize, viableSources, syncMonitor, closestDialogue } from './continuity.js';
 import { trackUsage } from './usage.js';
 // @ts-check
 import {
@@ -296,7 +297,7 @@ export function createPlayer(dependencies, host = globalThis) {
       subtitleOptions();
     }
     const known = new Set(sources.map((source) => source.url)),
-      added = additional
+      added = viableSources(additional)
         .map((source) => ({ ...source, url: safeURL(source.url) }))
         .filter((source) => source.url && !known.has(source.url) && known.add(source.url));
     if (!added.length) return;
@@ -317,6 +318,16 @@ export function createPlayer(dependencies, host = globalThis) {
     announceSources();
   }
   function rankPlaybackSources(provider, list) {
+    const ranked = rankBase(provider, viableSources(list));
+    const previous =
+      playbackProfile() !== 'quality' &&
+      (!dependencies.preferences.get('quality') ||
+        dependencies.preferences.get('quality') === 'auto')
+        ? dependencies.preferences.seriesSource?.(activeMedia, provider)
+        : null;
+    return prioritize(ranked, provider, dependencies.sourceHealth, environment, previous);
+  }
+  function rankBase(provider, list) {
     let ordered = dependencies.sourceHealth?.orderSources(provider, list) || list;
     if (usesTorBoxTransport(provider) && ordered.length > 1) {
       ordered = describeSources(ordered, provider, dependencies.sourceHealth, environment)
@@ -711,6 +722,9 @@ export function createPlayer(dependencies, host = globalThis) {
     captionAbort = null;
     clearCaptions();
     captionTrack = null;
+    if (el('sync-warning')) el('sync-warning').hidden = true;
+    if (el('sync-result')) el('sync-result').textContent = '';
+    if (el('sync-apply')) el('sync-apply').hidden = true;
     if (hls) {
       hls.destroy();
       hls = null;
@@ -938,6 +952,8 @@ export function createPlayer(dependencies, host = globalThis) {
 
   function configureSubtitleSelection(v, source, token) {
     el('subtitle-select').onchange = () => {
+      if (el('sync-result')) el('sync-result').textContent = '';
+      if (el('sync-apply')) el('sync-apply').hidden = true;
       pendingTrack = null;
       const selected = el('subtitle-select').value;
       if (selected.startsWith('nuve:')) {
@@ -1389,11 +1405,24 @@ export function createPlayer(dependencies, host = globalThis) {
           : ''),
     );
     const recordQoE = (ok) => {
-      if (metric.recorded) return;
+      if (metric.recorded && ok) return;
+      const correctSuccess = metric.recorded && !ok;
+      if (activeMedia?.type === 'tv' && dependencies.preferences.seriesSource) {
+        const key = identity(
+          source,
+          describeSources([source], currentProvider, dependencies.sourceHealth, environment)[0],
+        );
+        const saved = dependencies.preferences.seriesSource(activeMedia, currentProvider);
+        if (ok) dependencies.preferences.seriesSource(activeMedia, currentProvider, key);
+        else if (saved && (key.id ? key.id === saved.id : key.profile === saved.profile))
+          dependencies.preferences.seriesSource(activeMedia, currentProvider, null);
+      }
       pauseMetric();
+      if (ok && !v.paused && !v.ended) metric.playStartedAt = environment.Date.now();
       metric.recorded = true;
       dependencies.sourceHealth?.recordSource(currentProvider, source, {
         ok,
+        correctSuccess,
         startupMs: metric.firstPlayingAt
           ? metric.firstPlayingAt - metric.mountedAt
           : environment.Date.now() - metric.mountedAt,
@@ -1406,7 +1435,7 @@ export function createPlayer(dependencies, host = globalThis) {
     const fail = (reason, retryAt = 0, http = 0) => {
       if (!current() || failed || dependencies.cast?.isRemote?.(v)) return;
       failed = true;
-      const time = !nuveSeeking && v.currentTime > 0 ? v.currentTime : lastPosition;
+      const time = !nuveSeeking && (v.currentTime > 0 || v.seeking) ? v.currentTime : lastPosition;
       if (isNuveMkv) {
         nuvePlayback?.dispose();
         nuvePlayback = null;
@@ -1581,15 +1610,32 @@ export function createPlayer(dependencies, host = globalThis) {
         environment.clearTimeout(stallTimer);
         stallTimer = environment.setTimeout(
           () => {
-            if (!current() || v.paused || Math.abs(v.currentTime - stalledAt) > 0.25) return;
+            if (
+              !current() ||
+              v.paused ||
+              environment.document.hidden ||
+              Math.abs(v.currentTime - stalledAt) > 0.25
+            )
+              return;
             if (reduceMovyQuality()) return;
             status('Reanudando la conexión sin cambiar de fuente…');
             hls.startLoad(Number.isFinite(v.currentTime) ? v.currentTime : -1);
             stallTimer = environment.setTimeout(() => {
-              if (current() && !v.paused && v.readyState < 3) fail();
+              if (
+                current() &&
+                !v.paused &&
+                !v.seeking &&
+                !environment.document.hidden &&
+                v.readyState < 3
+              )
+                fail();
             }, 15000);
           },
-          lowerMovyVariant() && metric.firstPlayingAt ? 4000 : 10000,
+          lowerMovyVariant() && metric.firstPlayingAt
+            ? 4000
+            : v.seeking && metric.firstPlayingAt
+              ? 5000
+              : 10000,
         );
         return;
       }
@@ -1599,21 +1645,36 @@ export function createPlayer(dependencies, host = globalThis) {
       }, 30000);
     });
     if (!isNuveMkv) v.addEventListener('error', fail);
+    const drift = syncMonitor();
     v.addEventListener('timeupdate', () => {
       if (dependencies.cast?.isRemote?.(v)) return;
       if (current() && !failed && !nuveSeeking && Number.isFinite(v.currentTime)) {
         if (!v.seeking) lastPosition = v.currentTime;
+        const warning = el('sync-warning');
+        if (warning)
+          warning.hidden = !drift(
+            v.currentTime,
+            !v.seeking && !v.paused && captionTrack?.mode === 'showing'
+              ? captionTrack.activeCues
+              : null,
+          );
         if (v.readyState >= 2) environment.clearTimeout(loadTimer);
         if (!v.seeking && v.readyState >= 3) environment.clearTimeout(stallTimer);
-        if (playingSince && environment.Date.now() - playingSince >= 45000 && !v.paused) {
+        if (
+          playingSince &&
+          environment.Date.now() - playingSince >= 45000 &&
+          !v.paused &&
+          !v.seeking &&
+          v.readyState >= 2
+        ) {
           if (aioStreams) {
             serviceRetries = 0;
             addonRefreshed = false;
           }
+          if (!metric.recorded) recordQoE(true);
           if (!healthyProviders.has(currentProvider)) {
             healthyProviders.add(currentProvider);
             dependencies.sourceHealth?.record(currentProvider, true);
-            recordQoE(true);
           }
         }
         if (!v.seeking && metric.firstPlayingAt) onProgress(v.currentTime, v.duration);
@@ -2582,7 +2643,47 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.captions.rememberRate?.(activeMedia, activeEpisode, rate);
     if (!nativePlayback && video && captionCues.length) installCues([...captionCues], video);
   };
+  if (el('sync-mark'))
+    el('sync-mark').onclick = () => {
+      const result = el('sync-result'),
+        apply = el('sync-apply');
+      apply.hidden = true;
+      const match =
+        captionTrack?.mode === 'showing' && video && !video.seeking
+          ? closestDialogue(captionTrack.cues, video.currentTime)
+          : null;
+      if (!match) {
+        result.textContent = 'Activá los subtítulos y marcá el comienzo de una frase cercana.';
+        return;
+      }
+      result.textContent =
+        '¿Escuchaste «' +
+        match.text +
+        '»? ' +
+        (match.delta === 0
+          ? 'Sin desfase apreciable.'
+          : (match.delta > 0 ? 'Retrasar' : 'Adelantar') +
+            ' el texto ' +
+            Math.abs(match.delta) +
+            ' s.');
+      if (!match.delta) return;
+      const track = captionTrack;
+      const offset = el('subtitle-offset');
+      const value = Number(offset.value) + match.delta;
+      if (Math.abs(value) > 600) return;
+      apply.hidden = false;
+      apply.onclick = () => {
+        if (track !== captionTrack) return;
+        offset.value = String(value);
+        offset.dispatchEvent(
+          new offset.ownerDocument.defaultView.Event('input', { bubbles: true }),
+        );
+        result.textContent = 'Ajuste aplicado.';
+        apply.hidden = true;
+      };
+    };
   el('subtitle-offset').oninput = () => {
+    if (el('sync-apply')) el('sync-apply').hidden = true;
     const seconds = Math.max(-600, Math.min(600, Number(el('subtitle-offset').value) || 0));
     dependencies.captions.rememberOffset(activeMedia, activeEpisode, seconds);
     if (!nativePlayback && video && captionCues.length) installCues([...captionCues], video);
@@ -2783,9 +2884,7 @@ export function createPlayer(dependencies, host = globalThis) {
     const recoveringSource = sourceGeneration;
     const lookup = ++sourceLookup;
     const pinned = keptAddon();
-    const time = castFailure
-      ? start
-      : (addonFailureTime ?? (video?.currentTime > 0 ? video.currentTime : start));
+    const time = castFailure ? start : (addonFailureTime ?? start);
     environment.clearTimeout(serviceTimer);
     const torbox = usesTorBoxTransport(pinned) && !castFailure;
     if (torbox && http === 503) {
@@ -2928,7 +3027,11 @@ export function createPlayer(dependencies, host = globalThis) {
         triedProviders.add(provider);
       currentProvider = data.provider;
       const failedId = sources[index]?.sourceId;
-      sources = rankPlaybackSources(currentProvider, refreshedSources || data.sources || []);
+      sources = rankPlaybackSources(
+        currentProvider,
+        refreshedSources || (data.sources || []).map((s) => ({ ...s, url: safeURL(s.url) })),
+      );
+      if (!sources.length) throw Error('Sin fuentes compatibles');
       options(
         el('source-select'),
         sources.map((s, i) => [

@@ -140,8 +140,11 @@ export function createSourceHealth(host = globalThis) {
       provider: String(provider || '').slice(0, 50),
       host: key.split('|')[1],
       label: key.split('|')[2],
-      runs: Math.min(100, (old.runs || 0) + 1),
-      success: Math.min(100, (old.success || 0) + (success ? 1 : 0)),
+      runs: sample.correctSuccess ? old.runs || 1 : Math.min(100, (old.runs || 0) + 1),
+      success: Math.max(
+        0,
+        Math.min(100, (old.success || 0) + (success ? 1 : 0) - (sample.correctSuccess ? 1 : 0)),
+      ),
       failure: Math.min(100, (old.failure || 0) + (failure ? 1 : 0)),
       startupMs: blend(old.startupMs, sample.startupMs),
       rebufferCount: blend(old.rebufferCount, sample.rebufferCount),

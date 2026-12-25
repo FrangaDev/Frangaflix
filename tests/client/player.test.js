@@ -384,6 +384,13 @@ describe('player', () => {
     get('subtitle-rate').value = 100;
     get('subtitle-rate').oninput();
     assert.equal(video.track.cues[0].startTime, 1, 'reset does not accumulate timing changes');
+    video.currentTime = 2;
+    get('sync-mark').click();
+    assert.match(get('sync-result').textContent, /Hola/);
+    assert.equal(video.track.cues[0].startTime, 1);
+    get('sync-apply').click();
+    assert.equal(video.track.cues[0].startTime, 2);
+
     context.DirectPlayer.stop();
     // Playback freezes are detected even when the browser emits no waiting event.
     preferences.autoSubtitles = false;
