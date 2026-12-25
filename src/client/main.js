@@ -306,6 +306,9 @@ servers = createServers({
   },
 });
 player = createPlayer({
+  get account() {
+    return account;
+  },
   get aspectRatio() {
     return aspectRatio;
   },

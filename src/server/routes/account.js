@@ -1,3 +1,4 @@
+import { playbackUsage } from '../lib/playback-usage.js';
 import { viewingSessions } from '../lib/viewing-sessions.js';
 import { sanitizePlaybackState } from '../lib/resume-state.js';
 import { editCatalog } from '../lib/catalog-addons.js';
@@ -151,6 +152,7 @@ export async function accountRoute(request, env, options) {
       ![
         '/api/account/session',
         '/api/account/viewings',
+        '/api/account/usage',
         '/api/account/library',
         '/api/account/login',
         '/api/account/logout',
@@ -234,6 +236,14 @@ export async function accountRoute(request, env, options) {
       await saveAddon(env, user, input.provider, config);
       return reply(await addonStatus(env, user));
     }
+    if (route === '/api/account/usage')
+      return await playbackUsage(
+        request,
+        env.DB,
+        await authenticate(request, env, options),
+        readBody,
+        reply,
+      );
     if (route === '/api/account/viewings') {
       const viewer = await authenticate(request, env, options);
       return await viewingSessions(request, env.DB, viewer, readBody, reply);

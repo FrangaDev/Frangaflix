@@ -1070,6 +1070,11 @@ it.each(['aiostreams', 'latinobrid'])(
     const ticket = list.sources[1].signedUrl;
     const prefix = () => request(ticket + '&inspect=prefix', 'bob');
     expect((await prefix()).status).toBe(200);
+    const setGB = (limitGB) => request(settings, 'alice', { torboxLimit: true, limitGB });
+    expect((await setGB(8)).status).toBe(200);
+    expect((await prefix()).status).toBe(403);
+    expect((await (await request(path, 'bob')).json()).sources).toHaveLength(1);
+    expect((await setGB(15)).status).toBe(200);
     total = limit + 1;
     expect(await (await prefix()).json()).toMatchObject({ code: 'TORBOX_SIZE_LIMIT' });
     total = '*';

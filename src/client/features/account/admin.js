@@ -21,30 +21,42 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   panel.className = 'account-admin';
   panel.hidden = true;
   panel.innerHTML =
-    '<h3>Administración</h3><label class="account-switch"><input type="checkbox" role="switch" data-frame-switch><span>Usar FrameXTV como respaldo de video</span></label><p class="fine" data-frame-status role="status" aria-live="polite"></p><label class="account-switch"><input type="checkbox" role="switch" checked disabled data-torbox-limit><span>Limitar LatinoBrid y AIOStreams a 15 GB por archivo para todos</span></label><p class="fine" data-limit-status role="status"></p><h3>Últimas reproducciones</h3><ul class="account-diagnostics" data-diagnostics></ul>';
+    '<h3>Administración</h3><label class="account-switch"><input type="checkbox" role="switch" data-frame-switch><span>Usar FrameXTV como respaldo de video</span></label><p class="fine" data-frame-status role="status" aria-live="polite"></p><label class="account-switch"><input type="checkbox" role="switch" checked disabled data-torbox-limit><span>Limitar LatinoBrid y AIOStreams por archivo para todos</span></label><label>Máximo en GB <input data-limit-gb type="number" min="1" max="999" step="1" value="15" disabled></label><button type="button" data-limit-save disabled>Guardar máximo</button><p class="fine" data-limit-status role="status"></p><h3>Últimas reproducciones</h3><ul class="account-diagnostics" data-diagnostics></ul>';
   account.append(panel);
   const limitSwitch = panel.querySelector('[data-torbox-limit]');
   const limitStatus = panel.querySelector('[data-limit-status]');
-  function showLimit(enabled) {
+  const amount = panel.querySelector('[data-limit-gb]'),
+    save = panel.querySelector('[data-limit-save]');
+  function limitBusy(value) {
+    amount.disabled = save.disabled = limitSwitch.disabled = value;
+  }
+  function showLimit(enabled, gb = 15) {
+    amount.value = String(gb);
     limitSwitch.checked = enabled;
     limitStatus.textContent = enabled
-      ? 'Activo para todas las cuentas. Se bloquean archivos mayores a 15 GB o sin tamaño verificable.'
+      ? 'Máximo de ' + gb + ' GB para todos. Se bloquean archivos sin tamaño verificable.'
       : 'Sin límite de tamaño para todas las cuentas.';
   }
-  limitSwitch.onchange = async () => {
+  save.onclick = limitSwitch.onchange = async (event) => {
     if (!authorized()) return;
     const wanted = limitSwitch.checked;
-    limitSwitch.disabled = true;
+    const limitGB = Number(amount.value);
+    if (!Number.isInteger(limitGB) || limitGB < 1 || limitGB > 999) {
+      if (event?.target === limitSwitch) limitSwitch.checked = !wanted;
+      limitStatus.textContent = 'Ingresá un número entero entre 1 y 999 GB.';
+      return;
+    }
+    limitBusy(true);
     limitStatus.textContent = 'Guardando…';
     try {
-      const saved = await settingsRequest('PUT', { torboxLimit: wanted });
-      showLimit(saved.torboxLimit);
+      const saved = await settingsRequest('PUT', { torboxLimit: wanted, limitGB });
+      showLimit(saved.torboxLimit, saved.limitGB);
       limitStatus.textContent += ' El cambio puede tardar hasta 30 segundos.';
     } catch (error) {
-      limitSwitch.checked = !wanted;
+      if (event?.target === limitSwitch) limitSwitch.checked = !wanted;
       limitStatus.textContent = error.message;
     } finally {
-      limitSwitch.disabled = false;
+      limitBusy(false);
     }
   };
   const frameSwitch = panel.querySelector('[data-frame-switch]'),
@@ -154,11 +166,11 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   async function loadSettings() {
     if (!authorized()) return;
     try {
-      limitSwitch.disabled = true;
+      limitBusy(true);
       const settings = await settingsRequest('GET');
       describeSettings(settings);
-      showLimit(settings.torboxLimit !== false);
-      limitSwitch.disabled = false;
+      showLimit(settings.torboxLimit !== false, settings.limitGB);
+      limitBusy(false);
     } catch (error) {
       frameStatus.textContent = error.message;
     }

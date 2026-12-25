@@ -52,6 +52,8 @@ export function describeSources(list, provider, health, host) {
               ? 'Video compatible'
               : '';
     const score =
+      (languages.includes('Latino') && languages.includes('Inglés') ? 16 : info.dual ? 6 : 0) +
+      (info.bytes > 0 ? 5 / (1 + info.bytes / 5e9) : 0) +
       (failed ? -100 : 0) +
       (stable ? 30 : 0) +
       (fast ? 8 : 0) +

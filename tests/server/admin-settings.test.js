@@ -99,3 +99,33 @@ describe('varios administradores y ajustes globales', () => {
     assert.equal((await call('admin/settings', 'DELETE', undefined, admin)).status, 405);
   });
 });
+it('guarda el límite personalizado y separa las estadísticas por cuenta', async () => {
+  const { call, signIn } = await setup();
+  const admin = await signIn('franlopez', 'admin6pass'),
+    friend = await signIn('juan', 'amigo6');
+  const update = (limitGB) => call('admin/settings', 'PUT', { torboxLimit: true, limitGB }, admin);
+  assert.equal((await update(0)).status, 400);
+  assert.equal((await update(8)).status, 200);
+  assert.equal(
+    (await (await call('admin/settings', 'GET', undefined, admin)).json()).settings.limitGB,
+    8,
+  );
+  const pulse = {
+    owner: 'u1',
+    provider: 'latinobrid',
+    seconds: 30,
+    bytes: 15000000,
+    playing: true,
+    failure: false,
+  };
+  assert.equal((await call('usage', 'POST', pulse, admin)).status, 403);
+  for (const failure of [true, false])
+    assert.equal((await call('usage', 'POST', { ...pulse, failure }, friend)).status, 200);
+  const read = async (who) => (await call('usage', 'GET', undefined, who)).json();
+  assert.deepEqual(await read(friend), { week: 60, month: 60 });
+  const summary = await read(admin);
+  assert.equal(summary.week, 0);
+  assert.equal(summary.users[0].live, 1);
+  assert.equal(summary.users[0].bytes, 30000000);
+  assert.equal(summary.errors[0].failures, 1);
+});

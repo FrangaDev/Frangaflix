@@ -245,3 +245,9 @@ Inicio conserva en memoria una versión por fila pública. Se reutiliza cuando c
 Las tarjetas muestran progreso parcial sin superponer la sinopsis al pasar el puntero o enfocar con teclado. Mi lista permite filtrar por estado y marcar películas vistas. Para evitar considerar terminada una serie por un único capítulo se requieren los episodios disponibles en la ficha en memoria y sus marcas de visto. No se consultan fichas en masa. El historial de la cuenta agrupa por día local y cuenta las reproducciones completas y parciales de las páginas cargadas. Las transiciones adicionales respetan la preferencia de movimiento reducido.
 
 En Seguir viendo, el foco de teclado y el puntero muestran el icono de reproducción. La barra de progreso tiene extremos redondeados y un degradado de color.
+
+## Calendario y actividad (FGX-133)
+
+En Mi lista, el calendario usa las fechas de los próximos 90 días de las series favoritas ya consultadas para los avisos. Los avisos se muestran dentro de la web. Las recomendaciones siguen utilizando historial, vistos y favoritos.
+
+Tu cuenta muestra el tiempo de reproducción de los últimos 7 y 30 días con corte diario UTC−3. Al reproducir en el reproductor web se envían mediciones por cuenta y proveedor. Se guardan agregados diarios en playback_usage sin títulos ni enlaces. Los administradores ven actividad reciente (75 segundos), GB estimados y hasta 60 grupos diarios de errores por proveedor. El panel abierto consulta cada 30 segundos. Los GB se estiman por tamaño, duración y velocidad, con 4 Mbps como referencia cuando faltan datos. La información es aproximada y no representa facturación ni tráfico real de red.

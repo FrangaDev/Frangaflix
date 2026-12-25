@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS playback_usage (
+ user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+ day INTEGER NOT NULL,
+ provider TEXT NOT NULL,
+ seconds INTEGER NOT NULL DEFAULT 0,
+ estimated_bytes INTEGER NOT NULL DEFAULT 0,
+ failures INTEGER NOT NULL DEFAULT 0,
+ last_error INTEGER NOT NULL DEFAULT 0,
+ updated INTEGER NOT NULL,
+ playing INTEGER NOT NULL,
+ PRIMARY KEY(user_id, day, provider)
+);

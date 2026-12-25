@@ -104,6 +104,44 @@ export function createNewEpisodes(dependencies, host = globalThis) {
     ranges.push(first === last ? 'E' + first : 'E' + first + '–E' + last);
     return new Intl.ListFormat('es', { type: 'conjunction' }).format(ranges);
   }
+  const calendar = environment.document.createElement('details');
+  calendar.className = 'upcoming-shows';
+  list.before(calendar);
+  let agendaKey = '';
+  function agenda(groups) {
+    const now = environment.Date.now();
+    const upcoming = groups
+      .flatMap(({ media, record }) =>
+        (record?.episodes || []).map((e) => ({
+          media,
+          e,
+          time: environment.Date.parse(e.released),
+        })),
+      )
+      .filter((x) => x.time > now && x.time <= now + 90 * 86400000)
+      .sort((a, b) => a.time - b.time);
+    const key = JSON.stringify(
+      upcoming.map(({ media, e, time }) => [media.id, media.title, e.season, e.episode, time]),
+    );
+    if (key === agendaKey) return;
+    agendaKey = key;
+    calendar.hidden = !upcoming.length;
+    const summary = environment.document.createElement('summary');
+    summary.textContent = 'Calendario · próximos 90 días (' + upcoming.length + ')';
+    calendar.replaceChildren(summary);
+    for (const { media, e, time } of upcoming) {
+      const item = environment.document.createElement('button');
+      item.type = 'button';
+      const date = new environment.Date(time).toLocaleDateString('es-AR', {
+        day: 'numeric',
+        month: 'short',
+        timeZone: /^\d{4}-\d{2}-\d{2}$/.test(e.released) ? 'UTC' : undefined,
+      });
+      item.textContent = date + ' · ' + media.title + ' · T' + e.season + ' E' + e.episode;
+      item.onclick = () => dependencies.catalog.openDetail(media);
+      calendar.append(item);
+    }
+  }
   function render() {
     const groups = series().map((media) => ({ media, record: cache.get(media.id) })),
       cards = groups
@@ -136,6 +174,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       ' · ' +
       episodeCount +
       (episodeCount === 1 ? ' capítulo' : ' capítulos');
+    agenda(groups);
     badge.hidden = !cards.length;
     count.textContent = totals;
     restore.hidden = !Object.keys(dismissed).length;
@@ -320,6 +359,8 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       signature = '';
       list.replaceChildren();
       dismissed = readDismissed(next.owner);
+      calendar.open = false;
+      agendaKey = '';
       root.open = false;
     }
     state = next;

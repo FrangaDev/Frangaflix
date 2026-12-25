@@ -1,3 +1,4 @@
+import { trackUsage } from './usage.js';
 // @ts-check
 import {
   aioStreamsProbeFailure,
@@ -302,7 +303,12 @@ export function createPlayer(dependencies, host = globalThis) {
     announceSources();
   }
   function rankPlaybackSources(provider, list) {
-    const ordered = dependencies.sourceHealth?.orderSources(provider, list) || list;
+    let ordered = dependencies.sourceHealth?.orderSources(provider, list) || list;
+    if (usesTorBoxTransport(provider) && ordered.length > 1) {
+      ordered = describeSources(ordered, provider, dependencies.sourceHealth, environment)
+        .sort((a, b) => b.score - a.score)
+        .map((row) => ordered[row.index]);
+    }
     const quality = dependencies.sources.quality;
     const languageRank = dependencies.sources.languageRank;
     const selected = dependencies.preferences.get('quality');
@@ -702,7 +708,9 @@ export function createPlayer(dependencies, host = globalThis) {
       video = null;
     }
   }
+  let finishUsage;
   function stop() {
+    finishUsage?.();
     portableAttempts.length = 0;
     pendingSubtitle = null;
     nextOffer = '';
@@ -999,6 +1007,7 @@ export function createPlayer(dependencies, host = globalThis) {
     if (token !== generation) return;
     el('source-select').value = String(index);
     requestedStart = start;
+    finishUsage?.();
     environment.clearTimeout(serviceTimer);
     addonFailureTime = null;
     addonRetryAt = 0;
@@ -1341,6 +1350,7 @@ export function createPlayer(dependencies, host = globalThis) {
         metric.waitingAt = 0;
       }
     };
+    finishUsage = trackUsage(v, source, dependencies.account, environment, current);
     const recordQoE = (ok) => {
       if (metric.recorded) return;
       pauseMetric();
@@ -1402,6 +1412,7 @@ export function createPlayer(dependencies, host = globalThis) {
         mount(index, time, token, onProgress, layer + 1, layers);
         return;
       }
+      finishUsage?.(true);
       recordQoE(false);
       recoveryCause = failureReason;
       if (keptAddon()) addonFailureTime = time;

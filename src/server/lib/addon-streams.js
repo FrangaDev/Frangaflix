@@ -303,7 +303,14 @@ function streamHeaders(raw, secrets, usePrivateMedia) {
   return headers;
 }
 
-export async function lookupAddon(provider, config, params, signal, hosts, restrictSize = true) {
+export async function lookupAddon(
+  provider,
+  config,
+  params,
+  signal,
+  hosts,
+  restrictSize = MAX_FILE_BYTES,
+) {
   const manifest = manifestUrl(provider, config.url, hosts);
   const accepted = config.originalUrl
     ? [manifest, manifestUrl(provider, config.originalUrl, hosts)]
@@ -464,9 +471,9 @@ export async function lookupAddon(provider, config, params, signal, hosts, restr
         ? 'en'
         : '';
     const details = aioOrigin ? addonDetails(raw, presentation) : null;
-    if (details && restrictSize && (hls || details.bytes > MAX_FILE_BYTES)) {
+    if (details && restrictSize && (hls || details.bytes > restrictSize)) {
       sizeFailure =
-        details.bytes > MAX_FILE_BYTES ? 'TORBOX_SIZE_LIMIT' : sizeFailure || 'TORBOX_SIZE_UNKNOWN';
+        details.bytes > restrictSize ? 'TORBOX_SIZE_LIMIT' : sizeFailure || 'TORBOX_SIZE_UNKNOWN';
       continue;
     }
     seen.add(url);

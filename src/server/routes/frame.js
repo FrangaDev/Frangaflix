@@ -3,7 +3,7 @@ import { catalogRoute } from '../lib/catalog-addons.js';
 import { attachSourceTransport } from '../lib/client-source-transport.js';
 import { recoverProvider } from '../lib/provider-recovery.js';
 import { mediaTarget, passSigner, verifyPass } from '../lib/media-pass.js';
-import { limitEnabled, verifySize, fileSizeError } from '../lib/torbox-limit.js';
+import { limitBytes, verifySize, fileSizeError } from '../lib/torbox-limit.js';
 import { readSettings } from '../lib/settings.js';
 import { resolveServerStream } from '../lib/stream-recovery.js';
 import { resolveMovySources, MovySourceError } from '../lib/movy-sources.js';
@@ -424,11 +424,12 @@ async function directRoute(request, incoming, env, user) {
       }
       return upstreamFailure(response);
     }
-    if (opened?.aioOrigin && (await limitEnabled(env))) {
+    const max = opened?.aioOrigin ? await limitBytes(env) : 0;
+    if (max) {
       const denial =
         !opened.ranges || isPlaylist(response.headers.get('Content-Type') || '', target.pathname)
           ? fileSizeError(0)
-          : verifySize(response);
+          : verifySize(response, max);
       if (denial) {
         await response.body?.cancel().catch(() => {});
         return json(denial, 403);
@@ -609,7 +610,7 @@ export async function frameRoute(request, env = {}, user = null) {
             target.searchParams,
             request.signal,
             env.AIOSTREAMS_HOSTS,
-            usesTorBoxTransport(provider) && (await limitEnabled(env)),
+            usesTorBoxTransport(provider) && (await limitBytes(env)),
           );
           if (data.aioOrigin)
             await identifyPrivateSources(

@@ -17,8 +17,8 @@ export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add' || uses
 export const usesTorBoxTransport = (id) => id === 'aiostreams' || id === 'latinobrid';
 
 const sizeErrors = {
-  TORBOX_SIZE_LIMIT: 'La fuente supera el límite de 15 GB por archivo.',
-  TORBOX_SIZE_UNKNOWN: 'No se pudo verificar el tamaño del archivo para el límite de 15 GB.',
+  TORBOX_SIZE_LIMIT: 'La fuente supera el límite configurado por archivo.',
+  TORBOX_SIZE_UNKNOWN: 'No se pudo verificar el tamaño del archivo para el límite configurado.',
 };
 export const personalAddonErrors = Object.freeze({
   ...sizeErrors,

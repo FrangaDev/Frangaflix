@@ -1,0 +1,49 @@
+import { it, expect } from 'vitest';
+import { trackUsage } from '../../src/client/features/player/usage.js';
+import { describeSources } from '../../src/client/features/player/source-cards.js';
+import { browserFixture } from '../helpers/browser.js';
+
+it('mide tiempo sin contar pausas ni saltos', () => {
+  const { window, document } = browserFixture(),
+    v = document.createElement('video'),
+    reports = [];
+  let now = 100;
+  const emit = (name) => v.dispatchEvent(new window.Event(name));
+  const stop = trackUsage(
+    v,
+    { provider: 'latinobrid' },
+    { user: { id: 'a' }, reportUsage: (r) => reports.push(r) },
+    { window, Date: { now: () => now } },
+    () => true,
+  );
+  emit('playing');
+  now += 30000;
+  emit('timeupdate');
+  emit('seeking');
+  now += 15000;
+  emit('playing');
+  now += 5000;
+  emit('pause');
+  stop();
+  expect(reports.reduce((sum, r) => sum + r.seconds, 0)).toBe(35);
+  expect(reports.at(-1).playing).toBe(false);
+});
+it('prioriza dual compatible y menor tamaño, degradando fallos recientes', () => {
+  const items = [2, 3, 5, 8].map((size, index) => ({
+    details: {
+      bytes: size * 1e9,
+      video: 'H.264',
+      languages: index ? ['Latino', 'Inglés'] : ['Inglés'],
+    },
+  }));
+  const rows = describeSources(
+    items,
+    'aiostreams',
+    {
+      sourceKey: (_, s) => s.details.bytes,
+      readSources: () => ({ 3000000000: { lastFailure: Date.now() } }),
+    },
+    { window: { MediaSource: { isTypeSupported: () => true } }, Date },
+  );
+  expect(rows.find((r) => r.recommended).index).toBe(2);
+});

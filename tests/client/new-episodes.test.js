@@ -282,3 +282,13 @@ describe('new-episodes', () => {
     );
   });
 });
+it('separa el calendario de los episodios ya estrenados', async () => {
+  const { api, get, state, episodes } = notifications();
+  episodes.push({ season: 1, episode: 3, released: '2026-11-01' });
+  api.sync(state('ana'));
+  await tick();
+  expect(get('new-episodes-section').querySelector('.upcoming-shows button').textContent).toContain(
+    'Mi serie · T1 E3',
+  );
+  expect(get('new-episodes-count').textContent).toContain('2 capítulos');
+});

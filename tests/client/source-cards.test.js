@@ -21,7 +21,7 @@ it('filtra las tarjetas y conserva el índice original al ordenar', () => {
     { window, Date },
   );
   expect(items[0].failed).toBe(true);
-  expect(items[1].recommended).toBe(true);
+  expect(items[2].recommended).toBe(true);
   const selectSource = vi.fn(() => true);
   const servers = createServers(
     {

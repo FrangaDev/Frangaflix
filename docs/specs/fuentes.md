@@ -244,3 +244,9 @@ La recomendación combina el historial local reciente con la compatibilidad esti
 Administración permite desactivar o reactivar para todas las cuentas el máximo de 15 000 000 000 bytes por archivo, inclusivo. Rige también para administradores y accesos compartidos. El ajuste torbox_size_limit se guarda en app_settings. Está activo por defecto, incluso ante fallos de lectura. La caché de cada instancia dura hasta 30 segundos.
 
 Se filtran los archivos anunciados por encima del máximo antes de completar las 48 opciones. Si falta el tamaño anunciado se permite listar la fuente. El servidor comprueba cada respuesta antes de entregar video, incluidos los pases anteriores. En respuestas parciales usa el total de Content-Range y en respuestas completas usa Content-Length. Con el límite activo se rechazan tamaños no verificables y listas HLS que no acreditan el tamaño total. No interrumpe los bytes ya entregados o en curso.
+
+## Ajustes web y selección automática (FGX-133)
+
+El máximo de 15 GB es el predeterminado. Administración puede cambiarlo por un entero de 1 a 999 GB. Las vistas previas usan una clave separada de producción. Sigue vigente la validación en cada entrega.
+
+La selección inicial de TorBox combina historial local, compatibilidad estimada, audio latino e inglés y tamaño declarado. Los fallos recientes penalizan la fuente. Se mantienen el filtro 1080p, las preferencias de calidad, la elección manual y la recuperación de FGX-122 y FGX-123.

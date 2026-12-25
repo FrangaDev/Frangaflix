@@ -1,3 +1,4 @@
+import { mountUsage } from './usage.js';
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 import { mountViewings } from './viewings.js';
@@ -263,7 +264,7 @@ export function createAccount(dependencies, host = globalThis) {
     if (state.mode === 'locked' && !dialog.open) openAccount();
     return state.mode;
   }
-  let dialog, button, addons, viewings;
+  let dialog, button, addons, viewings, usage;
   const providersChanged = () =>
     environment.window.dispatchEvent(new environment.Event('frangaflix:providers-updated'));
   function positionAccount() {
@@ -319,6 +320,7 @@ export function createAccount(dependencies, host = globalThis) {
     resetPasswordForm();
     addons.close();
     viewings.close();
+    usage.close();
     dialog.close();
     button.setAttribute('aria-expanded', 'false');
     if (focus) button.focus();
@@ -327,6 +329,7 @@ export function createAccount(dependencies, host = globalThis) {
   function renderAccount() {
     if (!button) return;
     viewings?.refresh();
+    usage?.refresh();
     const signedIn = state.mode === 'account',
       name = state.user?.username || '';
     button.setAttribute('aria-label', signedIn ? 'Tu cuenta: ' + name : 'Cuenta');
@@ -373,6 +376,9 @@ export function createAccount(dependencies, host = globalThis) {
       dependencies.passwords.field('password', 'Nueva contraseña') +
       dependencies.passwords.field('confirmPassword', 'Repetir nueva contraseña') +
       '<p class="fine">Mínimo 6 caracteres. Al guardar, tendrás que volver a ingresar en tus dispositivos.</p><button type="submit" class="primary">Guardar contraseña</button><button type="button" data-account-password-cancel>Cancelar</button><p data-account-password-status role="status" aria-live="polite"></p></form><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
+    usage = mountUsage(dialog, environment, api, () =>
+      state.mode === 'account' ? state.user.id : null,
+    );
     viewings = mountViewings(dialog, environment, api, () =>
       state.mode === 'account' ? state.user.id : state.mode === 'local' ? 'local' : null,
     );
@@ -527,6 +533,15 @@ export function createAccount(dependencies, host = globalThis) {
   return {
     ready,
     recordViewing: viewings.record,
+    reportUsage(data) {
+      if (state.mode === 'account' && state.user.id === data.owner)
+        void api('usage', {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        }).catch(() => {});
+    },
     read,
     save,
     flush,
