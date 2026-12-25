@@ -56,13 +56,14 @@ function genres(item, metadata) {
 /**
  * Ordena candidatos con señales de la biblioteca actual; no hace red ni modifica datos.
  * @param {object} input Favoritos, historial, vistos, candidatos y caché de metadatos de la cuenta.
- * @returns {{results: object[], hasFavorites: boolean, hasHistory: boolean, because?:object}} Recomendaciones únicas.
+ * @returns {{results: object[], hasFavorites: boolean, hasHistory: boolean, community: object[], because?:object}} Recomendaciones únicas.
  */
 export function rankForYou({
   favorites = {},
   history = {},
   watched = {},
   candidates = [],
+  trends = [],
   metadata,
 }) {
   const pool = new Map();
@@ -108,12 +109,15 @@ export function rankForYou({
   const recent = Object.entries(history).sort(
     (a, b) => (Number(b[1]?.updated) || 0) - (Number(a[1]?.updated) || 0),
   );
+  const viewed = [];
   for (const [key, item] of recent) {
     if (!mediaKey(key) || !item) continue;
-    if (item.completed || Number(item.time) > 0) excluded.add(key);
+    if (item.completed || item.upNext || Number(item.time) > 0) excluded.add(key);
     if (!item.completed && !(Number(item.time) >= MIN_WATCHED_SECONDS)) continue;
     hasHistory = true;
-    signal(key, item, item.completed ? 3 : 2);
+    const boost = Math.max(0, 12 - viewed.length) / 16;
+    viewed.push(key);
+    signal(key, item, (item.completed ? 3 : 2) + boost);
   }
   const watchedTitles = new Set(
     Object.keys(watched)
@@ -141,6 +145,14 @@ export function rankForYou({
     for (const genre of genres(item, metadata))
       genreWeights.set(genre, (genreWeights.get(genre) || 0) + weight);
   }
+  const community = [];
+  for (const entry of trends) {
+    const key = identity(entry);
+    if (!pool.has(key) || excluded.has(key)) continue;
+    community.push(pool.get(key));
+    excluded.add(key);
+    if (community.length === 10) break;
+  }
   const scored = [];
   for (const [key, item] of pool) {
     if (excluded.has(key)) continue;
@@ -157,25 +169,39 @@ export function rankForYou({
   }
   scored.sort((a, b) => b.score - a.score || identity(a.item).localeCompare(identity(b.item)));
   let because;
-  for (const [key, record] of recent.slice(0, 12)) {
-    if (!record?.completed && !(record?.time >= MIN_WATCHED_SECONDS)) continue;
+  for (const key of viewed.slice(0, 12)) {
     const seed = signals.get(key)?.item;
     if (!seed?.title) continue;
     const tags = new Set(genres(seed, metadata));
     if (!tags.size) continue;
+    // A igual afinidad, dejar las tres primeras sugerencias en Para ti.
+    const limit = Math.min(12, Math.floor(scored.length / 3));
+    if (limit < 2) break;
     const items = scored
-      .slice(MAX_RESULTS, MAX_RESULTS + 120)
+      .slice(0, MAX_RESULTS + 120)
       .map((x) => x.item)
-      .filter((item) => genres(item, metadata).some((tag) => tags.has(tag)))
-      .slice(0, 12);
+      .map((item, index) => ({
+        item,
+        index,
+        overlap: genres(item, metadata).filter((tag) => tags.has(tag)).length,
+      }))
+      .filter((row) => row.overlap > 0)
+      .sort((a, b) => b.overlap - a.overlap || Number(a.index < 3) - Number(b.index < 3))
+      .slice(0, limit)
+      .map((row) => row.item);
     if (items.length) {
       because = { title: seed.title, items };
       break;
     }
   }
+  const explained = new Set(because?.items);
   return {
+    community,
     ...(because ? { because } : {}),
-    results: scored.slice(0, MAX_RESULTS).map(({ item }) => item),
+    results: scored
+      .filter((row) => !explained.has(row.item))
+      .slice(0, MAX_RESULTS)
+      .map(({ item }) => item),
     hasFavorites,
     hasHistory,
   };

@@ -196,3 +196,24 @@ it('reutiliza las filas sin cambios y actualiza favoritos y metadatos', () => {
     'Actualizada',
   );
 });
+
+it('actualiza las tendencias sin bloquear la portada ni mezclar cuentas', async () => {
+  const a = deferred(),
+    b = deferred();
+  const f = fixture(vi.fn());
+  const trends = vi.fn().mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+  f.deps.account = { mode: 'account', user: { id: 'a' }, trends };
+  f.deps.catalog.render();
+  f.deps.account.user = { id: 'b' };
+  f.deps.catalog.render();
+  a.resolve({ items: [movie] });
+  await settle();
+  expect(f.document.querySelector('.community-row')).toBeNull();
+  b.resolve({ items: [movie] });
+  await settle();
+  expect(f.document.querySelector('.community-row .card').title).toBe('Película');
+  f.deps.store.watched = { 'movie:1': true };
+  f.deps.catalog.render();
+  expect(f.document.querySelector('.community-row')).toBeNull();
+  expect(trends).toHaveBeenCalledTimes(2);
+});

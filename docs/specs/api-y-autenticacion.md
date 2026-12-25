@@ -145,3 +145,7 @@ La consulta periódica visible usa un ciclo de 60 segundos y combina biblioteca 
 ## FGX-140
 
 El resumen de administración incluye tiempos de consulta, volumen estimado por proveedor, hasta 60 filas diarias de errores por cuenta y proveedor de los últimos 30 días y los permisos concedidos por el administrador actual en este entorno. Se destacan proveedores desde tres fallos y cuentas con varias reproducciones activas.
+
+## Tendencias semanales (FGX-142)
+
+GET `/api/account/trends` exige sesión y devuelve únicamente `items` con tipo e identificador de hasta 60 títulos reproducidos por al menos tres cuentas distintas en los últimos siete días. Las temporadas y episodios cuentan para la misma serie. Se ordena por cuentas distintas sin publicar recuentos ni datos de sesiones. La respuesta HTTP es privada sin almacenamiento. El agregado se reutiliza en memoria hasta 15 minutos por conexión D1 y en la portada por cuenta.

@@ -368,6 +368,37 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     }
     restoreInteraction(root, saved);
   }
+  let weekly = {};
+  function currentTrends() {
+    const account = dependencies.account;
+    if (
+      account?.mode !== 'account' ||
+      !account.user?.id ||
+      !account.trends ||
+      document.body.classList.contains('tv-mode')
+    )
+      return [];
+    if (weekly.owner !== account.user.id || weekly.until <= Date.now()) {
+      const entry = { owner: account.user.id, until: Date.now() + 900000, items: [] };
+      weekly = entry;
+      void account
+        .trends()
+        .then((data) => {
+          if (
+            weekly !== entry ||
+            dependencies.account?.user?.id !== entry.owner ||
+            dependencies.account.mode !== 'account'
+          )
+            return;
+          entry.items = Array.isArray(data.items) ? data.items : [];
+          if (entry.items.length && state.view === 'home' && !state.searchTerm) refreshForYou();
+        })
+        .catch(() => {
+          entry.until = Date.now() + 60000;
+        });
+    }
+    return weekly.items;
+  }
   function renderForYou() {
     if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode))
       return null;
@@ -381,22 +412,25 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const hasSignals = [library.favorites, library.playbackHistory, library.watched].some(
       (records) => records && Object.keys(records).length,
     );
-    const candidates = !hasSignals
-      ? []
-      : Object.entries({ ...state.catalog?.rails, ...state.discoveryRails })
-          .filter(([key]) => key !== 'discovery_upcoming')
-          .flatMap(([key, group]) =>
-            normalized(group?.results).map((item) =>
-              categoryGenres[key]
-                ? { ...item, genres: [...(item.genres || []), categoryGenres[key]] }
-                : item,
-            ),
-          );
+    const trends = currentTrends();
+    const candidates =
+      !hasSignals && !trends.length
+        ? []
+        : Object.entries({ ...state.catalog?.rails, ...state.discoveryRails })
+            .filter(([key]) => key !== 'discovery_upcoming')
+            .flatMap(([key, group]) =>
+              normalized(group?.results).map((item) =>
+                categoryGenres[key]
+                  ? { ...item, genres: [...(item.genres || []), categoryGenres[key]] }
+                  : item,
+              ),
+            );
     const profile = rankForYou({
       favorites: library.favorites,
       history: library.playbackHistory,
       watched: library.watched,
       candidates,
+      trends,
       metadata: dependencies.metadata,
     });
     const section = profile.results.length
@@ -435,7 +469,15 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         personal: true,
       });
       related.classList.add('because-row');
-      section.append(related);
+      if (related.querySelector('.card')) section.append(related);
+    }
+    if (profile.community.length) {
+      const community = rail('Tendencias en Frangaflix', profile.community, {
+        personal: true,
+        eyebrow: 'ÚLTIMOS 7 DÍAS',
+      });
+      community.classList.add('because-row', 'community-row');
+      if (community.querySelector('.card')) section.append(community);
     }
     return section;
   }

@@ -75,3 +75,25 @@ export async function viewingSessions(request, db, user, readBody, reply) {
     .run();
   return reply({ ok: true });
 }
+
+// Compartir solo identificadores de catálogo, nunca sesiones ni recuentos individuales.
+const weeklyCache = new WeakMap();
+export async function weeklyTrends(db) {
+  const now = Date.now();
+  const cached = weeklyCache.get(db);
+  if (cached?.until > now) return cached.items;
+  const { results } = await db
+    .prepare(
+      `
+ SELECT v.media_type AS type, v.media_id AS id
+ FROM accounts a CROSS JOIN viewing_sessions v
+ WHERE v.user_id=a.id AND v.started_at BETWEEN ? AND ?
+ GROUP BY v.media_type,v.media_id
+ HAVING COUNT(DISTINCT v.user_id)>=3
+ ORDER BY COUNT(DISTINCT v.user_id) DESC, v.media_type,v.media_id LIMIT 60`,
+    )
+    .bind(now - 7 * 86400000, now)
+    .all();
+  weeklyCache.set(db, { items: results, until: now + 15 * 60000 });
+  return results;
+}

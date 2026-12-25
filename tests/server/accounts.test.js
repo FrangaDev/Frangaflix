@@ -361,3 +361,28 @@ describe('accounts', () => {
     );
   });
 });
+
+it('tendencias semanales privadas con tres cuentas distintas y solo identificadores', async () => {
+  const { env, user, sqlite } = await database();
+  for (const name of ['ana', 'bea', 'carla']) await user(name, name, 'password123');
+  const call = (route, options = {}) =>
+    accountRoute(new Request('https://frangaflix.pages.dev/api/account/' + route, options), env);
+  assert.equal((await call('trends')).status, 401);
+  const login = await call('login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'ana', password: 'password123' }),
+  });
+  const headers = { Cookie: login.headers.get('Set-Cookie').split(';')[0] };
+  const add = sqlite.prepare(
+    "INSERT INTO viewing_sessions(user_id,session_id,started_at,media_type,media_id,title) VALUES(?,?,?,'tv',?,'Privado')",
+  );
+  for (const name of ['ana', 'bea', 'carla']) {
+    add.run(name, crypto.randomUUID(), Date.now(), '42');
+    add.run(name, crypto.randomUUID(), Date.now() - 8 * 86400000, '43');
+    add.run('ana', crypto.randomUUID(), Date.now(), '44');
+  }
+  const result = await call('trends', { headers });
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { items: [{ type: 'tv', id: '42' }] });
+});

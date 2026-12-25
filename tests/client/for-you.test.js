@@ -118,3 +118,39 @@ it('explica afinidades por género sin duplicar Para ti', () => {
     false,
   );
 });
+
+it('encuentra afinidades en catálogos chicos y prioriza lo visto recientemente', () => {
+  const history = {
+    'movie:50': movie(50, ['Drama'], { time: 200, updated: 1 }),
+    'movie:51': movie(51, ['Comedia'], { time: 200, updated: 2 }),
+  };
+  const profile = rankForYou({
+    history,
+    candidates: [
+      movie(1, ['Drama']),
+      movie(2, ['Comedy']),
+      movie(3, ['Drama']),
+      movie(4, ['Drama']),
+      movie(5, ['Comedia']),
+      movie(6, ['Drama']),
+    ],
+  });
+  expect(profile.because.title).toBe('Película 51');
+  expect(profile.because.items.map((m) => m.id)).toEqual(['2', '5']);
+  expect(profile.results).toHaveLength(4);
+  expect(
+    ids(rankForYou({ history, candidates: [movie(1, ['Drama']), movie(2, ['Comedy'])] }))[0],
+  ).toBe('movie:2');
+});
+it('las tendencias excluyen episodios vistos, series pendientes y títulos ya recomendados', () => {
+  const candidates = [series(1), series(2), movie(1), movie(2)];
+  const profile = rankForYou({
+    history: { 'tv:2': series(2, [], { upNext: true }) },
+    watched: { 'tv:1:1:5': true },
+    favorites: { 'movie:3': movie(3) },
+    candidates,
+    trends: [series(1), series(2), movie(1), movie(1), movie(99)],
+  });
+  expect(profile.community.map((m) => m.id)).toEqual(['1']);
+  expect(ids(profile)).toEqual(['movie:2']);
+});

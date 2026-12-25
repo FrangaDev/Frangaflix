@@ -1,6 +1,6 @@
 import { control, device } from '../lib/control.js';
 import { playbackUsage } from '../lib/playback-usage.js';
-import { viewingSessions } from '../lib/viewing-sessions.js';
+import { viewingSessions, weeklyTrends } from '../lib/viewing-sessions.js';
 import { sanitizePlaybackState } from '../lib/resume-state.js';
 import { editCatalog } from '../lib/catalog-addons.js';
 import { hash, authenticate, login, logout, changePassword } from '../lib/auth.js';
@@ -153,6 +153,7 @@ export async function accountRoute(request, env, options) {
       ![
         '/api/account/session',
         '/api/account/viewings',
+        '/api/account/trends',
         '/api/account/usage',
         '/api/account/admin/control',
         '/api/account/library',
@@ -267,6 +268,7 @@ export async function accountRoute(request, env, options) {
     )
       return reply({ error: 'Método no permitido.' }, 405);
     const user = await authenticate(request, env, options);
+    if (route === '/api/account/trends') return reply({ items: await weeklyTrends(env.DB) });
     if (route === '/api/account/session') {
       await device(request, env.DB).catch(() => {});
       const { frameProxy } = await readSettings(env);

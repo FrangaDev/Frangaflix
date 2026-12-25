@@ -275,3 +275,9 @@ En Explorar se combinan plataforma y tipo con género, año y puntuación de Fil
 ## FGX-140
 
 Seguir viendo conserva la ficha y quitar, sin botón de Mi lista. Las imágenes horizontales de TMDB usan tamaños adaptativos. La ficha presenta el próximo estreno con fecha conocida. En títulos y favoritos se admite filtrar el año entre paréntesis, por ejemplo Duna (2021). Los títulos con números sin paréntesis conservan la búsqueda habitual.
+
+## Recomendaciones y tendencias semanales (FGX-142)
+
+Las doce reproducciones válidas más recientes reciben un refuerzo decreciente de hasta 0,75 sobre el peso base. Se excluyen también títulos con siguiente episodio pendiente. Con seis o más sugerencias, Porque viste puede reservar hasta un tercio, con un máximo de doce, priorizando géneros compartidos con una reproducción reciente. No repite las tarjetas de Para ti.
+
+En cuentas autenticadas, Tendencias en Frangaflix muestra hasta diez títulos de la semana presentes en el catálogo cargado. Se aplican las mismas exclusiones personales antes de reservar la fila. No aparece si no hay coincidencias visibles. El inicio no espera la respuesta y el cálculo personal funciona aunque falle la consulta.

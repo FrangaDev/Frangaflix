@@ -538,6 +538,7 @@ export function createAccount(dependencies, host = globalThis) {
   return {
     ready,
     recordViewing: viewings.record,
+    trends: () => api('trends'),
     reportUsage(data) {
       if (state.mode === 'account' && state.user.id === data.owner)
         return api('usage', {
