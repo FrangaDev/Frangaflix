@@ -125,3 +125,9 @@ hosts arbitrarios ni amplía el alcance del pase multimedia existente.
 
 Cada lote de respaldo agrega una solicitud autenticada, no solicitudes por segmento ni cambios
 D1. Un host nuevo conserva el respaldo previo hasta incorporarse explícitamente a la lista.
+
+## Administración web (FGX-134)
+
+Tu cuenta → Abrir administración presenta una ventana con Actividad, Usuarios, Dispositivos y límites y Configuración. Solo los administradores pueden leer y modificar /api/account/admin/control. Los dispositivos se identifican por sesión con un identificador aleatorio, navegador y sistema aproximados. Se puede revocar una sesión u otras sesiones de la cuenta conservando la actual. El ranking agrega reproducciones de los últimos 30 días por película o serie.
+
+La migración 0012 almacena dispositivos, límites y reproducciones activas. Cero indica sin límite. Se comprueba el acceso al consultar fuentes y al informar reproducción. Cada reproductor web renueva su lugar al enviar actividad, lo libera en pausa o al cerrar y vence tras 75 segundos sin actualización. Las mediciones del cliente permiten estimar GB del mes calendario en UTC−3. No constituyen contabilidad exacta de tráfico. La aplicación de los límites en una reproducción en curso depende de los avisos del reproductor, normalmente cada 30 segundos.

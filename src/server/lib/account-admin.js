@@ -25,7 +25,7 @@ function validatePassword(password) {
   if (typeof password !== 'string' || password.length < 6 || password.length > 256)
     throw Error('La contraseña debe tener entre 6 y 256 caracteres.');
 }
-async function bodyJSON(request) {
+export async function bodyJSON(request) {
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))
     throw Error('Se requiere JSON.');
   const reader = request.body?.getReader();

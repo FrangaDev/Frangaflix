@@ -121,9 +121,13 @@ describe('panel de cuenta', () => {
     assert.equal(q('[data-account-avatar]').textContent, 'F');
     assert.equal(q('[data-account-role]').textContent, 'Administrador');
     assert.equal(q('[data-account-stats]').hidden, false);
+    assert.equal(q('#account-dialog .account-admin'), null);
+    q('[data-account-admin]').click();
+    assert.equal(q('#admin-dialog').open, true);
+    q('#admin-dialog nav button:last-child').click();
     assert.equal(q('.account-admin').hidden, false);
     assert.equal(q('[data-account-lab]').hidden, false);
-    assert.equal(q('[data-account-admin]').nextElementSibling, q('[data-account-lab]'));
+    assert.ok(q('#admin-dialog [data-account-lab]'));
     q('[data-account-lab]').click();
     assert.deepEqual(navigations, ['/laboratorio/']);
     assert.equal(q('[data-frame-switch]').checked, true);

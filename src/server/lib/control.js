@@ -1,0 +1,142 @@
+import { hash, sessionToken, randomHex } from './auth.js';
+const token = (request) => hash(sessionToken(request));
+export async function device(request, db, session) {
+  const agent = request.headers.get('User-Agent') || '';
+  const os =
+    /Android|iPhone|iPad|Windows|Macintosh|Linux/i.exec(agent)?.[0] || 'Sistema desconocido';
+  const browser = /Edg\//.test(agent)
+    ? 'Edge'
+    : /Firefox|Chrome|Safari/i.exec(agent)?.[0] || 'Navegador';
+  await db
+    .prepare(
+      'INSERT INTO session_devices VALUES(?,?,?,?) ON CONFLICT(token_hash) DO UPDATE SET seen=excluded.seen,label=excluded.label',
+    )
+    .bind(session ?? (await token(request)), randomHex(16), os + ' · ' + browser, Date.now())
+    .run();
+}
+export async function control(request, db, user, bodyJSON, reply) {
+  if (!user.isAdmin) return reply({ error: 'Solo administradores.' }, 403);
+  if (request.method === 'GET') {
+    const now = Date.now();
+    const local = new Date(now - 10800000);
+    const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
+    const users = (
+      await db
+        .prepare(
+          'SELECT a.id,a.username,(SELECT SUM(estimated_bytes) FROM playback_usage WHERE user_id=a.id AND day>=?) AS used,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly FROM accounts a LEFT JOIN user_limits l ON l.user_id=a.id ORDER BY username',
+        )
+        .bind(day)
+        .all()
+    ).results;
+    const devices = (
+      await db
+        .prepare(
+          'SELECT s.user_id AS id,d.device_id AS device,d.label,d.seen,s.token_hash=? AS current FROM account_sessions s LEFT JOIN session_devices d ON s.token_hash=d.token_hash WHERE s.expires_at>? ORDER BY d.seen DESC',
+        )
+        .bind(await token(request), now)
+        .all()
+    ).results;
+    const top = (
+      await db
+        .prepare(
+          'SELECT * FROM (SELECT media_type AS type,MAX(title) AS title, COUNT(*) AS views,ROW_NUMBER() OVER(PARTITION BY media_type ORDER BY COUNT(*) DESC) AS pos FROM viewing_sessions WHERE started_at>=? GROUP BY media_type,media_id) WHERE pos<=10 ORDER BY pos',
+        )
+        .bind(now - 30 * 86400000)
+        .all()
+    ).results;
+    return reply({ users, devices, top });
+  }
+  if (request.method !== 'PUT' || request.headers.get('Origin') !== new URL(request.url).origin)
+    return reply({ error: 'Operación no permitida.' }, 403);
+  const data = await bodyJSON(request).catch(() => null);
+  if (!data || typeof data.id !== 'string') return reply({ error: 'Cuenta no válida.' }, 400);
+  const { id, action, simultaneous, monthly } = data;
+  if (
+    action === 'limits' &&
+    Number.isInteger(simultaneous) &&
+    simultaneous >= 0 &&
+    simultaneous <= 100 &&
+    Number.isInteger(monthly) &&
+    monthly >= 0 &&
+    monthly <= 100000
+  ) {
+    await db
+      .prepare(
+        'INSERT INTO user_limits VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET simultaneous=excluded.simultaneous,monthly=excluded.monthly',
+      )
+      .bind(id, simultaneous, monthly)
+      .run();
+  } else if (
+    action === 'logout' &&
+    (data.device === null || (typeof data.device === 'string' && data.device))
+  ) {
+    await db
+      .prepare(
+        'DELETE FROM account_sessions WHERE user_id=? AND token_hash<>? AND (? IS NULL OR token_hash IN (SELECT token_hash FROM session_devices WHERE device_id=?))',
+      )
+      .bind(id, await token(request), data.device, data.device)
+      .run();
+  } else return reply({ error: 'Revisá los límites o el dispositivo.' }, 400);
+  return reply({ ok: true });
+}
+
+export async function checkPlayer(request, db, user, data, reply) {
+  const player = data.player ?? '00000000-0000-0000-0000-000000000000';
+  if (typeof player !== 'string' || !/^[a-f0-9-]{36}$/i.test(player))
+    return reply({ error: 'Reproductor no válido.' }, 400);
+  const key = await token(request);
+  const now = Date.now(),
+    local = new Date(now - 10800000);
+  const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
+  if (!data.playing) {
+    await db
+      .prepare('DELETE FROM active_players WHERE token_hash=? AND player=?')
+      .bind(key, player)
+      .run();
+    return;
+  }
+  const limit = await db
+    .prepare('SELECT monthly,simultaneous FROM user_limits WHERE user_id=?')
+    .bind(user.id)
+    .first();
+  if (limit?.monthly) {
+    const usage = await db
+      .prepare(
+        'SELECT SUM(estimated_bytes) AS bytes FROM playback_usage WHERE user_id=? AND day>=?',
+      )
+      .bind(user.id, day)
+      .first();
+    if (usage.bytes >= limit.monthly * 1e9)
+      return reply({ error: 'Alcanzaste el límite mensual de datos.' }, 429);
+  }
+  const count = limit?.simultaneous || 0;
+  const result = await db
+    .prepare(
+      `INSERT INTO active_players SELECT ?,?,?,?
+ WHERE ?=0 OR (SELECT COUNT(*) FROM active_players WHERE user_id=? AND expires>? AND NOT(token_hash=? AND player=?))<?
+ ON CONFLICT(token_hash,player) DO UPDATE SET expires=excluded.expires`,
+    )
+    .bind(key, player, user.id, now + 75000, count, user.id, now, key, player, count)
+    .run();
+  if (!result.meta.changes)
+    return reply({ error: 'Alcanzaste el límite de reproducciones simultáneas.' }, 429);
+}
+
+export async function playbackBlock(request, env, user) {
+  if (!user?.id || !env.DB) return;
+  const now = Date.now(),
+    local = new Date(now - 10800000);
+  const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
+  const limits = await env.DB.prepare(
+    `SELECT l.monthly,l.simultaneous,
+ (SELECT SUM(estimated_bytes) FROM playback_usage WHERE user_id=l.user_id AND day>=?) AS used,
+ (SELECT COUNT(*) FROM active_players WHERE user_id=l.user_id AND expires>? AND token_hash<>?) AS others
+ FROM user_limits l WHERE l.user_id=?`,
+  )
+    .bind(day, now, await token(request), user.id)
+    .first();
+  if (limits?.monthly && limits.used >= limits.monthly * 1e9)
+    return 'Alcanzaste el límite mensual de datos.';
+  if (limits?.simultaneous && limits.others >= limits.simultaneous)
+    return 'Alcanzaste el límite de reproducciones simultáneas.';
+}

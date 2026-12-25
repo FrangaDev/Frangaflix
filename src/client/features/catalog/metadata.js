@@ -64,6 +64,9 @@ export function createMetadata(dependencies, host = globalThis) {
     return (meta.videos || [])
       .map((v) => ({
         season: Number(v.season),
+        ...(v.intro || v.recap || v.chapters
+          ? { intro: v.intro, recap: v.recap, chapters: v.chapters }
+          : {}),
         episode: Number(v.episode ?? v.number),
         title: v.name || v.title || '',
         overview: v.overview || v.description || '',

@@ -1,5 +1,5 @@
 // Solo tiempo de reproducción efectiva. No contar saltos ni esperas.
-export function trackUsage(video, source, account, env, current) {
+export function trackUsage(video, source, account, env, current, onDenied) {
   const owner = account?.user?.id;
   if (!owner || !account?.reportUsage) return;
   let since = 0,
@@ -7,6 +7,7 @@ export function trackUsage(video, source, account, env, current) {
     active = false,
     reported = false,
     closed = false;
+  const player = env.crypto?.randomUUID?.() || env.window.crypto.randomUUID();
   const provider = source.provider || 'otro';
   function accrue() {
     const now = env.Date.now();
@@ -20,13 +21,21 @@ export function trackUsage(video, source, account, env, current) {
       bytes && Number.isFinite(video.duration) && video.duration > 0
         ? bytes / video.duration
         : 500000;
-    account.reportUsage({
-      owner,
-      provider,
-      playing,
-      failure,
-      seconds,
-      bytes: Math.min(5e9, Math.round(rate * seconds * (video.playbackRate || 1))),
+    Promise.resolve(
+      account.reportUsage({
+        player,
+        owner,
+        provider,
+        playing,
+        failure,
+        seconds,
+        bytes: Math.min(5e9, Math.round(rate * seconds * (video.playbackRate || 1))),
+      }),
+    ).catch((error) => {
+      if (!closed && current() && [401, 403, 429].includes(error.status)) {
+        video.pause();
+        onDenied?.(error.message);
+      }
     });
     elapsed = 0;
     reported = playing;

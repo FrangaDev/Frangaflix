@@ -1302,7 +1302,18 @@ export function createPlayer(dependencies, host = globalThis) {
       },
     });
     try {
-      dependencies.controls?.mount(v, activeMedia, activeEpisode, start);
+      dependencies.controls?.mount(
+        v,
+        activeMedia,
+        activeMedia?.type === 'tv'
+          ? dependencies.metadata
+              ?.get?.(activeMedia)
+              ?.episodes?.find(
+                (e) => e.season === activeEpisode?.season && e.episode === activeEpisode?.episode,
+              ) || activeEpisode
+          : activeEpisode,
+        start,
+      );
     } catch {
       v.controls = true;
     }
@@ -1350,7 +1361,9 @@ export function createPlayer(dependencies, host = globalThis) {
         metric.waitingAt = 0;
       }
     };
-    finishUsage = trackUsage(v, source, dependencies.account, environment, current);
+    finishUsage = trackUsage(v, source, dependencies.account, environment, current, (message) =>
+      status(message, true),
+    );
     const recordQoE = (ok) => {
       if (metric.recorded) return;
       pauseMetric();

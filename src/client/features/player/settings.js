@@ -175,6 +175,11 @@ export function createSettings(dependencies, host = globalThis) {
       toggle.checked = next.checked;
     });
   }
+  const sleep = environment.document.createElement('label');
+  sleep.className = 'settings-autoplay';
+  sleep.innerHTML =
+    'Temporizador de pausa <select id="fx-sleep"><option value="0">Desactivado</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option></select>';
+  hub.append(sleep);
   panel.addEventListener('change', refresh);
   panel.addEventListener('input', (event) => {
     if (event.target.name !== 'player-quality') refresh();

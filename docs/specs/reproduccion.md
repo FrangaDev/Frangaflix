@@ -133,3 +133,7 @@ El primer avance válido registra la sesión. Las actualizaciones posteriores so
 ## Controles visuales (FGX-129)
 
 El fondo de carga se retira al iniciar el video. El indicador en segundos refleja la reserva continua desde la posición actual cuando hay espacio. Para la vista previa se conservan en memoria hasta 96 miniaturas por montaje, a lo sumo una por intervalo de diez segundos. Si no hay un cuadro a cinco segundos o menos se muestra la hora. No hay descargas ni saltos para crear miniaturas. Para dos a ocho pistas disponibles se ofrecen botones que delegan al selector original.
+
+## Ayudas de reproducción (FGX-134)
+
+La hora estimada de finalización considera la velocidad. El temporizador de ajustes pausa el video tras 15, 30, 45, 60 o 90 minutos. Se respetan marcas de capítulos o datos de intro y recap con inicio y fin en segundos validados. No se aplican saltos predeterminados. El porcentaje de serie y la acción de marcar temporada excluyen episodios con fecha futura.

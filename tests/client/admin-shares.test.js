@@ -20,11 +20,12 @@ it('permite alternar solo las conexiones propias disponibles para otras cuentas'
     { window, document, fetch, AbortSignal },
   );
   await document.querySelector('[data-account-admin]').onclick();
+  await document.querySelectorAll('#admin-dialog nav button')[1].onclick();
   const controls = document.querySelectorAll('.admin-shares button');
   expect(controls).toHaveLength(2);
   expect(controls[0].disabled).toBe(true);
   await controls[1].onclick();
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({
+  expect(JSON.parse(fetch.mock.calls.find(([, o]) => o.method === 'PATCH')[1].body)).toEqual({
     action: 'share',
     provider: 'aiostreams',
     enabled: true,

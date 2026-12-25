@@ -115,6 +115,7 @@ it('guarda el límite personalizado y separa las estadísticas por cuenta', asyn
     provider: 'latinobrid',
     seconds: 30,
     bytes: 15000000,
+    player: 'a'.repeat(36),
     playing: true,
     failure: false,
   };
@@ -128,4 +129,45 @@ it('guarda el límite personalizado y separa las estadísticas por cuenta', asyn
   assert.equal(summary.users[0].live, 1);
   assert.equal(summary.users[0].bytes, 30000000);
   assert.equal(summary.errors[0].failures, 1);
+});
+it('controla dispositivos, sesiones, concurrencia y cuota mensual', async () => {
+  const { call, signIn } = await setup();
+  const admin = await signIn('franlopez', 'admin6pass'),
+    one = await signIn('juan', 'amigo6'),
+    two = await signIn('juan', 'amigo6');
+  const control = (body) => call('admin/control', 'PUT', { id: 'u1', ...body }, admin);
+  assert.equal((await call('admin/control', 'GET', undefined, one)).status, 403);
+  assert.equal((await control({ action: 'limits', simultaneous: 1, monthly: 1 })).status, 200);
+  const pulse = (who, playing, bytes = 0) =>
+    call(
+      'usage',
+      'POST',
+      {
+        player: 'b'.repeat(36),
+        owner: 'u1',
+        provider: 'aiostreams',
+        playing,
+        bytes,
+        seconds: 0,
+        failure: false,
+      },
+      who,
+    );
+  assert.equal((await pulse(one, true)).status, 200);
+  assert.equal((await pulse(two, true)).status, 429);
+  assert.equal((await pulse(one, false)).status, 200);
+  assert.equal((await pulse(two, true, 1000000000)).status, 200);
+  assert.equal((await pulse(two, true)).status, 429);
+  const data = await (await call('admin/control', 'GET', undefined, admin)).json();
+  assert.equal(data.users.find((u) => u.id === 'u1').used, 1e9);
+  const device = data.devices.find((d) => d.id === 'u1' && d.device);
+  assert.ok(device);
+  assert.equal((await control({ action: 'logout', device: device.device })).status, 200);
+  const sessions = await Promise.all(
+    [one, two].map(async (auth) => (await call('session', 'GET', undefined, auth)).status),
+  );
+  assert.deepEqual(sessions.sort(), [200, 401]);
+  assert.equal((await control({ action: 'logout', device: null })).status, 200);
+  assert.equal((await call('session', 'GET', undefined, one)).status, 401);
+  assert.equal((await call('session', 'GET', undefined, two)).status, 401);
 });

@@ -1,3 +1,4 @@
+import { skipAt } from './chapters.js';
 // @ts-check
 import { createSeekPreview } from './seek-preview.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -16,7 +17,9 @@ export function createControls(dependencies, host = globalThis) {
 
   const el = (id) => environment.document.getElementById(id),
     clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-  let active = null;
+  let active = null,
+    sleepTimer,
+    deadline = 0;
   const clock = (seconds) => {
     if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
     const h = Math.floor(seconds / 3600),
@@ -53,7 +56,7 @@ export function createControls(dependencies, host = globalThis) {
       </div>
       <div class="fx-busy" hidden><span class="fx-spinner"></span><span class="fx-busy-text">Cargando video…</span></div>
       <div class="fx-feedback" role="status" hidden></div>
-      <div class="fx-bottom">
+      <button class="fx-skip" hidden></button><div class="fx-bottom"><div class="fx-finish"></div>
         <div class="fx-seek-row">
           <div class="fx-track"><output class="fx-seek-preview" hidden></output><input class="fx-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Posición del video" disabled></div>
           <span class="fx-reserve" hidden></span><button class="fx-time" aria-label="Mostrar tiempo restante">0:00 / 0:00</button>
@@ -98,6 +101,27 @@ export function createControls(dependencies, host = globalThis) {
       listen(v, 'timeupdate', () => {
         if (playback() === v) preview.sample();
       });
+    const skip = q('.fx-skip'),
+      finish = q('.fx-finish'),
+      sleep = el('fx-sleep');
+    if (sleep) {
+      sleep.value = deadline ? String(sleep.dataset.duration) : '0';
+      listen(sleep, 'change', () => {
+        environment.clearTimeout(sleepTimer);
+        sleep.dataset.duration = sleep.value;
+        deadline = Number(sleep.value) ? environment.Date.now() + Number(sleep.value) * 60000 : 0;
+        if (deadline)
+          sleepTimer = environment.setTimeout(
+            () => {
+              deadline = 0;
+              sleep.value = '0';
+              active?.sleep();
+            },
+            Number(sleep.value) * 60000,
+          );
+        update();
+      });
+    }
     const toolbar = q('.fx-bottom'),
       center = q('.fx-center');
     if (native) {
@@ -293,6 +317,25 @@ export function createControls(dependencies, host = globalThis) {
             : 0),
         time =
           pending?.time ?? (Number.isFinite(playback().currentTime) ? playback().currentTime : 0);
+      const chapter = skipAt(v, episode, time, duration);
+      skip.hidden = !chapter;
+      if (chapter) {
+        skip.textContent = chapter.label;
+        skip.onclick = () => jump(chapter.end);
+      }
+      const ends = duration
+        ? new environment.Date(
+            environment.Date.now() +
+              (Math.max(0, duration - time) * 1000) / (playback().playbackRate || 1),
+          ).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+        : '';
+      finish.textContent =
+        (ends ? 'Termina a las ' + ends : '') +
+        (deadline
+          ? ' · Pausa en ' +
+            Math.max(1, Math.ceil((deadline - environment.Date.now()) / 60000)) +
+            ' min'
+          : '');
       q('.fx-seek').disabled = !duration;
       q('.fx-seek').setAttribute('aria-valuetext', clock(time) + ' de ' + clock(duration));
       if (!seeking) q('.fx-seek').value = duration ? Math.round((time / duration) * 1000) : 0;
@@ -614,6 +657,12 @@ export function createControls(dependencies, host = globalThis) {
       update,
       updateVolume,
       layoutCaptions,
+      sleep() {
+        playback().pause();
+        announce('Temporizador finalizado');
+        show();
+        update();
+      },
       destroy() {
         disposed = true;
         controller.abort();

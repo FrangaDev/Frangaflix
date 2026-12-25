@@ -1,3 +1,4 @@
+import { playbackBlock } from '../lib/control.js';
 import { fallbackFrameProviders, isRetiredFrameProvider } from '../../shared/frame-providers.js';
 import { catalogRoute } from '../lib/catalog-addons.js';
 import { attachSourceTransport } from '../lib/client-source-transport.js';
@@ -589,6 +590,8 @@ export async function frameRoute(request, env = {}, user = null) {
         return json({ success: false, error: 'Título o proveedor no válido' }, 400);
     }
     if (route === 'stream') {
+      const block = await playbackBlock(request, env, user);
+      if (block) return json({ success: false, code: 'ACCOUNT_PLAYBACK_LIMIT', error: block }, 403);
       const provider = target.searchParams.get('provider');
       if (isRetiredFrameProvider(provider))
         return json({ success: false, error: 'Este proveedor fue retirado.' }, 404);

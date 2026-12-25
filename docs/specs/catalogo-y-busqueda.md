@@ -251,3 +251,7 @@ En Seguir viendo, el foco de teclado y el puntero muestran el icono de reproducc
 En Mi lista, el calendario usa las fechas de los próximos 90 días de las series favoritas ya consultadas para los avisos. Los avisos se muestran dentro de la web. Las recomendaciones siguen utilizando historial, vistos y favoritos.
 
 Tu cuenta muestra el tiempo de reproducción de los últimos 7 y 30 días con corte diario UTC−3. Al reproducir en el reproductor web se envían mediciones por cuenta y proveedor. Se guardan agregados diarios en playback_usage sin títulos ni enlaces. Los administradores ven actividad reciente (75 segundos), GB estimados y hasta 60 grupos diarios de errores por proveedor. El panel abierto consulta cada 30 segundos. Los GB se estiman por tamaño, duración y velocidad, con 4 Mbps como referencia cuando faltan datos. La información es aproximada y no representa facturación ni tráfico real de red.
+
+## Exploración (FGX-134)
+
+El catálogo incluye búsqueda por actuación y dirección mediante el primer resultado de persona, próximos estrenos de películas y filtros de películas y series por plataforma en Argentina. Se reutiliza el servicio de metadatos de descubrimiento. La búsqueda general conserva sus consultas recientes por cuenta. Las colecciones identificadas se ordenan por fecha de estreno y se conservan las sagas locales. Si no hay datos de colección la ficha funciona sin esa sección.

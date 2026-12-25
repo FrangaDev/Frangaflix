@@ -397,6 +397,58 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     return section;
   }
 
+  let exploreTicket = 0;
+  async function explore(mode) {
+    const ticket = ++exploreTicket,
+      platform = mode === 'tv' || mode === 'movie',
+      query = platform ? el('watch-provider').value : el('person-name').value.trim();
+    const status = el('explore-status'),
+      target = el('explore-results');
+    target.replaceChildren();
+    status.textContent = 'Consultando…';
+    try {
+      const data = await dependencies.api(
+        '/api/discovery?explore=' +
+          mode +
+          (mode === 'upcoming' ? '' : '&q=' + encodeURIComponent(query)),
+      );
+      if (ticket !== exploreTicket) return;
+      status.textContent =
+        (mode === 'upcoming'
+          ? 'Próximos estrenos'
+          : platform
+            ? el('watch-provider').selectedOptions[0].textContent + ' · Argentina'
+            : data.name || query) +
+        ' · ' +
+        data.results.length +
+        ' títulos';
+      for (const raw of data.results) {
+        const item = dependencies.media.normalize(raw);
+        dependencies.catalog.card(item, target);
+        if (mode === 'upcoming' && raw.date) {
+          const meta = target.lastElementChild?.querySelector('.card-meta');
+          if (meta) meta.textContent = raw.date.split('-').reverse().join('/') + ' · Película';
+        }
+      }
+    } catch {
+      if (ticket === exploreTicket)
+        status.textContent = 'No se pudo consultar el catálogo. Volvé a intentarlo.';
+    }
+  }
+  if (el('person-form')) {
+    el('platform-form').onsubmit = (event) => {
+      event.preventDefault();
+      void explore(el('watch-type').value);
+    };
+    el('person-form').onsubmit = (event) => {
+      event.preventDefault();
+      void explore(el('person-role').value);
+    };
+    el('upcoming-films').onclick = () => explore('upcoming');
+    el('explore').ontoggle = () => {
+      if (el('explore').open && !exploreTicket) void explore('upcoming');
+    };
+  }
   function render() {
     const content = el('content');
     const personalized = renderForYou();

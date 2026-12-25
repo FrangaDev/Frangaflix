@@ -5,12 +5,11 @@ export function mountUsage(dialog, env, api, owner) {
   panel.innerHTML = '<summary>Tiempo de reproducción</summary><div></div>';
   dialog.querySelector('[data-account-stats]').after(panel);
   const rows = panel.querySelector('div');
-  let timer,
-    ticket = 0,
+  let ticket = 0,
     id;
   function reset() {
     ticket++;
-    env.clearTimeout(timer);
+
     rows.replaceChildren();
   }
   function row(tag, text) {
@@ -29,32 +28,6 @@ export function mountUsage(dialog, env, api, owner) {
       rows.replaceChildren();
       row('p', 'Últimos 7 días · ' + duration(data.week));
       row('p', 'Últimos 30 días · ' + duration(data.month));
-      if (data.users) {
-        row('h4', 'Administración · Reproduciendo ahora');
-        row(
-          'p',
-          data.users
-            .filter((u) => u.live)
-            .map((u) => u.username)
-            .join(', ') || 'Sin actividad reciente',
-        );
-        row('h4', 'Consumo estimado · 30 días');
-        for (const u of data.users)
-          row('p', u.username + ' · ' + (u.bytes / 1e9).toFixed(2) + ' GB');
-        row('h4', 'Errores por proveedor · 30 días');
-        if (!data.errors.length) row('p', 'Sin fallos registrados');
-        for (const e of data.errors)
-          row(
-            'p',
-            new Date(e.day * 86400000).toLocaleDateString('es-AR', { timeZone: 'UTC' }) +
-              ' · ' +
-              e.provider +
-              ' · ' +
-              e.failures,
-          );
-        row('small', 'Actualización cada 30 s. El estado puede demorar hasta 75 s.');
-        timer = env.setTimeout(load, 30000);
-      }
     } catch {
       if (seq === ticket) {
         rows.replaceChildren();

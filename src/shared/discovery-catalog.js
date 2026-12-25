@@ -122,6 +122,9 @@ export function discoveryTitles(items, fallbackType = '') {
         id,
         type,
         title: title.slice(0, 250),
+        ...(fallbackType === 'movie' && item.release_date
+          ? { date: String(item.release_date).slice(0, 10) }
+          : {}),
         year: String(item.release_date || item.first_air_date || '').slice(0, 4),
         rating: rating > 0 && rating <= 10 ? Math.round(rating * 10) / 10 : '',
         poster: image(

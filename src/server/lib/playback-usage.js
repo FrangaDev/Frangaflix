@@ -1,3 +1,4 @@
+import { checkPlayer, device } from './control.js';
 const DAY = 86400000;
 export async function playbackUsage(request, db, user, readBody, reply) {
   const now = Date.now();
@@ -55,6 +56,9 @@ export async function playbackUsage(request, db, user, readBody, reply) {
     typeof failure !== 'boolean'
   )
     return invalid();
+  const denied = await checkPlayer(request, db, user, data, reply);
+  if (denied) return denied;
+  if (playing && seconds === 0) await device(request, db);
   await db
     .prepare(
       `INSERT INTO playback_usage(user_id,day,provider,seconds,estimated_bytes,failures,last_error,updated,playing)

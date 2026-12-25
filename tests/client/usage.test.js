@@ -47,3 +47,11 @@ it('prioriza dual compatible y menor tamaño, degradando fallos recientes', () =
   );
   expect(rows.find((r) => r.recommended).index).toBe(2);
 });
+import { skipAt } from '../../src/client/features/player/chapters.js';
+it('ofrece saltos solo dentro de segmentos válidos', () => {
+  const item = { intro: { start: 125, end: 178 }, recap: { start: 0, end: 42 } };
+  expect(skipAt({}, item, 1, 500).end).toBe(42);
+  expect(skipAt({}, item, 125, 500).end).toBe(178);
+  expect(skipAt({}, item, 178, 500)).toBeUndefined();
+  expect(skipAt({}, item, 125, 150)).toBeUndefined();
+});

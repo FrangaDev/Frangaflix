@@ -74,6 +74,9 @@ export function createSeries(dependencies, host = globalThis) {
       .map((e) => ({
         season: e.season,
         episode: e.number,
+        ...(e.intro || e.recap || e.chapters
+          ? { intro: e.intro, recap: e.recap, chapters: e.chapters }
+          : {}),
         title: e.name || 'Episodio ' + e.number,
         overview: plain(e.summary),
         image: dependencies.metadata.safeImage(e.image?.medium || e.image?.original),
@@ -167,6 +170,9 @@ export function createSeries(dependencies, host = globalThis) {
             episodes = season.episodes
               .map((e) => ({
                 season: Number(e.season_number ?? item.number),
+                ...(e.intro || e.recap || e.chapters
+                  ? { intro: e.intro, recap: e.recap, chapters: e.chapters }
+                  : {}),
                 episode: Number(e.number ?? e.episode_number),
                 title: e.name || e.title || '',
                 overview: plain(e.overview),

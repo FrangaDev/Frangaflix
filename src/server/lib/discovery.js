@@ -1,3 +1,4 @@
+import { explore } from './explore.js';
 // @ts-check
 import {
   DISCOVERY_NETWORKS,
@@ -31,6 +32,7 @@ function interleave(first, second) {
  */
 export async function discoveryRoute(request) {
   const incoming = new URL(request.url);
+  if (incoming.searchParams.has('explore')) return explore(incoming, request);
   const platform = incoming.searchParams.get('platform');
   const category = incoming.searchParams.get('category');
   if (

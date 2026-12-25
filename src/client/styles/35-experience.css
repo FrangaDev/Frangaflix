@@ -263,3 +263,147 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
     transition: opacity 160ms ease;
   }
 }
+#admin-dialog[open] {
+  width: min(1100px, 96vw);
+  max-width: none;
+  height: 90dvh;
+  max-height: 94dvh;
+  padding: clamp(14px, 3vw, 34px);
+  background: #10131c;
+  color: #f7f8ff;
+  border: 1px solid #343948;
+  border-radius: 22px;
+  overflow: auto;
+}
+#admin-dialog::backdrop {
+  background: #03050cdb;
+}
+#admin-dialog nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 26px;
+}
+#admin-dialog nav button {
+  border-radius: 24px;
+  background: #202534;
+  padding: 10px 16px;
+}
+#admin-dialog nav button[aria-pressed='true'] {
+  background: #f2f5ff;
+  color: #10131c;
+}
+#admin-dialog :is(.dash-grid, .dash-metrics) {
+  display: grid;
+  gap: 14px;
+  margin: 20px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+#admin-dialog .dash-metrics {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+#admin-dialog :is(article, .dash-metrics > div, .account-admin) {
+  background: #191e2b;
+  border: 1px solid #303747;
+  border-radius: 16px;
+  padding: clamp(12px, 2vw, 22px);
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+#admin-dialog .dash-metrics strong {
+  display: block;
+  color: #8ce4d1;
+  font-size: 2rem;
+}
+#admin-dialog .dash-metrics span {
+  font-size: clamp(11px, 1.4vw, 15px);
+}
+#admin-dialog article p {
+  padding: 8px 0;
+  margin: 0;
+  border-bottom: 1px solid #ffffff14;
+}
+#admin-dialog article label {
+  display: inline-grid;
+  gap: 6px;
+  margin: 8px 16px 8px 0;
+}
+#admin-dialog input[type='number'] {
+  width: 112px;
+  border-radius: 10px;
+  background: #0c101a;
+  color: white;
+  padding: 10px;
+  border: 1px solid #48536a;
+}
+#admin-dialog article button {
+  margin: 6px;
+}
+#admin-dialog .account-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+#admin-dialog [hidden] {
+  display: none !important;
+}
+#explore {
+  margin: 14px 0;
+  padding: 16px;
+  background: #141821;
+  border-radius: 16px;
+}
+#explore summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+:is(#person-form, #platform-form) {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+:is(#person-form, #platform-form) :is(select, input) {
+  padding: 10px;
+  background: #212635;
+  color: white;
+  border-radius: 10px;
+  border: 1px solid #48536a;
+  max-width: 100%;
+}
+#series-progress {
+  color: #9ce4d4;
+  font-weight: 600;
+  margin: 12px 0;
+}
+#season-seen {
+  margin-bottom: 14px;
+}
+.fx-chrome .fx-skip {
+  position: absolute;
+  right: 5%;
+  bottom: 32%;
+  background: #10131dea;
+  color: white;
+  border: 1px solid #fff9;
+  border-radius: 24px;
+  width: auto;
+  padding: 10px 18px;
+  pointer-events: auto;
+  z-index: 5;
+}
+.fx-finish {
+  text-align: right;
+  color: #dbe8ff;
+  font-size: 12px;
+  padding-right: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#fx-sleep {
+  color: white;
+  background: #212635;
+  padding: 6px;
+  border-radius: 10px;
+}

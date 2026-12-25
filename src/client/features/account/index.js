@@ -535,12 +535,12 @@ export function createAccount(dependencies, host = globalThis) {
     recordViewing: viewings.record,
     reportUsage(data) {
       if (state.mode === 'account' && state.user.id === data.owner)
-        void api('usage', {
+        return api('usage', {
           method: 'POST',
           keepalive: true,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data),
-        }).catch(() => {});
+        });
     },
     read,
     save,

@@ -244,6 +244,40 @@
             La fecha de estreno no garantiza que una fuente ya tenga el video disponible.
           </p>
         </details>
+        <details id="explore" class="catalog-disclosure">
+          <summary>Explorar estrenos, plataformas y personas</summary>
+          <form id="person-form">
+            <select aria-label="Buscar por" id="person-role">
+              <option value="actor">Actuación</option>
+              <option value="director">Dirección</option>
+            </select>
+            <input
+              type="search"
+              placeholder="Nombre y apellido"
+              aria-label="Nombre y apellido"
+              minlength="2"
+              maxlength="100"
+              required
+              id="person-name"
+            /><button>Buscar</button
+            ><button type="button" id="upcoming-films">Próximos estrenos</button>
+          </form>
+          <form id="platform-form">
+            <select id="watch-provider" aria-label="Plataforma en Argentina">
+              <option value="netflix">Netflix</option>
+              <option value="primevideo">Prime Video</option>
+              <option value="hbomax">HBO Max</option>
+              <option value="disney">Disney+</option>
+              <option value="appletv">Apple TV+</option>
+              <option value="paramount">Paramount+</option></select
+            ><select id="watch-type" aria-label="Tipo de contenido">
+              <option value="movie">Películas</option>
+              <option value="tv">Series</option></select
+            ><button>Filtrar por plataforma</button>
+          </form>
+          <p id="explore-status" role="status"></p>
+          <div class="rail" id="explore-results"></div>
+        </details>
         <div id="content"></div>
         <div class="more"><button id="more" hidden>Cargar más resultados</button></div>
       </section>
@@ -328,6 +362,8 @@
       <section id="episode-browser" hidden>
         <h3>Temporadas y episodios</h3>
         <p id="series-summary" class="series-summary" role="status"></p>
+        <div id="series-progress"></div>
+        <button id="season-seen" type="button">Marcar temporada como vista</button>
         <div id="season-tabs" class="season-tabs" aria-label="Temporadas"></div>
         <div id="series-recovery" hidden>
           <button id="series-retry">Reintentar carga</button

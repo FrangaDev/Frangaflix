@@ -1,9 +1,10 @@
+import { control, device } from '../lib/control.js';
 import { playbackUsage } from '../lib/playback-usage.js';
 import { viewingSessions } from '../lib/viewing-sessions.js';
 import { sanitizePlaybackState } from '../lib/resume-state.js';
 import { editCatalog } from '../lib/catalog-addons.js';
-import { authenticate, login, logout, changePassword } from '../lib/auth.js';
-import { adminRoute, adminSettingsRoute } from '../lib/account-admin.js';
+import { hash, authenticate, login, logout, changePassword } from '../lib/auth.js';
+import { bodyJSON, adminRoute, adminSettingsRoute } from '../lib/account-admin.js';
 import { readSettings } from '../lib/settings.js';
 import { addonsEnabled, addonStatus, saveAddon } from '../lib/account-addons.js';
 import { validateAddon } from '../lib/addon-streams.js';
@@ -153,6 +154,7 @@ export async function accountRoute(request, env, options) {
         '/api/account/session',
         '/api/account/viewings',
         '/api/account/usage',
+        '/api/account/admin/control',
         '/api/account/library',
         '/api/account/login',
         '/api/account/logout',
@@ -182,6 +184,9 @@ export async function accountRoute(request, env, options) {
         return reply({ error: 'Solicitud no válida.' }, 400);
       }
       const result = await login(request, env, credentials, options);
+      await device(request, env.DB, await hash(result.cookie.split(';')[0].split('=')[1])).catch(
+        () => {},
+      );
       return reply({ user: result.user }, 200, { 'Set-Cookie': result.cookie });
     }
     if (route === '/api/account/password') {
@@ -236,6 +241,14 @@ export async function accountRoute(request, env, options) {
       await saveAddon(env, user, input.provider, config);
       return reply(await addonStatus(env, user));
     }
+    if (route === '/api/account/admin/control')
+      return await control(
+        request,
+        env.DB,
+        await authenticate(request, env, options),
+        bodyJSON,
+        reply,
+      );
     if (route === '/api/account/usage')
       return await playbackUsage(
         request,
@@ -255,6 +268,7 @@ export async function accountRoute(request, env, options) {
       return reply({ error: 'Método no permitido.' }, 405);
     const user = await authenticate(request, env, options);
     if (route === '/api/account/session') {
+      await device(request, env.DB).catch(() => {});
       const { frameProxy } = await readSettings(env);
       return reply({ user, settings: { frameProxy } });
     }

@@ -207,7 +207,32 @@ export function createSagas(dependencies, host = globalThis) {
   async function load(media) {
     clear();
     const info = find(media);
-    if (!info) return;
+    if (!info) {
+      if (media?.type !== 'movie' || !/^\d+$/.test(media.id) || !environment.fetch) return;
+      const probe = new environment.AbortController();
+      controller = probe;
+      try {
+        const response = await environment.fetch(
+          '/api/frame/discovery?explore=collection&q=' + media.id,
+          { signal: probe.signal },
+        );
+        const data = await response.json();
+        if (
+          probe.signal.aborted ||
+          !response.ok ||
+          data.results?.length < 2 ||
+          !data.results?.some((m) => key(m) === key(media))
+        )
+          return;
+        groups.push({ name: data.name, items: data.results });
+        current = media;
+        root.hidden = false;
+        render();
+      } catch {
+        /* La ficha sigue disponible sin colección. */
+      }
+      return;
+    }
     current = media;
     const own = new environment.AbortController();
     controller = own;

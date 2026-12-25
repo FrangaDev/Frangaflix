@@ -1,3 +1,4 @@
+import { dashboard } from './dashboard.js';
 // @ts-check
 import { mountCatalogSettings } from './catalog-settings.js';
 import { featuredProviders } from '../../../shared/frame-providers.js';
@@ -22,7 +23,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   panel.hidden = true;
   panel.innerHTML =
     '<h3>Administración</h3><label class="account-switch"><input type="checkbox" role="switch" data-frame-switch><span>Usar FrameXTV como respaldo de video</span></label><p class="fine" data-frame-status role="status" aria-live="polite"></p><label class="account-switch"><input type="checkbox" role="switch" checked disabled data-torbox-limit><span>Limitar LatinoBrid y AIOStreams por archivo para todos</span></label><label>Máximo en GB <input data-limit-gb type="number" min="1" max="999" step="1" value="15" disabled></label><button type="button" data-limit-save disabled>Guardar máximo</button><p class="fine" data-limit-status role="status"></p><h3>Últimas reproducciones</h3><ul class="account-diagnostics" data-diagnostics></ul>';
-  account.append(panel);
+
   const limitSwitch = panel.querySelector('[data-torbox-limit]');
   const limitStatus = panel.querySelector('[data-limit-status]');
   const amount = panel.querySelector('[data-limit-gb]'),
@@ -66,7 +67,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   button.type = 'button';
   button.hidden = true;
   button.dataset.accountAdmin = '';
-  button.textContent = 'Administrar usuarios';
+  button.textContent = 'Abrir administración';
   account.append(button);
   const labButton = environment.document.createElement('button');
   labButton.type = 'button';
@@ -76,7 +77,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   labButton.onclick = () => {
     if (authorized()) environment.location.assign('/laboratorio/');
   };
-  account.append(labButton);
+
   const dialog = environment.document.createElement('dialog');
   dialog.id = 'admin-dialog';
   dialog.innerHTML =
@@ -105,7 +106,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   };
   function setBusy(value) {
     busy = value;
-    for (const control of dialog.querySelectorAll('button:not([data-admin-close])'))
+    for (const control of dialog.querySelectorAll('[data-users-pane] button'))
       control.disabled = value || control.hasAttribute('data-unavailable');
   }
   function clearPassword() {
@@ -125,7 +126,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   function refresh() {
     button.hidden = !authorized();
     labButton.hidden = !authorized();
-    panel.hidden = !authorized();
+    if (!authorized()) panel.hidden = true;
     if (!authorized()) reset();
   }
   function describeSettings(settings) {
@@ -387,17 +388,14 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   q('[data-admin-reload]').onclick = () => {
     if (!busy) load().catch((error) => message(error.message, true));
   };
+  const openDashboard = dashboard(dialog, panel, labButton, environment, authorized, () =>
+    load().catch((error) => message(error.message, true)),
+  );
   button.onclick = async () => {
     if (!authorized()) return;
     account.close();
     dialog.showModal();
-    message('Cargando usuarios…');
-    try {
-      await load();
-      message('');
-    } catch (error) {
-      message(error.message, true);
-    }
+    openDashboard();
   };
   environment.window.addEventListener('frangaflix:library-updated', refresh);
   dependencies.account.ready.then(refresh);

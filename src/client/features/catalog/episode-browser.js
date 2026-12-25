@@ -27,6 +27,10 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
     resetScroll = true;
   }
   function reset() {
+    if (el('season-seen')) {
+      el('season-seen').hidden = true;
+      el('series-progress').textContent = '';
+    }
     clearSearch();
     displaySeason = null;
     el('episode-empty').hidden = true;
@@ -96,6 +100,59 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
       displaySeason = season;
       displayLimit = 24;
       resetScroll = true;
+    }
+    const released = details.episodes.filter(
+      (e) => !(environment.Date.parse(e.released) > environment.Date.now()),
+    );
+    const pending = released.filter(
+      (e) => !dependencies.store.watched[dependencies.media.episodeKey(current, e)],
+    );
+    const remaining = pending.filter((e) => e.season === season);
+    const mark = el('season-seen');
+    if (mark) {
+      mark.hidden = !remaining.length;
+      mark.disabled =
+        !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
+      mark.textContent = 'Marcar temporada ' + season + ' como vista';
+      mark.onclick = () => {
+        if (
+          mark.disabled ||
+          !environment.window.confirm(
+            '¿Marcar ' +
+              remaining.length +
+              ' episodios de la temporada ' +
+              season +
+              ' como vistos?',
+          )
+        )
+          return;
+        for (const e of remaining)
+          dependencies.store.watched[dependencies.media.episodeKey(current, e)] = {
+            season: e.season,
+            episode: e.episode,
+            updated: environment.Date.now(),
+          };
+        dependencies.store.save('frangaflix-watched', dependencies.store.watched);
+        const history = dependencies.store.playbackHistory;
+        const saved = history?.[dependencies.media.key(current)];
+        if (
+          saved &&
+          remaining.some((e) => saved.season === e.season && saved.episode === e.episode)
+        ) {
+          saved.completed = true;
+          saved.upNext = false;
+          dependencies.store.save('fran-cinema-history', history);
+        }
+        dependencies.catalog.renderEpisodes();
+      };
+      el('series-progress').textContent = released.length
+        ? Math.floor((100 * (released.length - pending.length)) / released.length) +
+          '% visto · ' +
+          (released.length - pending.length) +
+          ' de ' +
+          released.length +
+          ' episodios disponibles'
+        : '';
     }
     el('season-picker').value = String(season);
     renderSeasonTabs(details.seasons);
