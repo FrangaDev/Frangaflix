@@ -1,3 +1,17 @@
+export function balancedBuffer(nav) {
+  const net = nav?.connection;
+  if (net?.saveData || nav?.deviceMemory <= 4)
+    return { maxBufferLength: 45, maxMaxBufferLength: 90, maxBufferSize: 48e6 };
+  if (net?.downlink > 0 && net.downlink < 5)
+    return {
+      maxBufferLength: 150,
+      maxMaxBufferLength: 240,
+      abrEwmaDefaultEstimate: Math.max(250000, net.downlink * 750000),
+    };
+  if (net?.downlink >= 10)
+    return { maxBufferLength: 75, maxMaxBufferLength: 150, maxBufferSize: 96e6 };
+  return {};
+}
 import { trackUsage } from './usage.js';
 // @ts-check
 import {
@@ -585,7 +599,8 @@ export function createPlayer(dependencies, host = globalThis) {
           };
     return {
       ...settings,
-      backBufferLength: 45,
+      ...(mode === 'balanced' ? balancedBuffer(environment.navigator) : {}),
+      backBufferLength: environment.navigator?.deviceMemory <= 4 ? 20 : 45,
       maxBufferHole: 0.5,
       highBufferWatchdogPeriod: 2,
       nudgeOffset: 0.1,

@@ -12,18 +12,16 @@ import {
   createSagas,
 } from './features/catalog/index.js';
 import { createNewEpisodes, createSeries } from './features/series/index.js';
-import {
-  createPlayer,
-  createControls,
-  createSettings,
-  createServers,
-  createAspectRatio,
-  createDownloads,
-  createSources,
-  createExtractors,
-  createSourceHealth,
-  createInlineSourceLab,
-} from './features/player/index.js';
+import { createControls } from './features/player/controls.js';
+import { createSettings } from './features/player/settings.js';
+import { createServers } from './features/player/servers.js';
+import { createAspectRatio } from './features/player/aspect-ratio.js';
+import { createDownloads } from './features/player/downloads.js';
+import { createSources } from './features/player/sources.js';
+import { createExtractors } from './features/player/extractors.js';
+import { createSourceHealth } from './features/player/health.js';
+import { lazyPlayer } from './features/player/lazy.js';
+
 import {
   createOpenSubtitles,
   createSubtitleCat,
@@ -84,13 +82,16 @@ let catalog,
 window.__onGCastApiAvailable = (available) => {
   if (available) cast?.initialize();
 };
-await new Promise((resolve, reject) => {
-  const script = document.createElement('script');
-  script.src = '/vendor/hls.min.js';
-  script.onload = resolve;
-  script.onerror = () => reject(new Error('No pudimos cargar el reproductor HLS.'));
-  document.head.append(script);
-});
+function loadHls() {
+  if (window.Hls) return;
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '/vendor/hls.min.js';
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('No pudimos cargar el reproductor HLS.'));
+    document.head.append(script);
+  });
+}
 dom = createDom();
 api = createApi();
 router = createRouter();
@@ -305,63 +306,76 @@ servers = createServers({
     return sources;
   },
 });
-player = createPlayer({
-  get account() {
-    return account;
+player = lazyPlayer(
+  async () => {
+    const [{ createPlayer, createInlineSourceLab }] = await Promise.all([
+      import('./features/player/index.js'),
+      loadHls(),
+    ]);
+    const instance = createPlayer({
+      get account() {
+        return account;
+      },
+      get aspectRatio() {
+        return aspectRatio;
+      },
+      get captions() {
+        return captions;
+      },
+      get cast() {
+        return cast;
+      },
+      get controls() {
+        return controls;
+      },
+      get getNext() {
+        return details?.getNext;
+      },
+      get metadata() {
+        return metadata;
+      },
+      get openSubtitles() {
+        return openSubtitles;
+      },
+      get preferences() {
+        return preferences;
+      },
+      get resume() {
+        return resume;
+      },
+      get servers() {
+        return servers;
+      },
+      get settings() {
+        return settings;
+      },
+      get sourceHealth() {
+        return sourceHealth;
+      },
+      get sources() {
+        return sources;
+      },
+      get subtitleCat() {
+        return subtitleCat;
+      },
+      get subtitleMatch() {
+        return subtitleMatch;
+      },
+      get subtitleMemory() {
+        return subtitleMemory;
+      },
+      get timing() {
+        return timing;
+      },
+    });
+    createInlineSourceLab({ player: instance, sources });
+    player = instance;
+    return instance;
   },
-  get aspectRatio() {
-    return aspectRatio;
+  (message) => {
+    dom.$('player-status').textContent = message;
   },
-  get captions() {
-    return captions;
-  },
-  get cast() {
-    return cast;
-  },
-  get controls() {
-    return controls;
-  },
-  get getNext() {
-    return details?.getNext;
-  },
-  get metadata() {
-    return metadata;
-  },
-  get openSubtitles() {
-    return openSubtitles;
-  },
-  get preferences() {
-    return preferences;
-  },
-  get resume() {
-    return resume;
-  },
-  get servers() {
-    return servers;
-  },
-  get settings() {
-    return settings;
-  },
-  get sourceHealth() {
-    return sourceHealth;
-  },
-  get sources() {
-    return sources;
-  },
-  get subtitleCat() {
-    return subtitleCat;
-  },
-  get subtitleMatch() {
-    return subtitleMatch;
-  },
-  get subtitleMemory() {
-    return subtitleMemory;
-  },
-  get timing() {
-    return timing;
-  },
-});
-createInlineSourceLab({ player, sources });
+);
 createBackups({
   preferences,
   get account() {

@@ -163,8 +163,8 @@ export function createSourceHealth(host = globalThis) {
       .slice(0, 80);
     writeKey(qoeStorage, Object.fromEntries(entries));
   }
-  function sourceScore(provider, source) {
-    const item = readSources()[sourceKey(provider, source)];
+  function sourceScore(provider, source, stats = readSources()) {
+    const item = stats[sourceKey(provider, source)];
     if (!item) return 0;
     const attempts = Math.max(1, (item.success || 0) + (item.failure || 0)),
       successRate = (item.success || 0) / attempts,
@@ -182,8 +182,9 @@ export function createSourceHealth(host = globalThis) {
     );
   }
   function orderSources(provider, sources = []) {
+    const stats = readSources();
     return sources
-      .map((source, index) => ({ source, index, score: sourceScore(provider, source) }))
+      .map((source, index) => ({ source, index, score: sourceScore(provider, source, stats) }))
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .map((item) => item.source);
   }

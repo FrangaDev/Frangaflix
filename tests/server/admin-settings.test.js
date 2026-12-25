@@ -132,6 +132,9 @@ it('guarda el límite personalizado y separa las estadísticas por cuenta', asyn
   const overview = await (await call('admin/control', 'GET', undefined, admin)).json();
   assert.equal(overview.users.find((u) => u.id === 'u1').bytes, 30000000);
   assert.equal(overview.series[0].failures, 1);
+  assert.equal(overview.series[0].bytes, 30000000);
+  assert.equal(overview.errors[0].username, overview.users.find((u) => u.id === 'u1').username);
+  assert.ok(overview.queryMs >= 0);
   const simple = await (await call('admin/control?devices=1', 'GET', undefined, admin)).json();
   assert.equal(simple.series, undefined);
   assert.ok(simple.devices.length);

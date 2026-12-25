@@ -1,3 +1,4 @@
+import { ownedGrants } from './addon-shares.js';
 import { audit, activity } from './activity.js';
 import { hash, sessionToken, randomHex } from './auth.js';
 const token = (request) => hash(sessionToken(request));
@@ -15,7 +16,8 @@ export async function device(request, db, session) {
     .bind(session ?? (await token(request)), randomHex(16), os + ' · ' + browser, Date.now())
     .run();
 }
-export async function control(request, db, user, bodyJSON, reply) {
+export async function control(request, env, user, bodyJSON, reply) {
+  const db = env.DB;
   if (!user.isAdmin) return reply({ error: 'Solo administradores.' }, 403);
   if (request.method === 'GET') {
     const now = Date.now();
@@ -53,7 +55,8 @@ export async function control(request, db, user, bodyJSON, reply) {
         .bind(now - 30 * 86400000)
         .all()
     ).results;
-    return reply({ users, devices, top, ...(await activity(db, now)) });
+    const [stats, shares] = await Promise.all([activity(db, now), ownedGrants(env, user)]);
+    return reply({ users, devices, top, ...stats, shares, queryMs: Date.now() - now });
   }
   if (request.method !== 'PUT' || request.headers.get('Origin') !== new URL(request.url).origin)
     return reply({ error: 'Operación no permitida.' }, 403);

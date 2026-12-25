@@ -147,3 +147,7 @@ Con AIOStreams y LatinoBrid, la cabecera de 256 KiB permanece dentro del presupu
 ### Consumo en pausa (FGX-139)
 
 El lector secuencial de TorBox suspende nuevas descargas en pausa y permite leer bloques disponibles. Un salto explícito o un cambio de pista puede requerir datos. Se omiten solicitudes en cola sin lectores vigentes. HLS.js pausa la carga de segmentos cuando expone los controles correspondientes. Las solicitudes iniciadas pueden terminar y el video nativo depende del navegador.
+
+## FGX-140
+
+El motor y la biblioteca HLS se cargan en paralelo al iniciar la primera reproducción. Si se cierra la ficha durante la carga, el título se descarta. El perfil equilibrado HLS usa información de conexión y memoria si existe. En ahorro de datos o equipos de hasta 4 GB limita el objetivo a 45 segundos. TorBox conserva su adaptación por rendimiento medido. La clasificación lee el historial una vez por lote.

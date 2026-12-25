@@ -244,7 +244,7 @@ export async function accountRoute(request, env, options) {
     if (route === '/api/account/admin/control')
       return await control(
         request,
-        env.DB,
+        env,
         await authenticate(request, env, options),
         bodyJSON,
         reply,

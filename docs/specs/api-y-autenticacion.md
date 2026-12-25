@@ -141,3 +141,7 @@ Las pestañas visibles actualizan la presencia cada minuto. Se muestran conexion
 ### Recursos web (FGX-139)
 
 La consulta periódica visible usa un ciclo de 60 segundos y combina biblioteca y presencia si no hubo una sincronización reciente. El panel de administración usa una respuesta agregada y muestra avisos desde el 80 % de la cuota mensual estimada por cuenta. La vista de dispositivos solo solicita usuarios y sesiones. El catálogo público se reutiliza tres minutos en memoria, y hasta 16 fichas de películas por IMDb durante cinco minutos. No se cachean enlaces de reproducción ni permisos.
+
+## FGX-140
+
+El resumen de administración incluye tiempos de consulta, volumen estimado por proveedor, hasta 60 filas diarias de errores por cuenta y proveedor de los últimos 30 días y los permisos concedidos por el administrador actual en este entorno. Se destacan proveedores desde tres fallos y cuentas con varias reproducciones activas.

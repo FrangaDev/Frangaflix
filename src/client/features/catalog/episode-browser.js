@@ -175,6 +175,25 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
           ' episodios disponibles'
         : '';
     }
+    const nextRelease = details.episodes
+      .filter((e) => e.season > 0 && environment.Date.parse(e.released) > environment.Date.now())
+      .sort((a, b) => environment.Date.parse(a.released) - environment.Date.parse(b.released))[0];
+    if (nextRelease && el('series-progress')) {
+      const summary = el('series-progress');
+      summary.textContent = [
+        summary.textContent,
+        'Próximo estreno · T' +
+          nextRelease.season +
+          ' E' +
+          nextRelease.episode +
+          ' · ' +
+          new environment.Date(nextRelease.released).toLocaleDateString('es-AR', {
+            timeZone: 'UTC',
+          }),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
     el('season-picker').value = String(season);
     renderSeasonTabs(details.seasons);
     const focus = root.contains(environment.document.activeElement)

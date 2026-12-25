@@ -3,7 +3,7 @@ import { libraryState, progressBar } from './library-view.js';
 import { createPlayAction } from './play-action.js';
 import { catalogSections } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
-import { posterArtwork } from '../../core/artwork.js';
+import { posterArtwork, resumeArtwork } from '../../core/artwork.js';
 
 function resumeLabel(saved) {
   const episode = saved.type === 'tv' ? 'T' + saved.season + ' E' + saved.episode + ' · ' : '';
@@ -63,6 +63,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     if (container !== dependencies.dom.$('resume')) progressBar(poster, saved);
     const img = b.querySelector('img');
     if (img) {
+      if (resume && artwork !== m.poster) resumeArtwork(img, artwork);
       img.decoding = 'async';
       img.addEventListener('load', () => img.classList.add('art-ready'), { once: true });
       const fallback = [...new Set(resume ? [m.backdrop, m.poster] : [])].filter(
@@ -91,7 +92,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     const wrap = environment.document.createElement('div');
     wrap.className = 'card-wrap';
     wrap.append(b);
-    if (['movie', 'tv'].includes(m.type)) {
+    if (container !== dependencies.dom.$('resume') && ['movie', 'tv'].includes(m.type)) {
       // Hermano de la tarjeta: el marcador no abre la ficha ni anida botones.
       const actions = environment.document.createElement('div');
       actions.className = 'card-poster-actions';

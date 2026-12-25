@@ -76,3 +76,13 @@ describe('marcador de Mi lista en las portadas', () => {
     expect(store.save).not.toHaveBeenCalled();
   });
 });
+
+it('Seguir viendo conserva la ficha y quitar sin mostrar el marcador', () => {
+  const { get, catalog, movie } = cards();
+  const rail = get('resume');
+  catalog.card(movie, rail);
+  expect(rail.querySelector('.card-poster-actions')).toBeNull();
+  expect(rail.querySelector('.resume-detail')).toBeTruthy();
+  expect(rail.querySelector('.remove-history')).toBeTruthy();
+  expect(get('content').querySelector('.card-favorite')).toBeTruthy();
+});

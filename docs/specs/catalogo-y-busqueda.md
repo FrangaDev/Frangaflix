@@ -271,3 +271,7 @@ El Top 10 destaca el puesto y las novedades indican su procedencia. Al interactu
 Las sugerencias ofrecen actor, dirección y saga. Se puede escribir actor, director o saga seguido de dos puntos y el nombre. Las sagas conocidas se resuelven localmente. Las sugerencias reutilizan la primera página durante dos minutos y evitan consultar si hay suficientes coincidencias locales por prefijo. Las búsquedas recientes se conservan por cuenta en el navegador.
 
 En Explorar se combinan plataforma y tipo con género, año y puntuación de Filtros. Las consultas de exploración se reutilizan cinco minutos. Completar metadatos se inicia manualmente y consulta hasta 80 títulos únicos con dos trabajadores.
+
+## FGX-140
+
+Seguir viendo conserva la ficha y quitar, sin botón de Mi lista. Las imágenes horizontales de TMDB usan tamaños adaptativos. La ficha presenta el próximo estreno con fecha conocida. En títulos y favoritos se admite filtrar el año entre paréntesis, por ejemplo Duna (2021). Los títulos con números sin paréntesis conservan la búsqueda habitual.

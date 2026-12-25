@@ -66,7 +66,9 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
     const valid = () => ticket === epoch && authorized() && dialog.open;
     const root = panes[index];
     try {
+      const started = Date.now();
       const data = await request(index === 2 ? 'admin/control?devices=1' : 'admin/control');
+      const roundTrip = Date.now() - started;
       if (!valid()) return;
       const restoreTab = root.querySelector('.activity-chart')?.contains(doc.activeElement);
       root.replaceChildren();
@@ -158,14 +160,14 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
               .map((t) => t.title + ' · ' + t.views),
           );
         block(
-          'Errores · 30 días',
-          (data.series || [])
-            .filter((r) => r.day >= data.day - 29 && r.failures)
-            .reverse()
+          'Errores por cuenta · 30 días',
+          (data.errors || [])
             .slice(0, 60)
             .map(
               (e) =>
                 new Date(e.day * 86400000).toLocaleDateString('es-AR', { timeZone: 'UTC' }) +
+                ' · ' +
+                e.username +
                 ' · ' +
                 e.provider +
                 ' · ' +
@@ -175,7 +177,8 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         const providers = new Map();
         for (const r of data.series || []) {
           if (r.day < data.day - 29) continue;
-          const p = providers.get(r.provider) || { seconds: 0, failures: 0 };
+          const p = providers.get(r.provider) || { seconds: 0, failures: 0, bytes: 0 };
+          p.bytes += Number(r.bytes) || 0;
           p.seconds += r.seconds;
           p.failures += r.failures;
           providers.set(r.provider, p);
@@ -186,8 +189,43 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
             .sort((a, b) => b[1].seconds - a[1].seconds)
             .map(
               ([name, p]) =>
-                name + ' · ' + (p.seconds / 3600).toFixed(1) + ' h · ' + p.failures + ' errores',
+                name +
+                ' · ' +
+                (p.seconds / 3600).toFixed(1) +
+                ' h · ' +
+                (p.bytes / 1e9).toFixed(2) +
+                ' GB estimados · ' +
+                p.failures +
+                ' errores',
             ),
+        );
+        block('Cloudflare · consulta del panel', [
+          'Ida y vuelta · ' + roundTrip + ' ms',
+          'Consultas y procesamiento en Pages · ' + (data.queryMs ?? '—') + ' ms',
+        ]);
+        block(
+          'Proveedores con fallos repetidos · 30 días',
+          [...providers]
+            .filter(([, p]) => p.failures >= 3)
+            .sort((a, b) => b[1].failures - a[1].failures)
+            .map(([name, p]) => name + ' · ' + p.failures + ' errores'),
+        );
+        const counts = new Map();
+        for (const item of live) counts.set(item.username, (counts.get(item.username) || 0) + 1);
+        block(
+          'Reproducciones simultáneas',
+          [...counts]
+            .filter(([, n]) => n > 1)
+            .map(([name, n]) => name + ' · ' + n + ' reproducciones'),
+        );
+        block(
+          'Mis permisos compartidos',
+          (data.shares || []).map(
+            (s) =>
+              (data.users.find((u) => u.id === s.recipient_id)?.username || 'Cuenta retirada') +
+              ' · ' +
+              s.provider,
+          ),
         );
         root.append(grid);
         const log = node('article');

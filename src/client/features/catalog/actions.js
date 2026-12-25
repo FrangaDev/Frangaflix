@@ -1,3 +1,4 @@
+import { splitYear } from './search-match.js';
 // @ts-check
 import { nextEpisodeSettings } from '../../../shared/track-preferences.js';
 import { searchPublicLists } from './public-lists.js';
@@ -383,13 +384,14 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
             );
         catalogState.totalPages = 1;
       } else {
+        const { term, year } = splitYear(q);
         let failure;
         const type = ['movie', 'tv'].includes(catalogState.view) ? catalogState.view : 'multi';
         let data =
-          (!append && dependencies.suggestions?.cached?.(q, type)) ||
+          (!append && dependencies.suggestions?.cached?.(term, type)) ||
           (await dependencies
             .api(
-              `/api/search?q=${encodeURIComponent(q)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
+              `/api/search?q=${encodeURIComponent(term)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
             )
             .catch((error) => {
               failure = error;
@@ -401,7 +403,7 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
             (await searchPublicLists(
               dependencies.api,
               catalogState.publicLists,
-              q,
+              term,
               catalogState.view,
             )) || data;
         }
@@ -411,6 +413,7 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
           .filter((m) => m.type !== 'anime' && m.media_type !== 'person')
           .map(dependencies.media.normalize)
           .filter((m) => /^\d+$/.test(m.id));
+        if (year) fresh = fresh.filter((item) => String(item.year).slice(0, 4) === year);
         if (!append && !fresh.length && dependencies.searchMatch) {
           fresh = dependencies.searchMatch
             .rank(q, dependencies.catalog.searchCandidates())

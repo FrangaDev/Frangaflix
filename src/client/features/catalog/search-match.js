@@ -50,6 +50,11 @@ export function createSearchMatch() {
     return Math.max(1, 75 - errors * 8);
   }
   function rank(query, items) {
+    const { term, year } = splitYear(query);
+    if (year) {
+      items = items.filter((item) => String(item.year).slice(0, 4) === year);
+      query = term;
+    }
     const seen = new Set();
     return items
       .map((item) => ({ item, score: score(query, item.title) }))
@@ -63,4 +68,9 @@ export function createSearchMatch() {
       .map(({ item }) => item);
   }
   return { clean, distance, score, rank };
+}
+
+export function splitYear(query) {
+  const hit = String(query).match(/^(.+?)\s+\(((?:19|20)\d{2})\)$/);
+  return hit ? { term: hit[1], year: hit[2] } : { term: query };
 }

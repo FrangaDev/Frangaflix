@@ -49,3 +49,11 @@ export function backdropArtwork(img, url, environment) {
     };
   } else img.src = url;
 }
+
+export function resumeArtwork(img, url) {
+  const small = tmdbVariant(url, 'w300');
+  if (!small) return;
+  img.sizes = '(max-width: 600px) 75vw, (max-width: 1100px) 42vw, 360px';
+  img.srcset =
+    small + ' 300w, ' + tmdbVariant(url, 'w780') + ' 780w, ' + tmdbVariant(url, 'w1280') + ' 1280w';
+}
