@@ -125,6 +125,7 @@ export function createCatalog(dependencies, host = globalThis) {
   dependencies.dom.$('provider-select').onchange = () => {
     const provider = dependencies.dom.$('provider-select').value;
     dependencies.preferences.set('provider', provider);
+    dependencies.preferences.seriesProvider?.(state.selected, provider);
     if (
       !dependencies.dom.$('player').hidden &&
       dependencies.dom.$('playback-mode').value === 'direct'

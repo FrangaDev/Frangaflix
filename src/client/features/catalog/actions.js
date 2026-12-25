@@ -343,6 +343,38 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
     dependencies.dom.notice('Buscando…');
     dependencies.dom.$('more').disabled = true;
     try {
+      const scoped = /^(actor|director|saga):\s*(.*)$/i.exec(q);
+      if (scoped && catalogState.view !== 'favorites') {
+        const mode = scoped[1].toLowerCase(),
+          name = scoped[2].trim().slice(0, 100);
+        if (name.length < 2) {
+          dependencies.dom.notice('Escribí al menos dos caracteres después del tipo de búsqueda.');
+          return;
+        }
+        const group =
+          mode === 'saga' &&
+          dependencies.sagas?.groups?.find(
+            (g) => dependencies.searchMatch.clean(g.name) === dependencies.searchMatch.clean(name),
+          );
+        const data = group
+          ? { results: group.items, name: group.name }
+          : await dependencies.api(
+              '/api/discovery?explore=' + mode + '&q=' + encodeURIComponent(name),
+            );
+        if (ticket !== catalogState.request) return;
+        const known = new Map(
+          dependencies.catalog.searchCandidates().map((m) => [m.type + ':' + m.id, m]),
+        );
+        catalogState.results = (data.results || [])
+          .map(dependencies.media.normalize)
+          .map((m) => known.get(m.type + ':' + m.id) || m);
+        catalogState.totalPages = 1;
+        dependencies.catalog.render();
+        dependencies.dom.notice(
+          (data.name || name) + ' · ' + catalogState.results.length + ' títulos',
+        );
+        return;
+      }
       if (catalogState.view === 'favorites') {
         catalogState.results = dependencies.searchMatch
           ? dependencies.searchMatch.rank(q, Object.values(dependencies.store.favorites))
@@ -352,14 +384,17 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
         catalogState.totalPages = 1;
       } else {
         let failure;
-        let data = await dependencies
-          .api(
-            `/api/search?q=${encodeURIComponent(q)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
-          )
-          .catch((error) => {
-            failure = error;
-            return null;
-          });
+        const type = ['movie', 'tv'].includes(catalogState.view) ? catalogState.view : 'multi';
+        let data =
+          (!append && dependencies.suggestions?.cached?.(q, type)) ||
+          (await dependencies
+            .api(
+              `/api/search?q=${encodeURIComponent(q)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
+            )
+            .catch((error) => {
+              failure = error;
+              return null;
+            }));
         if (ticket !== catalogState.request) return;
         if (!append && !data?.results?.length && ![401, 403, 429].includes(failure?.status)) {
           data =
@@ -488,6 +523,14 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
     dependencies.catalog.stop();
     const m = dependencies.catalog.rememberMedia(input);
     catalogState.selected = m;
+    const remembered = dependencies.preferences?.seriesProvider?.(m);
+    const picker = dependencies.dom.$('provider-select');
+    if (
+      remembered !== undefined &&
+      picker?.options &&
+      [...picker.options].some((o) => o.value === remembered)
+    )
+      picker.value = remembered;
     updateBackdrop(m, options.watch);
     const old = dependencies.store.playbackHistory[dependencies.media.key(m)];
     dependencies.dom.$('detail-info').innerHTML =
@@ -866,6 +909,14 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         same = m.type === 'movie' || (old?.season === nums.season && old?.episode === nums.episode);
       const start = same && !old?.completed ? Number(old?.time) || 0 : 0;
       const playback = same ? old?.playback : nextEpisodeSettings(old?.playback);
+      const storedProvider = dependencies.preferences?.seriesProvider?.(m);
+      if (provider === undefined && storedProvider !== undefined) {
+        const picker = dependencies.dom.$('provider-select');
+        if (picker?.options && [...picker.options].some((o) => o.value === storedProvider)) {
+          provider = storedProvider;
+          picker.value = storedProvider;
+        }
+      }
       const key = dependencies.media.key(m);
       const owner = dependencies.account?.user?.id;
       const session = { owner };

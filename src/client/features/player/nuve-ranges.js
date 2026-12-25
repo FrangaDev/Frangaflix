@@ -410,7 +410,11 @@ export function createNuveRanges(
     }
     blocks.set(key, entry);
     while (cachedBytes > cacheLimit) {
-      const [oldest, oldestEntry] = blocks.entries().next().value;
+      const entries = blocks.entries();
+      let [oldest, oldestEntry] = entries.next().value;
+      // Los saltos vuelven a leer la cabecera. Reservarla dentro del mismo presupuesto.
+      if (sequential && oldest === keyOf(0, FIRST_BLOCK) && blocks.size > 1)
+        [oldest, oldestEntry] = entries.next().value;
       forget(oldest, oldestEntry);
     }
     if (!anticipated && entry.anticipated) {

@@ -64,3 +64,25 @@ it('sincroniza las pistas sin arrastrar un enlace ni el desfase de otro episodio
   expect(nextEpisodeSettings({ subtitle: { enabled: true, source: 'local' } }).subtitle).toBeNull();
   expect(sanitizePlaybackState({ audio: 'https://example.org' }).audio).toBeUndefined();
 });
+it('recuerda solo el proveedor de cada serie y cuenta, incluso Automático', () => {
+  const data = new Map();
+  let owner = 'a';
+  const prefs = createPreferences(
+    { localStorage: { getItem: (key) => data.get(key), setItem: (key, v) => data.set(key, v) } },
+    () => owner,
+  );
+  const series = { type: 'tv', id: 11 };
+  prefs.seriesProvider(series, 'latinobrid');
+  prefs.seriesProvider({ ...series, id: 12 }, 'aiostreams');
+  expect(prefs.seriesProvider(series)).toBe('latinobrid');
+  expect(prefs.seriesProvider({ ...series, type: 'movie' })).toBeUndefined();
+  owner = 'b';
+  expect(prefs.seriesProvider(series)).toBeUndefined();
+  prefs.seriesProvider(series, '');
+  expect(prefs.seriesProvider(series)).toBe('');
+  owner = 'a';
+  expect(prefs.seriesProvider(series)).toBe('latinobrid');
+});
+it('prioriza variantes latinoamericanas antes del español genérico', () => {
+  expect(matchingLanguage(['es-es', 'spa', 'es_MX'], 'es-419', (v) => v)).toBe('es_MX');
+});

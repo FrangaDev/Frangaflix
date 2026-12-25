@@ -29,6 +29,11 @@ it('filtra estrenos, créditos y plataformas sin solicitar videos', async () => 
   expect((await get('director&q=Persona')).results.map((m) => m.id)).toEqual(['1']);
   expect((await get('actor&q=Persona')).results[0].title).toBe('Prueba');
   expect((await get('collection&q=1')).results.map((m) => m.id)).toEqual(['2', '1']);
-  await get('movie&q=netflix');
+  expect((await get('saga&q=Prueba')).results.map((m) => m.id)).toEqual(['2', '1']);
+  await get('movie&q=netflix&genre=Drama&rating=8&year=2024');
+  const params = new URL(remote.mock.calls.at(-1)[0]).searchParams;
+  expect(params.get('with_genres')).toBe('18');
+  expect(params.get('vote_average.gte')).toBe('8');
+  expect(params.get('primary_release_year')).toBe('2024');
   expect(remote.mock.calls.at(-1)[0]).toContain('watch_region=AR');
 });

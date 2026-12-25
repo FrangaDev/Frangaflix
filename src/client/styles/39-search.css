@@ -1,0 +1,18 @@
+.search-scopes:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 12px 10px;
+}
+.search-scopes button {
+  border: 1px solid #ffffff25;
+  background: #ffffff0d;
+  padding: 8px 12px;
+  color: #f6f7ff;
+  border-radius: 18px;
+  font: 600 13px/1.3 var(--font-ui);
+}
+.search-scopes button:is(:hover, :focus-visible) {
+  background: #532136;
+  border-color: #fe7493;
+}

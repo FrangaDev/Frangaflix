@@ -2763,7 +2763,8 @@ export function createPlayer(dependencies, host = globalThis) {
     if (torbox && http === 503) {
       aioStreamsRangeUnavailable = true;
       const now = environment.Date.now();
-      addonRetryAt = Math.max(now + 1000, addonRetryAt || now + 4000);
+      const cooldown = serviceRetries ? 8000 : 4000;
+      addonRetryAt = Math.max(now + cooldown, addonRetryAt || 0);
       const delay = addonRetryAt - now;
       if (serviceRetries < 2 && delay <= 60000) {
         const attempt = ++serviceRetries;
@@ -2990,6 +2991,15 @@ export function createPlayer(dependencies, host = globalThis) {
   }
   function completePlayback(duration) {
     if (duration > 0) progressCallback?.(duration, duration);
+    const sleep = el('fx-sleep');
+    if (sleep?.value === 'end') {
+      sleep.value = '0';
+      sleep.dataset.duration = '0';
+      if (activeMedia?.type === 'tv')
+        endedCallback?.(dependencies.getNext?.(activeEpisode.season, activeEpisode.episode));
+      status('Temporizador finalizado. Se detuvo el avance automático.');
+      return;
+    }
     if (activeMedia?.type !== 'tv') return;
     const offer = generation + ':' + activeEpisode.season + ':' + activeEpisode.episode;
     if (nextOffer === offer) return;
@@ -3088,6 +3098,7 @@ export function createPlayer(dependencies, host = globalThis) {
       return;
     }
     if (activeMedia && pinned) {
+      dependencies.preferences.seriesProvider?.(activeMedia, '');
       pinnedAddon = '';
       manualSourceChoice = false;
       resumeProvider = false;
@@ -3249,6 +3260,7 @@ export function createPlayer(dependencies, host = globalThis) {
     }
     el('provider-select').value = provider;
     dependencies.preferences.set('provider', provider);
+    dependencies.preferences.seriesProvider?.(activeMedia, provider);
     const copy = el('control-provider-select');
     if (copy) copy.value = provider;
     if (!activeMedia) return false;

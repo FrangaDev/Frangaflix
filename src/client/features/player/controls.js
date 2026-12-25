@@ -105,7 +105,8 @@ export function createControls(dependencies, host = globalThis) {
       finish = q('.fx-finish'),
       sleep = el('fx-sleep');
     if (sleep) {
-      sleep.value = deadline ? String(sleep.dataset.duration) : '0';
+      sleep.value =
+        deadline || sleep.dataset.duration === 'end' ? String(sleep.dataset.duration) : '0';
       listen(sleep, 'change', () => {
         environment.clearTimeout(sleepTimer);
         sleep.dataset.duration = sleep.value;
@@ -335,7 +336,9 @@ export function createControls(dependencies, host = globalThis) {
           ? ' · Pausa en ' +
             Math.max(1, Math.ceil((deadline - environment.Date.now()) / 60000)) +
             ' min'
-          : '');
+          : sleep?.value === 'end'
+            ? ' · Pausa al finalizar'
+            : '');
       q('.fx-seek').disabled = !duration;
       q('.fx-seek').setAttribute('aria-valuetext', clock(time) + ' de ' + clock(duration));
       if (!seeking) q('.fx-seek').value = duration ? Math.round((time / duration) * 1000) : 0;

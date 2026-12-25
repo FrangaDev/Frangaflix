@@ -137,3 +137,9 @@ El fondo de carga se retira al iniciar el video. El indicador en segundos reflej
 ## Ayudas de reproducción (FGX-134)
 
 La hora estimada de finalización considera la velocidad. El temporizador de ajustes pausa el video tras 15, 30, 45, 60 o 90 minutos. Se respetan marcas de capítulos o datos de intro y recap con inicio y fin en segundos validados. No se aplican saltos predeterminados. El porcentaje de serie y la acción de marcar temporada excluyen episodios con fecha futura.
+
+### Ajustes web por serie (FGX-138)
+
+El navegador recuerda hasta 100 elecciones manuales de proveedor por cuenta y serie, incluido Automático. Solo restaura proveedores disponibles. Para español latino se priorizan etiquetas latinoamericanas. El temporizador permite parar al final del video sin cambiar el avance automático permanente.
+
+Con AIOStreams y LatinoBrid, la cabecera de 256 KiB permanece dentro del presupuesto de caché. Los saltos cercanos tienen una espera estimada por velocidad y tasa del archivo con máximo de cuatro segundos. Con ahorro de datos indicado por el navegador se limita el objetivo a 16 segundos y el adelanto de subtítulos a 12. Tras agotar la recuperación de lectura por 503 los dos intentos de reproducción esperan al menos cuatro y ocho segundos respectivamente, respetando las indicaciones de espera del servicio.

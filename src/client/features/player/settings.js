@@ -178,7 +178,7 @@ export function createSettings(dependencies, host = globalThis) {
   const sleep = environment.document.createElement('label');
   sleep.className = 'settings-autoplay';
   sleep.innerHTML =
-    'Temporizador de pausa <select id="fx-sleep"><option value="0">Desactivado</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option></select>';
+    'Temporizador de pausa <select id="fx-sleep"><option value="0">Desactivado</option><option value="end">Al finalizar este video</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">120 min</option></select>';
   hub.append(sleep);
   panel.addEventListener('change', refresh);
   panel.addEventListener('input', (event) => {

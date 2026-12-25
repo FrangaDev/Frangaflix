@@ -556,11 +556,14 @@ async function playNuveAudio(video, input, isReadError, start, signal, events) {
       events.maxBufferAhead,
       duration > 0 && size ? Math.max(12, (BUFFER_TARGET_BYTES * duration) / size) : 24,
     );
+    events.onBitrate?.(size / duration);
     const bufferAhead = () =>
       events.adaptive && events.bytesPerSecond
         ? Math.min(
             limit,
-            torBoxBufferTarget(events.bytesPerSecond(), size / duration, video.playbackRate),
+            events.saveData
+              ? 16
+              : torBoxBufferTarget(events.bytesPerSecond(), size / duration, video.playbackRate),
           )
         : limit;
     const tracks = { input, videoTrack, audioTrack, isReadError, MediaPipeline };

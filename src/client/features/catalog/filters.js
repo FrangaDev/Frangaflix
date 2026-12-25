@@ -67,8 +67,9 @@ export function createFilters(dependencies, host = globalThis) {
     if (controller) return;
     controller = new environment.AbortController();
     el('enrich-catalog').disabled = true;
-    const items = getItems()
-      .filter((m) => !dependencies.metadata.get(m))
+    const unique = new Map(getItems().map((m) => [m.type + ':' + m.id, m]));
+    const items = [...unique.values()]
+      .filter((m) => !dependencies.metadata.get(m) && (!m.genres?.length || !m.language))
       .slice(0, 80);
     let timer;
     let done = 0,
@@ -89,7 +90,7 @@ export function createFilters(dependencies, host = globalThis) {
         }, 150);
       }
     };
-    await Promise.allSettled(Array.from({ length: 4 }, worker));
+    await Promise.allSettled(Array.from({ length: 2 }, worker));
     if (el('filter-language').value) {
       el('filter-status').textContent = 'Consultando idiomas originales disponibles…';
       try {
@@ -123,7 +124,9 @@ export function createFilters(dependencies, host = globalThis) {
     ])
       el(id).onchange = () => {
         redraw();
-        if (['filter-genre', 'filter-language'].includes(id) && el(id).value) enrich();
+        if (['filter-genre', 'filter-language'].includes(id) && el(id).value)
+          el('filter-status').textContent =
+            'Filtrando datos disponibles. Usá Completar metadatos para incluir más fichas.';
       };
     el('enrich-catalog').onclick = enrich;
     el('filter-reset').onclick = () => {

@@ -740,7 +740,9 @@ describe('capas de transporte en el reproductor', () => {
       assert.match(mounted()[1], /n=first$/);
       assert.equal(mounted()[2], 533.5);
       mounted()[3].failed('lectura');
-      advance(4000);
+      advance(7999);
+      assert.equal(vi.mocked(mountNuve).mock.calls.length, before + 1);
+      advance(1);
       await vi.dynamicImportSettled();
       await vi.waitFor(() => assert.match(mounted()[1], /n=second$/));
       assert.equal(mounted()[2], 533.5);

@@ -31,7 +31,31 @@ export function createSuggestions(dependencies, host = globalThis) {
   const status = environment.document.createElement('p');
   status.className = 'search-suggestions-status';
   status.setAttribute('role', 'status');
-  popup.append(heading, list, status);
+  const scopes = environment.document.createElement('div');
+  scopes.className = 'search-scopes';
+  for (const [scope, label] of [
+    ['actor', 'Actor o actriz'],
+    ['director', 'Dirección'],
+    ['saga', 'Saga'],
+  ]) {
+    const btn = environment.document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = label;
+    btn.onclick = () => {
+      const name = input.value.replace(/^(actor|director|saga):\s*/i, '').trim();
+      input.value = scope + ': ' + name;
+      if (name.length >= 2) {
+        close();
+        dependencies.onChoose?.();
+        dependencies.catalog.search();
+      } else {
+        input.focus();
+        suggest();
+      }
+    };
+    scopes.append(btn);
+  }
+  popup.append(heading, scopes, list, status);
   environment.document.body.append(popup);
   input.setAttribute('role', 'combobox');
   input.setAttribute('aria-autocomplete', 'list');
@@ -163,6 +187,7 @@ export function createSuggestions(dependencies, host = globalThis) {
     } else {
       input.value = row.query;
       close();
+      dependencies.onChoose?.();
       dependencies.catalog.search();
     }
   }
@@ -213,6 +238,8 @@ export function createSuggestions(dependencies, host = globalThis) {
     }
     status.textContent = message;
     status.hidden = !message;
+    scopes.hidden =
+      dependencies.catalog.view === 'favorites' || kind === 'recent' || !input.value.trim();
     if (items.length || message) open();
     else close();
   }
@@ -238,6 +265,10 @@ export function createSuggestions(dependencies, host = globalThis) {
       render(recent(), 'recent');
       return;
     }
+    if (dependencies.catalog.view !== 'favorites' && /^(actor|director|saga):/i.test(q)) {
+      render([], 'results', 'Escribí el nombre y pulsá Buscar.');
+      return;
+    }
     const local = dependencies.searchMatch.rank(q, candidates());
     render(
       local,
@@ -245,6 +276,13 @@ export function createSuggestions(dependencies, host = globalThis) {
       q.length < 2 ? 'Escribí al menos 2 caracteres.' : 'Buscando sugerencias…',
     );
     if (q.length < 2) return;
+    if (
+      local.length >= 8 &&
+      dependencies.searchMatch.clean(local[0].title).startsWith(dependencies.searchMatch.clean(q))
+    ) {
+      render(local, 'results');
+      return;
+    }
     if (dependencies.catalog.view === 'favorites') {
       status.textContent = local.length ? '' : 'No hay coincidencias en tu lista.';
       status.hidden = !!local.length;
@@ -256,7 +294,7 @@ export function createSuggestions(dependencies, host = globalThis) {
       controller = new environment.AbortController();
       const signal = controller.signal;
       try {
-        let items = cache.get(key);
+        let items = lookup(key)?.items;
         if (!items) {
           const response = await environment.fetch(
             '/api/frame/search?' + new environment.URLSearchParams({ q, type, page: '1' }),
@@ -272,7 +310,7 @@ export function createSuggestions(dependencies, host = globalThis) {
             .map(dependencies.media.normalize)
             .filter((m) => /^\d+$/.test(m.id));
           if (ticket !== epoch || signal.aborted) return;
-          cache.set(key, items);
+          cache.set(key, { items, data, until: Date.now() + 120000 });
           if (cache.size > 40) cache.delete(cache.keys().next().value);
         }
         if (ticket !== epoch || signal.aborted) return;
@@ -287,7 +325,7 @@ export function createSuggestions(dependencies, host = globalThis) {
           combined,
           'results',
           !items.length && local.length
-            ? 'Coincidencias con nombres similares del catálogo cargado.'
+            ? '¿Quisiste decir «' + local[0].title + '»?'
             : combined.length
               ? ''
               : 'Sin sugerencias. Tocá Buscar para ver los resultados completos.',
@@ -368,7 +406,15 @@ export function createSuggestions(dependencies, host = globalThis) {
       close();
     }
   });
+  function lookup(key) {
+    const entry = cache.get(key);
+    if (entry && entry.until > Date.now()) return entry;
+    cache.delete(key);
+  }
   return {
+    cached(query, type) {
+      return allowed() ? lookup(type + ':' + query.toLowerCase())?.data : null;
+    },
     submitted(query) {
       remember(query);
       close();

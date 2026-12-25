@@ -33,7 +33,13 @@ export function createPreferences(host = globalThis, owner = () => null) {
   } catch {
     values = { ...defaults };
   }
-  const scoped = new Set(['audio', 'subtitle', 'autoSubtitles', 'showOtherSubtitleLanguages']);
+  const scoped = new Set([
+    'provider',
+    'audio',
+    'subtitle',
+    'autoSubtitles',
+    'showOtherSubtitleLanguages',
+  ]);
   const accounts = new Map();
   function storage(name) {
     const id = scoped.has(name) && owner();
@@ -84,5 +90,26 @@ export function createPreferences(host = globalThis, owner = () => null) {
     environment.localStorage.setItem('frangaflix-preferences', JSON.stringify(global));
     Object.assign(values, global);
   }
-  return { get: (name) => storage(name).data[name], set, snapshot, restore };
+  function seriesProvider(media, value) {
+    if (media?.type !== 'tv' || !/^\d+$/.test(String(media.id))) return;
+    const key = 'frangaflix-series-provider:' + (owner() || 'local');
+    try {
+      const stored = JSON.parse(environment.localStorage.getItem(key) || '[]');
+      const rows = Array.isArray(stored)
+        ? stored.filter(
+            (r) => Array.isArray(r) && typeof r[1] === 'string' && /^[a-z0-9_]{0,50}$/.test(r[1]),
+          )
+        : [];
+      const id = String(media.id);
+      if (value === undefined) return rows.find((r) => r[0] === id)?.[1];
+      if (typeof value === 'string' && /^[a-z0-9_]{0,50}$/.test(value))
+        environment.localStorage.setItem(
+          key,
+          JSON.stringify([[id, value], ...rows.filter((r) => r[0] !== id)].slice(0, 100)),
+        );
+    } catch {
+      /* Si el almacenamiento está bloqueado sigue vigente la selección manual. */
+    }
+  }
+  return { seriesProvider, get: (name) => storage(name).data[name], set, snapshot, restore };
 }

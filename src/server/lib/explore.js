@@ -26,11 +26,39 @@ export async function explore(url, request) {
       paramount: 531,
     };
     if ((mode === 'movie' || mode === 'tv') && Object.hasOwn(platforms, q)) {
+      const extra = new URLSearchParams();
+      const genre = url.searchParams.get('genre'),
+        year = url.searchParams.get('year'),
+        rating = url.searchParams.get('rating');
+      const genres = {
+        Action: 28,
+        Adventure: 12,
+        Animation: 16,
+        Comedy: 35,
+        Crime: 80,
+        Documentary: 99,
+        Drama: 18,
+        Fantasy: 14,
+        Horror: 27,
+        Romance: 10749,
+        'Sci-Fi': 878,
+        Thriller: 53,
+      };
+      const tv = { Action: 10759, Adventure: 10759, Fantasy: 10765, 'Sci-Fi': 10765 };
+      if (genre && Object.hasOwn(genres, genre))
+        extra.set(
+          'with_genres',
+          String(mode === 'tv' && Object.hasOwn(tv, genre) ? tv[genre] : genres[genre]),
+        );
+      if (year && /^\d{4}$/.test(year))
+        extra.set(mode === 'movie' ? 'primary_release_year' : 'first_air_date_year', year);
+      if (rating && /^[6-9]$/.test(rating)) extra.set('vote_average.gte', rating);
       const data = await read(
         'discover/' +
           mode +
           '?language=es-ES&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers=' +
-          platforms[q],
+          platforms[q] +
+          (extra.size ? '&' + extra : ''),
       );
       return reply({ results: discoveryTitles(data.results, mode) });
     }
@@ -43,6 +71,21 @@ export async function explore(url, request) {
         results: discoveryTitles(
           data.results
             .filter((m) => m.release_date > today)
+            .sort((a, b) => a.release_date.localeCompare(b.release_date)),
+          'movie',
+        ),
+      });
+    }
+    if (mode === 'saga' && q.length >= 2 && q.length <= 100) {
+      const found = await read('search/collection?language=es-ES&query=' + encodeURIComponent(q));
+      const id = found.results?.[0]?.id;
+      if (!Number.isSafeInteger(id)) return reply({ results: [] });
+      const group = await read('collection/' + id + '?language=es-ES');
+      return reply({
+        name: String(group.name || q).slice(0, 120),
+        results: discoveryTitles(
+          group.parts
+            .filter((p) => p.release_date)
             .sort((a, b) => a.release_date.localeCompare(b.release_date)),
           'movie',
         ),

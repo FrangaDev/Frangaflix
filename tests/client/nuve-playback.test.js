@@ -252,3 +252,15 @@ it('aprovecha la reserva y limita la espera de un salto cercano sin datos', () =
   vi.advanceTimersByTime(10000);
   expect(play).toHaveBeenCalledTimes(2);
 });
+it('acorta la espera del salto cercano cuando sobra ancho de banda', () => {
+  vi.useFakeTimers();
+  const { playback, seek, play } = fixture(undefined, false, 'latinobrid');
+  vi.mocked(createNuveRanges).mock.results.at(-1).value.bytesPerSecond = () => 1000;
+  play.mock.lastCall[3].onBitrate(100);
+  seek(32);
+  vi.advanceTimersByTime(999);
+  expect(play).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(1);
+  expect(play.mock.lastCall[1]).toBe(32);
+  playback.dispose();
+});

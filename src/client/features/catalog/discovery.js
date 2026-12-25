@@ -441,6 +441,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   }
 
   let exploreTicket = 0;
+  const selections = new Map();
   async function explore(mode) {
     const ticket = ++exploreTicket,
       platform = mode === 'tv' || mode === 'movie',
@@ -450,12 +451,28 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     target.replaceChildren();
     status.textContent = 'Consultando…';
     try {
-      const data = await dependencies.api(
-        '/api/discovery?explore=' +
-          mode +
-          (mode === 'upcoming' ? '' : '&q=' + encodeURIComponent(query)),
-      );
+      const params = new URLSearchParams({ explore: mode });
+      if (mode !== 'upcoming') params.set('q', query);
+      if (platform)
+        for (const field of ['genre', 'year', 'rating']) {
+          const value = el('filter-' + field)?.value;
+          if (value) params.set(field, value);
+        }
+      const path = '/api/discovery?' + params;
+      let entry = selections.get(path);
+      if (!entry || entry.until < Date.now()) {
+        entry = { until: Date.now() + 300000, loading: dependencies.api(path) };
+        selections.set(path, entry);
+        if (selections.size > 16) selections.delete(selections.keys().next().value);
+      }
+      const data = await entry.loading.catch((error) => {
+        selections.delete(path);
+        throw error;
+      });
       if (ticket !== exploreTicket) return;
+      const matches = platform
+        ? dependencies.filters.apply(data.results.map(dependencies.media.normalize))
+        : data.results;
       status.textContent =
         (mode === 'upcoming'
           ? 'Próximos estrenos'
@@ -463,9 +480,9 @@ export function createDiscovery(dependencies, state, host = globalThis) {
             ? el('watch-provider').selectedOptions[0].textContent + ' · Argentina'
             : data.name || query) +
         ' · ' +
-        data.results.length +
+        matches.length +
         ' títulos';
-      for (const raw of data.results) {
+      for (const raw of matches) {
         const item = dependencies.media.normalize(raw);
         dependencies.catalog.card(item, target);
         if (mode === 'upcoming' && raw.date) {

@@ -33,13 +33,20 @@ export function preferredNuveSubtitle(tracks, preference = 'es-419') {
   const language = (track) =>
     (track.lang || '')
       .toLowerCase()
+      .replaceAll('_', '-')
       .replace(/^spa\b/, 'es')
       .replace(/^eng\b/, 'en');
   const base = preference.split('-')[0];
   const rank = (track) => {
     const tag = language(track);
     return (
-      (tag === preference ? 0 : tag.split('-')[0] === base ? 2 : 8) +
+      (tag === preference
+        ? 0
+        : preference === 'es-419' && /^es-(mx|ar|co|cl|pe|uy|ve|ec|bo|py|us)$/.test(tag)
+          ? 1.25
+          : tag.split('-')[0] === base
+            ? 2.5
+            : 8) +
       (track.forced ? 4 : 0) +
       Number(!track.default)
     );

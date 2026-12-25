@@ -13,8 +13,14 @@ export function matchingLanguage(tracks, wanted, language) {
   const tag = languageTag(wanted);
   if (!tag) return undefined;
   const base = tag.split('-')[0];
+  const latin = tag === 'es-419' || /^es-(mx|ar|co|cl|pe|uy|ve|ec|bo|py|us)$/.test(tag);
   return (
     tracks.find((t) => languageTag(language(t)) === tag) ??
+    (latin
+      ? tracks.find((t) =>
+          /^es-(419|mx|ar|co|cl|pe|uy|ve|ec|bo|py|us)$/.test(languageTag(language(t))),
+        )
+      : undefined) ??
     tracks.find((t) => languageTag(language(t)) === base) ??
     tracks.find((t) => languageTag(language(t)).split('-')[0] === base)
   );

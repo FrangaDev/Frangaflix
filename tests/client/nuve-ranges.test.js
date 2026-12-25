@@ -844,3 +844,30 @@ describe('lectura de rangos de Nuve+', () => {
     });
   });
 });
+it('conserva la cabecera de TorBox al superar la caché de bloques', async () => {
+  const mib = 1024 * 1024;
+  const starts = [];
+  vi.stubGlobal('fetch', async (_, { headers }) => {
+    const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+    starts.push(start);
+    return new Response(new Uint8Array(end - start + 1), {
+      headers: {
+        'X-Nuve-Range': 'bytes ' + start + '-' + end + '/' + 60 * mib,
+        'X-FGX-Media': 'stream',
+      },
+    });
+  });
+  const ranges = createNuveRanges(
+    '/api/frame/direct?n=fixture',
+    new AbortController().signal,
+    null,
+    { sequential: true, stream: true },
+  );
+  await ranges.size();
+  for (let i = 0; i < 22; i++) {
+    const at = mib / 4 + i * 2 * mib;
+    await ranges.read(at, at + 1);
+  }
+  await ranges.read(0, 100);
+  expect(starts.filter((x) => x === 0)).toHaveLength(1);
+});

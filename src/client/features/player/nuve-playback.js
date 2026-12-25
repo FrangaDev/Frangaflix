@@ -40,7 +40,9 @@ export function mountNuve(video, address, initialTime, callbacks) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const aioStreams = usesTorBoxTransport(callbacks.provider);
-  const captionAhead = aioStreams ? AIOSTREAMS_BUFFER : 15;
+  const saveData = aioStreams && globalThis.navigator?.connection?.saveData === true;
+  const captionAhead = saveData ? 12 : aioStreams ? AIOSTREAMS_BUFFER : 15;
+  let bitrate = 0;
   let preparing = false;
   const ranges = createNuveRanges(address, signal, callbacks.rateLimited, {
     sequential: aioStreams,
@@ -209,6 +211,10 @@ export function mountNuve(video, address, initialTime, callbacks) {
       .play(video, at, job.signal, {
         audioTrack,
         adaptive: aioStreams,
+        saveData,
+        onBitrate: (value) => {
+          if (Number.isFinite(value) && value > 0) bitrate = value;
+        },
         language: callbacks.language(),
         preferredFormat,
         seeking,
@@ -281,12 +287,17 @@ export function mountNuve(video, address, initialTime, callbacks) {
       }
       diagnostic('esperar_conversion');
       // Al llegar los fragmentos al destino, el navegador completa el salto sobre este búfer.
+      const speed = aioStreams ? ranges.bytesPerSecond?.() : 0;
+      const estimate =
+        bitrate > 0 && speed > 0
+          ? Math.max(900, 600 + ((at - end) * 1000 * bitrate) / speed)
+          : 1500 + (at - end) * 250;
       seekTimer = setTimeout(
         () => {
           cancelNearbySeek();
           if (!bufferAhead(video, at)) restart();
         },
-        aioStreams ? Math.min(4000, 1500 + (at - end) * 250) : NEARBY_SEEK_TIMEOUT_MS,
+        aioStreams ? Math.min(4000, estimate) : NEARBY_SEEK_TIMEOUT_MS,
       );
     },
     { signal },
