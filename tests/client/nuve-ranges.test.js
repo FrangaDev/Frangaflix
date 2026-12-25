@@ -871,3 +871,37 @@ it('conserva la cabecera de TorBox al superar la caché de bloques', async () =>
   await ranges.read(0, 100);
   expect(starts.filter((x) => x === 0)).toHaveLength(1);
 });
+
+it('en pausa conserva la caché, descarta saltos reemplazados y comparte el destino al reanudar', async () => {
+  const starts = [];
+  const mib = 1024 * 1024;
+  vi.stubGlobal('fetch', async (_, { headers }) => {
+    const [start, end] = headers['X-Nuve-Range'].slice(6).split('-').map(Number);
+    starts.push(start);
+    return new Response(new Uint8Array(end - start + 1), {
+      headers: {
+        'X-Nuve-Range': 'bytes ' + start + '-' + end + '/' + 60 * mib,
+        'X-FGX-Media': 'stream',
+      },
+    });
+  });
+  const ranges = createNuveRanges(
+    '/api/frame/direct?n=fixture',
+    new AbortController().signal,
+    null,
+    { sequential: true, stream: true },
+  );
+  await ranges.size();
+  ranges.setPaused(true);
+  await ranges.read(0, 10);
+  const job = new AbortController();
+  const old = ranges.read(mib, mib + 1, job.signal);
+  const target = ranges.read(4 * mib, 4 * mib + 1);
+  const shared = ranges.read(4 * mib, 4 * mib + 1);
+  job.abort();
+  await expect(old).rejects.toMatchObject({ name: 'AbortError' });
+  expect(starts).toEqual([0]);
+  ranges.setPaused(false);
+  await Promise.all([target, shared]);
+  expect(starts).toEqual([0, 2 * mib + mib / 4]);
+});

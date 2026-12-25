@@ -272,7 +272,10 @@ export async function accountRoute(request, env, options) {
       const { frameProxy } = await readSettings(env);
       return reply({ user, settings: { frameProxy } });
     }
-    if (request.method === 'GET') return reply({ records: await records(env.DB, user) });
+    if (request.method === 'GET') {
+      if (url.searchParams.get('presence') === '1') await device(request, env.DB).catch(() => {});
+      return reply({ records: await records(env.DB, user) });
+    }
     if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))
       return reply({ error: 'Se requiere JSON.' }, 415);
     let bytes;

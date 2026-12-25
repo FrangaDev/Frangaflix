@@ -88,13 +88,21 @@ export function createMetadata(dependencies, host = globalThis) {
       )
       .sort((a, b) => a.season - b.season || a.episode - b.episode);
   }
-  async function byIMDb(id, type, parent) {
+  const movies = new Map();
+  async function byIMDb(id, type, parent, refresh = false) {
+    parent?.throwIfAborted?.();
+    const saved = movies.get(id);
+    if (!refresh && type === 'movie' && saved?.until > Date.now()) return saved.meta;
     if (!/^tt\d+$/.test(id)) throw Error('Identificador no válido');
     const data = await json(
       '/meta/' + (type === 'tv' ? 'series' : 'movie') + '/' + id + '.json',
       parent,
     );
     if (!data.meta) throw Error('Sin ficha');
+    if (type === 'movie' && !parent?.aborted) {
+      movies.set(id, { meta: data.meta, until: Date.now() + 300000 });
+      if (movies.size > 16) movies.delete(movies.keys().next().value);
+    }
     return data.meta;
   }
   async function load(media, parent, refresh = false) {
@@ -111,7 +119,7 @@ export function createMetadata(dependencies, host = globalThis) {
       id = found.match?.id;
     }
     if (!id) throw Error('No pudimos confirmar el título y año para ampliar la ficha.');
-    const meta = await byIMDb(id, media.type, parent);
+    const meta = await byIMDb(id, media.type, parent, refresh);
     if (meta.moviedb_id && String(meta.moviedb_id) !== String(media.id))
       throw Error('La ficha encontrada corresponde a otro título.');
     const detail = {

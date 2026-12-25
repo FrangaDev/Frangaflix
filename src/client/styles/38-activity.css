@@ -169,3 +169,9 @@ body:not(.tv-mode) {
     visibility: hidden;
   }
 }
+#admin-dialog article.consumption-warning {
+  border: 1px solid #ffa86280;
+  background: #35231c;
+  color: #ffe1c5;
+  overflow-wrap: anywhere;
+}

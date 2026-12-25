@@ -152,11 +152,22 @@ export function mountNuve(video, address, initialTime, callbacks) {
       selectSubtitle(activeCaption);
   }
 
+  if (aioStreams) {
+    video.addEventListener(
+      'pause',
+      () => {
+        if (!preparing) ranges.setPaused?.(true);
+      },
+      { signal },
+    );
+    video.addEventListener('play', () => ranges.setPaused?.(false), { signal });
+  }
   function run(at, autoplay, audioTrack = selectedAudio, seeking = false) {
     cancelNearbySeek();
     cancelRestart();
     resumeAfterSeek = autoplay;
     playing?.abort();
+    ranges.setPaused?.(false);
     const job = new AbortController();
     let positioned = false;
     let reportingFailure = false;
@@ -240,6 +251,7 @@ export function mountNuve(video, address, initialTime, callbacks) {
           if (seeking) updateSubtitles(positioned ? video.currentTime : time);
           if (aioStreams) loadSubtitles();
           callbacks.ready(autoplay || (positioned && !video.paused));
+          if (video.paused) ranges.setPaused?.(true);
         },
         onFailure(detail) {
           reportFailure(detail.etapa);
@@ -283,6 +295,10 @@ export function mountNuve(video, address, initialTime, callbacks) {
           ranges.cancelPrefetches();
           restart();
         }
+        return;
+      }
+      if (video.paused && aioStreams) {
+        scheduleRestart(at, false);
         return;
       }
       diagnostic('esperar_conversion');

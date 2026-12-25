@@ -24,9 +24,16 @@ export async function control(request, db, user, bodyJSON, reply) {
     const users = (
       await db
         .prepare(
-          'SELECT a.id,a.username,(SELECT SUM(estimated_bytes) FROM playback_usage WHERE user_id=a.id AND day>=?) AS used,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly FROM accounts a LEFT JOIN user_limits l ON l.user_id=a.id ORDER BY username',
+          `SELECT a.id,a.username,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
+          FROM accounts a LEFT JOIN user_limits l ON l.user_id=a.id LEFT JOIN (
+            SELECT user_id,SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS used,SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS bytes FROM playback_usage WHERE day>=? GROUP BY user_id
+          ) u ON u.user_id=a.id ORDER BY username`,
         )
-        .bind(day)
+        .bind(
+          day,
+          Math.floor(local.getTime() / 86400000) - 29,
+          Math.floor(local.getTime() / 86400000) - 30,
+        )
         .all()
     ).results;
     const devices = (
@@ -37,6 +44,7 @@ export async function control(request, db, user, bodyJSON, reply) {
         .bind(await token(request), now)
         .all()
     ).results;
+    if (new URL(request.url).searchParams.get('devices') === '1') return reply({ users, devices });
     const top = (
       await db
         .prepare(

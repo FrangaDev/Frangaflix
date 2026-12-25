@@ -163,7 +163,8 @@ export function createAccount(dependencies, host = globalThis) {
     providersChanged();
     notify();
   }
-  async function sync(keepalive = false) {
+  let lastSync = 0;
+  async function sync(keepalive = false, presence = false) {
     if (state.mode !== 'account') return;
     const owner = state.user.id,
       epoch = generation;
@@ -185,8 +186,9 @@ export function createAccount(dependencies, host = globalThis) {
             body: JSON.stringify({ operations: batch }),
             keepalive,
           })
-        : await api('library');
+        : await api(presence ? 'library?presence=1' : 'library');
       if (!current()) return;
+      lastSync = environment.Date.now();
       accept(data.records);
       for (const operation of batch) {
         const id = recordId(operation.collection, operation.key);
@@ -222,11 +224,11 @@ export function createAccount(dependencies, host = globalThis) {
       retryTimer = environment.setTimeout(() => flush(), 30000);
     }
   }
-  function flush(keepalive = false) {
+  function flush(keepalive = false, presence = false) {
     environment.clearTimeout(timer);
     timer = null;
     if (syncing) return syncing;
-    syncing = sync(keepalive).finally(() => {
+    syncing = sync(keepalive, presence).finally(() => {
       syncing = null;
     });
     return syncing;
@@ -527,11 +529,10 @@ export function createAccount(dependencies, host = globalThis) {
     if (state.mode === 'account') flush();
   });
   environment.setInterval(() => {
-    if (!environment.document.hidden && state.mode === 'account') flush();
-  }, 30000);
-  environment.setInterval(() => {
-    if (!environment.document.hidden && state.mode === 'account')
-      void api('session').catch(() => {});
+    if (environment.document.hidden || state.mode !== 'account') return;
+    // Si ya se sincronizó el progreso, solo renovar la presencia.
+    if (environment.Date.now() - lastSync < 45000) void api('session').catch(() => {});
+    else void flush(false, true);
   }, 60000);
   const ready = initialize();
   return {

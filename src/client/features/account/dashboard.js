@@ -1,4 +1,18 @@
 import { chart } from './charts.js';
+export function consumptionAlerts(users) {
+  return users
+    .filter((u) => u.monthly > 0 && u.used >= u.monthly * 8e8)
+    .map(
+      (u) =>
+        u.username +
+        ' · ' +
+        (u.used / 1e9).toFixed(2) +
+        ' de ' +
+        u.monthly +
+        ' GB · ' +
+        (u.used >= u.monthly * 1e9 ? 'Límite alcanzado' : 'Queda 20 % o menos'),
+    );
+}
 export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
   const doc = env.document;
   const node = (tag, text = '') => {
@@ -52,15 +66,12 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
     const valid = () => ticket === epoch && authorized() && dialog.open;
     const root = panes[index];
     try {
-      const [data, usage] = await Promise.all([
-        request('admin/control'),
-        index === 0 ? request('usage') : null,
-      ]);
+      const data = await request(index === 2 ? 'admin/control?devices=1' : 'admin/control');
       if (!valid()) return;
       const restoreTab = root.querySelector('.activity-chart')?.contains(doc.activeElement);
       root.replaceChildren();
       if (index === 0) {
-        const live = data.live ?? usage.users.filter((u) => u.live);
+        const live = data.live ?? [];
         const connected = new Set(
           data.devices
             .filter((d) => d.seen > Date.now() - 90000)
@@ -100,6 +111,29 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
             mode = i;
           }),
         );
+        const alerts = consumptionAlerts(data.users);
+        const totalMonth = data.users.reduce((sum, u) => sum + (Number(u.used) || 0), 0);
+        root.append(
+          node(
+            'p',
+            'Consumo estimado del mes · ' +
+              (totalMonth / 1e9).toFixed(2) +
+              ' GB entre todas las cuentas',
+          ),
+        );
+        root.append(
+          node(
+            'small',
+            'Avisos al alcanzar el 80 % del límite mensual configurado por cuenta en Dispositivos y límites.',
+          ),
+        );
+        if (alerts.length) {
+          const box = node('article');
+          box.className = 'consumption-warning';
+          box.append(node('h3', 'Consumo mensual estimado · desde el 80 %'));
+          for (const warning of alerts) box.append(node('p', warning));
+          root.append(box);
+        }
         const grid = node('div');
         grid.className = 'dash-grid';
         function block(title, rows) {
@@ -110,7 +144,10 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         }
         block(
           'Consumo estimado · 30 días',
-          usage.users.map((u) => u.username + ' · ' + (u.bytes / 1e9).toFixed(2) + ' GB'),
+          data.users
+            .filter((u) => u.bytes > 0)
+            .sort((a, b) => b.bytes - a.bytes)
+            .map((u) => u.username + ' · ' + (u.bytes / 1e9).toFixed(2) + ' GB'),
         );
         for (const type of ['movie', 'tv'])
           block(
@@ -122,14 +159,18 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
           );
         block(
           'Errores · 30 días',
-          usage.errors.map(
-            (e) =>
-              new Date(e.day * 86400000).toLocaleDateString('es-AR', { timeZone: 'UTC' }) +
-              ' · ' +
-              e.provider +
-              ' · ' +
-              e.failures,
-          ),
+          (data.series || [])
+            .filter((r) => r.day >= data.day - 29 && r.failures)
+            .reverse()
+            .slice(0, 60)
+            .map(
+              (e) =>
+                new Date(e.day * 86400000).toLocaleDateString('es-AR', { timeZone: 'UTC' }) +
+                ' · ' +
+                e.provider +
+                ' · ' +
+                e.failures,
+            ),
         );
         const providers = new Map();
         for (const r of data.series || []) {
@@ -260,7 +301,14 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
       if (valid()) root.textContent = e.message;
     }
   }
+  let selected = 0;
+  doc.addEventListener('visibilitychange', () => {
+    if (!dialog.open || selected !== 0 || !authorized()) return;
+    if (doc.hidden) stop();
+    else void load(0);
+  });
   function select(index) {
+    selected = index;
     stop();
     panes.forEach((p, i) => {
       p.hidden = i !== index;

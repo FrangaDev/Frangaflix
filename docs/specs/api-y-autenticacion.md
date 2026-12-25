@@ -137,3 +137,7 @@ La migración 0012 almacena dispositivos, límites y reproducciones activas. Cer
 Aplicar la migración 0013 antes de desplegar. Solo administración recibe títulos activos y hasta 60 acciones recientes con administrador, operación, destino y fecha. El registro se inicia al activar esta versión y no contiene claves, manifiestos ni cuerpos de solicitud. El registro se escribe después de la operación. No es un registro transaccional de seguridad.
 
 Las pestañas visibles actualizan la presencia cada minuto. Se muestran conexiones de los últimos 90 segundos y reproductores activos durante 75 segundos. Los títulos provienen del reproductor web y se quitan al pausar o cerrar la sesión. Los reproductores vencidos se omiten y se purgan al iniciar otra reproducción. El panel consulta cada 30 segundos. Los gráficos agrupan segundos por día argentino, semana desde el lunes o mes calendario. El consumo por cuenta es estimado.
+
+### Recursos web (FGX-139)
+
+La consulta periódica visible usa un ciclo de 60 segundos y combina biblioteca y presencia si no hubo una sincronización reciente. El panel de administración usa una respuesta agregada y muestra avisos desde el 80 % de la cuota mensual estimada por cuenta. La vista de dispositivos solo solicita usuarios y sesiones. El catálogo público se reutiliza tres minutos en memoria, y hasta 16 fichas de películas por IMDb durante cinco minutos. No se cachean enlaces de reproducción ni permisos.

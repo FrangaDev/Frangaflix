@@ -1854,6 +1854,19 @@ export function createPlayer(dependencies, host = globalThis) {
         },
       });
       hls = instance;
+      if (instance.pauseBuffering && instance.resumeBuffering) {
+        const pauseLoading = () => {
+          if (current() && v.paused && !v.seeking && metric.firstPlayingAt)
+            instance.pauseBuffering();
+        };
+        const resumeLoading = () => {
+          if (current()) instance.resumeBuffering();
+        };
+        v.addEventListener('pause', pauseLoading);
+        v.addEventListener('play', resumeLoading);
+        v.addEventListener('seeking', resumeLoading);
+        v.addEventListener('seeked', pauseLoading);
+      }
       let mediaRecoveries = 0,
         networkRecoveries = 0,
         slowMovySegments = 0;

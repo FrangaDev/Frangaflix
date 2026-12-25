@@ -264,3 +264,16 @@ it('acorta la espera del salto cercano cuando sobra ancho de banda', () => {
   expect(play.mock.lastCall[1]).toBe(32);
   playback.dispose();
 });
+
+it('suspende las lecturas de TorBox durante la pausa y permite volver a reproducir', () => {
+  const { video, playback } = fixture(undefined, false, 'aiostreams');
+  const ranges = vi.mocked(createNuveRanges).mock.results.at(-1).value;
+  ranges.setPaused = vi.fn();
+  video.paused = true;
+  video.dispatchEvent(new Event('pause'));
+  expect(ranges.setPaused).toHaveBeenCalledWith(true);
+  video.paused = false;
+  video.dispatchEvent(new Event('play'));
+  expect(ranges.setPaused).toHaveBeenLastCalledWith(false);
+  playback.dispose();
+});

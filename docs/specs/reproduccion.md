@@ -143,3 +143,7 @@ La hora estimada de finalización considera la velocidad. El temporizador de aju
 El navegador recuerda hasta 100 elecciones manuales de proveedor por cuenta y serie, incluido Automático. Solo restaura proveedores disponibles. Para español latino se priorizan etiquetas latinoamericanas. El temporizador permite parar al final del video sin cambiar el avance automático permanente.
 
 Con AIOStreams y LatinoBrid, la cabecera de 256 KiB permanece dentro del presupuesto de caché. Los saltos cercanos tienen una espera estimada por velocidad y tasa del archivo con máximo de cuatro segundos. Con ahorro de datos indicado por el navegador se limita el objetivo a 16 segundos y el adelanto de subtítulos a 12. Tras agotar la recuperación de lectura por 503 los dos intentos de reproducción esperan al menos cuatro y ocho segundos respectivamente, respetando las indicaciones de espera del servicio.
+
+### Consumo en pausa (FGX-139)
+
+El lector secuencial de TorBox suspende nuevas descargas en pausa y permite leer bloques disponibles. Un salto explícito o un cambio de pista puede requerir datos. Se omiten solicitudes en cola sin lectores vigentes. HLS.js pausa la carga de segmentos cuando expone los controles correspondientes. Las solicitudes iniciadas pueden terminar y el video nativo depende del navegador.

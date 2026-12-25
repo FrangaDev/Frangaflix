@@ -105,6 +105,19 @@ export function createNuveRanges(
   let serverWaitFailure = null;
   let retrySmallerBlock = false;
   let limitedQueue = Promise.resolve();
+  let gate, release;
+  function setPaused(value) {
+    if (!sequential) return;
+    if (value && !gate)
+      gate = new Promise((resolve) => {
+        release = resolve;
+      });
+    else if (!value && gate) {
+      gate = null;
+      release();
+      release = null;
+    }
+  }
   const waitsOnServer = (status) => status === 429 || (sequential && status === 503);
 
   async function fetchRange(start, end, block, active) {
@@ -282,7 +295,10 @@ export function createNuveRanges(
           clearTimeout(timer);
         }
       }
+      while (gate) await waitForBlock(gate, active);
       active.throwIfAborted();
+      if (entry.consumers && !entry.consumers.some((s) => !s?.aborted))
+        throw new DOMException('Salto reemplazado', 'AbortError');
       if (serverWaitFailure) throw serverWaitFailure;
       if (sequential && end - start > stats.limiteBloqueBytes) return null;
       // La próxima lectura de audio o video cuenta como el reintento del 503.
@@ -314,6 +330,7 @@ export function createNuveRanges(
       return await request(start, end, true, entry);
     } catch (error) {
       entry.active.throwIfAborted();
+      if (error.name === 'AbortError') throw error;
       if (waitsOnServer(error.status) || !canRetry(error)) throw error;
       stats.bloques.reintentos++;
       return request(start, end, true, entry);
@@ -331,6 +348,7 @@ export function createNuveRanges(
         return await request(start, end, false, entry);
       } catch (error) {
         entry.active.throwIfAborted();
+        if (error.name === 'AbortError') throw error;
         if (
           waitsOnServer(error.status) ||
           [401, 403, 404, 416].includes(error.status) ||
@@ -356,6 +374,7 @@ export function createNuveRanges(
       return await request(start, end, true, entry);
     } catch (error) {
       entry.active.throwIfAborted();
+      if (error.name === 'AbortError') throw error;
       if (waitsOnServer(error.status) || !canRetry(error)) throw error;
       // Cada lector vuelve a ubicar los bytes en la cuadrícula de 1 MiB.
       stats.limiteBloqueBytes = MIB;
@@ -371,7 +390,7 @@ export function createNuveRanges(
     cachedBytes -= entry.size;
   }
 
-  function blockAt(first, size, anticipated = false, subtitles = false) {
+  function blockAt(first, size, anticipated = false, subtitles = false, consumer = null) {
     const key = keyOf(first, size);
     let entry = blocks.get(key);
     if (entry) {
@@ -397,6 +416,7 @@ export function createNuveRanges(
         (bytes) => {
           prefetches.delete(entry);
           entry.bytes = bytes;
+          entry.consumers = null;
           if (!bytes) forget(key, entry);
           return bytes;
         },
@@ -407,6 +427,10 @@ export function createNuveRanges(
         },
       );
       entry.pending.catch(() => {});
+    }
+    if (sequential && !entry.bytes) {
+      entry.consumers ??= [];
+      if (!entry.consumers.includes(consumer)) entry.consumers.push(consumer);
     }
     blocks.set(key, entry);
     while (cachedBytes > cacheLimit) {
@@ -467,7 +491,7 @@ export function createNuveRanges(
         at < FIRST_BLOCK ? FIRST_BLOCK : large?.bytes ? BLOCK_SIZE : stats.limiteBloqueBytes;
       const first = at < FIRST_BLOCK ? 0 : aligned(at, size);
       const next = first + size;
-      const pending = blockAt(first, size, false, subtitles);
+      const pending = blockAt(first, size, false, subtitles, active);
       if (first === nextDemand || Math.min(end, next) - first >= size / 2)
         anticipate(next, streaming);
       nextDemand = next;
@@ -483,6 +507,7 @@ export function createNuveRanges(
 
   return {
     cancelPrefetches,
+    setPaused,
     bytesPerSecond: () => throughput,
     size,
     read,

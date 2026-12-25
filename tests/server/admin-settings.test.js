@@ -129,6 +129,13 @@ it('guarda el límite personalizado y separa las estadísticas por cuenta', asyn
   assert.equal(summary.users[0].live, 1);
   assert.equal(summary.users[0].bytes, 30000000);
   assert.equal(summary.errors[0].failures, 1);
+  const overview = await (await call('admin/control', 'GET', undefined, admin)).json();
+  assert.equal(overview.users.find((u) => u.id === 'u1').bytes, 30000000);
+  assert.equal(overview.series[0].failures, 1);
+  const simple = await (await call('admin/control?devices=1', 'GET', undefined, admin)).json();
+  assert.equal(simple.series, undefined);
+  assert.ok(simple.devices.length);
+  assert.equal((await call('library?presence=1', 'GET', undefined, friend)).status, 200);
 });
 it('controla dispositivos, sesiones, concurrencia y cuota mensual', async () => {
   const { call, signIn } = await setup();

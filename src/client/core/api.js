@@ -80,5 +80,21 @@ export function createApi(host = globalThis) {
     if (data.success === false) throw Error(data.error || 'Sin respuesta');
     return data;
   }
-  return api;
+  const cache = new Map();
+  return function cached(path) {
+    if (
+      !/^\/api\/(?:home|discovery(?:\?(?:platform|category)=[a-z]+)?)$/.test(path) &&
+      !/^\/catalog\?list=[a-z0-9_-]+$/i.test(path)
+    )
+      return api(path);
+    const hit = cache.get(path);
+    if (hit && hit.until > Date.now()) return hit.promise;
+    const entry = { until: Date.now() + 180000, promise: api(path) };
+    cache.set(path, entry);
+    if (cache.size > 24) cache.delete(cache.keys().next().value);
+    entry.promise.catch(() => {
+      if (cache.get(path) === entry) cache.delete(path);
+    });
+    return entry.promise;
+  };
 }
