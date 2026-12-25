@@ -2,6 +2,7 @@ import { ownedGrants, setGrant } from './addon-shares.js';
 import { addonsEnabled, ownAddons } from './account-addons.js';
 import { usesTorBoxTransport } from '../../shared/personal-addons.js';
 import { passwordHash, randomHex, PASSWORD_ITERATIONS, sessionCookie } from './auth.js';
+import { limitEnabled, saveLimit } from './torbox-limit.js';
 import { readSettings, saveFrameProxy } from './settings.js';
 const reply = (data, status = 200, headers = {}) =>
   Response.json(data, {
@@ -170,7 +171,10 @@ export async function adminRoute(request, env, user) {
 export async function adminSettingsRoute(request, env, user) {
   if (user?.isAdmin !== true)
     return reply({ error: 'Solo un administrador puede cambiar los ajustes.' }, 403);
-  if (request.method === 'GET') return reply({ settings: await readSettings(env) });
+  if (request.method === 'GET')
+    return reply({
+      settings: { ...(await readSettings(env)), torboxLimit: await limitEnabled(env, true) },
+    });
   if (request.method !== 'PUT') return reply({ error: 'Método no permitido.' }, 405);
   if (request.headers.get('Origin') !== new URL(request.url).origin)
     return reply({ error: 'Origen no permitido.' }, 403);
@@ -179,6 +183,10 @@ export async function adminSettingsRoute(request, env, user) {
     body = await bodyJSON(request);
   } catch (error) {
     return reply({ error: error instanceof SyntaxError ? 'JSON no válido.' : error.message }, 400);
+  }
+  if (Object.keys(body).length === 1 && typeof body.torboxLimit === 'boolean') {
+    await saveLimit(env, body.torboxLimit, user);
+    return reply({ settings: { torboxLimit: body.torboxLimit } });
   }
   if (Object.keys(body).some((key) => key !== 'frameProxy') || typeof body.frameProxy !== 'boolean')
     return reply({ error: 'Ajuste no válido.' }, 400);

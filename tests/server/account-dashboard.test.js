@@ -196,3 +196,18 @@ it('muestra una sola sesión por reproducción y registra una repetición por se
   q('[data-account-close]').click();
   assert.equal(panel.querySelectorAll('li').length, 0);
 });
+
+it('el interruptor global de tamaño persiste entre administradores sin cambiar FrameXTV', async () => {
+  const { env } = await setup();
+  const admin = await browser(env, 'franlopez');
+  await admin.open();
+  const toggle = admin.q('[data-torbox-limit]');
+  assert.equal(toggle.checked, true);
+  toggle.checked = false;
+  toggle.dispatchEvent(new admin.document.defaultView.Event('change'));
+  await waitFor(() => !toggle.disabled, 'límite guardado');
+  const other = await browser(env, 'frangallardo');
+  await other.open();
+  assert.equal(other.q('[data-torbox-limit]').checked, false);
+  assert.equal(other.q('[data-frame-switch]').checked, true);
+});

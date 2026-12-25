@@ -1,3 +1,4 @@
+import { MAX_FILE_BYTES } from './torbox-limit.js';
 import { addonDetails } from '../../shared/source-details.js';
 // @ts-check
 import {
@@ -302,7 +303,7 @@ function streamHeaders(raw, secrets, usePrivateMedia) {
   return headers;
 }
 
-export async function lookupAddon(provider, config, params, signal, hosts) {
+export async function lookupAddon(provider, config, params, signal, hosts, restrictSize = true) {
   const manifest = manifestUrl(provider, config.url, hosts);
   const accepted = config.originalUrl
     ? [manifest, manifestUrl(provider, config.originalUrl, hosts)]
@@ -351,6 +352,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
   const sources = [],
     seen = new Set();
   let excludedUhd = false;
+  let sizeFailure = '';
   const entries = Array.isArray(data?.streams) ? data.streams : [];
   const stats = aioOrigin
     ? {
@@ -461,6 +463,12 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       : /\b(?:english|ingl[eé]s)\b/i.test(presentation)
         ? 'en'
         : '';
+    const details = aioOrigin ? addonDetails(raw, presentation) : null;
+    if (details && restrictSize && (hls || details.bytes > MAX_FILE_BYTES)) {
+      sizeFailure =
+        details.bytes > MAX_FILE_BYTES ? 'TORBOX_SIZE_LIMIT' : sizeFailure || 'TORBOX_SIZE_UNKNOWN';
+      continue;
+    }
     seen.add(url);
     sources.push({
       url,
@@ -468,7 +476,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
       ...(type === 'mkv' ? { mime: webm ? 'video/webm' : 'video/x-matroska' } : {}),
       quality,
       language,
-      ...(aioOrigin ? { details: addonDetails(raw, presentation) } : {}),
+      ...(details ? { details } : {}),
       headers,
       ...(usePrivateMedia && (aioOrigin || urlHasSecret || Object.keys(headers).length)
         ? { privateMedia: true }
@@ -492,6 +500,7 @@ export async function lookupAddon(provider, config, params, signal, hosts) {
     const code = data.streams.length ? 'LAT_ADD_UNSUPPORTED_STREAMS' : 'LAT_ADD_NO_STREAMS';
     throw diagnosis(code, personalAddonErrors[code], 422);
   }
+  if (!sources.length && sizeFailure) throw diagnosis(sizeFailure, undefined, 422);
   if (stats && !sources.length) {
     let code = 'AIOSTREAMS_UNSUPPORTED_STREAMS';
     if (!stats.total) code = 'AIOSTREAMS_NO_STREAMS';

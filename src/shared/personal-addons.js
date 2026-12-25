@@ -16,7 +16,12 @@ export const isPersonalAddon = (id) => typeof id === 'string' && Object.hasOwn(p
 export const usesAddonRanges = (id) => id === 'nuve' || id === 'lat_add' || usesTorBoxTransport(id);
 export const usesTorBoxTransport = (id) => id === 'aiostreams' || id === 'latinobrid';
 
+const sizeErrors = {
+  TORBOX_SIZE_LIMIT: 'La fuente supera el límite de 15 GB por archivo.',
+  TORBOX_SIZE_UNKNOWN: 'No se pudo verificar el tamaño del archivo para el límite de 15 GB.',
+};
 export const personalAddonErrors = Object.freeze({
+  ...sizeErrors,
   ADDON_SESSION_REQUIRED: 'Iniciá sesión en esta versión de Frangaflix y volvé a reproducir.',
   ADDON_NOT_CONNECTED: 'Conectá el complemento desde Tu cuenta → Administrar complementos.',
   ADDON_RECONNECT: 'Frangaflix no pudo abrir el enlace guardado. Volvé a conectar el complemento.',
@@ -54,6 +59,7 @@ export const personalAddonErrors = Object.freeze({
 });
 
 export const aioStreamsMediaErrors = Object.freeze({
+  ...sizeErrors,
   AIOSTREAMS_MEDIA_REDIRECT_CHAIN: 'La fuente de AIOStreams no completó la redirección al video.',
   AIOSTREAMS_MEDIA_REDIRECT_DESTINATION:
     'La fuente de AIOStreams redirigió a un servidor de video sin compatibilidad.',

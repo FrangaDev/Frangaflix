@@ -21,8 +21,32 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   panel.className = 'account-admin';
   panel.hidden = true;
   panel.innerHTML =
-    '<h3>Administración</h3><label class="account-switch"><input type="checkbox" role="switch" data-frame-switch><span>Usar FrameXTV como respaldo de video</span></label><p class="fine" data-frame-status role="status" aria-live="polite"></p><h3>Últimas reproducciones</h3><ul class="account-diagnostics" data-diagnostics></ul>';
+    '<h3>Administración</h3><label class="account-switch"><input type="checkbox" role="switch" data-frame-switch><span>Usar FrameXTV como respaldo de video</span></label><p class="fine" data-frame-status role="status" aria-live="polite"></p><label class="account-switch"><input type="checkbox" role="switch" checked disabled data-torbox-limit><span>Limitar LatinoBrid y AIOStreams a 15 GB por archivo para todos</span></label><p class="fine" data-limit-status role="status"></p><h3>Últimas reproducciones</h3><ul class="account-diagnostics" data-diagnostics></ul>';
   account.append(panel);
+  const limitSwitch = panel.querySelector('[data-torbox-limit]');
+  const limitStatus = panel.querySelector('[data-limit-status]');
+  function showLimit(enabled) {
+    limitSwitch.checked = enabled;
+    limitStatus.textContent = enabled
+      ? 'Activo para todas las cuentas. Se bloquean archivos mayores a 15 GB o sin tamaño verificable.'
+      : 'Sin límite de tamaño para todas las cuentas.';
+  }
+  limitSwitch.onchange = async () => {
+    if (!authorized()) return;
+    const wanted = limitSwitch.checked;
+    limitSwitch.disabled = true;
+    limitStatus.textContent = 'Guardando…';
+    try {
+      const saved = await settingsRequest('PUT', { torboxLimit: wanted });
+      showLimit(saved.torboxLimit);
+      limitStatus.textContent += ' El cambio puede tardar hasta 30 segundos.';
+    } catch (error) {
+      limitSwitch.checked = !wanted;
+      limitStatus.textContent = error.message;
+    } finally {
+      limitSwitch.disabled = false;
+    }
+  };
   const frameSwitch = panel.querySelector('[data-frame-switch]'),
     frameStatus = panel.querySelector('[data-frame-status]'),
     diagnostics = panel.querySelector('[data-diagnostics]');
@@ -130,7 +154,11 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   async function loadSettings() {
     if (!authorized()) return;
     try {
-      describeSettings(await settingsRequest('GET'));
+      limitSwitch.disabled = true;
+      const settings = await settingsRequest('GET');
+      describeSettings(settings);
+      showLimit(settings.torboxLimit !== false);
+      limitSwitch.disabled = false;
     } catch (error) {
       frameStatus.textContent = error.message;
     }

@@ -97,12 +97,28 @@ describe('complementos privados de la cuenta', () => {
             streams: [{ title: '1080p', url: 'https://fixture.tb-cdn.io/private.mkv' }],
           }),
         )
-        .mockResolvedValueOnce(new Response('video', { headers: { 'Content-Type': 'video/mp4' } }));
+        .mockResolvedValueOnce(new Response('video', { headers: { 'Content-Type': 'video/mp4' } }))
+        .mockResolvedValueOnce(
+          new Response('video', {
+            headers: { 'Content-Type': 'video/mp4', 'Content-Length': '15000000001' },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response('video', {
+            headers: { 'Content-Type': 'video/mp4', 'Content-Length': '5' },
+          }),
+        );
       vi.stubGlobal('fetch', upstream);
       const stream = movie.replace('nuve', provider) + '&imdb=tt0133093';
       const data = await (await request(stream, 'bob')).json();
       expect(JSON.stringify(data)).not.toMatch(/fixture-profile|private_config|tb-cdn/);
       const ticket = data.sources[0].signedUrl;
+      expect(await (await request(ticket, 'bob')).json()).toMatchObject({
+        code: 'TORBOX_SIZE_UNKNOWN',
+      });
+      expect(await (await request(ticket, 'bob')).json()).toMatchObject({
+        code: 'TORBOX_SIZE_LIMIT',
+      });
       expect((await request(ticket, 'bob')).status).toBe(200);
       expect((await request(admin, 'alice', { ...share, enabled: false })).status).toBe(200);
       expect((await request(ticket, 'bob')).status).toBe(403);
@@ -113,7 +129,7 @@ describe('complementos privados de la cuenta', () => {
       expect(await (await request(status, 'bob')).json()).toEqual({ connected: [provider] });
       await saveAddon(env, owner, provider, null);
       expect(await (await request(status, 'bob')).json()).toEqual({ connected: [provider] });
-      expect(upstream).toHaveBeenCalledTimes(2);
+      expect(upstream).toHaveBeenCalledTimes(4);
     },
   );
 
@@ -1015,3 +1031,57 @@ describe('complementos privados de la cuenta', () => {
     expect(sqlite.prepare('SELECT provider FROM account_addons').all()).toEqual([]);
   });
 });
+
+it.each(['aiostreams', 'latinobrid'])(
+  'aplica el límite global en el listado y los pases de %s',
+  async (provider) => {
+    const { request, env } = await fixture();
+    env.ADMIN_USERNAME = 'alice';
+    const url =
+      provider === 'aiostreams' ? aio : 'https://latinobrid.stremx.net/config_prueba/manifest.json';
+    await saveAddon(env, { id: 'bob' }, provider, { url, idType: 'imdb' });
+    const settings = '/api/account/admin/settings';
+    const change = (owner, torboxLimit) => request(settings, owner, { torboxLimit });
+    expect((await change('bob', false)).status).toBe(403);
+    expect((await change('alice', 'false')).status).toBe(400);
+    const path = '/api/frame/stream?id=969681&type=movie&provider=' + provider + '&imdb=tt0133093';
+    const limit = 15000000000;
+    const source = (videoSize, i) => ({
+      title: '1080p',
+      url: 'https://fixture.tb-cdn.io/' + i + '.mkv',
+      behaviorHints: { videoSize },
+    });
+    const big = Array.from({ length: 49 }, (_, i) => source(limit + 1, i));
+    let streams = [...big, source(limit, 50), source(undefined, 51)];
+    let total = limit;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input) =>
+        String(input).includes('/stream/')
+          ? Response.json({ streams })
+          : new Response(Uint8Array.of(26, 69, 223, 163), {
+              status: 206,
+              headers: { 'Content-Range': 'bytes 0-3/' + total },
+            }),
+      ),
+    );
+    const list = await (await request(path, 'bob')).json();
+    expect(list.sources?.map((s) => s.details.bytes)).toEqual([limit, 0]);
+    const ticket = list.sources[1].signedUrl;
+    const prefix = () => request(ticket + '&inspect=prefix', 'bob');
+    expect((await prefix()).status).toBe(200);
+    total = limit + 1;
+    expect(await (await prefix()).json()).toMatchObject({ code: 'TORBOX_SIZE_LIMIT' });
+    total = '*';
+    expect(await (await prefix()).json()).toMatchObject({ code: 'TORBOX_SIZE_UNKNOWN' });
+    streams = [big[0]];
+    expect(await (await request(path, 'bob')).json()).toMatchObject({ code: 'TORBOX_SIZE_LIMIT' });
+    expect((await change('alice', false)).status).toBe(200);
+    total = limit + 1;
+    const large = (await (await request(path, 'bob')).json()).sources[0].signedUrl;
+    expect((await request(large + '&inspect=prefix', 'bob')).status).toBe(200);
+    expect((await change('alice', true)).status).toBe(200);
+    expect((await request(large + '&inspect=binary', 'bob', null, 'bytes=0-3')).status).toBe(403);
+    expect((await request(large, 'bob', null, 'bytes=0-3')).status).toBe(403);
+  },
+);

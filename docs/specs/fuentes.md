@@ -238,3 +238,9 @@ En títulos nuevos cada cuenta usa sus propios ajustes locales de pistas en ese 
 El menú del reproductor separa Proveedores y Fuentes. Cada tarjeta conserva el índice de reproducción original al filtrar por idioma, calidad, códec y compatibilidad o al ordenar por tamaño. El cambio manual usa la posición actual y respeta las esperas del proveedor.
 
 La recomendación combina el historial local reciente con la compatibilidad estimada de video. No inicia sondeos. Los datos técnicos provienen de categorías conocidas del complemento y se actualizan con las pistas y la conversión observadas durante la reproducción. No se muestran nombres de archivo ni enlaces del manifiesto.
+
+## Límite global de LatinoBrid y AIOStreams (FGX-132)
+
+Administración permite desactivar o reactivar para todas las cuentas el máximo de 15 000 000 000 bytes por archivo, inclusivo. Rige también para administradores y accesos compartidos. El ajuste torbox_size_limit se guarda en app_settings. Está activo por defecto, incluso ante fallos de lectura. La caché de cada instancia dura hasta 30 segundos.
+
+Se filtran los archivos anunciados por encima del máximo antes de completar las 48 opciones. Si falta el tamaño anunciado se permite listar la fuente. El servidor comprueba cada respuesta antes de entregar video, incluidos los pases anteriores. En respuestas parciales usa el total de Content-Range y en respuestas completas usa Content-Length. Con el límite activo se rechazan tamaños no verificables y listas HLS que no acreditan el tamaño total. No interrumpe los bytes ya entregados o en curso.

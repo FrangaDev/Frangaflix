@@ -105,7 +105,10 @@ describe('Contrato del router Hono', () => {
           },
         );
 
-        expect(prepare).toHaveBeenCalledTimes(2);
+        expect(prepare.mock.calls.filter(([sql]) => !sql.includes('app_settings'))).toHaveLength(2);
+        expect(prepare.mock.calls.filter(([sql]) => sql.includes('app_settings'))).toHaveLength(
+          active ? 1 : 0,
+        );
         expect(response.status).toBe(active ? 206 : 401);
         expect(remote).toHaveBeenCalledTimes(active ? 1 : 0);
         if (active)
