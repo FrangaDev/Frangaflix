@@ -1,5 +1,5 @@
 // @ts-check
-import { pausedProvider } from '../../../shared/frame-playback.js';
+import { framePlaybackPaused, pausedProvider } from '../../../shared/frame-playback.js';
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
@@ -101,6 +101,7 @@ export function createSources(dependencies, host = globalThis) {
   function transports(source, normalized, provider) {
     const frameAddress = new environment.URL(httpsURL(source.frameUrl) || normalized);
     const frame =
+      !framePlaybackPaused &&
       frameAddress.origin === environment.location.origin &&
       frameAddress.pathname === '/api/frame/media'
         ? frameAddress.href

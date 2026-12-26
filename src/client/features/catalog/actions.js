@@ -4,7 +4,7 @@ import { nextEpisodeSettings } from '../../../shared/track-preferences.js';
 import { searchPublicLists } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { backdropArtwork, posterArtwork } from '../../core/artwork.js';
-import { EMBED_ORIGIN } from '../../core/config.js';
+
 const ROUTE_MEDIA_KEY = 'frangaflix-route-media';
 
 /** Alterna el guardado desde la ficha o desde una portada usando la misma biblioteca. */
@@ -609,12 +609,10 @@ export function createApplyRoute(dependencies, catalogState, host = globalThis) 
     if (!media)
       try {
         const data = await dependencies.api(
-          '/api/search?q=' + encodeURIComponent(route.id) + '&type=' + route.type + '&page=1',
+          '/details?id=' + encodeURIComponent(route.id) + '&type=' + route.type,
         );
-        media =
-          (data.results || [])
-            .map(dependencies.media.normalize)
-            .find((item) => item.type === route.type && item.id === route.id) || null;
+        if (data.type === route.type && String(data.id) === route.id)
+          media = dependencies.media.normalize(data);
       } catch {
         // Dejar que el flujo siguiente informe que no se encontró la ficha.
       }
@@ -678,68 +676,6 @@ export function createEpisodeNumbers(dependencies) {
     return { season: s, episode: e };
   }
   return episodeNumbers;
-}
-
-/**
- * Construye la acción playEmbed con estado y contratos explícitos.
- * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
- * @param {object} catalogState Estado privado del catálogo.
- * @param {object} host APIs del navegador.
- * @returns {Function} Acción de la funcionalidad.
- */
-export function createPlayEmbed(dependencies, catalogState, host = globalThis) {
-  const environment = browserEnvironment(host);
-  function playEmbed() {
-    if (!catalogState.selected) return;
-    const nums = dependencies.catalog.episodeNumbers();
-    if (!nums) return;
-    dependencies.catalog.stop();
-    const m = catalogState.selected,
-      old = dependencies.store.playbackHistory[dependencies.media.key(m)],
-      same = m.type === 'movie' || (old?.season === nums.season && old?.episode === nums.episode);
-    const start = same && !old?.completed ? Number(old?.time) || 0 : 0;
-    const url = new environment.URL(
-      m.type === 'tv' ? `/embed/${m.id}/${nums.season}/${nums.episode}` : `/embed/${m.id}`,
-      EMBED_ORIGIN,
-    );
-    url.searchParams.set('autoplay', '1');
-    if (dependencies.dom.$('provider-select').value)
-      url.searchParams.set('provider', dependencies.dom.$('provider-select').value);
-    if (start > 0) url.searchParams.set('t', Math.floor(start));
-    dependencies.dom.$('external').href = url.href;
-    const f = environment.document.createElement('iframe');
-    f.title = `Reproductor de ${m.title}`;
-    f.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
-    f.allowFullscreen = true;
-    f.referrerPolicy = 'strict-origin-when-cross-origin';
-    f.src = url.href;
-    catalogState.frame = f;
-    catalogState.playbackSession = { owner: dependencies.account?.user?.id };
-    dependencies.dom.$('player').append(f);
-    dependencies.dom.$('player-shell').hidden = false;
-    dependencies.dom.$('player').hidden = false;
-    dependencies.dom.$('player-options').hidden = false;
-    dependencies.dom.$('player-status').textContent =
-      'Conectando al reproductor… Si no empieza, usá sus opciones de servidor.';
-    dependencies.store.playbackHistory[dependencies.media.key(m)] = {
-      ...m,
-      ...nums,
-      time: start,
-      duration: same ? old?.duration || 0 : 0,
-      completed: false,
-      dismissed: false,
-      upNext: false,
-      updated: environment.Date.now(),
-      playback: same ? old?.playback || null : null,
-    };
-    dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
-    catalogState.timeout = environment.setTimeout(() => {
-      if (catalogState.frame === f)
-        dependencies.dom.$('player-status').textContent =
-          'Si el video no comienza, cambiá el servidor dentro del reproductor o probá “Abrir en FrameXTV”.';
-    }, 25000);
-  }
-  return playEmbed;
 }
 
 /**
@@ -899,82 +835,79 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
       environment.document.title = 'Ver ' + catalogState.selected.title + ' · Frangaflix';
       environment.window.scrollTo(0, 0);
     }
-    if (dependencies.dom.$('playback-mode').value === 'direct') {
-      dependencies.catalog.stop();
-      const m = catalogState.selected,
-        old = dependencies.store.playbackHistory[dependencies.media.key(m)],
-        same = m.type === 'movie' || (old?.season === nums.season && old?.episode === nums.episode);
-      const start = same && !old?.completed ? Number(old?.time) || 0 : 0;
-      const playback = same ? old?.playback : nextEpisodeSettings(old?.playback);
-      const storedProvider = dependencies.preferences?.seriesProvider?.(m);
-      if (provider === undefined && storedProvider !== undefined) {
-        const picker = dependencies.dom.$('provider-select');
-        if (picker?.options && [...picker.options].some((o) => o.value === storedProvider)) {
-          provider = storedProvider;
-          picker.value = storedProvider;
-        }
+
+    dependencies.catalog.stop();
+    const m = catalogState.selected,
+      old = dependencies.store.playbackHistory[dependencies.media.key(m)],
+      same = m.type === 'movie' || (old?.season === nums.season && old?.episode === nums.episode);
+    const start = same && !old?.completed ? Number(old?.time) || 0 : 0;
+    const playback = same ? old?.playback : nextEpisodeSettings(old?.playback);
+    const storedProvider = dependencies.preferences?.seriesProvider?.(m);
+    if (provider === undefined && storedProvider !== undefined) {
+      const picker = dependencies.dom.$('provider-select');
+      if (picker?.options && [...picker.options].some((o) => o.value === storedProvider)) {
+        provider = storedProvider;
+        picker.value = storedProvider;
       }
-      const key = dependencies.media.key(m);
-      const owner = dependencies.account?.user?.id;
-      const session = { owner };
-      catalogState.playbackSession = session;
-      const current = () =>
-        catalogState.playbackSession === session && dependencies.account?.user?.id === owner;
-      let started = false;
-      let pendingSettings = playback;
-      function progress(time, duration) {
-        if (!current() || !Number.isFinite(time) || time <= 0) return;
-        if (!started) {
-          started = true;
-          catalogState.lastSaved = 0;
-          dependencies.store.playbackHistory[key] = {
-            ...m,
-            ...nums,
-            time,
-            duration: same ? old?.duration || 0 : 0,
-            completed: false,
-            dismissed: false,
-            upNext: false,
-            updated: environment.Date.now(),
-            playback: pendingSettings || null,
-          };
-        }
-        dependencies.catalog.recordProgress(m, nums, time, duration);
-      }
-      dependencies.dom.$('player-shell').hidden = false;
-      dependencies.dom.$('player').hidden = false;
-      dependencies.catalog.renderEpisodes();
-      dependencies.player.play(m, nums, start, progress, {
-        resume: playback
-          ? {
-              ...playback,
-              provider:
-                provider ??
-                (same && !old?.upNext
-                  ? playback.provider
-                  : dependencies.dom.$('provider-select').value),
-            }
-          : null,
-        onEpisodeEnded: (next) => {
-          if (current() && started) dependencies.catalog.queueNextEpisode(m, nums, next);
-        },
-        onSettings: (state) => {
-          if (!current()) return;
-          pendingSettings = state;
-          if (!started) return;
-          const entry = dependencies.store.playbackHistory[dependencies.media.key(m)];
-          if (
-            !entry ||
-            (m.type === 'tv' && (entry.season !== nums.season || entry.episode !== nums.episode))
-          )
-            return;
-          entry.playback = state;
-          dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
-        },
-      });
-      return;
     }
-    dependencies.catalog.playEmbed();
+    const key = dependencies.media.key(m);
+    const owner = dependencies.account?.user?.id;
+    const session = { owner };
+    catalogState.playbackSession = session;
+    const current = () =>
+      catalogState.playbackSession === session && dependencies.account?.user?.id === owner;
+    let started = false;
+    let pendingSettings = playback;
+    function progress(time, duration) {
+      if (!current() || !Number.isFinite(time) || time <= 0) return;
+      if (!started) {
+        started = true;
+        catalogState.lastSaved = 0;
+        dependencies.store.playbackHistory[key] = {
+          ...m,
+          ...nums,
+          time,
+          duration: same ? old?.duration || 0 : 0,
+          completed: false,
+          dismissed: false,
+          upNext: false,
+          updated: environment.Date.now(),
+          playback: pendingSettings || null,
+        };
+      }
+      dependencies.catalog.recordProgress(m, nums, time, duration);
+    }
+    dependencies.dom.$('player-shell').hidden = false;
+    dependencies.dom.$('player').hidden = false;
+    dependencies.catalog.renderEpisodes();
+    dependencies.player.play(m, nums, start, progress, {
+      resume: playback
+        ? {
+            ...playback,
+            provider:
+              provider ??
+              (same && !old?.upNext
+                ? playback.provider
+                : dependencies.dom.$('provider-select').value),
+          }
+        : null,
+      onEpisodeEnded: (next) => {
+        if (current() && started) dependencies.catalog.queueNextEpisode(m, nums, next);
+      },
+      onSettings: (state) => {
+        if (!current()) return;
+        pendingSettings = state;
+        if (!started) return;
+        const entry = dependencies.store.playbackHistory[dependencies.media.key(m)];
+        if (
+          !entry ||
+          (m.type === 'tv' && (entry.season !== nums.season || entry.episode !== nums.episode))
+        )
+          return;
+        entry.playback = state;
+        dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
+      },
+    });
   }
   return play;
 }

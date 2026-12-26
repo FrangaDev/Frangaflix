@@ -1,3 +1,4 @@
+import '../fixtures/frame-enabled.js';
 // @ts-check
 import { createDownloads } from '../../src/client/features/player/downloads.js';
 import { describe, it } from 'vitest';

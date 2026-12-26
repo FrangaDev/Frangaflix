@@ -71,6 +71,8 @@ describe('frame', () => {
     globalThis.fetch = async (address, options) => {
       const u = new URL(address);
       calls.push({ u, options });
+      if (u.origin === 'https://db.wecollege.net')
+        return Response.json({ id: u.pathname.split('/').pop(), title: 'Ficha' });
       assert.equal(u.origin, 'https://api.framextv.tech');
       if (u.pathname === '/api/stream')
         return Response.json({
@@ -170,8 +172,8 @@ describe('frame', () => {
         new Request('https://frangaflix.test/api/frame/details?id=603&type=movie'),
       );
       assert.equal(detail.status, 200);
-      assert.equal(calls.at(-1).u.pathname, '/api/details');
-      assert.equal(calls.at(-1).u.searchParams.get('id'), '603');
+      assert.equal(calls.at(-1).u.pathname, '/3/movie/603');
+
       const legacyDetail = await frameRoute(
         new Request('https://frangaflix.test/api/frame/api/details?id=1399&type=tv'),
       );
@@ -225,8 +227,8 @@ describe('frame', () => {
     globalThis.fetch = async (address) => {
       const u = new URL(address);
       seasonCalls++;
-      assert.equal(u.origin, 'https://api.framextv.tech');
-      assert.equal(u.pathname, '/api/season');
+      assert.equal(u.origin, 'https://db.wecollege.net');
+      assert.equal(u.pathname, '/3/tv/46260/season/1');
       return Response.json({ success: true, season_number: 1, episodes: [{ episode_number: 1 }] });
     };
     try {

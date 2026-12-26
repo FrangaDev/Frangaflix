@@ -2,7 +2,7 @@ import { surpriseMovie } from './surprise.js';
 // @ts-check
 
 import { browserEnvironment } from '../../core/environment.js';
-import { EMBED_ORIGIN } from '../../core/config.js';
+
 import { createCatalogState } from './state.js';
 import { createDiscovery } from './discovery.js';
 import { createAnimeCatalog } from './anime.js';
@@ -22,7 +22,6 @@ import {
   createApplyRoute,
   createStop,
   createEpisodeNumbers,
-  createPlayEmbed,
   createRecordProgress,
   createQueueNextEpisode,
   createToggleWatched,
@@ -87,7 +86,7 @@ export function createCatalog(dependencies, host = globalThis) {
   controller.applyRoute = createApplyRoute(ports, state, host);
   controller.stop = createStop(ports, state, host);
   controller.episodeNumbers = createEpisodeNumbers(ports, state, host);
-  controller.playEmbed = createPlayEmbed(ports, state, host);
+
   controller.recordProgress = createRecordProgress(ports, state, host);
   controller.queueNextEpisode = createQueueNextEpisode(ports, host);
   controller.updatePlayAction = createUpdatePlayAction(ports, state, host);
@@ -129,21 +128,11 @@ export function createCatalog(dependencies, host = globalThis) {
   dependencies.dom.$('episode').addEventListener('change', controller.renderEpisodes);
   dependencies.dom.$('mark-watched').onclick = () =>
     controller.toggleWatched(state.selected, controller.episodeNumbers());
-  dependencies.dom.$('playback-mode').value =
-    dependencies.preferences.get('mode') === 'embed' ? 'embed' : 'direct';
-  dependencies.dom.$('playback-mode').onchange = () => {
-    dependencies.preferences.set('mode', dependencies.dom.$('playback-mode').value);
-    if (!dependencies.dom.$('player').hidden) controller.play();
-  };
   dependencies.dom.$('provider-select').onchange = () => {
     const provider = dependencies.dom.$('provider-select').value;
     dependencies.preferences.set('provider', provider);
     dependencies.preferences.seriesProvider?.(state.selected, provider);
-    if (
-      !dependencies.dom.$('player').hidden &&
-      dependencies.dom.$('playback-mode').value === 'direct'
-    )
-      controller.play(true, provider);
+    if (!dependencies.dom.$('player').hidden) controller.play(true, provider);
   };
   dependencies.dom.$('play').onclick = controller.play;
   dependencies.dom.$('apply').onclick = controller.play;
@@ -185,26 +174,6 @@ export function createCatalog(dependencies, host = globalThis) {
     }
   });
   environment.window.addEventListener('popstate', () => controller.applyRoute());
-  environment.window.addEventListener('message', (e) => {
-    if (
-      e.origin !== EMBED_ORIGIN ||
-      !state.frame ||
-      e.source !== state.frame.contentWindow ||
-      !state.selected
-    )
-      return;
-    const d = e.data;
-    if (!d || d.event !== 'frameXTV:timeupdate') return;
-    const t = Number(d.currentTime),
-      duration = Number(d.duration);
-    if (!Number.isFinite(t) || t < 0 || t > 604800) return;
-    environment.clearTimeout(state.timeout);
-    dependencies.dom.$('player-status').textContent =
-      `Reproduciendo · ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}${Number.isFinite(duration) && duration > 0 ? ' / ' + Math.floor(duration / 60) + ' min' : ''}`;
-    const k = dependencies.media.key(state.selected);
-    if (dependencies.store.playbackHistory[k])
-      controller.recordProgress(state.selected, dependencies.store.playbackHistory[k], t, duration);
-  });
   environment.window.addEventListener('pagehide', () => {
     dependencies.store.save('fran-cinema-history', dependencies.store.playbackHistory);
     dependencies.account?.flush(true);

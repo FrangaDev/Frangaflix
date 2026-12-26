@@ -679,8 +679,8 @@ describe('cast', () => {
     });
     native.ctx.FxCast.update(nativePayload('https://captions.test/first.srt'));
     await native.ctx.FxCast.cast();
-    assert.match(native.loads[0].media.tracks[0].trackContentId, /source=provider/);
-    assert.match(native.loads[0].media.tracks[0].trackContentId, /offset=2&rate=1.04/);
+    assert.equal(native.loads[0].media.tracks[0].trackContentId, 'https://captions.test/first.srt');
+    assert.equal(native.loads[0].media.tracks[0].trackContentType, 'application/x-subrip');
     assert.equal(native.loads[0].media.tracks[0].language, 'es');
     assert.equal(native.loads[0].media.textTrackStyle.foregroundColor, '#ffffffff');
     assert.equal(native.el('subtitle-offset').disabled, false);
@@ -693,7 +693,7 @@ describe('cast', () => {
     );
     assert.equal(native.loads[1].currentTime, 123);
     console.log(
-      'Passed provider Cast captions: SRT conversion URL, offset/rate, BCP-47 language, RGBA color and native subtitle change detection.',
+      'Passed provider Cast captions: direct SRT URL, BCP-47 language, RGBA color and native subtitle change detection.',
     );
 
     const transport = fixture(true, true);

@@ -1,3 +1,4 @@
+import { framePlaybackPaused } from '../../shared/frame-providers.js';
 import { authenticate, sessionToken, hash, hex } from '../lib/auth.js';
 import { frameRoute } from './frame.js';
 import { subtitleCatRoute } from './subtitlecat.js';
@@ -103,6 +104,8 @@ function isExternalProxy(url) {
 }
 function externalProxy(value) {
   const u = new URL(value);
+  if (framePlaybackPaused && u.origin === new URL(MEDIA_PROXY).origin)
+    throw Error('Proxy retirado');
   if (PROXIES.get(u.origin) !== u.pathname || u.username || u.password)
     throw Error('Proxy no válido');
   const target = new URL(u.searchParams.get('url'));
@@ -270,6 +273,8 @@ export async function castRoute(request, env = {}) {
             }),
           );
         else {
+          if (framePlaybackPaused && !isExternalProxy(address))
+            return error('Subtítulo externo no compatible', 400);
           const proxy = isExternalProxy(address)
             ? externalProxy(address.href).href
             : MEDIA_PROXY + '?' + new URLSearchParams({ url: address.href });

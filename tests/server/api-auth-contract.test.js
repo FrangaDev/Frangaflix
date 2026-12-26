@@ -1,3 +1,4 @@
+import '../fixtures/frame-enabled.js';
 // @ts-check
 import app from '../../src/server/index.js';
 import { describe, it } from 'vitest';

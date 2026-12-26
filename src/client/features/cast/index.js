@@ -1,3 +1,4 @@
+import { framePlaybackPaused } from '../../../shared/frame-providers.js';
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
 
@@ -503,7 +504,17 @@ export function createCast(dependencies, host = globalThis) {
         // Continuar con la ruta alternativa de subtítulos si no se pudo construir esta URL.
       }
     }
-    return providerSubtitle(sub)
+    const caption = providerSubtitle(sub);
+    if (framePlaybackPaused && caption) {
+      const address = new environment.URL(caption);
+      if (address.hostname === 'api.framextv.tech') return '';
+      if (
+        address.origin !== environment.location.origin &&
+        address.hostname !== 'spatula.hybrows.workers.dev'
+      )
+        return caption;
+    }
+    return caption
       ? new environment.URL(
           '/api/cast/subtitle?' +
             new environment.URLSearchParams({
@@ -652,7 +663,10 @@ export function createCast(dependencies, host = globalThis) {
           environment.chrome.cast.media.TrackType.TEXT,
         );
         track.trackContentId = url;
-        track.trackContentType = 'text/vtt';
+        track.trackContentType =
+          url === providerSubtitle(sub) && (sub.format === 'srt' || /\.srt(?:$|\?)/i.test(url))
+            ? 'application/x-subrip'
+            : 'text/vtt';
         track.subtype = environment.chrome.cast.media.TextTrackType.SUBTITLES;
         track.name = sub.label || 'Subtítulos';
         track.language = language(sub);

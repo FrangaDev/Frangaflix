@@ -1,3 +1,4 @@
+import { catalogMetadata } from '../lib/catalog-metadata.js';
 import { playbackBlock } from '../lib/control.js';
 import { framePlaybackPaused, pausedProvider } from '../../shared/frame-playback.js';
 import { fallbackFrameProviders, isRetiredFrameProvider } from '../../shared/frame-providers.js';
@@ -221,7 +222,7 @@ async function streamPayload(
   const out = rewrite(payload, origin),
     { frameProxy } = await readSettings(env),
     signer = Array.isArray(data?.sources) ? await passSigner(request) : null;
-  out.transport = { frameProxy };
+  out.transport = { frameProxy: !framePlaybackPaused && frameProxy };
   if (!Array.isArray(data?.sources)) return out;
   const issue = usesAddonRanges(personalProvider)
     ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY, grantId)
@@ -265,6 +266,7 @@ async function streamPayload(
         ? movyRelayHosts.has(direct.hostname) && /\.m3u8$/i.test(direct.pathname)
         : frameMediaPaths.get(direct.hostname)?.test(direct.pathname);
       if (
+        !framePlaybackPaused &&
         frameProxy &&
         relayAllowed &&
         new URL(source.url).href === target.url &&
@@ -548,7 +550,7 @@ export async function frameRoute(request, env = {}, user = null) {
       } catch {
         return json({ success: false, error: 'Ruta multimedia no permitida' }, 400);
       }
-      if (!(await readSettings(env)).frameProxy)
+      if (framePlaybackPaused || !(await readSettings(env)).frameProxy)
         return json(
           {
             success: false,
@@ -593,6 +595,8 @@ export async function frameRoute(request, env = {}, user = null) {
       )
         return json({ success: false, error: 'Título o proveedor no válido' }, 400);
     }
+    if (['home', 'search', 'details', 'season'].includes(route))
+      return catalogMetadata(request, route, target.searchParams);
     if (route === 'stream') {
       const block = await playbackBlock(request, env, user);
       if (block) return json({ success: false, code: 'ACCOUNT_PLAYBACK_LIMIT', error: block }, 403);

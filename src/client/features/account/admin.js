@@ -2,7 +2,7 @@ import { directory } from './directory.js';
 import { dashboard } from './dashboard.js';
 // @ts-check
 import { mountCatalogSettings } from './catalog-settings.js';
-import { featuredProviders } from '../../../shared/frame-providers.js';
+import { framePlaybackPaused, featuredProviders } from '../../../shared/frame-providers.js';
 import { personalAddons } from '../../../shared/personal-addons.js';
 import { browserEnvironment } from '../../core/environment.js';
 
@@ -64,6 +64,10 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   const frameSwitch = panel.querySelector('[data-frame-switch]'),
     frameStatus = panel.querySelector('[data-frame-status]'),
     diagnostics = panel.querySelector('[data-diagnostics]');
+  if (framePlaybackPaused) {
+    frameSwitch.parentElement.hidden = true;
+    frameStatus.hidden = true;
+  }
   const button = environment.document.createElement('button');
   button.type = 'button';
   button.hidden = true;

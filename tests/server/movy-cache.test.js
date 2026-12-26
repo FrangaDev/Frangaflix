@@ -78,7 +78,7 @@ describe('caché interna de fuentes de Movy', () => {
     expect(browser).toHaveBeenCalledTimes(3);
   });
 
-  it('ofrece una conexión alternativa sólo a los nuevos CDNs de medios comprobados', async () => {
+  it('mantiene el pase firmado sin generar enlaces de FrameXTV', async () => {
     const { entries } = cacheFixture();
     const eligible = 'https://sun1.warmsquare.top/fixture/master.m3u8';
     const unknown = 'https://sun1.warmsquare.top.test/fixture/master.m3u8';
@@ -93,12 +93,7 @@ describe('caché interna de fuentes de Movy', () => {
       headers: { Cookie: SESSION_COOKIE + '=' + 'a'.repeat(64) },
     });
     const { sources } = await (await frameRoute(request, env)).json();
-    const relay = new URL(sources[0].frameUrl);
-    expect(relay.origin).toBe(origin);
-    const target = new URL(relay.searchParams.get('path'), 'https://api.framextv.tech');
-    expect(target.searchParams.get('url')).toBe(eligible);
-    expect(target.searchParams.get('ref')).toBe('https://www.movy.sx/');
-    expect(target.searchParams.get('origin')).toBe('https://www.movy.sx');
+    expect(sources[0].frameUrl).toBeUndefined();
     expect(sources[0].signedUrl).toBeTruthy();
     expect(sources[1].frameUrl).toBeUndefined();
   });

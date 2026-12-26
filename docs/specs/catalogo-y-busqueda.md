@@ -317,3 +317,9 @@ Los desplegables usan una flecha vectorial centrada que gira al abrir secciones.
 ## Fondo de las fichas (FGX-158)
 
 La imagen panorámica se funde con el fondo oscuro mediante un degradé neutro. Las fichas no generan un halo de color bajo la imagen, independientemente de la preferencia de iluminación de las portadas.
+
+## Catálogo independiente (FGX-159)
+
+Las rutas internas /api/frame mantienen compatibilidad con clientes anteriores. Inicio, búsqueda, fichas y temporadas usan db.wecollege.net con metadatos en español e identificadores TMDB. Las búsquedas no se guardan en la caché compartida. Inicio, fichas y temporadas se reutilizan hasta 30 minutos por centro de datos. El inicio parcial dura dos minutos. Se mantienen el catálogo local, el descubrimiento y las listas configuradas de Cinemeta.
+
+Los enlaces directos a títulos se resuelven por tipo e identificador. El reproductor propio reemplaza al modo externo. El proxy de FrameXTV permanece bloqueado, incluso para solicitudes antiguas. En Cast los subtítulos externos del proveedor requieren acceso directo desde el receptor. Subtitle Cat y OpenSubtitles mantienen sus rutas específicas.
