@@ -24,12 +24,27 @@ export async function control(request, env, user, bodyJSON, reply) {
     const local = new Date(now - 10800000);
     const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
     const today = Math.floor(local.getTime() / 86400000);
+    const member = new URL(request.url).searchParams.get('activity');
+    if (member !== null) {
+      if (!member || member.length > 128) return reply({ error: 'Cuenta no válida.' }, 400);
+      const { results } = await db
+        .prepare(
+          `SELECT day,SUM(seconds) AS seconds,SUM(estimated_bytes) AS bytes,SUM(failures) AS failures
+        FROM playback_usage WHERE user_id=? AND day BETWEEN ? AND ? GROUP BY day ORDER BY day`,
+        )
+        .bind(member, today - 92, today)
+        .all();
+      return reply({ day: today, series: results });
+    }
     const users = (
       await db
         .prepare(
-          `SELECT a.id,a.username,COALESCE(u.today,0) AS today,COALESCE(u.baseline,0) AS baseline,COALESCE(u.activeDays,0) AS activeDays,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
+          `SELECT a.id,a.username,COALESCE(u.seconds30,0) AS seconds30,COALESCE(u.errors30,0) AS errors30,COALESCE(u.days30,0) AS days30,COALESCE(u.today,0) AS today,COALESCE(u.baseline,0) AS baseline,COALESCE(u.activeDays,0) AS activeDays,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
           FROM accounts a LEFT JOIN user_limits l ON l.user_id=a.id LEFT JOIN (
             SELECT user_id,
+ SUM(CASE WHEN day>=? THEN seconds ELSE 0 END) AS seconds30,
+ SUM(CASE WHEN day>=? THEN failures ELSE 0 END) AS errors30,
+ COUNT(DISTINCT CASE WHEN day>=? AND seconds>0 THEN day END) AS days30,
  SUM(CASE WHEN day=? THEN estimated_bytes ELSE 0 END) AS today,
  SUM(CASE WHEN day BETWEEN ? AND ? THEN estimated_bytes ELSE 0 END) AS baseline,
  COUNT(DISTINCT CASE WHEN day BETWEEN ? AND ? AND estimated_bytes>0 THEN day END) AS activeDays,
@@ -37,6 +52,9 @@ export async function control(request, env, user, bodyJSON, reply) {
           ) u ON u.user_id=a.id ORDER BY username`,
         )
         .bind(
+          today - 29,
+          today - 29,
+          today - 29,
           today,
           today - 7,
           today - 1,

@@ -10,6 +10,7 @@ const output = new URL('dist/', root);
 const contract = await validateFrontend(new URL('src/client/', root), output, undefined, [
   'index.html',
   'laboratorio/index.html',
+  'admin/index.html',
 ]);
 
 for (const file of await readdir(new URL('assets/', output))) {

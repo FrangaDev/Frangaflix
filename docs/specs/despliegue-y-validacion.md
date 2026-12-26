@@ -97,3 +97,9 @@ implementación correcta anterior a FGX-007 (comprobar su hash; la referencia pr
 La reversión en Git evita que un push posterior vuelva a desplegar Vite involuntariamente.
 La base D1 no cambió; no se revierten migraciones ni datos. Los resultados locales no acreditan
 que la implementación remota ya se haya publicado ni que una restauración se haya ejecutado.
+
+## Administración
+
+La entrada /admin/ comprueba la sesión y el rol antes de montar el panel. Los recursos públicos no contienen estadísticas ni credenciales. Las consultas y escrituras se autorizan en el servidor. El directorio muestra tiempo, días con reproducción, errores y consumo estimado de los últimos 30 días. La evolución individual se consulta al abrir el gráfico. Las conexiones recientes se estiman por actividad de sesión de los últimos 90 segundos.
+
+El alta utiliza el formulario de Usuarios. Deshabilitar cierra las sesiones y conserva los datos para una reactivación. El límite simultáneo y los GB mensuales son independientes por usuario. Cero significa sin límite. La cuota usa el mes calendario de Argentina y los datos estimados por el reproductor. El máximo por archivo sigue siendo global. No se requiere una migración adicional en instalaciones con las tablas de FGX-144.

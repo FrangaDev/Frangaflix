@@ -304,83 +304,17 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         ),
       );
       for (const u of data.users) {
-        const box = node('article'),
-          msg = node('p');
-        msg.setAttribute('role', 'status');
-        box.append(
-          node('h3', u.username),
-          node('p', 'Este mes · ' + ((u.used || 0) / 1e9).toFixed(2) + ' GB estimados'),
-        );
-        function field(text, value, max) {
-          const label = node('label', text),
-            input = node('input');
-          input.type = 'number';
-          input.min = '0';
-          input.max = max;
-          input.required = true;
-          input.value = value;
-          label.append(input);
-          box.append(label);
-          return input;
-        }
-        const simultaneous = field('Reproducciones simultáneas', u.simultaneous, 100),
-          monthly = field('GB mensuales', u.monthly, 100000);
-        function action(label, device) {
-          const btn = node('button', label);
-          btn.onclick = async () => {
-            if (!valid()) return;
-            if (
-              device !== undefined &&
-              !env.window.confirm(
-                '¿Cerrar ' +
-                  (device ? 'esta sesión' : 'las otras sesiones') +
-                  ' de ' +
-                  u.username +
-                  '?',
-              )
-            )
-              return;
-            if (
-              device === undefined &&
-              (!simultaneous.reportValidity() || !monthly.reportValidity())
-            )
-              return;
-            btn.disabled = true;
-            try {
-              await request('admin/control', {
-                id: u.id,
-                ...(device !== undefined
-                  ? { action: 'logout', device }
-                  : {
-                      action: 'limits',
-                      simultaneous: Number(simultaneous.value),
-                      monthly: Number(monthly.value),
-                    }),
-              });
-              msg.textContent = 'Límites guardados';
-              if (device !== undefined && valid()) void load(index);
-            } catch (e) {
-              msg.textContent = e.message;
-            } finally {
-              btn.disabled = false;
-            }
-          };
-          return btn;
-        }
-        box.append(action('Guardar límites'), msg);
-        const sessions = data.devices.filter((d) => d.id === u.id);
-        for (const d of sessions) {
-          const row = node(
-            'p',
-            d.label
-              ? d.label + ' · ' + new Date(d.seen).toLocaleString('es-AR')
-              : 'Dispositivo sin identificar',
-          );
-          if (d.current) row.append(' · Esta sesión');
-          else if (d.device) row.append(action('Cerrar sesión', d.device));
-          box.append(row);
-        }
-        if (sessions.some((s) => !s.current)) box.append(action('Cerrar otras sesiones', null));
+        const box = accountControls({
+          node,
+          env,
+          valid,
+          request,
+          u,
+          data,
+          onChange: (device) => {
+            if (device !== undefined) void load(index);
+          },
+        });
         root.append(box);
       }
     } catch (e) {
@@ -401,6 +335,15 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
       nav.children[i].setAttribute('aria-pressed', String(i === index));
     });
     dialog.scrollTop = 0;
+    if (dialog.dataset.page) {
+      env.window.scrollTo(0, 0);
+      dialog.querySelector('h2').textContent = labels[index];
+      env.window.history.replaceState(
+        null,
+        '',
+        '#' + ['actividad', 'usuarios', 'dispositivos', 'configuracion'][index],
+      );
+    }
     if (index === 1) return loadUsers();
     if (index === 0 || index === 2) {
       panes[index].textContent = 'Cargando…';
@@ -412,5 +355,96 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
     b.onclick = () => select(i);
     nav.append(b);
   });
-  return () => select(0);
+  return () =>
+    select(
+      dialog.dataset.page
+        ? Math.max(
+            0,
+            ['#actividad', '#usuarios', '#dispositivos', '#configuracion'].indexOf(
+              env.window.location.hash,
+            ),
+          )
+        : 0,
+    );
+}
+
+export function accountControls({ node, env, valid, request, u, data, onChange }) {
+  const box = node('article'),
+    msg = node('p');
+  msg.setAttribute('role', 'status');
+  box.append(
+    node('h3', u.username),
+    node('p', 'Este mes · ' + ((u.used || 0) / 1e9).toFixed(2) + ' GB estimados'),
+  );
+  function field(text, value, max) {
+    const label = node('label', text),
+      input = node('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = max;
+    input.required = true;
+    input.value = value;
+    label.append(input);
+    box.append(label);
+    return input;
+  }
+  const simultaneous = field('Reproducciones simultáneas', u.simultaneous, 100),
+    monthly = field('GB mensuales', u.monthly, 100000);
+  function action(label, device) {
+    const btn = node('button', label);
+    btn.onclick = async () => {
+      if (!valid()) return;
+      if (
+        device !== undefined &&
+        !env.window.confirm(
+          '¿Cerrar ' + (device ? 'esta sesión' : 'las otras sesiones') + ' de ' + u.username + '?',
+        )
+      )
+        return;
+      if (device === undefined && (!simultaneous.reportValidity() || !monthly.reportValidity()))
+        return;
+      btn.disabled = true;
+      try {
+        await request('admin/control', {
+          id: u.id,
+          ...(device !== undefined
+            ? { action: 'logout', device }
+            : {
+                action: 'limits',
+                simultaneous: Number(simultaneous.value),
+                monthly: Number(monthly.value),
+              }),
+        });
+        msg.textContent = device === undefined ? 'Límites guardados' : 'Sesión cerrada';
+        if (valid()) onChange(device, Number(simultaneous.value), Number(monthly.value));
+      } catch (e) {
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    return btn;
+  }
+  box.append(action('Guardar límites'), msg);
+  box.append(
+    node(
+      'small',
+      '0 = sin límite. El consumo estimado se reinicia el primer día del mes en Argentina.',
+    ),
+  );
+  const sessions = data.devices.filter((d) => d.id === u.id);
+  box.append(node('h4', 'Sesiones abiertas · ' + sessions.length));
+  for (const d of sessions) {
+    const row = node(
+      'p',
+      d.label
+        ? d.label + ' · ' + new Date(d.seen).toLocaleString('es-AR')
+        : 'Dispositivo sin identificar',
+    );
+    if (d.current) row.append(' · Esta sesión');
+    else if (d.device) row.append(action('Cerrar sesión', d.device));
+    box.append(row);
+  }
+  if (sessions.some((s) => !s.current)) box.append(action('Cerrar otras sesiones', null));
+  return box;
 }

@@ -1,6 +1,6 @@
 // @ts-check
 import { mountInstall } from './core/install.js';
-import { createAccount, createAccountAdmin, createPasswords } from './features/account/index.js';
+import { createAccount, createPasswords } from './features/account/index.js';
 import {
   createCatalog,
   createMetadata,
@@ -139,17 +139,20 @@ account = createAccount({
     return (settings) => sources?.setTransportPolicy(settings);
   },
 });
-createAccountAdmin({
-  get account() {
-    return account;
-  },
-  get passwords() {
-    return passwords;
-  },
-  get diagnostics() {
-    return () => sourceHealth.readSources();
-  },
-});
+const manage = document.createElement('button');
+manage.type = 'button';
+manage.dataset.accountAdmin = '';
+manage.textContent = 'Abrir administración ↗';
+manage.hidden = true;
+document.getElementById('account-dialog').append(manage);
+const showAdminLink = () => {
+  manage.hidden = account.mode !== 'account' || account.user?.isAdmin !== true;
+};
+manage.onclick = () => {
+  if (account.user?.isAdmin) window.open('/admin/', '_blank', 'noopener');
+};
+window.addEventListener('frangaflix:library-updated', showAdminLink);
+account.ready.then(showAdminLink);
 searchMatch = createSearchMatch();
 playAction = createPlayAction();
 store = createStore({

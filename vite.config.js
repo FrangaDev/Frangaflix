@@ -14,6 +14,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: fileURLToPath(new URL('./src/client/index.html', import.meta.url)),
+        admin: fileURLToPath(new URL('./src/client/admin/index.html', import.meta.url)),
         laboratorio: fileURLToPath(new URL('./src/client/laboratorio/index.html', import.meta.url)),
       },
     },

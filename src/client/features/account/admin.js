@@ -1,3 +1,4 @@
+import { directory } from './directory.js';
 import { dashboard } from './dashboard.js';
 // @ts-check
 import { mountCatalogSettings } from './catalog-settings.js';
@@ -80,6 +81,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
 
   const dialog = environment.document.createElement('dialog');
   dialog.id = 'admin-dialog';
+  if (dependencies.page) dialog.dataset.page = 'admin';
   dialog.innerHTML =
     '<div class="modal-head"><h2>Administrar usuarios</h2><button type="button" data-admin-close aria-label="Cerrar administración">×</button></div><p class="fine">Solo vos podés dar de alta las cuentas. No hay registro público.</p><p data-admin-status role="status" aria-live="polite"></p><form data-admin-create><h3>Nueva cuenta</h3><label>Usuario <input name="username" autocomplete="off" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}" placeholder="Por ejemplo: juan"></label>' +
     dependencies.passwords.field('password', 'Contraseña') +
@@ -257,7 +259,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   async function load() {
     const ticket = ++epoch,
       owner = dependencies.account.user?.id;
-    const data = await request('GET');
+    const [data, stats] = await Promise.all([request('GET'), members?.load()]);
     if (ticket !== epoch || !authorized() || owner !== dependencies.account.user?.id) return;
     list.replaceChildren();
     q('[data-admin-count]').textContent = data.users.length + ' usuarios';
@@ -294,11 +296,22 @@ export function createAccountAdmin(dependencies, host = globalThis) {
         const toggle = environment.document.createElement('button');
         toggle.type = 'button';
         toggle.textContent = user.active ? 'Deshabilitar' : 'Habilitar';
-        toggle.onclick = () =>
-          mutate(
+        toggle.onclick = () => {
+          if (
+            dependencies.page &&
+            user.active &&
+            !environment.window.confirm(
+              '¿Suspender a ' +
+                user.username +
+                ' y cerrar todas sus sesiones? Se conservarán la biblioteca y el progreso.',
+            )
+          )
+            return;
+          return mutate(
             { id: user.id, action: user.active ? 'disable' : 'enable' },
             user.active ? 'Usuario deshabilitado.' : 'Usuario habilitado.',
           );
+        };
         actions.append(toggle);
       }
       row.append(actions);
@@ -331,6 +344,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
       }
       list.append(row);
     }
+    members?.render(data.users, stats);
     setBusy(busy);
   }
   async function mutate(body, success) {
@@ -391,6 +405,15 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   const openDashboard = dashboard(dialog, panel, labButton, environment, authorized, () =>
     load().catch((error) => message(error.message, true)),
   );
+  const members = dependencies.page
+    ? directory(
+        environment,
+        dialog,
+        list,
+        () => load().catch((error) => message(error.message, true)),
+        authorized,
+      )
+    : null;
   button.onclick = async () => {
     if (!authorized()) return;
     account.close();
@@ -398,6 +421,13 @@ export function createAccountAdmin(dependencies, host = globalThis) {
     openDashboard();
   };
   environment.window.addEventListener('frangaflix:library-updated', refresh);
+  if (dependencies.page && authorized()) {
+    dialog.show();
+    dialog.setAttribute('aria-label', 'Administración de Frangaflix');
+    q('[data-admin-close]').remove();
+    environment.window.dispatchEvent(new environment.Event('frangaflix:account-opened'));
+    openDashboard();
+  }
   dependencies.account.ready.then(refresh);
   refresh();
   return {};

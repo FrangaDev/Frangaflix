@@ -250,3 +250,30 @@ it('compara días activos por cuenta sin duplicar proveedores y conserva el hist
   assert.equal(sqlite.prepare('SELECT MIN(day) AS day FROM playback_usage').get().day, day - 180);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM viewing_sessions').get().n, 1);
 });
+
+it('restringe la actividad individual al administrador y separa cuentas, días y proveedores', async () => {
+  const { sqlite, call, signIn } = await setup();
+  const day = Math.floor((Date.now() - 10800000) / 86400000);
+  const insert = sqlite.prepare(
+    'INSERT INTO playback_usage(user_id,day,provider,seconds,estimated_bytes,failures,updated,playing) VALUES(?,?,?,120,350,1,0,0)',
+  );
+  insert.run('u1', day, 'latinobrid');
+  insert.run('u1', day, 'aiostreams');
+  insert.run('a1', day, 'latinobrid');
+  insert.run('u1', day - 30, 'latinobrid');
+  insert.run('u1', day - 93, 'latinobrid');
+  const admin = await signIn('franlopez', 'admin6pass');
+  const normal = await signIn('juan', 'amigo6');
+  const get = (path, cookie) => call('admin/control?' + path, 'GET', undefined, cookie);
+  assert.equal((await get('activity=u1', normal)).status, 403);
+  const data = await (await get('activity=u1', admin)).json();
+  assert.deepEqual(data.series, [
+    { day: day - 30, bytes: 350, seconds: 120, failures: 1 },
+    { day, bytes: 700, seconds: 240, failures: 2 },
+  ]);
+  const listing = await (await get('devices=1', admin)).json();
+  const user = listing.users.find((x) => x.id === 'u1');
+  assert.equal(user.days30, 1);
+  assert.equal(user.seconds30, 240);
+  assert.equal(user.errors30, 2);
+});
