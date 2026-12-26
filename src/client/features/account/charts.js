@@ -17,6 +17,8 @@ export function groups(series, day, mode) {
         day: mode === 2 ? undefined : 'numeric',
       }),
       seconds: 0,
+      bytes: 0,
+      failures: 0,
     };
   });
   for (const row of series) {
@@ -28,38 +30,57 @@ export function groups(series, day, mode) {
           ? Math.ceil((monday - row.day) / 7)
           : day - row.day;
     const bucket = buckets[count - 1 - offset];
-    if (bucket) bucket.seconds += row.seconds;
+    if (bucket)
+      for (const key of ['seconds', 'bytes', 'failures']) bucket[key] += Number(row[key]) || 0;
   }
   return buckets;
 }
-export function chart(node, data, mode, change) {
+export function chart(node, data, mode, change, metric = 'seconds') {
   const box = node('article');
   box.className = 'activity-chart';
   const tabs = node('div'),
     plot = node('div');
   plot.className = 'activity-bars';
-  box.append(node('h3', 'Tiempo de reproducción'), tabs, plot);
+  const selector = node('select');
+  selector.setAttribute('aria-label', 'Métrica de actividad');
+  for (const [value, label] of Object.entries({
+    seconds: 'Tiempo de reproducción',
+    bytes: 'Datos estimados (GB)',
+    failures: 'Errores de reproducción',
+  })) {
+    const option = node('option', label);
+    option.value = value;
+    selector.append(option);
+  }
+  selector.value = metric;
+  selector.onchange = () => {
+    metric = selector.value;
+    paint(mode);
+  };
+  box.append(node('h3', 'Actividad por período'), selector, tabs, plot);
   function paint(index) {
-    change(index);
+    mode = index;
+    change(index, metric);
     const values = groups(data.series || [], data.day ?? Math.floor(Date.now() / DAY), index);
-    const max = Math.max(1, ...values.map((x) => x.seconds));
+    const max = Math.max(1, ...values.map((x) => x[metric]));
     plot.replaceChildren();
     [...tabs.children].forEach((btn, i) => btn.setAttribute('aria-pressed', String(i === index)));
-    for (const { label, seconds } of values) {
+    for (const item of values) {
+      const { label, seconds, bytes, failures } = item;
+      const text =
+        metric === 'bytes'
+          ? (bytes > 0 && bytes < 1e7 ? '<0,01' : (bytes / 1e9).toFixed(2)) + ' GB'
+          : metric === 'failures'
+            ? String(failures)
+            : Math.floor(seconds / 3600) + ' h ' + Math.floor((seconds % 3600) / 60) + ' min';
       const row = node('div'),
         bar = node('meter');
       bar.min = 0;
       bar.max = max;
-      bar.value = seconds;
+      bar.value = item[metric];
+      bar.setAttribute('aria-valuetext', text);
       bar.setAttribute('aria-label', label);
-      row.append(
-        node('span', label),
-        bar,
-        node(
-          'span',
-          Math.floor(seconds / 3600) + ' h ' + Math.floor((seconds % 3600) / 60) + ' min',
-        ),
-      );
+      row.append(node('span', label), bar, node('span', text));
       plot.append(row);
     }
   }

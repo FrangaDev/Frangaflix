@@ -175,3 +175,18 @@ body:not(.tv-mode) {
   color: #ffe1c5;
   overflow-wrap: anywhere;
 }
+#admin-dialog .activity-chart select {
+  margin: 6px 0 12px;
+  padding: 9px 12px;
+  max-width: 100%;
+  background: #141720;
+  color: inherit;
+  border: 1px solid #ffffff35;
+  border-radius: 10px;
+  font-size: 14px;
+}
+#admin-dialog .activity-chart > div:not(.activity-bars) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

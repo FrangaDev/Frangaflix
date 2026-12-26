@@ -136,7 +136,7 @@ La migración 0012 almacena dispositivos, límites y reproducciones activas. Cer
 
 Aplicar la migración 0013 antes de desplegar. Solo administración recibe títulos activos y hasta 60 acciones recientes con administrador, operación, destino y fecha. El registro se inicia al activar esta versión y no contiene claves, manifiestos ni cuerpos de solicitud. El registro se escribe después de la operación. No es un registro transaccional de seguridad.
 
-Las pestañas visibles actualizan la presencia cada minuto. Se muestran conexiones de los últimos 90 segundos y reproductores activos durante 75 segundos. Los títulos provienen del reproductor web y se quitan al pausar o cerrar la sesión. Los reproductores vencidos se omiten y se purgan al iniciar otra reproducción. El panel consulta cada 30 segundos. Los gráficos agrupan segundos por día argentino, semana desde el lunes o mes calendario. El consumo por cuenta es estimado.
+Las pestañas visibles actualizan la presencia cada minuto. Se muestran conexiones de los últimos 90 segundos y reproductores activos durante 75 segundos. Los títulos provienen del reproductor web y se quitan al pausar o cerrar la sesión. Los reproductores vencidos se omiten y se purgan al iniciar otra reproducción. El panel consulta cada 30 segundos con reproducción activa y cada 60 sin ella. Los gráficos agrupan segundos, bytes estimados y fallos por día argentino, semana desde el lunes o mes calendario. El consumo por cuenta es estimado.
 
 ### Recursos web (FGX-139)
 
@@ -149,3 +149,13 @@ El resumen de administración incluye tiempos de consulta, volumen estimado por 
 ## Tendencias semanales (FGX-142)
 
 GET `/api/account/trends` exige sesión y devuelve únicamente `items` con tipo e identificador de hasta 60 títulos reproducidos por al menos tres cuentas distintas en los últimos siete días. Las temporadas y episodios cuentan para la misma serie. Se ordena por cuentas distintas sin publicar recuentos ni datos de sesiones. La respuesta HTTP es privada sin almacenamiento. El agregado se reutiliza en memoria hasta 15 minutos por conexión D1 y en la portada por cuenta.
+
+## FGX-144 · Actividad y consumo
+
+En Administración, Actividad permite alternar tiempo, GB estimados y errores en 14 días, 8 semanas o 3 meses calendario. Los cortes de día siguen la hora argentina. La tasa de errores por hora usa los últimos 30 días y requiere una hora de reproducción por proveedor.
+
+La alerta por cuenta requiere al menos 1 GB hoy, el doble de la media diaria activa de los siete días anteriores y tres días con bytes positivos en ese período. Es informativa y se suma a los avisos del 80 % de cuota. Se computa en la misma consulta de cuentas.
+
+La carga proyectada para siete días repite los siete días completos anteriores si hubo tres con reproducción. Los reportes se estiman a uno cada 30 segundos y se calcula un escenario de video de TorBox servido desde Pages en bloques de 2 MiB. El tráfico estimado de todas las fuentes no equivale al tráfico facturado. La métrica de reproducción proviene de la base compartida por los despliegues.
+
+Con USAGE_CLEANUP activo, al entrar un administrador se purgan reproductores vencidos y hasta 500 filas de playback_usage de más de 180 días. Se limita a una ejecución diaria por instancia de base en memoria. Una instancia nueva puede realizar otro lote. No se purgan historial, biblioteca, auditoría ni sesiones válidas. Las vistas previas llevan la limpieza desactivada.

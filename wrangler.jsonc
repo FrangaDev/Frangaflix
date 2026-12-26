@@ -3,6 +3,7 @@
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-10-12",
   "vars": {
+    "USAGE_CLEANUP": "true",
     "MOVY_BROWSER_ENABLED": "true",
     "MOVY_BROWSER_ACCOUNT": "a1d401163e2445518eb86cd271db3b7e",
     "ADDONS_STORAGE_SCOPE": "production",
@@ -20,6 +21,7 @@
   "env": {
     "preview": {
       "vars": {
+        "USAGE_CLEANUP": "false",
         "MOVY_BROWSER_ENABLED": "true",
         "MOVY_BROWSER_ACCOUNT": "a1d401163e2445518eb86cd271db3b7e",
         "ACCOUNTS_ENABLED": "true",

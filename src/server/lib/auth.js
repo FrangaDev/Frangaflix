@@ -1,3 +1,4 @@
+import { cleanUsage } from './usage-cleanup.js';
 export const SESSION_COOKIE = '__Host-frangaflix-session';
 export const PASSWORD_ITERATIONS = 100000; // Maximum supported by Workers Web Crypto PBKDF2.
 export const SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -154,6 +155,7 @@ export async function login(request, env, credentials, { now = Date.now() } = {}
       'INSERT INTO account_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
     ).bind(await hash(token), account.id, now + SESSION_SECONDS * 1000),
   ]);
+  if (adminUsernames(env).has(account.username)) await cleanUsage(env, now);
   return { user: publicUser(account, env), cookie: sessionCookie(token) };
 }
 export async function logout(request, env) {

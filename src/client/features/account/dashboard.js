@@ -1,3 +1,4 @@
+import { forecast, unusualUsage, stability } from './forecast.js';
 import { chart } from './charts.js';
 export function consumptionAlerts(users) {
   return users
@@ -30,7 +31,8 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
   users.dataset.usersPane = '';
   settings.prepend(lab);
   dialog.append(nav, overview, users, devices, settings);
-  let mode = 0;
+  let mode = 0,
+    metric = 'seconds';
   let timer,
     epoch = 0;
   const panes = [overview, users, devices, settings];
@@ -70,10 +72,12 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
       const data = await request(index === 2 ? 'admin/control?devices=1' : 'admin/control');
       const roundTrip = Date.now() - started;
       if (!valid()) return;
+      const restoreMetric = doc.activeElement === root.querySelector('.activity-chart select');
       const restoreTab = root.querySelector('.activity-chart')?.contains(doc.activeElement);
       root.replaceChildren();
       if (index === 0) {
         const live = data.live ?? [];
+        const refreshSeconds = live.length ? 30 : 60;
         const connected = new Set(
           data.devices
             .filter((d) => d.seen > Date.now() - 90000)
@@ -105,13 +109,22 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
           ),
           node(
             'small',
-            'Actualización cada 30 s · Conexiones recientes (90 s) · Reproducción (75 s)',
+            'Actualización cada ' +
+              refreshSeconds +
+              ' s · Conexiones recientes (90 s) · Reproducción (75 s)',
           ),
         );
         root.append(
-          chart(node, data, mode, (i) => {
-            mode = i;
-          }),
+          chart(
+            node,
+            data,
+            mode,
+            (i, m) => {
+              mode = i;
+              metric = m;
+            },
+            metric,
+          ),
         );
         const alerts = consumptionAlerts(data.users);
         const totalMonth = data.users.reduce((sum, u) => sum + (Number(u.used) || 0), 0);
@@ -135,6 +148,20 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
           box.append(node('h3', 'Consumo mensual estimado · desde el 80 %'));
           for (const warning of alerts) box.append(node('p', warning));
           root.append(box);
+        }
+        const spikes = unusualUsage(data.users);
+        if (spikes.length) {
+          const warning = node('article');
+          warning.className = 'consumption-warning';
+          warning.append(
+            node('h3', 'Consumo inusual de hoy'),
+            node(
+              'small',
+              'Desde 1 GB y el doble del promedio de los días activos de la última semana.',
+            ),
+          );
+          for (const spike of spikes) warning.append(node('p', spike));
+          root.append(warning);
         }
         const grid = node('div');
         grid.className = 'dash-grid';
@@ -196,8 +223,27 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
                 (p.bytes / 1e9).toFixed(2) +
                 ' GB estimados · ' +
                 p.failures +
-                ' errores',
+                ' errores · ' +
+                stability(p),
             ),
+        );
+        const estimate = forecast(data.series || [], data.day);
+        block(
+          'Cloudflare Pages · próximos 7 días',
+          estimate
+            ? [
+                'Si se repite el consumo de los siete días anteriores, se estiman ' +
+                  (estimate.bytes / 1e9).toFixed(2) +
+                  ' GB de reproducción entre todas las fuentes.',
+                estimate.reports.toLocaleString('es-AR') +
+                  ' reportes de uso estimados a razón de uno cada 30 s.',
+                estimate.blocks.toLocaleString('es-AR') +
+                  ' solicitudes de video si TorBox pasa por Pages en bloques de 2 MiB.',
+                'Proyección parcial. Excluye navegación, saltos y reintentos. No representa la factura.',
+              ]
+            : [
+                'Faltan datos. Se necesitan tres días con reproducción en los siete días anteriores.',
+              ],
         );
         block('Cloudflare · consulta del panel', [
           'Ida y vuelta · ' + roundTrip + ' ms',
@@ -242,11 +288,13 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
           );
         if (!data.history?.length) log.append(node('p', 'Sin acciones registradas'));
         root.append(log);
-        if (restoreTab)
+        if (restoreMetric)
+          root.querySelector('.activity-chart select')?.focus({ preventScroll: true });
+        else if (restoreTab)
           root
             .querySelector('.activity-chart [aria-pressed="true"]')
             ?.focus({ preventScroll: true });
-        timer = env.setTimeout(() => load(index), 30000);
+        timer = env.setTimeout(() => load(index), refreshSeconds * 1000);
         return;
       }
       root.append(

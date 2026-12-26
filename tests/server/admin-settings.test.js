@@ -218,3 +218,35 @@ it('la actividad y la bitácora son privadas y al pausar se borra el título', a
   assert.equal(sqlite.prepare('SELECT count(*) n FROM live_titles').get().n, 0);
   sqlite.close();
 });
+
+it('compara días activos por cuenta sin duplicar proveedores y conserva el historial al depurar', async () => {
+  const { sqlite, env, call, signIn } = await setup();
+  const day = Math.floor((Date.now() - 10800000) / 86400000);
+  const insert = sqlite.prepare(
+    "INSERT INTO playback_usage(user_id,day,provider,estimated_bytes,updated,playing) VALUES('u1',?,?,?,0,0)",
+  );
+  for (const ago of [0, 1, 3, 7, 8, 180, 181]) insert.run(day - ago, 'latinobrid', 1e9);
+  insert.run(day - 3, 'aiostreams', 1e9);
+  sqlite
+    .prepare(
+      "INSERT INTO viewing_sessions(user_id,session_id,started_at,media_type,media_id,title) VALUES('u1','old',1,'movie','1','Historia')",
+    )
+    .run();
+  const old = () =>
+    sqlite.prepare('SELECT COUNT(*) AS n FROM playback_usage WHERE day<=?').get(day - 180).n;
+  env.USAGE_CLEANUP = 'false';
+  const admin = await signIn('franlopez', 'admin6pass');
+  assert.equal(old(), 2);
+  const data = await (await call('admin/control', 'GET', undefined, admin)).json();
+  const u = data.users.find((x) => x.id === 'u1');
+  assert.equal(u.today, 1e9);
+  assert.equal(u.baseline, 4e9);
+  assert.equal(u.activeDays, 3);
+  env.USAGE_CLEANUP = 'true';
+  await signIn('juan', 'amigo6');
+  assert.equal(old(), 2);
+  await signIn('frangallardo', 'admin6pass');
+  assert.equal(old(), 1);
+  assert.equal(sqlite.prepare('SELECT MIN(day) AS day FROM playback_usage').get().day, day - 180);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM viewing_sessions').get().n, 1);
+});

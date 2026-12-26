@@ -23,18 +23,28 @@ export async function control(request, env, user, bodyJSON, reply) {
     const now = Date.now();
     const local = new Date(now - 10800000);
     const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
+    const today = Math.floor(local.getTime() / 86400000);
     const users = (
       await db
         .prepare(
-          `SELECT a.id,a.username,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
+          `SELECT a.id,a.username,COALESCE(u.today,0) AS today,COALESCE(u.baseline,0) AS baseline,COALESCE(u.activeDays,0) AS activeDays,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
           FROM accounts a LEFT JOIN user_limits l ON l.user_id=a.id LEFT JOIN (
-            SELECT user_id,SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS used,SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS bytes FROM playback_usage WHERE day>=? GROUP BY user_id
+            SELECT user_id,
+ SUM(CASE WHEN day=? THEN estimated_bytes ELSE 0 END) AS today,
+ SUM(CASE WHEN day BETWEEN ? AND ? THEN estimated_bytes ELSE 0 END) AS baseline,
+ COUNT(DISTINCT CASE WHEN day BETWEEN ? AND ? AND estimated_bytes>0 THEN day END) AS activeDays,
+ SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS used,SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS bytes FROM playback_usage WHERE day>=? GROUP BY user_id
           ) u ON u.user_id=a.id ORDER BY username`,
         )
         .bind(
+          today,
+          today - 7,
+          today - 1,
+          today - 7,
+          today - 1,
           day,
-          Math.floor(local.getTime() / 86400000) - 29,
-          Math.floor(local.getTime() / 86400000) - 30,
+          today - 29,
+          Math.min(day, today - 29),
         )
         .all()
     ).results;
