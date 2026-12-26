@@ -261,6 +261,7 @@ export function createGrid(dependencies, catalogState, host = globalThis) {
 export function createRender(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   let libraryFilter = 'all';
+  let previousView;
   function render() {
     environment.document.body.classList.toggle(
       'discovery-home',
@@ -323,6 +324,10 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     dependencies.dom.$('more').hidden = true;
     dependencies.catalog.syncNewEpisodes();
     const content = dependencies.dom.$('content');
+    const view = catalogState.searchTerm ? 'search' : catalogState.view;
+    if (previousView && previousView !== view && content.dataset)
+      content.dataset.arrival = content.dataset.arrival === 'a' ? 'b' : 'a';
+    previousView = view;
     if (catalogState.searchTerm) {
       const results = filterSaved(catalogState.results);
       dependencies.catalog.grid(results);

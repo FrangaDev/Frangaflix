@@ -293,3 +293,7 @@ El ingreso se abre en un diálogo centrado. La navegación móvil identifica con
 ## Instalación
 
 Desde Tu cuenta o el pie de página se solicita al navegador instalar Frangaflix. Si falta el aviso nativo se explica cómo hacerlo manualmente. En modo independiente se ocultan ambas opciones. La pantalla sin conexión permite reintentar la misma ruta de inicio, ficha o reproducción. El trabajador de servicio no almacena sesiones, API ni videos.
+
+## Movimiento en la web
+
+Desde 1050 píxeles, el carrusel utiliza su única precarga para mostrar el próximo destacado seleccionable. El fondo anterior permanece durante la decodificación y el título sigue disponible para lectores de pantalla al mostrar el logo. El cambio de sección, temporada o vista de episodios activa una transición breve. Se respeta la preferencia de movimiento reducido y se excluye el modo TV.

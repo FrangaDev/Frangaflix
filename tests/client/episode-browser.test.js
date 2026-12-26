@@ -154,3 +154,13 @@ it('distingue temporada completa de temporada al día con episodios futuros', ()
   f.browser.render();
   expect(status.textContent).toContain('Al día');
 });
+it('anima cambios de temporada sin repetir la entrada al actualizar la misma lista', () => {
+  const f = fixture();
+  const viewport = f.get('episode-viewport');
+  const start = viewport.dataset.arrival;
+  f.browser.render();
+  expect(viewport.dataset.arrival).toBe(start);
+  f.get('season').value = '2';
+  f.browser.render();
+  expect(viewport.dataset.arrival).not.toBe(start);
+});

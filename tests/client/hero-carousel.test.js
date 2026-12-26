@@ -175,15 +175,19 @@ describe('carrusel de destacados', () => {
     await tick();
     expect(f.title()).toBe('Destacado 3');
   });
-  it('cancela transiciones interrumpidas y no acumula imágenes al avanzar rápidamente', () => {
+  it('cancela transiciones interrumpidas y no acumula imágenes al avanzar rápidamente', async () => {
     const f = fixture();
+    vi.spyOn(f.window.HTMLImageElement.prototype, 'decode').mockResolvedValue(undefined);
     f.control('Siguiente destacado').click();
     f.control('Destacado anterior').click();
     f.control('Siguiente destacado').click();
     expect(f.title()).toBe('Destacado 2');
     expect(f.root.querySelectorAll('.hero-artwork')).toHaveLength(2);
     expect(f.animation.mock.results[0].value.cancel).toHaveBeenCalled();
-    const lastExit = f.animation.mock.results.at(-3).value;
+    await Promise.resolve();
+    const exits = f.animation.mock.results.filter((result) => result.value.onfinish);
+    expect(exits).toHaveLength(1);
+    const lastExit = exits[0].value;
     lastExit.onfinish();
     expect(f.root.querySelectorAll('.hero-artwork')).toHaveLength(1);
     f.get('hero-actions').firstElementChild.click();
@@ -226,4 +230,14 @@ describe('carrusel de destacados', () => {
     get('hero-actions').firstElementChild.click();
     expect(dependencies.catalog.openDetail).toHaveBeenCalledWith(items[0]);
   });
+});
+it('anticipa el próximo título con la imagen precargada y permite seleccionarlo', () => {
+  const f = fixture();
+  const preview = f.root.querySelector('.featured-next');
+  expect(preview.querySelector('strong').textContent).toBe(items[1].title);
+  expect(preview.querySelectorAll('img')).toHaveLength(1);
+  preview.click();
+  expect(f.title()).toBe(items[1].title);
+  expect(preview.querySelector('strong').textContent).toBe(items[2].title);
+  expect(preview.querySelectorAll('img')).toHaveLength(1);
 });

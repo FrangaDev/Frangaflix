@@ -38,6 +38,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   let currentKey;
   let currentImage;
   let preloadedBackdrop;
+  let preview;
   let artwork;
   let outgoing;
   let animations = [];
@@ -133,38 +134,45 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       currentImage = item.backdrop;
       if (outgoing) {
         const old = outgoing;
-        const timing = { duration: ARTWORK_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-        const exit = old.animate([{ opacity: 1 }, { opacity: 0 }], timing);
-        const enter = next.animate(
-          [{ transform: 'scale(1.025)' }, { transform: 'scale(1)' }],
-          timing,
-        );
-        exit.onfinish = () => {
-          old.remove();
-          if (outgoing === old) outgoing = null;
+        const reveal = () => {
+          if (outgoing !== old || artwork !== next) return;
+          const timing = { duration: ARTWORK_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+          const exit = old.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+          const enter = next.animate(
+            [{ transform: 'scale(1.045)' }, { transform: 'scale(1)' }],
+            timing,
+          );
+          exit.onfinish = () => {
+            old.remove();
+            if (outgoing === old) outgoing = null;
+          };
+          trackAnimation(exit);
+          trackAnimation(enter);
         };
-        trackAnimation(exit);
-        trackAnimation(enter);
+        const incoming = next.querySelector('img');
+        if (incoming?.decode) incoming.decode().then(reveal, reveal);
+        else reveal();
       }
     }
     currentKey = key;
     root.style.backgroundImage = 'none';
     const title = root.querySelector('h1');
     title.textContent = item.title;
-    root.querySelector('.featured-logo')?.remove();
+    const previousLogo = root.querySelector('.featured-logo');
     if (!document.body.classList.contains('tv-mode')) {
       const url =
         item.logo ||
         (/^tt\d{5,12}$/.test(item.imdb)
           ? 'https://images.metahub.space/logo/medium/' + item.imdb + '/img'
           : null);
-      if (url) {
+      if (previousLogo?.getAttribute('src') !== url) previousLogo?.remove();
+      if (url && !previousLogo?.isConnected) {
         const logo = document.createElement('img');
         logo.className = 'featured-logo';
         logo.alt = '';
         logo.hidden = true;
         logo.onload = () => {
-          logo.hidden = false;
+          if (logo.naturalWidth > 1) logo.hidden = false;
         };
         logo.onerror = () => logo.remove();
         title.before(logo);
@@ -225,7 +233,15 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       );
     }
     // Precargar solo la próxima imagen; el navegador reutiliza su caché al avanzar.
-    const nextBackdrop = choices[(index + 1) % choices.length]?.backdrop;
+    const upcoming = choices[(index + 1) % choices.length];
+    const nextBackdrop = upcoming?.backdrop;
+    preview.hidden = choices.length < 2 || !nextBackdrop || !!reducedMotion?.matches;
+    preview.querySelector('strong').textContent = upcoming.title;
+    preview.querySelector('span').textContent =
+      'A continuación · ' +
+      String(((index + 1) % choices.length) + 1).padStart(2, '0') +
+      ' / ' +
+      String(choices.length).padStart(2, '0');
     if (
       choices.length > 1 &&
       nextBackdrop &&
@@ -234,8 +250,14 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     ) {
       preloadedBackdrop = nextBackdrop;
       const preload = document.createElement('img');
+      preload.alt = '';
+      preload.onerror = () => {
+        if (preview.contains(preload)) preview.hidden = true;
+      };
       preload.fetchPriority = 'low';
       backdropArtwork(preload, nextBackdrop, environment);
+      preview.querySelector('img')?.remove();
+      preview.prepend(preload);
     }
     schedule();
   }
@@ -258,7 +280,12 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     status.className = 'sr-only';
     status.setAttribute('aria-live', 'polite');
     status.setAttribute('aria-atomic', 'true');
-    root.append(pagination, status);
+    preview = document.createElement('button');
+    preview.type = 'button';
+    preview.className = 'featured-next';
+    preview.innerHTML = '<span></span><strong></strong>';
+    preview.onclick = () => move(1);
+    root.append(pagination, status, preview);
     root.onpointerenter = (event) => {
       if (event.pointerType === 'mouse') {
         hovered = true;
@@ -306,7 +333,8 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     document.addEventListener('visibilitychange', schedule);
     reducedMotion?.addEventListener('change', () => {
       stopAnimation();
-      schedule();
+      if (choices.length) paint();
+      else schedule();
     });
     if (environment.IntersectionObserver) {
       new environment.IntersectionObserver(

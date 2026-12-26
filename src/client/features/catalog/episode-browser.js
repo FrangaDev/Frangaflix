@@ -98,6 +98,8 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
       el(id).disabled = false;
     const season = Number(el('season').value),
       episode = Number(el('episode').value);
+    if (displaySeason !== season || viewport.dataset.layout !== view)
+      viewport.dataset.arrival = viewport.dataset.arrival === 'a' ? 'b' : 'a';
     if (displaySeason !== season) {
       displaySeason = season;
       displayLimit = 24;
