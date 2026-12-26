@@ -3,6 +3,9 @@
   display: none;
 }
 body:not(.tv-mode) #episode-browser {
+  @media (min-width: 801px) {
+    margin-inline: calc(4vw - var(--detail-backdrop-gutter));
+  }
   & .episode-toolbar {
     margin-bottom: 20px;
   }
@@ -87,17 +90,30 @@ body:not(.tv-mode) #episode-browser {
       z-index: 1;
     }
     & .episode-thumb {
-      width: clamp(168px, 17vw, 250px);
-      flex-basis: clamp(168px, 17vw, 250px);
+      width: clamp(220px, 17vw, 250px);
+      flex-basis: clamp(220px, 17vw, 250px);
       align-self: stretch;
       border-radius: 14px 0 0 14px;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
     }
-    & .episode-thumb::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(90deg, transparent 62%, var(--surface) 99%);
-      pointer-events: none;
+    & .episode-thumb:has(img) .episode-placeholder {
+      display: none;
+    }
+    & .episode-thumb img,
+    & .episode-placeholder {
+      mask-image: linear-gradient(
+        to right,
+        black 55%,
+        rgba(0, 0, 0, 0.88) 65%,
+        rgba(0, 0, 0, 0.45) 79%,
+        rgba(0, 0, 0, 0.08) 91%,
+        transparent 97%
+      );
+    }
+    & .episode-placeholder {
+      background: #262626;
     }
     & .episode-number {
       margin: 0;

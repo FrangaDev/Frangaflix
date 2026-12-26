@@ -127,3 +127,5 @@ Al llegar el estreno pasa al bloque de avisos internos si está pendiente. El re
 Para un IMDb conocido, la carga de temporadas y episodios comienza en cuanto TVMaze devuelve la serie correspondiente. Sin IMDb, se adelanta solo la lista de una coincidencia única por nombre y año disponible. Se exige confirmar el identificador TMDB para omitir la espera de la búsqueda secundaria. Si no coincide, se conserva el proceso de comprobación y selección habitual. Las consultas simultáneas de la misma serie e identidad comparten una petición con cancelación independiente.
 
 En la lista web, el número se separa del título y la miniatura se funde con la fila. La búsqueda mantiene el código de temporada y episodio. Solo se muestra una valoración del episodio si el catálogo aporta una nota positiva de hasta diez.
+
+Por encima de 800 px, el explorador web ocupa el 92 % del ancho de la ventana. Las miniaturas de lista se desvanecen antes del borde derecho, conservando visibles los indicadores de progreso.
