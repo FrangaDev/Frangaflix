@@ -1,3 +1,4 @@
+import '../fixtures/frame-enabled.js';
 // @ts-check
 import { describe, it, expect, vi } from 'vitest';
 import { createSources } from '../../src/client/features/player/sources.js';

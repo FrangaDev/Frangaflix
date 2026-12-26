@@ -15,6 +15,7 @@ export function balancedBuffer(nav) {
 import { identity, prioritize, viableSources, syncMonitor, closestDialogue } from './continuity.js';
 import { trackUsage } from './usage.js';
 // @ts-check
+import { pausedProvider } from '../../../shared/frame-playback.js';
 import {
   aioStreamsProbeFailure,
   inspectNuveFile,
@@ -2302,7 +2303,8 @@ export function createPlayer(dependencies, host = globalThis) {
     const resume = dependencies.resume?.sanitize(settings.resume);
     const canRestoreProvider =
       !resume?.provider ||
-      (!isRetiredFrameProvider(resume.provider) &&
+      (!pausedProvider(resume.provider) &&
+        !isRetiredFrameProvider(resume.provider) &&
         [...el('provider-select').options].some((option) => option.value === resume.provider));
     const saved = canRestoreProvider ? resume : { ...resume, provider: '' };
     subtitleChoice = saved?.subtitle || null;
@@ -3359,7 +3361,9 @@ export function createPlayer(dependencies, host = globalThis) {
   let providerInventory = 0;
   async function refreshProviders() {
     const generation = ++providerInventory;
-    const fallback = Object.keys(fallbackFrameProviders).sort(compareFrameProviderDisplay);
+    const fallback = Object.keys(fallbackFrameProviders)
+      .filter((id) => !pausedProvider(id))
+      .sort(compareFrameProviderDisplay);
     try {
       const response = await environment.fetch('/api/frame/api/providers', {
         signal: environment.AbortSignal.timeout(15000),
@@ -3397,7 +3401,7 @@ export function createPlayer(dependencies, host = globalThis) {
   environment.window.addEventListener?.('frangaflix:providers-updated', refreshProviders);
   void refreshProviders();
   async function selectProvider(provider, at = null) {
-    if (isRetiredFrameProvider(provider)) return false;
+    if (pausedProvider(provider) || isRetiredFrameProvider(provider)) return false;
     if (
       provider !== '' &&
       provider !== keptAddon() &&

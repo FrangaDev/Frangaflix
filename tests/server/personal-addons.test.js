@@ -761,7 +761,7 @@ describe('complementos privados de la cuenta', () => {
     upstream.mockImplementation(async () => new Response('', { status: 503 }));
     for (const user of ['alice', 'bob']) {
       const inventory = await (await request('/api/frame/providers', user)).json();
-      expect(inventory.degraded).toBe(true);
+      expect(inventory.framePlaybackPaused).toBe(true);
       expect(inventory.providers.some((p) => p.id === 'latinobrid')).toBe(user === 'alice');
       expect(JSON.stringify(inventory)).not.toContain('config_prueba');
     }

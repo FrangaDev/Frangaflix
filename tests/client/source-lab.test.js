@@ -1,3 +1,4 @@
+import '../fixtures/frame-enabled.js';
 // @ts-check
 import { readFileSync } from 'node:fs';
 import { URL as FileURL } from 'node:url';

@@ -250,3 +250,7 @@ Se filtran los archivos anunciados por encima del máximo antes de completar las
 El máximo de 15 GB es el predeterminado. Administración puede cambiarlo por un entero de 1 a 999 GB. Las vistas previas usan una clave separada de producción. Sigue vigente la validación en cada entrega.
 
 La selección inicial de TorBox combina historial local, compatibilidad estimada, audio latino e inglés y tamaño declarado. Los fallos recientes penalizan la fuente. Se mantienen el filtro 1080p, las preferencias de calidad, la elección manual y la recuperación de FGX-122 y FGX-123.
+
+## Pausa de FrameXTV (FGX-154)
+
+Mientras `framePlaybackPaused` esté activo en `src/shared/frame-providers.js`, el inventario se arma localmente con Movy y los complementos visibles habilitados por cuenta. Esta regla tiene prioridad sobre el orden y los respaldos anteriores. No se consulta el inventario de FrameXTV. Sus enlaces de consulta devuelven 404 y el progreso se reanuda en Automático. La pausa no afecta a las fichas, el catálogo ni los subtítulos. Las pruebas históricas de integración usan la configuración activa para conservar la cobertura de la futura reactivación.

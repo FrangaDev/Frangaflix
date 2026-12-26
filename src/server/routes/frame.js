@@ -1,4 +1,5 @@
 import { playbackBlock } from '../lib/control.js';
+import { framePlaybackPaused, pausedProvider } from '../../shared/frame-playback.js';
 import { fallbackFrameProviders, isRetiredFrameProvider } from '../../shared/frame-providers.js';
 import { catalogRoute } from '../lib/catalog-addons.js';
 import { attachSourceTransport } from '../lib/client-source-transport.js';
@@ -88,6 +89,7 @@ function catalogProviders(data, personal) {
       .map((p) => [p.id, p]),
   );
   for (const [id, name] of recoverableProviders) {
+    if (pausedProvider(id)) continue;
     const existing = byId.get(id);
     if (id !== 'movy' && existing?.status === 'available') continue;
     byId.set(id, {
@@ -104,6 +106,8 @@ function catalogProviders(data, personal) {
 }
 async function providerInventory(request, target, env, user) {
   const personal = listAddons(env, user).catch(() => []);
+  if (framePlaybackPaused)
+    return json(catalogProviders({ success: true, framePlaybackPaused }, await personal));
   let data;
   try {
     const response = await fetch(target, {
@@ -595,6 +599,15 @@ export async function frameRoute(request, env = {}, user = null) {
       const provider = target.searchParams.get('provider');
       if (isRetiredFrameProvider(provider))
         return json({ success: false, error: 'Este proveedor fue retirado.' }, 404);
+      if (pausedProvider(provider))
+        return json(
+          {
+            success: false,
+            code: 'FRAME_PROVIDER_PAUSED',
+            error: 'Fuente de FrameXTV desactivada temporalmente.',
+          },
+          404,
+        );
       if (isPersonalAddon(provider)) {
         try {
           const access = await playbackAddon(env, user, provider);

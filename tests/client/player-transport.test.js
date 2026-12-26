@@ -1,3 +1,4 @@
+import '../fixtures/frame-enabled.js';
 // @ts-check
 import { describe, it, vi } from 'vitest';
 import assert from 'node:assert/strict';

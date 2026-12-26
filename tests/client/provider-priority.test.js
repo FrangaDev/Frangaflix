@@ -1,3 +1,4 @@
+import '../fixtures/frame-enabled.js';
 import { it, expect, vi } from 'vitest';
 import { createSources } from '../../src/client/features/player/sources.js';
 import { createSourceHealth } from '../../src/client/features/player/health.js';

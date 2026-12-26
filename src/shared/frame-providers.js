@@ -63,3 +63,5 @@ const displayRank = new Map(displayPriority.map((id, index) => [id, index]));
 export function compareFrameProviderDisplay(left, right) {
   return (displayRank.get(left) ?? displayRank.size) - (displayRank.get(right) ?? displayRank.size);
 }
+
+export const framePlaybackPaused = true;

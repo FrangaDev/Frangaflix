@@ -1,3 +1,4 @@
+import '../fixtures/frame-enabled.js';
 // @ts-check
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { recoverExtractedSources, extractionText } from '../../src/server/lib/extracted-sources.js';

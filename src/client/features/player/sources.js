@@ -1,4 +1,5 @@
 // @ts-check
+import { pausedProvider } from '../../../shared/frame-playback.js';
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
@@ -39,7 +40,7 @@ export function createSources(dependencies, host = globalThis) {
     'Bowler no devolvió fuentes identificadas en inglés o español para este título.';
   let transportPolicy = { frameProxy: true };
   let browserQueryMode = dependencies.browserEnrichment ? 'fallback' : 'recovery';
-  const preferred = Object.keys(fallbackFrameProviders);
+  const preferred = Object.keys(fallbackFrameProviders).filter((id) => !pausedProvider(id));
   const names = { ...fallbackFrameProviders };
   let available = [...preferred],
     catalog = [],
@@ -490,6 +491,7 @@ export function createSources(dependencies, host = globalThis) {
           item?.category === 'movie_tv' &&
           /^[a-z0-9_]{1,50}$/.test(item.id) &&
           visibleProvider(item.id, item.name) &&
+          !pausedProvider(item.id) &&
           !isRetiredFrameProvider(item.id, item.name),
       )
       .map(({ id, name, status, tagline }) => ({
@@ -610,6 +612,7 @@ export function createSources(dependencies, host = globalThis) {
     });
   }
   async function resolve(media, episode, selected, parent, onStatus, excluded = new Set()) {
+    if (pausedProvider(selected)) throw Error('Fuente de FrameXTV desactivada temporalmente.');
     if (isRetiredFrameProvider(selected)) throw Error('Este proveedor fue retirado.');
     const automatic = available.filter((provider) => provider !== 'bowler');
     const ranked = dependencies.sourceHealth?.order(automatic) || automatic;
