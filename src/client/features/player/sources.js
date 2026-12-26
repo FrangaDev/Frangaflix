@@ -9,7 +9,7 @@ import {
   featuredProviders,
   isRetiredFrameProvider,
 } from '../../../shared/frame-providers.js';
-import { createQueryPool } from './query-pool.js';
+import { createQueryPool } from '../../core/query-pool.js';
 import {
   aioStreamCounters,
   isPersonalAddon,

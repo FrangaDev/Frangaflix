@@ -1,4 +1,5 @@
 // @ts-check
+import { createQueryPool } from '../../core/query-pool.js';
 import { browserEnvironment } from '../../core/environment.js';
 
 /**
@@ -10,6 +11,7 @@ import { browserEnvironment } from '../../core/environment.js';
 export function createMetadata(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
 
+  const querySeries = createQueryPool(environment.AbortController);
   const cache = new Map(),
     extrasCache = new Map(),
     origin = 'https://v3-cinemeta.strem.io';
@@ -105,13 +107,17 @@ export function createMetadata(dependencies, host = globalThis) {
     }
     return data.meta;
   }
-  async function load(media, parent, refresh = false) {
+  async function load(media, parent = new environment.AbortController().signal, refresh = false) {
     const key = media.type + ':' + media.id;
-    if (!refresh && cache.has(key)) return cache.get(key);
+    const saved = cache.get(key);
+    if (!refresh && saved && (!media.imdb || media.imdb === saved.imdb)) return saved;
     if (media.type === 'tv' && dependencies.series) {
-      const detail = await dependencies.series.resolve(media, parent);
-      remember(cache, key, detail);
-      return detail;
+      return querySeries(key + ':' + (media.imdb || ''), parent, async (signal) => {
+        const detail = await dependencies.series.resolve(media, signal);
+        signal.throwIfAborted();
+        remember(cache, key, detail);
+        return detail;
+      });
     }
     let id = media.imdb;
     if (!/^tt\d+$/.test(id || '')) {

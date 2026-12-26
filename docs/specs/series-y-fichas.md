@@ -121,3 +121,7 @@ La portada puede mostrar el logo aportado por el catálogo o identificado median
 En Inicio y Mi lista se agrupan los próximos episodios de las series guardadas por semanas de lunes a domingo con estrenos conocidos, hasta 90 días. Se puede consultar todo el período. Las fechas sin hora se interpretan como el día civil local. Cuando hay un instante preciso se muestra la hora del dispositivo y, durante el día del estreno, el tiempo restante en horas y minutos.
 
 Al llegar el estreno pasa al bloque de avisos internos si está pendiente. El reloj se actualiza cada minuto en la página visible sin pedir metadatos nuevos. Los avisos de hoy se destacan en el encabezado. No se envían notificaciones fuera de la página. Las fechas no garantizan disponibilidad de fuentes.
+
+## Temporadas y capítulos (FGX-161)
+
+Para un IMDb conocido, la carga de temporadas y episodios comienza en cuanto TVMaze devuelve la serie correspondiente. Sin IMDb, se adelanta solo la lista de una coincidencia única por nombre y año disponible. Se exige confirmar el identificador TMDB para omitir la espera de la búsqueda secundaria. Si no coincide, se conserva el proceso de comprobación y selección habitual. Las consultas simultáneas de la misma serie e identidad comparten una petición con cancelación independiente.

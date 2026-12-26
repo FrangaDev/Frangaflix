@@ -233,6 +233,19 @@ export function createSeries(dependencies, host = globalThis) {
     }
   }
   async function resolve(media, parent) {
+    // Adelantar solo una lista probable. Nunca se usa hasta confirmar la identidad.
+    const lists = new Map();
+    function loadLists(id) {
+      if (!lists.has(id))
+        lists.set(
+          id,
+          Promise.allSettled([
+            maze('/shows/' + id + '/episodes', parent),
+            maze('/shows/' + id + '/seasons', parent),
+          ]),
+        );
+      return lists.get(id);
+    }
     let imdb = media.imdb || cached(media),
       meta = null,
       show = null,
@@ -242,7 +255,13 @@ export function createSeries(dependencies, host = globalThis) {
       lookupAttempted = true;
       const initial = await Promise.allSettled([
         dependencies.metadata.byIMDb(imdb, 'tv', parent),
-        maze('/lookup/shows?' + new environment.URLSearchParams({ imdb }), parent),
+        maze('/lookup/shows?' + new environment.URLSearchParams({ imdb }), parent).then(
+          (result) => {
+            if (result?.id && result.externals?.imdb === imdb && !parent.aborted)
+              loadLists(result.id);
+            return result;
+          },
+        ),
       ]);
       if (parent.aborted) throw parent.reason;
       meta = initial[0].status === 'fulfilled' ? initial[0].value : null;
@@ -250,20 +269,63 @@ export function createSeries(dependencies, host = globalThis) {
       if (meta?.moviedb_id && String(meta.moviedb_id) !== String(media.id))
         throw Error('El identificador de esta ficha no coincide con la serie.');
     } else {
-      const results = await Promise.allSettled([
-        dependencies.openSubtitles.identify(
-          media,
-          environment.AbortSignal.any([parent, environment.AbortSignal.timeout(12000)]),
-        ),
-        maze(
-          '/search/shows?' +
-            new environment.URLSearchParams({ q: media.title.replace(/\s*\(\d{4}\)\s*$/, '') }),
-          parent,
-        ),
-      ]);
-      if (parent.aborted) throw parent.reason;
-      const cinema = results[0].status === 'fulfilled' ? results[0].value : { candidates: [] },
-        shows = results[1].status === 'fulfilled' ? results[1].value.map((item) => item.show) : [];
+      const lookup = new environment.AbortController();
+      const identification = Promise.resolve()
+        .then(() =>
+          dependencies.openSubtitles.identify(
+            media,
+            environment.AbortSignal.any([
+              parent,
+              lookup.signal,
+              environment.AbortSignal.timeout(12000),
+            ]),
+          ),
+        )
+        .catch(() => ({ candidates: [] }));
+      const shows = await maze(
+        '/search/shows?' +
+          new environment.URLSearchParams({ q: media.title.replace(/\s*\(\d{4}\)\s*$/, '') }),
+        parent,
+      )
+        .then((rows) => rows.map((item) => item.show))
+        .catch(() => []);
+      parent.throwIfAborted();
+      const exactTitle = shows.filter(
+        (s) =>
+          s?.id &&
+          /^tt\d+$/.test(s.externals?.imdb || '') &&
+          normalize(s.name) === normalize(media.title) &&
+          (!media.year || String(s.premiered || '').slice(0, 4) === String(media.year).slice(0, 4)),
+      );
+      const early = exactTitle.length === 1 ? exactTitle[0] : null;
+      const earlyId = early?.externals.imdb;
+      let earlyDetail;
+      if (early) {
+        loadLists(early.id);
+        earlyDetail = dependencies.metadata
+          .byIMDb(
+            earlyId,
+            'tv',
+            environment.AbortSignal.any([parent, environment.AbortSignal.timeout(10000)]),
+          )
+          .catch(() => null);
+      }
+      // Solo el ID TMDB confirmado permite omitir la espera del segundo buscador.
+      const cinema = early
+        ? await Promise.race([
+            identification,
+            earlyDetail.then((detail) => {
+              if (String(detail?.moviedb_id) !== String(media.id)) return identification;
+              return { match: { id: earlyId }, confirmed: detail };
+            }),
+          ])
+        : await identification;
+      parent.throwIfAborted();
+      if (cinema.confirmed) {
+        lookup.abort();
+        imdb = earlyId;
+        meta = cinema.confirmed;
+      }
       const ids = [
           ...new Set(
             [
@@ -280,15 +342,19 @@ export function createSeries(dependencies, host = globalThis) {
           // Una coincidencia por ID confirma la serie sin esperar candidatos ajenos lentos.
           const confirmed = await Promise.any(
             ids.slice(i, i + 4).map(async (id) => {
-              const detail = await dependencies.metadata.byIMDb(
-                id,
-                'tv',
-                environment.AbortSignal.any([
-                  parent,
-                  batch.signal,
-                  environment.AbortSignal.timeout(10000),
-                ]),
-              );
+              const detail =
+                id === earlyId
+                  ? await earlyDetail
+                  : await dependencies.metadata.byIMDb(
+                      id,
+                      'tv',
+                      environment.AbortSignal.any([
+                        parent,
+                        batch.signal,
+                        environment.AbortSignal.timeout(10000),
+                      ]),
+                    );
+              if (!detail) throw Error('Sin ficha');
               inspected.set(id, detail);
               if (String(detail.moviedb_id) !== String(media.id))
                 throw Error('Otra ficha candidata');
@@ -346,10 +412,7 @@ export function createSeries(dependencies, host = globalThis) {
       if (imdb && show.externals?.imdb && show.externals.imdb !== imdb)
         throw Error('La ficha de episodios no coincide con el identificador.');
       imdb = imdb || show.externals?.imdb || '';
-      const fetched = await Promise.allSettled([
-        maze('/shows/' + show.id + '/episodes', parent),
-        maze('/shows/' + show.id + '/seasons', parent),
-      ]);
+      const fetched = await loadLists(show.id);
       if (parent.aborted) throw parent.reason;
       const list = fetched[0].status === 'fulfilled' ? normalizeEpisodes(fetched[0].value) : [],
         seasonList = fetched[1].status === 'fulfilled' ? fetched[1].value : [];

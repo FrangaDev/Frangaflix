@@ -1,4 +1,5 @@
 // @ts-check
+import { createMetadata } from '../../src/client/features/catalog/metadata.js';
 import { describe, it, expect } from 'vitest';
 import { createSeries } from '../../src/client/features/series/index.js';
 import { createOpenSubtitles } from '../../src/client/features/subtitles/index.js';
@@ -186,4 +187,84 @@ describe('carga de fichas de series', () => {
     rejectMetadata(Error('Sin episodios'));
     await pending;
   });
+});
+it('entrega episodios confirmados sin esperar el buscador lento ni duplicar lecturas', async () => {
+  let release,
+    cancelled = false,
+    episodes = 0;
+  const series = createSeries(
+    {
+      openSubtitles: {
+        identify: (_, signal) =>
+          new Promise((_, reject) =>
+            signal.addEventListener('abort', () => {
+              cancelled = true;
+              reject(signal.reason);
+            }),
+          ),
+      },
+      metadata: {
+        safeImage: () => '',
+        byIMDb: () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      },
+    },
+    host(async (address) => {
+      const path = new URL(address).pathname;
+      if (path === '/search/shows')
+        return Response.json([{ show: { ...show, name: media.title } }]);
+      if (path.endsWith('/episodes')) episodes++;
+      return mazeResponse(address);
+    }),
+  );
+  const pending = series.resolve(media, new AbortController().signal);
+  await tick();
+  expect(episodes).toBe(1);
+  release({ moviedb_id: 1399 });
+  const data = await pending;
+  expect(data.episodes[0].title).toBe('Piloto');
+  expect(cancelled).toBe(true);
+  expect(episodes).toBe(1);
+});
+it('no muestra la lista adelantada de una serie homónima con otro TMDB', async () => {
+  const series = createSeries(
+    {
+      openSubtitles: { identify: async () => ({ candidates: [] }) },
+      metadata: { safeImage: () => '', byIMDb: async () => ({ moviedb_id: 999 }) },
+    },
+    host(async (address) =>
+      new URL(address).pathname === '/search/shows'
+        ? Response.json([{ show: { ...show, name: media.title } }])
+        : mazeResponse(address),
+    ),
+  );
+  await expect(series.resolve(media, new AbortController().signal)).rejects.toThrow();
+});
+it('la ficha comparte la carga de novedades y no se cancela al cerrar el otro consumidor', async () => {
+  let calls = 0,
+    finish;
+  const metadata = createMetadata(
+    {
+      series: {
+        resolve: () => {
+          calls++;
+          return new Promise((resolve) => {
+            finish = resolve;
+          });
+        },
+      },
+    },
+    host(),
+  );
+  const refresh = new AbortController();
+  const background = metadata.load(media, refresh.signal, true);
+  const opened = metadata.load(media, new AbortController().signal);
+  await tick();
+  refresh.abort();
+  await expect(background).rejects.toMatchObject({ name: 'AbortError' });
+  finish({ imdb: show.externals.imdb, episodes: [{ season: 1, episode: 1 }] });
+  expect((await opened).episodes).toHaveLength(1);
+  expect(calls).toBe(1);
 });

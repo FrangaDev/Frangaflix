@@ -1,6 +1,6 @@
 // @ts-check
 import { describe, it, expect, vi } from 'vitest';
-import { createQueryPool } from '../../src/client/features/player/query-pool.js';
+import { createQueryPool } from '../../src/client/core/query-pool.js';
 
 describe('consultas compartidas de Movy', () => {
   it('comparte la consulta sin que cancelar un consumidor cancele al otro', async () => {
