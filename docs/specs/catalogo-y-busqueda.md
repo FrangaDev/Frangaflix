@@ -289,3 +289,7 @@ El desplegable Explorar conserva un carrusel propio de próximas películas con 
 ## Presentación web
 
 El ingreso se abre en un diálogo centrado. La navegación móvil identifica con texto la sección activa. Durante la carga inicial y las búsquedas se muestran siluetas de tarjetas. La ficha toma el color de una miniatura de 8 × 5 generada desde el panorama ya cargado. La decoración es opcional y la apertura respeta la preferencia de movimiento reducido.
+
+## Instalación
+
+Desde Tu cuenta o el pie de página se solicita al navegador instalar Frangaflix. Si falta el aviso nativo se explica cómo hacerlo manualmente. En modo independiente se ocultan ambas opciones. La pantalla sin conexión permite reintentar la misma ruta de inicio, ficha o reproducción. El trabajador de servicio no almacena sesiones, API ni videos.

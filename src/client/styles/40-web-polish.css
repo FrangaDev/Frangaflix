@@ -227,3 +227,21 @@ body:not(.tv-mode) #detail-backdrop canvas.detail-halo {
 #account-dialog.login-panel h2[autofocus]:focus {
   outline: none;
 }
+
+#install-guide {
+  width: min(420px, 92vw);
+  padding: 24px;
+  border-radius: 20px;
+  background: #15151c;
+  color: white;
+  line-height: 1.55;
+}
+#install-guide::backdrop {
+  background: #000b;
+}
+#install-guide small {
+  color: #bcbcc8;
+}
+#account-dialog.login-panel > #install-account {
+  display: none;
+}

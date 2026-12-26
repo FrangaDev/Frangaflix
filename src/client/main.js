@@ -1,4 +1,5 @@
 // @ts-check
+import { mountInstall } from './core/install.js';
 import { createAccount, createAccountAdmin, createPasswords } from './features/account/index.js';
 import {
   createCatalog,
@@ -469,4 +470,5 @@ createTVMode({
     return controls;
   },
 });
+mountInstall(window);
 catalog.start();

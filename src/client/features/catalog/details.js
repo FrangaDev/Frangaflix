@@ -383,24 +383,6 @@ export function createDetails(dependencies, host = globalThis) {
     el('subtitle-rate').value = 100;
     el('subtitle-rate').dispatchEvent(new environment.Event('input'));
   };
-  let installEvent = null;
-  environment.window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    installEvent = e;
-    el('install-app').hidden = false;
-  });
-  el('install-app').onclick = async () => {
-    if (!installEvent) return;
-    await installEvent.prompt();
-    await installEvent.userChoice;
-    installEvent = null;
-    el('install-app').hidden = true;
-  };
-  environment.window.addEventListener('appinstalled', () => {
-    el('install-app').hidden = true;
-  });
-  if ('serviceWorker' in environment.navigator)
-    environment.navigator.serviceWorker.register('/sw.js').catch(() => {});
   return {
     getNext,
     playState: () =>
