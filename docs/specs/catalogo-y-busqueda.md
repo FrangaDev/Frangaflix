@@ -305,3 +305,7 @@ Al guardar o quitar un favorito en Inicio, se actualizan los marcadores y se rec
 En Tu cuenta, Apariencia guarda en este navegador el acento, el tamaño de portadas, las columnas de escritorio, el movimiento, la luz ambiental y el modo rendimiento por cuenta. Las columnas explícitas prevalecen sobre el tamaño en escritorio y se excluyen las filas especiales como Top 10 y Seguir viendo. El modo rendimiento pausa la rotación y la precarga del siguiente destacado y reduce los efectos. La preferencia del sistema de reducir movimiento tiene prioridad.
 
 El destacado separa Reproducir, Más información y Mi lista. Usa la temporada y episodio de la biblioteca para reanudar. La calidad solo se indica si consta en el catálogo. La iluminación de las portadas usa una miniatura de la imagen ya cargada, sin solicitudes adicionales.
+
+## Estabilidad visual de las portadas (FGX-152)
+
+Las filas públicas reutilizan tarjetas dentro de la misma cuenta, modo y opciones. Al cambiar la portada se conserva la imagen cargada hasta que la nueva esté disponible. El catálogo recuerda las últimas 2048 imágenes para evitar repetir la entrada al reconstruir filas. Se respetan las preferencias de movimiento reducido.

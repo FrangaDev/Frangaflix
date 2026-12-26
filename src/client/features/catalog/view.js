@@ -34,6 +34,26 @@ function favoriteState(button, selected) {
  */
 export function createCard(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
+  // El navegador puede volver a insertar la misma imagen al ordenar o refrescar una fila.
+  const revealed = new Set();
+  function reveal(img, artwork) {
+    img.classList.add('art-ready');
+    if (revealed.has(artwork)) return;
+    if (revealed.size >= 2048) revealed.delete(revealed.values().next().value);
+    revealed.add(artwork);
+    const body = environment.document.body;
+    if (
+      body.dataset.motion === 'off' ||
+      body.classList.contains('tv-mode') ||
+      environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    img.animate?.([{ opacity: 0.82 }, { opacity: 1 }], {
+      duration: 150,
+      easing: 'ease-out',
+      id: 'poster-reveal',
+    });
+  }
   function card(m, container) {
     if (!/^\d+$/.test(m.id)) return;
     const b = environment.document.createElement('button');
@@ -66,7 +86,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     if (img) {
       if (resume && artwork !== m.poster) resumeArtwork(img, artwork);
       img.decoding = 'async';
-      img.addEventListener('load', () => img.classList.add('art-ready'), { once: true });
+      img.addEventListener('load', () => reveal(img, artwork), { once: true });
       const fallback = [...new Set(resume ? [m.backdrop, m.poster] : [])].filter(
         (url) => url && url !== artwork,
       );

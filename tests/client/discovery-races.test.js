@@ -241,3 +241,30 @@ it('separa las próximas películas de la búsqueda y reutiliza los estrenos ya 
   await settle();
   expect(api.mock.calls.filter(([path]) => path.includes('explore=upcoming'))).toHaveLength(1);
 });
+
+it('conserva la portada al actualizar la puntuación y espera a la imagen nueva', () => {
+  const f = fixture(vi.fn());
+  const show = (rating, poster) => {
+    f.state.catalog.rails.trending_movies.results = [{ ...movie, rating, poster }];
+    f.deps.catalog.render();
+    return f.get('content').querySelector('.card');
+  };
+  const card = show(6, '/a.jpg');
+  const image = card.querySelector('img');
+  const animate = vi.fn();
+  image.animate = animate;
+  const loaded = () => new f.window.Event('load');
+  image.dispatchEvent(loaded());
+  expect(animate).toHaveBeenCalledTimes(1);
+  expect(show(8, '/a.jpg')).toBe(card);
+  expect(card.querySelector('.rating').textContent).toBe('★ 8');
+  expect(card.querySelector('img')).toBe(image);
+  const next = show(8, '/b.jpg');
+  expect(next.querySelector('.poster-previous')).toBe(image);
+  next.querySelector('img:not(.poster-previous)').dispatchEvent(loaded());
+  expect(next.contains(image)).toBe(false);
+  const again = show(8, '/a.jpg').querySelector('img:not(.poster-previous)');
+  again.animate = animate;
+  again.dispatchEvent(loaded());
+  expect(animate).toHaveBeenCalledTimes(1);
+});

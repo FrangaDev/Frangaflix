@@ -136,12 +136,10 @@ body:not(.tv-mode) {
     & .brand-intro span {
       color: #ff3056;
     }
-    & .poster:has(img:not(.art-ready)),
     & #hero:not(:has(.hero-artwork)) {
       animation: art-shimmer 1.6s linear 4;
     }
-    & #detail[open]:not(.cinema) #detail-summary,
-    & #content > .discovery-section:first-child {
+    & #detail[open]:not(.cinema) #detail-summary {
       animation: page-arrive 0.28s ease-out;
     }
   }

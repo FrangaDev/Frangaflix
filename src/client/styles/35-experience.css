@@ -186,14 +186,6 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
     transform: none;
   }
 }
-@keyframes fx-load {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -120% 0;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   #detail[open] #detail-summary,
   .settings-pane:not([hidden]),
@@ -201,13 +193,6 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
   .library-tabs,
   #next-episode-prompt:not([hidden]),
   .account-viewings[open] ol {
-    animation: fx-arrive 0.24s ease-out;
-  }
-  .poster:has(img:not(.art-ready)) {
-    background: linear-gradient(105deg, #181e29 32%, #343e52 48%, #181e29 64%) 0 0/240% 100%;
-    animation: fx-load 1.55s linear 4;
-  }
-  .poster img.art-ready {
     animation: fx-arrive 0.24s ease-out;
   }
 }
@@ -406,4 +391,12 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
   background: #212635;
   padding: 6px;
   border-radius: 10px;
+}
+.poster img.poster-previous {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }

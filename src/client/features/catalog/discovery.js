@@ -91,28 +91,103 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const filtered = dependencies.filters.apply(selection).filter(layout.visible);
     // Cada fila pública conserva una sola versión. Para ti se calcula con la biblioteca actual.
     const reusable = !options.personal;
-    const signature =
-      reusable &&
-      JSON.stringify([
-        dependencies.account?.user?.id,
-        dependencies.account?.mode,
-        options,
-        filtered,
-        filtered.map((item) => {
-          const key = item.type + ':' + item.id;
-          const saved = dependencies.store.playbackHistory?.[key];
-          return [
-            !!dependencies.store.favorites?.[key],
-            saved?.season,
-            saved?.episode,
-            saved?.upNext,
-            Math.floor(saved?.time / 60),
-            saved?.time > 0,
-          ];
-        }),
-      ]);
-    const cached = railCache.get(title);
-    if (reusable && cached?.signature === signature) {
+    const scope = JSON.stringify([
+      dependencies.account?.user?.id,
+      dependencies.account?.mode,
+      options,
+    ]);
+    const cached = reusable && railCache.get(title);
+    const cards = new Map();
+    const previous = cached?.scope === scope ? cached.cards : null;
+    function fill(track) {
+      const ordered = [];
+      for (const [index, item] of filtered.entries()) {
+        const key = item.type + ':' + item.id;
+        const saved = dependencies.store.playbackHistory?.[key];
+        const signature = JSON.stringify([
+          item.poster,
+          item.quality,
+          item.title,
+          item.year,
+          !!dependencies.store.favorites?.[key],
+          saved?.season,
+          saved?.episode,
+          saved?.upNext,
+          saved?.time,
+          saved?.duration,
+          saved?.completed,
+        ]);
+        const old = previous?.get(key);
+        let entry;
+        if (old && old.signature === signature && !cards.has(key)) {
+          entry = old;
+          // Las acciones de la tarjeta conservan esta referencia privada, no el objeto del catálogo.
+          for (const field of Object.keys(entry.media))
+            if (!(field in item)) delete entry.media[field];
+          Object.assign(entry.media, item);
+          const poster = entry.wrap.querySelector('.poster');
+          let rating = poster?.querySelector('.rating');
+          if (!item.rating) rating?.remove();
+          else if (poster) {
+            if (!rating) {
+              rating = node('span', 'rating');
+              poster.append(rating);
+            }
+            const value = '★ ' + item.rating;
+            if (rating.textContent !== value) rating.textContent = value;
+          }
+        } else {
+          const media = { ...item };
+          const before = track.lastElementChild;
+          dependencies.catalog.card(media, track);
+          const wrap = track.lastElementChild;
+          if (!wrap || wrap === before) continue;
+          entry = { media, signature, wrap };
+          const prior = !cards.has(key) && old?.wrap.querySelector('.poster img.art-ready');
+          const incoming = wrap.querySelector('.poster img');
+          if (prior && incoming) {
+            if (old.media.poster === item.poster && !prior.classList.contains('poster-previous'))
+              incoming.replaceWith(prior);
+            else {
+              prior.classList.add('poster-previous');
+              incoming.before(prior);
+              incoming.addEventListener(
+                'load',
+                () => {
+                  if (prior.nextElementSibling === incoming) prior.remove();
+                },
+                { once: true },
+              );
+            }
+          }
+          if (options.fresh)
+            wrap.querySelector('.poster')?.append(node('span', 'home-badge', 'Recién añadido'));
+          if (options.ranking) {
+            const rank = node('span', 'discovery-rank');
+            rank.setAttribute('aria-hidden', 'true');
+            wrap.prepend(rank);
+          }
+          if (!document.body.classList.contains('tv-mode')) {
+            const img = wrap.querySelector('.poster img');
+            if (img) img.fetchPriority = 'low';
+          }
+        }
+        if (options.ranking) {
+          const rank = entry.wrap.querySelector('.discovery-rank');
+          if (rank.textContent !== String(index + 1)) rank.textContent = String(index + 1);
+        }
+        if (!cards.has(key)) cards.set(key, entry);
+        ordered.push(entry.wrap);
+      }
+      if (!ordered.length) ordered.push(node('p', 'empty', 'No hay títulos para estos filtros.'));
+      for (const [i, wrap] of ordered.entries()) {
+        if (track.children[i] !== wrap) track.insertBefore(wrap, track.children[i] || null);
+      }
+      while (track.children.length > ordered.length) track.lastElementChild.remove();
+    }
+    if (previous) {
+      fill(cached.track);
+      cached.cards = cards;
       cached.section.style.animation = 'none';
       restoreScroll(cached.track, title);
       return cached.section;
@@ -151,19 +226,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       arrows.append(arrow);
     }
     head.append(arrows);
-    filtered.forEach((item, index) => {
-      dependencies.catalog.card(item, track);
-      if (options.fresh && track.lastElementChild)
-        track.lastElementChild
-          .querySelector('.poster')
-          ?.append(node('span', 'home-badge', 'Recién añadido'));
-      if (options.ranking) {
-        const rank = node('span', 'discovery-rank', String(index + 1));
-        rank.setAttribute('aria-hidden', 'true');
-        track.lastElementChild?.prepend(rank);
-      }
-    });
-    if (!filtered.length) track.append(node('p', 'empty', 'No hay títulos para estos filtros.'));
+    fill(track);
     track.onscroll = () => scrollPositions.set(title, track.scrollLeft);
     track.onkeydown = (event) => {
       if (event.target !== track || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -172,20 +235,19 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     };
     section.append(head, track);
     if (!document.body.classList.contains('tv-mode')) {
-      const images = track.querySelectorAll('.poster img');
-      for (const img of images) img.fetchPriority = 'low';
       const prepare = () => {
         if (environment.navigator?.connection?.saveData) return;
         const width = track.firstElementChild?.clientWidth;
         if (!width) return;
         const next = Math.ceil((track.scrollLeft + track.clientWidth) / width);
-        for (const img of [...images].slice(next, next + 2)) img.loading = 'eager';
+        for (const img of [...track.querySelectorAll('.poster img')].slice(next, next + 2))
+          img.loading = 'eager';
       };
       track.addEventListener('pointerenter', prepare, { once: true });
       track.addEventListener('focusin', prepare, { once: true });
     }
     if (reusable) {
-      railCache.set(title, { signature, section, track });
+      railCache.set(title, { scope, cards, section, track });
       if (railCache.size > 32) railCache.delete(railCache.keys().next().value);
     }
     restoreScroll(track, title);
@@ -594,6 +656,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const weekly = fromMovy ? items('discovery_weekly') : trending;
     if (weekly.length) content.append(rail('Tendencias de la semana', weekly));
     const platforms = node('section', 'discovery-section discovery-platforms');
+    if (hasRendered) platforms.style.animation = 'none';
     platforms.setAttribute('aria-label', 'Explorar por plataforma');
     content.append(platforms);
     renderPlatforms();
