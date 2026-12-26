@@ -78,6 +78,12 @@ export function createCard(dependencies, catalogState, host = globalThis) {
         else img.remove();
       });
     }
+    if (m.quality && !resume) {
+      const badge = environment.document.createElement('span');
+      badge.className = 'cine-quality';
+      badge.textContent = m.quality;
+      poster.append(badge);
+    }
     if (saved?.upNext && m.type === 'tv') {
       const badge = environment.document.createElement('span');
       badge.className = 'home-badge';
@@ -89,7 +95,41 @@ export function createCard(dependencies, catalogState, host = globalThis) {
         ? dependencies.catalog.openAnime(m)
         : container === dependencies.dom.$('resume')
           ? dependencies.catalog.resumeWatching(m)
-          : dependencies.catalog.openDetail(m);
+          : openCard();
+    function openCard() {
+      const doc = environment.document;
+      const from =
+        doc.body.dataset.motion === 'normal' &&
+        !doc.body.classList.contains('tv-mode') &&
+        !environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ? poster.getBoundingClientRect()
+          : null;
+      dependencies.catalog.openDetail(m);
+      if (!from?.width) return;
+      const cover = doc.querySelector('#detail-info img');
+      if (!cover?.animate) return;
+      const end = cover.getBoundingClientRect();
+      if (!end.width || !end.height) return;
+      cover.animate(
+        [
+          {
+            transformOrigin: 'top left',
+            transform:
+              'translate(' +
+              (from.left - end.left) +
+              'px,' +
+              (from.top - end.top) +
+              'px) scale(' +
+              from.width / end.width +
+              ',' +
+              from.height / end.height +
+              ')',
+          },
+          { transformOrigin: 'top left', transform: 'none' },
+        ],
+        { duration: 340, easing: 'cubic-bezier(.2,.7,.25,1)' },
+      );
+    }
     const wrap = environment.document.createElement('div');
     wrap.className = 'card-wrap';
     wrap.append(b);
@@ -121,6 +161,17 @@ export function createCard(dependencies, catalogState, host = globalThis) {
           : -1;
         if (dependencies.catalog.toggleFavorite(m)) {
           const updated = matches();
+          const current = updated[position];
+          if (
+            current &&
+            !environment.document.body.classList.contains('tv-mode') &&
+            environment.document.body.dataset.motion === 'normal' &&
+            !environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          )
+            current.animate?.(
+              [{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }],
+              { duration: 260 },
+            );
           const personal =
             personalPosition >= 0
               ? [...environment.document.querySelectorAll('.for-you-section .card-favorite')]

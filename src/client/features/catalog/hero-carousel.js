@@ -25,6 +25,9 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   const document = environment.document;
   const root = dependencies.dom.$('hero');
   const reducedMotion = environment.window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const still = () =>
+    reducedMotion?.matches ||
+    (!document.body.classList.contains('tv-mode') && document.body.dataset.motion === 'off');
   let choices = [];
   let index = 0;
   let timer;
@@ -73,14 +76,14 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   function schedule() {
     environment.clearTimeout(timer);
     progress?.remove();
-    const running = choices.length > 1 && !paused && !reducedMotion?.matches;
+    const running = choices.length > 1 && !paused && !still();
     if (pause) {
       const label = paused ? 'Reanudar destacados' : 'Pausar destacados';
       if (pause.getAttribute('aria-label') !== label) {
         pause.setAttribute('aria-label', label);
         pause.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[paused ? 'play' : 'pause']}</svg>`;
       }
-      pause.hidden = !!reducedMotion?.matches;
+      pause.hidden = !!still();
     }
     if (
       !running ||
@@ -100,7 +103,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       if (
         !root.hidden &&
         !document.hidden &&
-        !reducedMotion?.matches &&
+        !still() &&
         dependencies.isHome() &&
         !document.querySelector('dialog[open]')
       )
@@ -115,6 +118,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     if (!save) return;
     save.textContent = saved ? '✓ En mi lista' : '＋ Mi lista';
     save.setAttribute('aria-pressed', String(saved));
+    save.setAttribute('aria-label', saved ? 'Quitar de Mi lista' : 'Agregar a Mi lista');
     save.disabled =
       !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
   }
@@ -123,7 +127,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     if (!item) return;
     const key = dependencies.media.key(item);
     const changed = currentKey !== undefined && key !== currentKey;
-    const animate = changed && direction && !reducedMotion?.matches && root.animate;
+    const animate = changed && direction && !still() && root.animate;
     stopAnimation();
     if (!artwork || currentImage !== item.backdrop) {
       const next = document.createElement('div');
@@ -146,7 +150,10 @@ export function createHeroCarousel(dependencies, host = globalThis) {
         const old = outgoing;
         const reveal = () => {
           if (outgoing !== old || artwork !== next) return;
-          const timing = { duration: ARTWORK_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+          const timing = {
+            duration: document.body.dataset.motion === 'soft' ? 210 : ARTWORK_MS,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          };
           const exit = old.animate([{ opacity: 1 }, { opacity: 0 }], timing);
           const enter = next.animate(
             [{ transform: 'scale(1.045)' }, { transform: 'scale(1)' }],
@@ -202,6 +209,15 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     meta.textContent = [
       item.type === 'tv' ? 'Serie' : 'Película',
       item.year,
+      item.runtime,
+      item.quality,
+      ...(Array.isArray(item.genres)
+        ? item.genres
+            .slice(0, 2)
+            .map((g) =>
+              typeof g === 'string' ? dependencies.metadata?.genreName?.(g) || g : g?.name,
+            )
+        : []),
       item.rating ? `★ ${item.rating}` : '',
     ]
       .filter(Boolean)
@@ -221,6 +237,26 @@ export function createHeroCarousel(dependencies, host = globalThis) {
         if (dependencies.catalog.toggleFavorite(choices[index])) refreshFavorite(currentKey);
         save.focus({ preventScroll: true });
       };
+      if (dependencies.catalog.watchEpisode && !document.body.classList.contains('tv-mode')) {
+        const play = document.createElement('button');
+        play.type = 'button';
+        play.className = 'primary hero-play';
+        play.innerHTML = detail.innerHTML;
+        play.querySelector('span').textContent = 'Reproducir';
+        play.onclick = () => {
+          const media = choices[index];
+          const saved = dependencies.store.playbackHistory?.[dependencies.media.key(media)];
+          dependencies.catalog.watchEpisode(media, {
+            season: saved?.season || 1,
+            episode: saved?.episode || 1,
+          });
+        };
+        detail.className = 'hero-info';
+        detail.innerHTML =
+          '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v2"/></svg><span>Más información</span>';
+        detail.setAttribute('aria-label', 'Más información');
+        actions.append(play);
+      }
       actions.append(detail, save);
     }
     refreshFavorite(key);
@@ -233,26 +269,24 @@ export function createHeroCarousel(dependencies, host = globalThis) {
             { opacity: 0.6, transform: 'translateY(8px)' },
             { opacity: 1, transform: 'translateY(0)' },
           ],
-          { duration: CONTENT_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+          {
+            duration: document.body.dataset.motion === 'soft' ? 150 : CONTENT_MS,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          },
         ),
       );
     }
     // Precargar solo la próxima imagen; el navegador reutiliza su caché al avanzar.
     const upcoming = choices[(index + 1) % choices.length];
     const nextBackdrop = upcoming?.backdrop;
-    preview.hidden = choices.length < 2 || !nextBackdrop || !!reducedMotion?.matches;
+    preview.hidden = choices.length < 2 || !nextBackdrop || !!still();
     preview.querySelector('strong').textContent = upcoming.title;
     preview.querySelector('span').textContent =
       'A continuación · ' +
       String(((index + 1) % choices.length) + 1).padStart(2, '0') +
       ' / ' +
       String(choices.length).padStart(2, '0');
-    if (
-      choices.length > 1 &&
-      nextBackdrop &&
-      preloadedBackdrop !== nextBackdrop &&
-      !reducedMotion?.matches
-    ) {
+    if (choices.length > 1 && nextBackdrop && preloadedBackdrop !== nextBackdrop && !still()) {
       preloadedBackdrop = nextBackdrop;
       const preload = document.createElement('img');
       preload.alt = '';
@@ -336,11 +370,13 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       else schedule();
     };
     document.addEventListener('visibilitychange', schedule);
-    reducedMotion?.addEventListener('change', () => {
+    const changeMotion = () => {
       stopAnimation();
       if (choices.length) paint();
       else schedule();
-    });
+    };
+    reducedMotion?.addEventListener('change', changeMotion);
+    environment.window.addEventListener('frangaflix:appearance', changeMotion);
     if (environment.IntersectionObserver) {
       new environment.IntersectionObserver(
         ([entry]) => {

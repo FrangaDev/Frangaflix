@@ -1,4 +1,5 @@
 // @ts-check
+import { mountAppearance } from './core/appearance.js';
 import { mountInstall } from './core/install.js';
 import { createAccount, createPasswords } from './features/account/index.js';
 import {
@@ -474,4 +475,5 @@ createTVMode({
   },
 });
 mountInstall(window);
+mountAppearance(account);
 catalog.start();

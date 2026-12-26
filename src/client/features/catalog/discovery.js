@@ -135,9 +135,11 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const move = (direction) =>
       track.scrollBy({
         left: direction * track.clientWidth * 0.85,
-        behavior: environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-          ? 'instant'
-          : 'smooth',
+        behavior:
+          document.body.dataset.motion === 'off' ||
+          environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
       });
     const arrows = node('div', 'discovery-arrows');
     for (const [symbol, direction, label] of [

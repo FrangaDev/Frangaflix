@@ -15,6 +15,55 @@
     <script type="module" src="./main.js"></script>
   </head>
   <body>
+    <dialog id="appearance" aria-labelledby="appearance-title">
+      <form method="dialog">
+        <div class="appearance-head">
+          <h2 id="appearance-title">Apariencia</h2>
+          <button aria-label="Cerrar apariencia">×</button>
+        </div>
+        <p>Preferencias de tu cuenta en este navegador.</p>
+        <label
+          >Color de acento<select name="color">
+            <option value="rojo">Rojo Frangaflix</option>
+            <option value="violeta">Violeta</option>
+            <option value="azul">Azul</option>
+            <option value="menta">Menta</option>
+            <option value="oro">Dorado</option>
+          </select></label
+        >
+        <label
+          >Tamaño de portadas<select name="size">
+            <option value="small">Compacto</option>
+            <option value="normal">Normal</option>
+            <option value="large">Grande</option>
+          </select></label
+        >
+        <label
+          >Portadas por fila en escritorio<select name="columns">
+            <option value="auto">Auto</option>
+            <option>4</option>
+            <option>5</option>
+            <option>6</option>
+            <option>7</option>
+            <option>8</option>
+          </select></label
+        >
+        <label
+          >Movimiento<select name="motion">
+            <option value="normal">Cinemático</option>
+            <option value="soft">Suave</option>
+            <option value="off">Desactivado</option>
+          </select></label
+        >
+        <label>Iluminación ambiental<input type="checkbox" name="ambient" /></label>
+        <label>Modo rendimiento<input type="checkbox" name="fast" /></label>
+        <output aria-live="polite"></output>
+        <div class="appearance-head">
+          <button type="button" data-defaults>Restablecer</button
+          ><button class="primary">Listo</button>
+        </div>
+      </form>
+    </dialog>
     <div class="brand-intro" aria-hidden="true">FRANGA<span>FLIX</span></div>
     <header>
       <a href="/" class="brand"><span class="brand-icon">fX</span> FRANGA<span>FLIX</span></a>

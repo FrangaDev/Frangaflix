@@ -241,3 +241,34 @@ it('anticipa el próximo título con la imagen precargada y permite seleccionarl
   expect(preview.querySelector('strong').textContent).toBe(items[2].title);
   expect(preview.querySelectorAll('img')).toHaveLength(1);
 });
+it('detiene rotación y animaciones al activar rendimiento, sin impedir navegación manual', async () => {
+  const f = fixture();
+  f.document.body.dataset.motion = 'off';
+  f.window.dispatchEvent(new f.window.Event('frangaflix:appearance'));
+  await tick();
+  expect(f.title()).toBe('Destacado 1');
+  expect(f.root.querySelector('.featured-next').hidden).toBe(true);
+  f.control('Siguiente destacado').click();
+  expect(f.title()).toBe('Destacado 2');
+  expect(f.animation).not.toHaveBeenCalled();
+});
+it('separa información y reproducción y respeta la temporada guardada', () => {
+  const f = fixture();
+  f.get('hero-actions').replaceChildren();
+  f.deps.catalog.watchEpisode = vi.fn();
+  f.deps.store.playbackHistory = { 'tv:1': { season: 3, episode: 7 } };
+  const series = {
+    ...items[0],
+    type: 'tv',
+    runtime: '44 min',
+    quality: '1080p',
+    genres: ['Drama'],
+  };
+  f.carousel.render([series]);
+  f.root.querySelector('.hero-play').click();
+  expect(f.deps.catalog.watchEpisode).toHaveBeenCalledWith(series, { season: 3, episode: 7 });
+  expect(f.deps.catalog.openDetail).not.toHaveBeenCalled();
+  f.root.querySelector('.hero-info').click();
+  expect(f.deps.catalog.openDetail).toHaveBeenCalledWith(series);
+  expect(f.root.querySelector('.hero-meta').textContent).toContain('Drama');
+});

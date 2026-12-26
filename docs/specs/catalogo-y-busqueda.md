@@ -299,3 +299,9 @@ Desde Tu cuenta o el pie de página se solicita al navegador instalar Frangaflix
 Desde 1050 píxeles, el carrusel utiliza su única precarga para mostrar el próximo destacado seleccionable. El fondo anterior permanece durante la decodificación y el título sigue disponible para lectores de pantalla al mostrar el logo. El cambio de sección, temporada o vista de episodios activa una transición breve. Se respeta la preferencia de movimiento reducido y se excluye el modo TV.
 
 Al guardar o quitar un favorito en Inicio, se actualizan los marcadores y se recalcula Para ti. Las filas públicas permanecen montadas para conservar el foco y el desplazamiento horizontal. Se invalidan las entradas de caché afectadas para evitar marcadores desactualizados al volver a Inicio.
+
+## Apariencia cinematográfica
+
+En Tu cuenta, Apariencia guarda en este navegador el acento, el tamaño de portadas, las columnas de escritorio, el movimiento, la luz ambiental y el modo rendimiento por cuenta. Las columnas explícitas prevalecen sobre el tamaño en escritorio y se excluyen las filas especiales como Top 10 y Seguir viendo. El modo rendimiento pausa la rotación y la precarga del siguiente destacado y reduce los efectos. La preferencia del sistema de reducir movimiento tiene prioridad.
+
+El destacado separa Reproducir, Más información y Mi lista. Usa la temporada y episodio de la biblioteca para reanudar. La calidad solo se indica si consta en el catálogo. La iluminación de las portadas usa una miniatura de la imagen ya cargada, sin solicitudes adicionales.

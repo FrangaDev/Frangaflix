@@ -32,6 +32,14 @@ export function createMedia(dependencies, host = globalThis) {
         m.type === 'anime' ? 'anime' : m.type === 'tv' || m.media_type === 'tv' ? 'tv' : 'movie',
       title: m.title || m.name || 'Sin título',
       year: m.year || (m.release_date || m.first_air_date || '').slice(0, 4),
+      ...(/^(?:4k|uhd|hd|full hd|(?:480|720|1080|2160)p)$/i.test(m.quality)
+        ? { quality: String(m.quality) }
+        : {}),
+      ...(typeof m.runtime === 'string' && m.runtime.length < 30
+        ? { runtime: m.runtime }
+        : Number.isFinite(m.runtime) && m.runtime > 0
+          ? { runtime: m.runtime + ' min' }
+          : {}),
       rating: m.rating ?? m.vote_average ?? '',
       poster: image(
         m.poster ||
