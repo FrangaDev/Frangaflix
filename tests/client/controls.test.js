@@ -129,7 +129,14 @@ describe('controls', () => {
     el('playback-speed').value = '2';
     el('playback-speed').onchange();
     assert.equal(video.playbackRate, 2);
+    const shell = el('player-shell');
+    Object.defineProperties(shell, { clientHeight: { value: 600 }, clientWidth: { value: 960 } });
+    shell.getBoundingClientRect = () => ({ left: 20, top: 40 });
+    q('.fx-bottom').getBoundingClientRect = () => ({ top: 530, right: 962, height: 92 });
     api.openSettings();
+    const panelStyle = el('player-settings-panel').style;
+    assert.equal(panelStyle.getPropertyValue('--toolbar-top'), '110px');
+    assert.equal(panelStyle.getPropertyValue('--toolbar-right'), '18px');
     assert.equal(el('player-settings-panel').hidden, false);
     el('player-panel-close').click();
     assert.equal(el('player-settings-panel').hidden, true);

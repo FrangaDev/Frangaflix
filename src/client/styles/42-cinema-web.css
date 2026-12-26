@@ -245,10 +245,25 @@ body:not(.tv-mode) {
     width: clamp(168px, 17vw, 232px);
   }
   body:not(.tv-mode) #player-shell.custom-player:not(.portable-player) #player-settings-panel {
-    inset: 14px 14px auto auto;
-    max-height: calc(100% - 28px);
+    --settings-offset: calc(var(--toolbar-top, 116px) + 12px);
+    inset: auto max(12px, var(--toolbar-right, 18px)) var(--settings-offset) auto;
+    max-height: calc(100% - var(--settings-offset) - 12px);
+    scrollbar-gutter: stable;
+
+    & .player-panel-head strong {
+      font-size: 13px;
+    }
+    & :is(.settings-category, .settings-back) {
+      font-size: 12px;
+    }
+    & .settings-category-value {
+      font-size: 11px;
+    }
+    & .settings-pane > label {
+      font-size: 12px;
+    }
     width: min(370px, 48%);
-    padding: 14px;
+    padding: 12px 10px 12px 14px;
     overflow: auto;
   }
 }

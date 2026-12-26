@@ -169,3 +169,7 @@ El modo maratón activa el avance automático y reduce de diez a tres segundos l
 En Inicio, Sorprendeme abre una película aleatoria del catálogo filtrado y evita repetir la anterior cuando hay opciones. El calendario permite activar avisos del navegador por cuenta y dispositivo. Se comprueban al actualizar Inicio o Mi lista con la web abierta, para estrenos posteriores a la activación. No se envían títulos en los avisos ni se usa un servidor de notificaciones push.
 
 Los controles web usan superficies oscuras, indicador de carga FX, barra ampliada al interactuar y paneles laterales en escritorio. El panel de subtítulos, audio y fuentes conserva los selectores y la lógica de reproducción existentes.
+
+## Ajustes de escritorio (FGX-153)
+
+El menú y sus categorías se alinean a la derecha de la barra de controles, con 12 px de separación vertical. Si falta altura, el panel permite desplazarse sin tapar la barra.

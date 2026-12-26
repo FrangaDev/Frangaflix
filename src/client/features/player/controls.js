@@ -381,6 +381,17 @@ export function createControls(dependencies, host = globalThis) {
         (!environment.document.pictureInPictureEnabled &&
           !v.webkitSupportsPresentationMode?.('picture-in-picture'));
     }
+    function alignSettings() {
+      const panel = el('player-settings-panel');
+      if (panel.hidden || !shell.clientHeight) return;
+      const frame = shell.getBoundingClientRect();
+      const bar = toolbar.getBoundingClientRect();
+      if (!bar.height) return;
+      const bottom = frame.top + shell.clientTop + shell.clientHeight - bar.top;
+      const right = frame.left + shell.clientLeft + shell.clientWidth - bar.right;
+      panel.style.setProperty('--toolbar-top', Math.round(bottom) + 'px');
+      panel.style.setProperty('--toolbar-right', Math.round(right) + 'px');
+    }
     function openSettings(section) {
       el('player-settings-panel').hidden = false;
       el('player-settings').setAttribute('aria-expanded', 'true');
@@ -388,6 +399,7 @@ export function createControls(dependencies, host = globalThis) {
       if (section === 'subtitle-tools') dependencies.settings?.showPane('subtitles');
       else if (dependencies.settings?.reopen) dependencies.settings.reopen();
       else dependencies.settings?.showHub();
+      alignSettings();
       el('player-panel-close').focus();
       show();
     }
@@ -639,10 +651,14 @@ export function createControls(dependencies, host = globalThis) {
       }
     }
     const captionResize = environment.ResizeObserver
-      ? new environment.ResizeObserver(layoutCaptions)
+      ? new environment.ResizeObserver(() => {
+          layoutCaptions();
+          alignSettings();
+        })
       : null;
     captionResize?.observe(v);
     captionResize?.observe(toolbar);
+    captionResize?.observe(shell);
     syncProvider();
     const api = {
       video: v,
