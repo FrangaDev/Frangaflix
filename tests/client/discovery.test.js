@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { browserFixture } from '../helpers/browser.js';
 import { createDiscovery } from '../../src/client/features/catalog/discovery.js';
-import { createCard } from '../../src/client/features/catalog/view.js';
+import { createCard, createFavoriteLabel } from '../../src/client/features/catalog/view.js';
 import {
   createKnownMedia,
   createAllCatalogItems,
@@ -213,6 +213,7 @@ describe('portada de descubrimiento', () => {
     const { discovery, get, deps, state, document } = fixture(vi.fn());
     deps.store.favorites = { 'movie:99': { ...first, id: '99', genres: ['Drama'] } };
     deps.store.save = vi.fn();
+    deps.catalog.discovery = discovery;
     deps.catalog.favoriteLabel = () => {};
     deps.catalog.toggleFavorite = createToggleFavorite(deps);
     state.catalog.rails.trending_movies.results = [
@@ -243,4 +244,34 @@ describe('portada de descubrimiento', () => {
     expect(get('content').querySelectorAll('.card').length).toBeGreaterThan(0);
     expect(get('content').textContent).toContain('No pudimos cargar la selección de Netflix');
   });
+});
+
+it('sincroniza favoritos sin desmontar filas públicas, reiniciar destacados ni perder el foco', () => {
+  const { document, window, deps, get, state, discovery } = fixture(vi.fn());
+  deps.store.save = vi.fn();
+  deps.catalog.discovery = discovery;
+  deps.catalog.favoriteLabel = createFavoriteLabel(deps, state, { document, window });
+  deps.catalog.toggleFavorite = createToggleFavorite(deps);
+  discovery.render();
+  const content = get('content');
+  const button = content.querySelector('.discovery-ranking .card-favorite');
+  const track = button.closest('.discovery-track');
+  const hero = get('hero-actions').lastElementChild;
+  const artwork = get('hero').querySelector('.hero-artwork');
+  track.scrollLeft = 75;
+  button.focus();
+  button.click();
+  expect(document.activeElement).toBe(button);
+  expect(track.scrollLeft).toBe(75);
+  expect(get('hero').querySelector('.hero-artwork')).toBe(artwork);
+  expect(hero.getAttribute('aria-pressed')).toBe('true');
+  expect(button.getAttribute('aria-pressed')).toBe('true');
+  hero.click();
+  expect(button.isConnected).toBe(true);
+  expect(button.getAttribute('aria-pressed')).toBe('false');
+  expect(hero.getAttribute('aria-pressed')).toBe('false');
+  state.view = 'favorites';
+  const render = vi.spyOn(deps.catalog, 'render').mockImplementation(() => {});
+  deps.catalog.toggleFavorite(first);
+  expect(render).toHaveBeenCalledOnce();
 });

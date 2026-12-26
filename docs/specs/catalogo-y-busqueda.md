@@ -297,3 +297,5 @@ Desde Tu cuenta o el pie de página se solicita al navegador instalar Frangaflix
 ## Movimiento en la web
 
 Desde 1050 píxeles, el carrusel utiliza su única precarga para mostrar el próximo destacado seleccionable. El fondo anterior permanece durante la decodificación y el título sigue disponible para lectores de pantalla al mostrar el logo. El cambio de sección, temporada o vista de episodios activa una transición breve. Se respeta la preferencia de movimiento reducido y se excluye el modo TV.
+
+Al guardar o quitar un favorito en Inicio, se actualizan los marcadores y se recalcula Para ti. Las filas públicas permanecen montadas para conservar el foco y el desplazamiento horizontal. Se invalidan las entradas de caché afectadas para evitar marcadores desactualizados al volver a Inicio.

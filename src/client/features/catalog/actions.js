@@ -18,7 +18,7 @@ export function createToggleFavorite(dependencies) {
     if (dependencies.store.favorites[key]) delete dependencies.store.favorites[key];
     else dependencies.store.favorites[key] = media;
     dependencies.store.save('fran-cinema-favorites', dependencies.store.favorites);
-    dependencies.catalog.render();
+    if (!dependencies.catalog.discovery?.refreshFavorite?.(key)) dependencies.catalog.render();
     dependencies.catalog.favoriteLabel();
     return true;
   };

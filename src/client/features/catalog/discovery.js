@@ -654,5 +654,24 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     dependencies.catalog.render();
     restoreInteraction(content, saved);
   });
-  return { load, render, hero, loadPublic };
+  function refreshFavorite(key) {
+    if (
+      state.view !== 'home' ||
+      state.searchTerm ||
+      !el('content').querySelector('.for-you-section')
+    )
+      return false;
+    // Las filas montadas cambian de estado sin reconstruirse. No reutilizar su firma anterior.
+    for (const [title, entry] of railCache) {
+      if (
+        entry.section.isConnected &&
+        entry.track.querySelector('[data-favorite-key="' + key + '"]')
+      )
+        railCache.delete(title);
+    }
+    refreshForYou();
+    heroCarousel.refreshFavorite(key);
+    return true;
+  }
+  return { load, render, hero, loadPublic, refreshFavorite };
 }

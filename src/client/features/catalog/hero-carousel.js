@@ -108,6 +108,16 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       else schedule();
     }, INTERVAL_MS);
   }
+  function refreshFavorite(key) {
+    if (key !== currentKey) return;
+    const saved = !!dependencies.store.favorites?.[key];
+    const save = dependencies.dom.$('hero-actions').querySelector('.hero-save');
+    if (!save) return;
+    save.textContent = saved ? '✓ En mi lista' : '＋ Mi lista';
+    save.setAttribute('aria-pressed', String(saved));
+    save.disabled =
+      !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
+  }
   function paint(direction = 0, announce = false) {
     const item = choices[index];
     if (!item) return;
@@ -208,17 +218,12 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       save.type = 'button';
       save.className = 'hero-save';
       save.onclick = () => {
-        if (dependencies.catalog.toggleFavorite(choices[index])) paint();
+        if (dependencies.catalog.toggleFavorite(choices[index])) refreshFavorite(currentKey);
         save.focus({ preventScroll: true });
       };
       actions.append(detail, save);
     }
-    const saved = !!dependencies.store.favorites?.[key];
-    const save = actions.lastElementChild;
-    save.textContent = saved ? '✓ En mi lista' : '＋ Mi lista';
-    save.setAttribute('aria-pressed', String(saved));
-    save.disabled =
-      !!dependencies.account && !['account', 'local'].includes(dependencies.account.mode);
+    refreshFavorite(key);
     dots.forEach((dot, i) => dot.setAttribute('aria-pressed', String(index === i)));
     if (announce) status.textContent = `${index + 1} de ${choices.length}: ${item.title}`;
     if (animate) {
@@ -409,5 +414,5 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       target?.focus({ preventScroll: true });
     }
   }
-  return { render };
+  return { render, refreshFavorite };
 }

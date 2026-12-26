@@ -18,6 +18,7 @@ function resumeLabel(saved) {
 const { clock: resumeClock } = createPlayAction();
 
 function favoriteState(button, selected) {
+  if (button.getAttribute('aria-pressed') === String(selected)) return;
   button.setAttribute('aria-pressed', String(selected));
   button.title =
     (selected ? 'Quitar de Mi lista: ' : 'Agregar a Mi lista: ') + button.dataset.favoriteTitle;
