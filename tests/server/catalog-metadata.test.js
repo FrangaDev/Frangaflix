@@ -63,3 +63,45 @@ it('no reenvía el proxy retirado ni búsquedas inválidas', async () => {
   expect((await call('search?q=a&type=bad')).status).toBe(400);
   expect(fetch).not.toHaveBeenCalled();
 });
+it.each(['movie', 'tv'])(
+  'recupera retratos de %s aunque falten los créditos en la ficha',
+  async (type) => {
+    const fetch = vi.fn(async (url) =>
+      new URL(url).pathname.endsWith('/credits')
+        ? Response.json({
+            id: 603,
+            cast: [
+              { name: 'Actor', profile_path: 'https://image.tmdb.org/t/p/original/person.jpg' },
+              { name: 'Otra', profile_path: '/other.png' },
+              { name: 'Sin foto', profile_path: 'https://example.org/photo.jpg' },
+            ],
+          })
+        : Response.json({
+            id: 603,
+            title: 'Ficha',
+            credits: { cast: [{ name: 'Actor', profile_path: null }] },
+          }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const data = await (await call('details?id=603&type=' + type)).json();
+    expect(data.cast.map((p) => p.profile)).toEqual([
+      'https://image.tmdb.org/t/p/w185/person.jpg',
+      'https://image.tmdb.org/t/p/w185/other.png',
+      '',
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  },
+);
+it('ignora créditos de otro título y conserva los nombres', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ id: 603, title: 'Ficha', cast: [{ name: 'Actor' }] }))
+      .mockResolvedValueOnce(
+        Response.json({ id: 604, cast: [{ name: 'Otro', profile_path: '/person.jpg' }] }),
+      ),
+  );
+  const data = await (await call('details?id=603&type=movie')).json();
+  expect(data.cast.map((p) => p.name)).toEqual(['Actor']);
+});

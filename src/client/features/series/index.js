@@ -206,6 +206,7 @@ export function createSeries(dependencies, host = globalThis) {
         genres: show?.genres || meta?.genres || [],
         language: show?.language || meta?.language || '',
         runtime: meta?.runtime || '',
+        mazeId: show?.id,
         cast: meta?.cast || [],
         director: meta?.director || [],
         overview: plain(show?.summary) || meta?.description || '',
@@ -364,6 +365,7 @@ export function createSeries(dependencies, host = globalThis) {
             show.averageRuntime || show.runtime
               ? (show.averageRuntime || show.runtime) + ' min'
               : meta?.runtime || '',
+          mazeId: show?.id,
           cast: meta?.cast || [],
           director: meta?.director || [],
           overview: plain(show.summary) || meta?.description || '',
@@ -406,7 +408,18 @@ export function createSeries(dependencies, host = globalThis) {
     error.candidates = candidates;
     throw error;
   }
-  return { resolve, normalizeEpisodes, seasons, normalize, legacyMap };
+  async function portraits(id, signal) {
+    if (!/^[1-9]\d{0,11}$/.test(String(id))) return [];
+    const rows = await maze('/shows/' + id + '/cast', signal);
+    return dependencies.metadata.castMembers(
+      rows.map((row) => ({
+        name: row.person?.name,
+        character: row.character?.name,
+        image: row.person?.image?.medium || row.person?.image?.original,
+      })),
+    );
+  }
+  return { resolve, normalizeEpisodes, seasons, normalize, legacyMap, portraits };
 }
 
 export { createNewEpisodes } from './new-episodes.js';

@@ -172,7 +172,10 @@ describe('frame', () => {
         new Request('https://frangaflix.test/api/frame/details?id=603&type=movie'),
       );
       assert.equal(detail.status, 200);
-      assert.equal(calls.at(-1).u.pathname, '/3/movie/603');
+      assert.deepEqual(
+        calls.slice(-2).map((c) => c.u.pathname),
+        ['/3/movie/603', '/3/movie/603/credits'],
+      );
 
       const legacyDetail = await frameRoute(
         new Request('https://frangaflix.test/api/frame/api/details?id=1399&type=tv'),

@@ -64,7 +64,11 @@ export function createDetails(dependencies, host = globalThis) {
         image.src = person.image;
         image.alt = '';
         image.loading = 'lazy';
-        image.onerror = () => image.remove();
+        image.onerror = () => {
+          if (image.src.startsWith('https://image.tmdb.org/t/p/w185/')) {
+            image.src = image.src.replace('/w185/', '/original/');
+          } else image.remove();
+        };
         portrait.append(image);
       }
       const name = environment.document.createElement('strong'),
@@ -256,7 +260,35 @@ export function createDetails(dependencies, host = globalThis) {
     dependencies.catalog.updatePlayAction?.();
     const extra = await extraPromise;
     if (signal.aborted || current !== media) return;
-    if (!extra?.cast?.length) renderCast(details?.cast || []);
+    const hasPortraits = details?.cast?.some((person) => person.image);
+    const hasExtraPortraits = extra?.cast?.some((person) => person.image);
+    if (!extra?.cast?.length || (hasPortraits && !hasExtraPortraits))
+      renderCast(details?.cast || []);
+    if (
+      media.type === 'tv' &&
+      details?.mazeId &&
+      !hasPortraits &&
+      !hasExtraPortraits &&
+      dependencies.metadata.seriesPortraits
+    ) {
+      const selected = details;
+      void dependencies.metadata
+        .seriesPortraits(selected.mazeId, signal)
+        .then((rows) => {
+          if (
+            signal.aborted ||
+            current !== media ||
+            selected !== details ||
+            !rows.some((person) => person.image)
+          )
+            return;
+          selected.cast = rows;
+          renderCast(rows);
+        })
+        .catch(() => {
+          /* Conservar los nombres disponibles. */
+        });
+    }
     if (extra?.suggestions?.length) return;
     let related = [];
     if (!related.length && details) {

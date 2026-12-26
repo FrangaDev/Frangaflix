@@ -15,6 +15,25 @@ function image(path) {
     ? 'https://image.tmdb.org/t/p/w500' + path
     : '';
 }
+function portrait(value) {
+  if (typeof value !== 'string') return '';
+  const match =
+    /^(?:https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|h\d+|original))?\/([\w-]+\.(?:jpg|jpeg|png|webp))$/i.exec(
+      value,
+    );
+  return match ? 'https://image.tmdb.org/t/p/w185/' + match[1] : '';
+}
+function castList(items) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((item) => typeof item?.name === 'string')
+    .slice(0, 30)
+    .map((item) => ({
+      name: item.name,
+      character: item.character || item.roles?.[0]?.character || '',
+      profile: portrait(item.profile_path) || portrait(item.profile) || portrait(item.image),
+    }));
+}
 function list(data, type) {
   if (!Array.isArray(data.results)) throw Error('Lista inválida');
   return {
@@ -26,12 +45,16 @@ function list(data, type) {
   };
 }
 async function load(route, params, signal) {
-  async function read(path, options = {}) {
+  async function read(path, options = {}, timeout) {
     const url = new URL('https://db.wecollege.net/3/' + path);
     url.search = new URLSearchParams({ language: 'es-ES', ...options }).toString();
     return JSON.parse(
       await readDiscoveryText(
-        await fetch(url, { signal, redirect: 'error', headers: { Accept: 'application/json' } }),
+        await fetch(url, {
+          signal: timeout ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : signal,
+          redirect: 'error',
+          headers: { Accept: 'application/json' },
+        }),
       ),
     );
   }
@@ -92,6 +115,22 @@ async function load(route, params, signal) {
   });
   const [title] = discoveryTitles([data], type);
   if (!title || title.id !== id || title.type !== type) throw Error('Ficha incorrecta');
+  let cast = castList(data.credits?.cast);
+  if (!cast.some((person) => person.profile)) {
+    const embedded = castList(data.aggregate_credits?.cast ?? data.cast);
+    if (!cast.length || embedded.some((person) => person.profile)) cast = embedded;
+  }
+  if (!cast.some((person) => person.profile)) {
+    try {
+      const credits = await read(type + '/' + id + '/credits', {}, 2500);
+      if (credits.id == null || String(credits.id) === id) {
+        const separate = castList(credits.cast);
+        if (!cast.length || separate.some((person) => person.profile)) cast = separate;
+      }
+    } catch {
+      /* La falta de retratos no debe impedir cargar temporadas o sugerencias. */
+    }
+  }
   return {
     ...title,
     imdb: /^tt\d{5,12}$/.test(data.external_ids?.imdb_id || data.imdb_id || '')
@@ -106,11 +145,7 @@ async function load(route, params, signal) {
           episode_count,
         }))
       : [],
-    cast: (data.credits?.cast || []).slice(0, 30).map(({ name, character, profile_path }) => ({
-      name,
-      character,
-      profile: image(profile_path),
-    })),
+    cast,
     recommendations: discoveryTitles(data.recommendations?.results, type),
     similar: discoveryTitles(data.similar?.results, type),
   };
@@ -134,7 +169,10 @@ export async function catalogMetadata(request, route, query) {
   }
   // No guardar búsquedas de usuarios en la caché pública.
   const cache = route === 'search' ? null : globalThis.caches?.default;
-  const key = new URL('/__catalog/v1/' + route, new URL(request.url).origin);
+  const key = new URL(
+    (route === 'details' ? '/__catalog/v2/' : '/__catalog/v1/') + route,
+    new URL(request.url).origin,
+  );
   key.search = new URLSearchParams(params).toString();
   try {
     const cached = await cache?.match(new Request(key));

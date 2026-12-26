@@ -323,3 +323,7 @@ La imagen panorámica se funde con el fondo oscuro mediante un degradé neutro. 
 Las rutas internas /api/frame mantienen compatibilidad con clientes anteriores. Inicio, búsqueda, fichas y temporadas usan db.wecollege.net con metadatos en español e identificadores TMDB. Las búsquedas no se guardan en la caché compartida. Inicio, fichas y temporadas se reutilizan hasta 30 minutos por centro de datos. El inicio parcial dura dos minutos. Se mantienen el catálogo local, el descubrimiento y las listas configuradas de Cinemeta.
 
 Los enlaces directos a títulos se resuelven por tipo e identificador. El reproductor propio reemplaza al modo externo. El proxy de FrameXTV permanece bloqueado, incluso para solicitudes antiguas. En Cast los subtítulos externos del proveedor requieren acceso directo desde el receptor. Subtitle Cat y OpenSubtitles mantienen sus rutas específicas.
+
+## Fotos del reparto (FGX-160)
+
+Las fichas admiten retratos TMDB relativos y completos. Si faltan, se consultan los créditos del mismo título. Las series identificadas también pueden usar el reparto de TVMaze. Los retratos se solicitan en tamaño de perfil y se intenta la imagen original si falla la miniatura.

@@ -278,6 +278,7 @@ export function createMetadata(dependencies, host = globalThis) {
     get,
     extras,
     castMembers,
+    seriesPortraits: (id, signal) => dependencies.series.portraits(id, signal),
     next,
     episodes,
     byIMDb,
