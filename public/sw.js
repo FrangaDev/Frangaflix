@@ -23,3 +23,8 @@ self.addEventListener('fetch', (event) => {
     ),
   );
 });
+self.addEventListener('notificationclick', (event) => {
+  if (event.notification.tag !== 'frangaflix-episodes') return;
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow('/#new-episodes-section'));
+});

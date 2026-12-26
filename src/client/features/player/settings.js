@@ -182,8 +182,12 @@ export function createSettings(dependencies, host = globalThis) {
   const sleep = environment.document.createElement('label');
   sleep.className = 'settings-autoplay';
   sleep.innerHTML =
-    'Temporizador de pausa <select id="fx-sleep"><option value="0">Desactivado</option><option value="end">Al finalizar este video</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">120 min</option></select>';
-  hub.append(sleep);
+    'Temporizador de pausa <select id="fx-sleep"><option value="0">Desactivado</option><option value="end">Al finalizar este video</option><option value="episodes2">Tras 2 episodios</option><option value="episodes3">Tras 3 episodios</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">120 min</option></select>';
+  const marathon = environment.document.createElement('label');
+  marathon.className = 'settings-autoplay';
+  marathon.innerHTML =
+    'Modo maratón · siguiente en 3 s <input id="fx-marathon" class="settings-autoplay-toggle" type="checkbox" role="switch">';
+  hub.append(marathon, sleep);
   panel.addEventListener('change', refresh);
   panel.addEventListener('input', (event) => {
     if (event.target.name !== 'player-quality') refresh();

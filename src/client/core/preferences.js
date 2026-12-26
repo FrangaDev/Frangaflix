@@ -18,6 +18,7 @@ export function createPreferences(host = globalThis, owner = () => null) {
     autoSubtitles: true,
     showOtherSubtitleLanguages: false,
     autoNext: true,
+    marathon: false,
     mode: 'direct',
     provider: '',
     speed: 1,

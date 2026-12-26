@@ -1,8 +1,14 @@
 export function skipAt(video, episode, time, duration) {
+  if (!Number.isFinite(time) || !Number.isFinite(duration) || duration <= 0) return;
   const chapters = Array.isArray(episode?.chapters) ? episode.chapters.slice(0, 100) : [];
   const candidates = [
     ...chapters,
-    ...['intro', 'recap'].map((type) => ({ ...episode?.[type], type })),
+    ...['intro', 'recap'].map((type) => {
+      const range = episode?.[type];
+      return Array.isArray(range)
+        ? { start: range[0], end: range[1], type }
+        : { ...range, type, title: type };
+    }),
   ];
   for (const track of Array.from(video.textTracks || [])) {
     if (track.kind !== 'chapters') continue;
@@ -11,7 +17,7 @@ export function skipAt(video, episode, time, duration) {
       candidates.push({ title: cue.text, start: cue.startTime, end: cue.endTime });
   }
   for (const span of candidates) {
-    const label = String(span?.title || span?.type || '').trim();
+    const label = String(span?.title || span?.name || span?.type || '').trim();
     const start = span?.start ?? span?.startTime,
       end = span?.end ?? span?.endTime;
     if (
@@ -23,9 +29,17 @@ export function skipAt(video, episode, time, duration) {
       time >= end
     )
       continue;
-    if (/^(intro|introducci[oó]n|opening(?: credits)?|op|cr[eé]ditos iniciales)$/i.test(label))
+    if (
+      /^(intro|opening theme|secuencia de apertura|introducci[oó]n|opening(?: credits)?|op|cr[eé]ditos iniciales)$/i.test(
+        label,
+      )
+    )
       return { end, label: 'Saltar intro' };
-    if (/^(recap|previously on|resumen|anteriormente|en el episodio anterior)$/i.test(label))
+    if (
+      /^(recap|previously on|previously|resumen(?: anterior)?|anteriormente|en el episodio anterior)$/i.test(
+        label,
+      )
+    )
       return { end, label: 'Saltar resumen' };
   }
 }

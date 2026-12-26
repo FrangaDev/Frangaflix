@@ -148,6 +148,11 @@ describe('player', () => {
     };
     context.FxTiming = createTiming();
     context.FxSubtitleMatch = createSubtitleMatch(context);
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<input type="checkbox" id="fx-marathon"><select id="fx-sleep"><option value="0">Off</option><option value="episodes2">2</option><option value="end">Fin</option></select>',
+    );
+    context.Event = document.defaultView.Event;
     context.DirectPlayer = createPlayer(
       {
         get aspectRatio() {
@@ -1195,6 +1200,23 @@ describe('player', () => {
     context.DirectPlayer.stop();
     for (let i = 0; i < 12; i++) stale();
     assert.equal(nextClicks, 2, 'leaving cancels countdown');
+    get('fx-marathon').checked = true;
+    get('fx-marathon').onchange();
+    get('fx-sleep').value = 'episodes2';
+    const firstMarathon = await endedEpisode('1101');
+    assert.equal(get('next-episode-countdown').value, 3);
+    assert.equal(get('fx-sleep').value, 'end');
+    firstMarathon.emit('ended');
+    assert.equal(get('fx-sleep').value, 'end');
+    const fast = [...intervals.values()].at(-1);
+    for (let i = 0; i < 3; i++) fast();
+    assert.equal(nextClicks, 3);
+    const lastMarathon = await endedEpisode('1102');
+    lastMarathon.emit('ended');
+    assert.equal(get('fx-sleep').value, '0');
+    assert.equal(get('next-episode-prompt').hidden, true);
+    get('fx-marathon').checked = false;
+    get('fx-marathon').onchange();
     context.FxGetNext = () => null;
     await endedEpisode('1006');
     assert.equal(get('next-episode-prompt').hidden, true);

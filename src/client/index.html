@@ -149,6 +149,21 @@
               <p class="eyebrow">ELEGÍ QUÉ VER</p>
               <h2 id="heading">Explorá el catálogo</h2>
             </div>
+            <button id="surprise-movie" type="button" title="Elegir una película al azar">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"
+                /></svg
+              >Sorprendeme
+            </button>
             <label id="favorites-type-label" class="favorites-type-filter" hidden>
               Tipo de título
               <select id="favorites-type">
@@ -234,6 +249,8 @@
           </summary>
           <div class="new-episodes-head">
             <button id="new-episodes-refresh" type="button">Actualizar</button>
+            <button id="episode-alerts" type="button" hidden>Activar avisos</button
+            ><small id="episode-alerts-status" role="status"></small>
             <button id="new-episodes-restore" type="button" hidden>
               Restaurar avisos borrados
             </button>

@@ -168,3 +168,30 @@ body:not(.tv-mode) {
     transform: translateY(7px);
   }
 }
+#surprise-movie {
+  display: none;
+}
+body.discovery-home:not(.tv-mode) .catalog-tools .toolbar {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+body.discovery-home:not(.tv-mode) #surprise-movie {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 12px;
+  background: #ffffff0c;
+  border: 1px solid #ffffff26;
+  padding: 11px 15px;
+}
+#surprise-movie svg {
+  color: #ff5472;
+}
+#episode-alerts[aria-pressed='true'] {
+  color: #ff859b;
+}
+.new-episodes-head {
+  flex-wrap: wrap;
+}

@@ -105,8 +105,16 @@ export function createControls(dependencies, host = globalThis) {
       finish = q('.fx-finish'),
       sleep = el('fx-sleep');
     if (sleep) {
+      for (const option of sleep.querySelectorAll('option[value^="episodes"]'))
+        option.hidden = media.type !== 'tv';
+      if (media.type !== 'tv' && sleep.dataset.duration?.startsWith('episodes'))
+        sleep.dataset.duration = '0';
       sleep.value =
-        deadline || sleep.dataset.duration === 'end' ? String(sleep.dataset.duration) : '0';
+        deadline ||
+        sleep.dataset.duration === 'end' ||
+        sleep.dataset.duration?.startsWith('episodes')
+          ? String(sleep.dataset.duration)
+          : '0';
       listen(sleep, 'change', () => {
         environment.clearTimeout(sleepTimer);
         sleep.dataset.duration = sleep.value;
@@ -116,6 +124,7 @@ export function createControls(dependencies, host = globalThis) {
             () => {
               deadline = 0;
               sleep.value = '0';
+              if (!el('next-episode-prompt')?.hidden) el('next-episode-cancel')?.click();
               active?.sleep();
             },
             Number(sleep.value) * 60000,
@@ -336,9 +345,11 @@ export function createControls(dependencies, host = globalThis) {
           ? ' · Pausa en ' +
             Math.max(1, Math.ceil((deadline - environment.Date.now()) / 60000)) +
             ' min'
-          : sleep?.value === 'end'
-            ? ' · Pausa al finalizar'
-            : '');
+          : sleep?.value?.startsWith('episodes')
+            ? ' · Pausa tras ' + sleep.value.slice(-1) + ' episodios'
+            : sleep?.value === 'end'
+              ? ' · Pausa al finalizar'
+              : '');
       q('.fx-seek').disabled = !duration;
       q('.fx-seek').setAttribute('aria-valuetext', clock(time) + ' de ' + clock(duration));
       if (!seeking) q('.fx-seek').value = duration ? Math.round((time / duration) * 1000) : 0;

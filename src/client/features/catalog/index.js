@@ -1,3 +1,4 @@
+import { surpriseMovie } from './surprise.js';
 // @ts-check
 
 import { browserEnvironment } from '../../core/environment.js';
@@ -64,6 +65,18 @@ export function createCatalog(dependencies, host = globalThis) {
   controller.grid = createGrid(ports, state, host);
   controller.searchCandidates = createSearchCandidates(ports, state, host);
   controller.allCatalogItems = createAllCatalogItems(ports, state, host);
+  let previousMovie;
+  const surprise = environment.document.getElementById('surprise-movie');
+  if (surprise)
+    surprise.onclick = () => {
+      const movie = surpriseMovie(
+        dependencies.filters.apply(controller.allCatalogItems()),
+        previousMovie,
+      );
+      if (!movie) return dependencies.dom.toast('No hay películas disponibles con estos filtros.');
+      previousMovie = movie.id;
+      controller.openDetail(movie);
+    };
   controller.render = createRender(ports, state, host);
   controller.setHero = createSetHero(ports, state, host);
   controller.init = createInit(ports, state, host);

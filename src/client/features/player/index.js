@@ -3071,6 +3071,11 @@ export function createPlayer(dependencies, host = globalThis) {
     const end = Number.isFinite(video.duration) ? video.duration : Infinity;
     video.currentTime = Math.max(0, Math.min(end, video.currentTime + seconds));
   }
+  const marathon = el('fx-marathon');
+  function resetCountdown() {
+    nextSeconds = marathon?.checked ? 3 : 10;
+    el('next-episode-countdown').max = nextSeconds;
+  }
   function updateNext() {
     const automatic = dependencies.preferences.get('autoNext') !== false;
     el('next-episode-message').textContent = automatic
@@ -3121,19 +3126,25 @@ export function createPlayer(dependencies, host = globalThis) {
     completePlayback(target.duration);
   }
   function completePlayback(duration) {
+    if (nextOffer && activeMedia?.type === 'tv') return;
     if (duration > 0) progressCallback?.(duration, duration);
     const sleep = el('fx-sleep');
-    if (sleep?.value === 'end') {
+    if (activeMedia?.type === 'tv' && sleep?.value?.startsWith('episodes')) {
+      sleep.value = sleep.value === 'episodes3' ? 'episodes2' : 'end';
+      sleep.dataset.duration = sleep.value;
+    } else if (sleep?.value === 'end') {
       sleep.value = '0';
       sleep.dataset.duration = '0';
-      if (activeMedia?.type === 'tv')
+      if (activeMedia?.type === 'tv') {
+        nextOffer = generation + ':' + activeEpisode.season + ':' + activeEpisode.episode;
         endedCallback?.(dependencies.getNext?.(activeEpisode.season, activeEpisode.episode));
+      }
       status('Temporizador finalizado. Se detuvo el avance automático.');
       return;
     }
     if (activeMedia?.type !== 'tv') return;
     const offer = generation + ':' + activeEpisode.season + ':' + activeEpisode.episode;
-    if (nextOffer === offer) return;
+    nextOffer = offer;
     const next = dependencies.getNext?.(activeEpisode.season, activeEpisode.episode);
     endedCallback?.(next);
     if (!next) {
@@ -3144,9 +3155,8 @@ export function createPlayer(dependencies, host = globalThis) {
       );
       return;
     }
-    nextOffer = offer;
     nextEpisode = next;
-    nextSeconds = 10;
+    resetCountdown();
     el('next-episode-title').textContent = next.title || 'Episodio ' + next.episode;
     el('next-episode-detail').textContent =
       'Temporada ' +
@@ -3255,10 +3265,22 @@ export function createPlayer(dependencies, host = globalThis) {
     else el('play').click();
   };
   el('auto-next').checked = dependencies.preferences.get('autoNext') !== false;
+  if (marathon) {
+    marathon.checked = el('auto-next').checked && dependencies.preferences.get('marathon') === true;
+    marathon.onchange = () => {
+      dependencies.preferences.set('marathon', marathon.checked);
+      if (marathon.checked) el('auto-next').checked = true;
+      el('auto-next').dispatchEvent(new environment.Event('change', { bubbles: true }));
+    };
+  }
   el('auto-next').onchange = () => {
+    if (!el('auto-next').checked && marathon) {
+      marathon.checked = false;
+      dependencies.preferences.set('marathon', false);
+    }
     dependencies.preferences.set('autoNext', el('auto-next').checked);
     if (!el('next-episode-prompt').hidden && nextEpisode) {
-      nextSeconds = 10;
+      resetCountdown();
       countNext();
     }
   };

@@ -1,4 +1,5 @@
 // @ts-check
+import { episodeAlerts } from './episode-alerts.js';
 import { createAgenda } from './release-calendar.js';
 import { releaseTime, countdown } from '../../core/release-date.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -62,6 +63,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
     epoch = 0,
     signature = '';
   let dismissed = {};
+  const notify = episodeAlerts(environment);
   const dismissalKey = (owner) => 'frangaflix-new-episode-dismissals:' + encodeURIComponent(owner);
   const episodeKey = (media, episode) =>
     media.type + ':' + media.id + ':' + episode.season + ':' + episode.episode;
@@ -138,6 +140,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
             a.media.title.localeCompare(b.media.title, 'es') ||
             a.episodes[0].season - b.episodes[0].season,
         );
+    if (!busy) void notify(state, cards);
     const episodeCount = cards.reduce((total, card) => total + card.episodes.length, 0);
     const totals =
       cards.length +
@@ -168,6 +171,15 @@ export function createNewEpisodes(dependencies, host = globalThis) {
       signature = '';
     }
     if (root.hidden) return;
+    if (environment.window.location?.hash === '#new-episodes-section' && !root.open) {
+      root.open = true;
+      root.scrollIntoView?.({ block: 'center' });
+      environment.window.history.replaceState(
+        null,
+        '',
+        environment.window.location.pathname + environment.window.location.search,
+      );
+    }
     const missing = groups.filter((g) => !g.record).length,
       failed = groups.filter((g) => g.record?.error).length;
     retry.disabled = busy;

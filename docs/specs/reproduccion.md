@@ -161,3 +161,9 @@ Tras 45 segundos de reproducción estable o al finalizar, se recuerda en el nave
 Para TorBox se agrupan destinos durante 150 ms si esperar el llenado del búfer cercano costaría más de cuatro segundos según el caudal medido. HLS puede reanudar la carga a los cinco segundos de espera durante un salto. Se mantiene la posición de recuperación y se respetan los límites del servidor.
 
 En Subtítulos, el reproductor advierte si las marcas de la pista activa quedan fuera del reloj por al menos 750 ms en cuatro muestras consecutivas. Esto no identifica el contenido hablado. El usuario puede marcar el inicio del diálogo, comprobar la frase más cercana en diez segundos y aplicar un cambio en pasos de medio segundo a la pista. Nada se ajusta sin confirmación.
+
+## Maratón y descanso
+
+El modo maratón activa el avance automático y reduce de diez a tres segundos la espera cancelable para el siguiente episodio confirmado. Al quitar el avance automático se desactiva maratón. En series, el temporizador permite detenerse después de dos o tres episodios contando el actual. Tiene prioridad sobre el avance automático. Los intervalos de intro y resumen en segundos pueden llegar como pares, objetos o marcas de capítulo. Solo aparece la acción durante un intervalo válido del video.
+
+En Inicio, Sorprendeme abre una película aleatoria del catálogo filtrado y evita repetir la anterior cuando hay opciones. El calendario permite activar avisos del navegador por cuenta y dispositivo. Se comprueban al actualizar Inicio o Mi lista con la web abierta, para estrenos posteriores a la activación. No se envían títulos en los avisos ni se usa un servidor de notificaciones push.
