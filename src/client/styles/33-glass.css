@@ -218,7 +218,6 @@ body.discovery-home:not(.route-detail):not(.route-watch) #hero {
 
 .catalog-filters > summary {
   font: 600 13px/1.35 var(--font-ui);
-  padding-right: 20px;
   letter-spacing: normal;
   text-transform: none;
 }

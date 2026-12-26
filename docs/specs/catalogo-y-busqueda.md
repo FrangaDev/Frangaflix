@@ -309,3 +309,7 @@ El destacado separa Reproducir, Más información y Mi lista. Usa la temporada y
 ## Estabilidad visual de las portadas (FGX-152)
 
 Las filas públicas reutilizan tarjetas dentro de la misma cuenta, modo y opciones. Al cambiar la portada se conserva la imagen cargada hasta que la nueva esté disponible. El catálogo recuerda las últimas 2048 imágenes para evitar repetir la entrada al reconstruir filas. Se respetan las preferencias de movimiento reducido.
+
+## Indicadores de apertura (FGX-155)
+
+Los desplegables usan una flecha vectorial centrada que gira al abrir secciones. Los selectores simples reservan espacio a la derecha y conservan el control nativo en colores forzados.

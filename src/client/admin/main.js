@@ -9,6 +9,7 @@ import '../styles/28-account-dashboard.css';
 import '../styles/35-experience.css';
 import '../styles/38-activity.css';
 import './page.css';
+import '../styles/43-dropdowns.css';
 
 const gate = document.getElementById('gate');
 let account;

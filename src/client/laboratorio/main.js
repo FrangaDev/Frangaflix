@@ -3,6 +3,7 @@ import { createSources, createExtractors } from '../features/player/index.js';
 import { createOpenSubtitles } from '../features/subtitles/index.js';
 import { createSourceLab } from '../features/source-lab/index.js';
 import '../styles/source-lab.css';
+import '../styles/43-dropdowns.css';
 
 async function start() {
   const access = document.getElementById('lab-access');

@@ -105,7 +105,7 @@ export function directory(env, dialog, list, reload, authorized) {
                 ? '1 sesión'
                 : sessions.length + ' sesiones',
         ),
-        node('span', '⌄'),
+        node('span'),
       );
       row.replaceChildren(summary, content);
       function expand(open) {

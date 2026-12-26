@@ -20,15 +20,6 @@
 .catalog-disclosure > summary::-webkit-details-marker {
   display: none;
 }
-.catalog-disclosure > summary::after {
-  content: '⌄';
-  margin-left: auto;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-.catalog-disclosure[open] > summary::after {
-  transform: rotate(180deg);
-}
 .new-episodes-toggle h3 {
   margin: 0;
   min-width: 0;

@@ -1,0 +1,45 @@
+:root {
+  --dropdown-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23e1e5ef' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+}
+details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::after,
+.member-summary > span:last-child {
+  content: '';
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  background: currentColor;
+  mask: var(--dropdown-icon) center / contain no-repeat;
+}
+details[open] > summary::after {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not([data-motion='off']) details > summary::after {
+    transition: transform 180ms ease-out;
+  }
+}
+@media (forced-colors: none) {
+  /* Conservar el fondo propio de cada campo y el selector nativo de opciones. */
+  select:not([multiple]):is(:not([size]), [size='1']) {
+    appearance: none;
+    padding-right: 36px !important;
+    background-image: var(--dropdown-icon) !important;
+    background-repeat: no-repeat !important;
+    background-position: right 10px center !important;
+    background-size: 18px 18px !important;
+  }
+}
+.filter-grid {
+  align-items: end;
+}
