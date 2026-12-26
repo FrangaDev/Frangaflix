@@ -69,6 +69,18 @@ function fixture() {
   return { ...f, browser, current, details, play, search, watched };
 }
 describe('explorador de episodios', () => {
+  it('separa la numeración y muestra solo notas válidas', () => {
+    const f = fixture();
+    Object.assign(f.details.episodes[0], { rating: 8.42 });
+    f.browser.render();
+    expect(f.get('season-caption').textContent).toContain('40 episodios');
+    const list = f.get('episode-list');
+    expect(list.querySelector('.episode-number').textContent).toBe('1');
+    expect(list.querySelectorAll('.episode-rating')).toHaveLength(1);
+    expect(list.querySelector('.episode-rating').textContent).toBe('★ 8.4');
+    f.get('episode-order').click();
+    expect(list.querySelector('.episode-number').textContent).toBe('40');
+  });
   it('busca entre temporadas por título, número y código sin alterar el orden de reproducción', () => {
     const list = [
       { season: 2, episode: 3, title: 'Lucía vuelve', released: '2022-01-01' },

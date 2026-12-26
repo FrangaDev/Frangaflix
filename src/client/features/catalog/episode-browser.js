@@ -190,7 +190,11 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
           ' E' +
           nextRelease.episode +
           ' · ' +
-          new environment.Date(releaseTime(nextRelease.released)).toLocaleDateString('es-AR') +
+          new environment.Date(releaseTime(nextRelease.released)).toLocaleDateString('es-AR', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          }) +
           ' · ' +
           countdown(nextRelease.released, environment.Date.now()),
       ]
@@ -264,29 +268,41 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
         badge.setAttribute('aria-label', 'Visto');
         thumbnail.append(badge);
       }
-      button.append(thumbnail);
+      const number = environment.document.createElement('span');
+      number.className = 'episode-number';
+      number.setAttribute('aria-hidden', 'true');
+      number.textContent = String(item.episode);
+      button.append(thumbnail, number);
       const text = environment.document.createElement('div'),
         title = environment.document.createElement('strong'),
         meta = environment.document.createElement('span'),
         description = environment.document.createElement('p');
-      title.textContent =
-        (query ? 'T' + item.season + ' · ' : '') +
-        'E' +
-        item.episode +
-        ' · ' +
-        (item.title || 'Episodio ' + item.episode);
+      const prefix = environment.document.createElement('span');
+      prefix.className = query ? 'episode-code' : 'episode-prefix';
+      prefix.textContent = (query ? 'T' + item.season + ' · ' : '') + 'E' + item.episode + ' · ';
+      title.append(prefix, item.title || 'Episodio ' + item.episode);
       meta.className = 'episode-meta';
       meta.textContent = [
         seen ? '✓ Visto' : '',
         item.runtime ? item.runtime + (item.runtimeExact ? '' : ' · duración general') : '',
         Number.isFinite(releaseTime(item.released))
-          ? new environment.Date(releaseTime(item.released)).toLocaleDateString('es-AR')
+          ? new environment.Date(releaseTime(item.released)).toLocaleDateString('es-AR', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            })
           : '',
         future ? 'Próximamente' : '',
       ]
         .filter(Boolean)
         .join(' · ');
-      description.textContent = item.overview;
+      if (Number.isFinite(item.rating) && item.rating > 0 && item.rating <= 10) {
+        const score = environment.document.createElement('span');
+        score.className = 'episode-rating';
+        score.textContent = '★ ' + Number(item.rating.toFixed(1));
+        meta.append(meta.textContent ? ' · ' : '', score);
+      }
+      description.textContent = item.overview || '';
       text.append(title, meta, description);
       button.append(text);
       button.onclick = () => {
@@ -318,6 +334,17 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
       root.append(row);
     }
     const summary = details.seasons?.find((s) => s.number === season);
+    const caption = el('season-caption');
+    caption.textContent = 'Temporada ' + season;
+    const count = environment.document.createElement('small');
+    const total = summary?.listed ?? details.episodes.filter((e) => e.season === season).length;
+    count.textContent = total === 1 ? '1 episodio' : total + ' episodios';
+    caption.append(count);
+    el('episode-browser-status').hidden =
+      !query &&
+      !(summary?.announced > list.length) &&
+      list.length <= displayLimit &&
+      !environment.document.body.classList.contains('tv-mode');
     el('episode-browser-status').textContent =
       (query
         ? 'Todas las temporadas · ' + list.length + ' resultados'

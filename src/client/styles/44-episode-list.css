@@ -1,0 +1,192 @@
+#season-caption,
+#episode-browser .episode-number {
+  display: none;
+}
+body:not(.tv-mode) #episode-browser {
+  & .episode-toolbar {
+    margin-bottom: 20px;
+  }
+  & #season-picker-label {
+    position: relative;
+    display: block;
+    cursor: pointer;
+  }
+  & #season-picker-label:focus-within {
+    outline: 2px solid white;
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
+  & #season-caption {
+    display: block;
+    font: 700 22px/1.3 var(--font-display);
+  }
+  & #season-caption::before {
+    content: '';
+    float: right;
+    margin: 9px 4px 0 14px;
+    width: 7px;
+    height: 7px;
+    border: solid #aaa;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  & #season-caption small {
+    display: block;
+    margin-top: 4px;
+    font: 400 14px/1.4 var(--font-ui);
+    color: #aaa;
+  }
+  & #season-picker {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  & #episode-order-label {
+    display: none;
+  }
+  & .episode-tools {
+    gap: 8px;
+  }
+  & #episode-search-toggle[aria-expanded='true'],
+  & #episode-order[aria-pressed='true'] {
+    background: white;
+    color: #191919;
+  }
+  & .episode-box:has([data-layout='list']) {
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+  & #episode-viewport[data-layout='list'] {
+    max-height: 72dvh;
+    overscroll-behavior: auto;
+    & .episode-row {
+      --surface: #191919;
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 0 18px 0 0;
+    }
+    & .episode-row:has(.current) {
+      --surface: #212121;
+    }
+    & .episode-row:has(.episode-card:enabled:hover) {
+      --surface: #282828;
+    }
+    & .episode-card {
+      background: none;
+      box-shadow: none;
+      gap: 0;
+      border-radius: 14px;
+      text-align: left;
+    }
+    & .episode-card:focus-visible {
+      outline-offset: -3px;
+      z-index: 1;
+    }
+    & .episode-thumb {
+      width: clamp(168px, 17vw, 250px);
+      flex-basis: clamp(168px, 17vw, 250px);
+      align-self: stretch;
+      border-radius: 14px 0 0 14px;
+    }
+    & .episode-thumb::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 62%, var(--surface) 99%);
+      pointer-events: none;
+    }
+    & .episode-number {
+      margin: 0;
+      display: block;
+      min-width: 2ch;
+      text-align: center;
+      padding-inline: 8px 20px;
+      color: #999;
+      font: 700 26px/1 var(--font-display);
+    }
+    & .current .episode-number {
+      color: white;
+    }
+    & .episode-prefix {
+      display: none;
+    }
+    & .episode-card div {
+      padding-block: 14px;
+      max-width: 68ch;
+      overflow-wrap: anywhere;
+    }
+    & .episode-meta {
+      font-size: 13px;
+      margin-top: 5px;
+      color: #aaa;
+    }
+    & .episode-rating {
+      color: #eee;
+      font-weight: 700;
+    }
+    & .episode-card p {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin: 6px 0 0;
+      font: 400 14px/1.5 var(--font-ui);
+    }
+    & .episode-card p:empty {
+      display: none;
+    }
+    & .episode-watched-toggle {
+      border-radius: 50%;
+      width: 40px;
+      min-height: 40px;
+    }
+    & .episode-watched-toggle:hover:enabled {
+      border-color: currentColor;
+    }
+    @media (max-width: 700px) {
+      & .episode-row {
+        padding-right: 6px;
+        gap: 4px;
+      }
+      & .episode-thumb {
+        width: 30%;
+        flex-basis: 30%;
+        aspect-ratio: auto;
+      }
+      & .episode-number {
+        display: none;
+      }
+      & .episode-prefix {
+        display: inline;
+        color: #bbb;
+      }
+      & .episode-card div {
+        padding: 12px 0 12px 6px;
+      }
+      & .episode-card strong {
+        font-size: 15px;
+      }
+      & .episode-card p,
+      & .episode-meta {
+        font-size: 12px;
+      }
+    }
+  }
+  @media (max-width: 560px) {
+    & #season-caption {
+      font-size: 18px;
+    }
+    & .episode-tools {
+      gap: 4px;
+    }
+  }
+}
+#episode-browser .episode-card :is(.episode-prefix, .episode-code, .episode-rating) {
+  display: inline;
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}

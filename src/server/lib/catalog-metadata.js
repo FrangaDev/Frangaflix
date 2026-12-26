@@ -98,7 +98,16 @@ async function load(route, params, signal) {
       success: true,
       season_number: data.season_number,
       episodes: data.episodes.map(
-        ({ episode_number, season_number, name, overview, air_date, still_path, runtime }) => ({
+        ({
+          episode_number,
+          season_number,
+          name,
+          overview,
+          air_date,
+          still_path,
+          runtime,
+          vote_average,
+        }) => ({
           episode_number,
           season_number,
           name,
@@ -106,6 +115,7 @@ async function load(route, params, signal) {
           air_date,
           still: image(still_path),
           runtime,
+          vote_average,
         }),
       ),
     };
