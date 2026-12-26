@@ -366,7 +366,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-106');
+    expect(report.version).toBe('FGX-157');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,
@@ -637,4 +637,24 @@ describe('Laboratorio experimental de fuentes', () => {
     await query();
     expect(get('status').textContent).toContain('no devolvió fuentes');
   });
+});
+
+it('Movy usa el respaldo al seleccionarlo y respeta una prueba posterior solo con Pages', async () => {
+  lab.destroy();
+  const fallback = { resolve: vi.fn(async () => ({ sources: [source] })) };
+  lab = createSourceLab({ sources: resolver, fallback }, host);
+  lab.ready();
+  get('provider').value = 'aiostreams';
+  get('provider').dispatchEvent(new Event('change'));
+  expect(get('mode').value).toBe('pages');
+  get('provider').value = 'movy';
+  get('provider').dispatchEvent(new Event('change'));
+  expect(get('mode').value).toBe('fallback');
+  get('id').value = '969681';
+  await query();
+  expect(fallback.resolve).toHaveBeenCalledTimes(1);
+  get('mode').value = 'pages';
+  lab.setConnectedAddons([]);
+  await query();
+  expect(resolver.resolve).toHaveBeenCalledTimes(1);
 });

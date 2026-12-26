@@ -111,7 +111,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('imdb-field').hidden = !personal;
     imdb.disabled = !personal;
     get('mode').disabled = personal;
-    if (personal) get('mode').value = 'pages';
+    get('mode').value = provider === 'movy' ? 'fallback' : 'pages';
     const note = get('addons-status');
     note.hidden = !personal;
     if (personal)
@@ -135,18 +135,20 @@ export function createSourceLab(dependencies, host = globalThis) {
   updateProvider();
   function setConnectedAddons(ids) {
     connectedAddons = new Set(ids.filter(isPersonalAddon));
-    updateProvider();
+    if (isPersonalAddon(get('provider').value)) updateProvider();
   }
   function report() {
     // Sólo campos propios y números: nunca serializar fuentes, errores HLS ni eventos externos.
     return JSON.stringify(
       {
         version:
-          identity?.provider === 'latinobrid'
-            ? 'FGX-113'
-            : identity?.provider === 'aiostreams'
-              ? 'FGX-112'
-              : 'FGX-106',
+          identity?.provider === 'movy'
+            ? 'FGX-157'
+            : identity?.provider === 'latinobrid'
+              ? 'FGX-113'
+              : identity?.provider === 'aiostreams'
+                ? 'FGX-112'
+                : 'FGX-106',
         consulta: identity,
         prueba: {
           ...attempt,

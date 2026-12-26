@@ -90,3 +90,7 @@ o el alias actualizado de la rama. La base histórica `frangaflix-laboratorio` s
 
 La suite automatizada simula las APIs multimedia y no garantiza la disponibilidad de cada
 proveedor. Las pruebas locales automatizadas siguen usando sus fixtures y D1 de prueba.
+
+## Diagnóstico de Movy (FGX-157)
+
+Al elegir Movy se selecciona el respaldo del navegador local tras consultar Pages. Se puede elegir manualmente Desde Frangaflix para aislar la consulta directa. Browser Run está desactivado en preview mientras su credencial sea rechazada. Producción conserva su configuración.
