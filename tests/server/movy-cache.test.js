@@ -78,7 +78,7 @@ describe('caché interna de fuentes de Movy', () => {
     expect(browser).toHaveBeenCalledTimes(3);
   });
 
-  it('ofrece una conexión alternativa sólo a los nuevos CDNs de medios comprobados', async () => {
+  it('omite el proxy pausado de Movy y conserva la conexión firmada', async () => {
     const { entries } = cacheFixture();
     const eligible = 'https://sun1.warmsquare.top/fixture/master.m3u8';
     const unknown = 'https://sun1.warmsquare.top.test/fixture/master.m3u8';
@@ -93,13 +93,8 @@ describe('caché interna de fuentes de Movy', () => {
       headers: { Cookie: SESSION_COOKIE + '=' + 'a'.repeat(64) },
     });
     const { sources } = await (await frameRoute(request, env)).json();
-    const relay = new URL(sources[0].frameUrl);
-    expect(relay.origin).toBe(origin);
-    const target = new URL(relay.searchParams.get('path'), 'https://api.framextv.tech');
-    expect(target.searchParams.get('url')).toBe(eligible);
-    expect(target.searchParams.get('ref')).toBe('https://www.movy.sx/');
-    expect(target.searchParams.get('origin')).toBe('https://www.movy.sx');
-    expect(sources[0].signedUrl).toBeTruthy();
+    expect(sources[0].frameUrl).toBeUndefined();
+    expect(sources[0].signedUrl).toContain('/api/frame/direct');
     expect(sources[1].frameUrl).toBeUndefined();
   });
 
@@ -131,4 +126,30 @@ describe('caché interna de fuentes de Movy', () => {
     expect(browser).toHaveBeenCalledTimes(1);
     expect(cache.match).toHaveBeenCalledTimes(1);
   });
+});
+
+it('Movy separa cada episodio sin necesitar Browser Run', async () => {
+  const { entries } = cacheFixture();
+  for (const episode of ['1', '2']) {
+    entries.set(
+      origin + '/api/frame/__movy-cache/tv/1396/1/' + episode,
+      Response.json({
+        expiresAt: Date.now() + 60000,
+        data: {
+          success: true,
+          provider: 'movy',
+          sources: [{ url: 'https://example.test/' + episode }],
+        },
+      }),
+    );
+  }
+  for (const episode of ['2', '1']) {
+    const data = await resolveMovySources(
+      new URLSearchParams({ type: 'tv', id: '1396', season: '1', episode }),
+      signal(),
+      {},
+      origin,
+    );
+    expect(data.sources[0].url).toBe('https://example.test/' + episode);
+  }
 });

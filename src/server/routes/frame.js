@@ -266,6 +266,7 @@ async function streamPayload(
         : frameMediaPaths.get(direct.hostname)?.test(direct.pathname);
       if (
         frameProxy &&
+        !(movy && framePlaybackPaused) &&
         relayAllowed &&
         new URL(source.url).href === target.url &&
         direct.origin !== UPSTREAM &&

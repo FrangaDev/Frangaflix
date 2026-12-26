@@ -4,18 +4,24 @@ import { resolveMovyBrowser } from './movy-browser.js';
 import { extractionText } from './extracted-sources.js';
 export { MovySourceError } from '../../shared/movy-sources.js';
 
-const BROWSER_CACHE_MS = 60000;
+const SOURCE_CACHE_MS = 60000;
 const DIRECT_BEFORE_BROWSER_MS = 8000;
 
 /** Guarda sólo fuentes del proveedor; la firma de sesión se agrega después en frameRoute. */
 export async function resolveMovySources(params, signal, env = {}, origin = '') {
+  const type = params.get('type');
+  const browser =
+    env.MOVY_BROWSER_ENABLED === 'true' &&
+    type === 'movie' &&
+    /^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') &&
+    !!env.MOVY_BROWSER_TOKEN;
+  const season = params.get('season') || '1',
+    episode = params.get('episode') || '1';
   if (
-    env.MOVY_BROWSER_ENABLED !== 'true' ||
-    params.get('type') !== 'movie' ||
-    !/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') ||
-    !env.MOVY_BROWSER_TOKEN
+    type !== 'movie' &&
+    (type !== 'tv' || ![season, episode].every((value) => /^[1-9]\d{0,3}$/.test(value)))
   )
-    return resolveDirect(params, signal);
+    throw Error('Título o episodio no válido');
   signal.throwIfAborted();
   const id = params.get('id') || '';
   let cache = null;
@@ -26,7 +32,16 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
   }
   const key =
     cache && /^\d{1,12}$/.test(id) && /^https:\/\//.test(origin)
-      ? new Request(new URL('/api/frame/__movy-cache/movie/' + id, origin))
+      ? new Request(
+          new URL(
+            '/api/frame/__movy-cache/' +
+              type +
+              '/' +
+              id +
+              (type === 'tv' ? '/' + season + '/' + episode : ''),
+            origin,
+          ),
+        )
       : null;
   if (key) {
     try {
@@ -50,8 +65,15 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
   }
   let data;
   try {
-    data = await resolveDirect(params, signal, globalThis, undefined, DIRECT_BEFORE_BROWSER_MS);
-  } catch {
+    data = await resolveDirect(
+      params,
+      signal,
+      globalThis,
+      undefined,
+      browser ? DIRECT_BEFORE_BROWSER_MS : undefined,
+    );
+  } catch (error) {
+    if (!browser) throw error;
     // La extracción directa puede estar limitada en Pages. Browser Run tiene su propio plazo.
     signal.throwIfAborted();
     data = await resolveMovyBrowser(params, signal, env);
@@ -62,8 +84,8 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
       await cache.put(
         key,
         Response.json(
-          { expiresAt: Date.now() + BROWSER_CACHE_MS, data },
-          { headers: { 'Cache-Control': 'max-age=' + BROWSER_CACHE_MS / 1000 } },
+          { expiresAt: Date.now() + SOURCE_CACHE_MS, data },
+          { headers: { 'Cache-Control': 'max-age=' + SOURCE_CACHE_MS / 1000 } },
         ),
       );
     } catch {

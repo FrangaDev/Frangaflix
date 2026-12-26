@@ -254,3 +254,7 @@ La selección inicial de TorBox combina historial local, compatibilidad estimada
 ## Pausa de FrameXTV (FGX-154)
 
 Mientras `framePlaybackPaused` esté activo en `src/shared/frame-providers.js`, el inventario se arma localmente con Movy y los complementos visibles habilitados por cuenta. Esta regla tiene prioridad sobre el orden y los respaldos anteriores. No se consulta el inventario de FrameXTV. Sus enlaces de consulta devuelven 404 y el progreso se reanuda en Automático. La pausa no afecta a las fichas, el catálogo ni los subtítulos. Las pruebas históricas de integración usan la configuración activa para conservar la cobertura de la futura reactivación.
+
+## Movy con FrameXTV pausado (FGX-156)
+
+El reproductor descarta enlaces alternativos de FrameXTV para Movy durante la pausa, aunque el inventario sea anterior. Pages conserva las fuentes de Movy sin firmar hasta 60 segundos por origen, tipo, título y, en series, temporada y episodio. La caché también funciona sin Browser Run. Cada sesión obtiene su propia firma.

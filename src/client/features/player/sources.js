@@ -1,5 +1,5 @@
 // @ts-check
-import { pausedProvider } from '../../../shared/frame-playback.js';
+import { framePlaybackPaused, pausedProvider } from '../../../shared/frame-playback.js';
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { MOVY_ERRORS, movyHttpStatus, movyAttempt } from '../../../shared/movy-status.js';
@@ -101,6 +101,7 @@ export function createSources(dependencies, host = globalThis) {
   function transports(source, normalized, provider) {
     const frameAddress = new environment.URL(httpsURL(source.frameUrl) || normalized);
     const frame =
+      !(provider === 'movy' && framePlaybackPaused) &&
       frameAddress.origin === environment.location.origin &&
       frameAddress.pathname === '/api/frame/media'
         ? frameAddress.href
@@ -112,7 +113,7 @@ export function createSources(dependencies, host = globalThis) {
     // Los CDNs HLS conocidos de Movy rechazan el origen del navegador aun cuando
     // devuelven datos con el pase firmado; evitar un reintento directo inútil.
     const direct =
-      source.provider === 'movy' && signed && providerMediaTarget(normalized, 'movy')
+      provider === 'movy' && signed && providerMediaTarget(normalized, 'movy')
         ? ''
         : directURL({ ...source, url: normalized });
     const layers = [
@@ -124,7 +125,7 @@ export function createSources(dependencies, host = globalThis) {
     if (['royal_champion', 'movy'].includes(provider) && frame && transportPolicy.frameProxy)
       layers.unshift(layers.pop());
     else if (
-      (frame || source.provider === 'movy' || isPersonalAddon(source.provider)) &&
+      (frame || provider === 'movy' || isPersonalAddon(source.provider)) &&
       directRank(source) > 0
     )
       layers.unshift(layers.splice(1, 1)[0]);
