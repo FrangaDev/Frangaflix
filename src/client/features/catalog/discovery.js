@@ -622,6 +622,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     try {
       const data = await dependencies.api('/api/discovery');
       if (ticket !== generation) return;
+      if (data.rails?.discovery_trending?.results?.length) el('catalog-loading')?.remove();
       state.discoveryRails = { ...state.discoveryRails, ...data.rails };
       for (const [name, selection] of Object.entries(data.platforms || {})) {
         if (selection.length) {

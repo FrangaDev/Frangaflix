@@ -113,3 +113,22 @@ describe('panorama de la ficha', () => {
     expect(f.deps.catalog.play).toHaveBeenCalledWith(false);
   });
 });
+it('reutiliza la imagen de la ficha para pintar el fondo de color', () => {
+  const f = fixture();
+  const drawImage = vi.fn();
+  const spy = vi
+    .spyOn(f.window.HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue({ drawImage });
+  try {
+    f.open(movie, { route: false });
+    const root = f.get('detail-backdrop');
+    const img = root.querySelector('img');
+    Object.defineProperty(img, 'naturalWidth', { value: 1280, configurable: true });
+    img.dispatchEvent(new f.window.Event('load'));
+    expect(drawImage).toHaveBeenCalledWith(img, 0, 0, 8, 5);
+    expect(root.querySelectorAll('img')).toHaveLength(1);
+    expect(root.querySelector('canvas').getAttribute('aria-hidden')).toBe('true');
+  } finally {
+    spy.mockRestore();
+  }
+});

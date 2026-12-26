@@ -263,6 +263,7 @@ export function createInit(dependencies, catalogState, host = globalThis) {
   async function init() {
     let updated = false;
     function display(data) {
+      environment.document?.getElementById?.('catalog-loading')?.remove();
       catalogState.catalog = data;
       if (
         !dependencies.catalog.discovery ||
@@ -304,6 +305,7 @@ export function createInit(dependencies, catalogState, host = globalThis) {
         !discovered,
       );
     } finally {
+      environment.document?.getElementById?.('catalog-loading')?.remove();
       dependencies.catalog.applyRoute(true);
     }
   }
@@ -342,6 +344,10 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
     }
     const targetPage = append ? catalogState.page + 1 : 1;
     dependencies.dom.notice('Buscando…');
+    const skeleton = environment.document
+      ?.getElementById?.('loading-cards')
+      ?.content?.firstElementChild?.cloneNode(true);
+    if (!append && skeleton) dependencies.dom.$('content').replaceChildren(skeleton);
     dependencies.dom.$('more').disabled = true;
     try {
       const scoped = /^(actor|director|saga):\s*(.*)$/i.exec(q);
@@ -455,6 +461,7 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
         dependencies.dom.$('heading').textContent = `Búsqueda: ${q}`;
       }
     } finally {
+      skeleton?.remove();
       dependencies.dom.$('more').disabled = false;
     }
   }
@@ -508,14 +515,25 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
     };
     root.append(image);
     if (!environment.document.body.classList.contains('tv-mode')) {
-      const halo = image.cloneNode(false);
-      halo.className = 'detail-halo';
-      halo.setAttribute('aria-hidden', 'true');
-      root.append(halo);
+      // La miniatura conserva los colores sin leer píxeles ni solicitar otra imagen.
       image.addEventListener(
         'load',
         () => {
-          halo.src = image.currentSrc || image.src;
+          if (
+            catalogState.selected !== media ||
+            root.firstElementChild !== image ||
+            !image.naturalWidth
+          )
+            return;
+          const halo = environment.document.createElement('canvas');
+          halo.width = 8;
+          halo.height = 5;
+          halo.className = 'detail-halo';
+          halo.setAttribute('aria-hidden', 'true');
+          const context = halo.getContext('2d');
+          if (!context) return;
+          context.drawImage(image, 0, 0, 8, 5);
+          root.append(halo);
         },
         { once: true },
       );

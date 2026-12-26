@@ -285,3 +285,7 @@ En cuentas autenticadas, Tendencias en Frangaflix muestra hasta diez títulos de
 ## Películas próximas (FGX-143)
 
 El desplegable Explorar conserva un carrusel propio de próximas películas con fecha y cuenta regresiva, independiente de búsquedas de personas o plataformas. Se reutilizan la consulta de estrenos existente y su caché de cinco minutos. La apertura de la portada por sí sola no inicia esa carga.
+
+## Presentación web
+
+El ingreso se abre en un diálogo centrado. La navegación móvil identifica con texto la sección activa. Durante la carga inicial y las búsquedas se muestran siluetas de tarjetas. La ficha toma el color de una miniatura de 8 × 5 generada desde el panorama ya cargado. La decoración es opcional y la apertura respeta la preferencia de movimiento reducido.

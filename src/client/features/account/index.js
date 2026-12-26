@@ -155,10 +155,11 @@ export function createAccount(dependencies, host = globalThis) {
   function lock() {
     generation++;
     state.mode = 'locked';
+    state.sessionUnavailable = false;
     state.user = null;
     state.records = {};
     state.pending = {};
-    state.message = 'Iniciá sesión para recuperar tu biblioteca.';
+    state.message = 'Volvé a tu lista y seguí donde quedaste.';
     addons?.close();
     providersChanged();
     notify();
@@ -255,9 +256,10 @@ export function createAccount(dependencies, host = globalThis) {
         state.message = 'Sincronización pendiente de configurar. Datos solo en este navegador.';
       } else {
         state.mode = 'locked';
+        state.sessionUnavailable = error.status !== 401;
         state.message =
           error.status === 401
-            ? 'Iniciá sesión para recuperar tu biblioteca.'
+            ? 'Volvé a tu lista y seguí donde quedaste.'
             : 'No se pudo comprobar la sesión. Reintentá antes de reproducir.';
       }
     }
@@ -287,6 +289,12 @@ export function createAccount(dependencies, host = globalThis) {
     const anchorTop = mobileDock
       ? (button.closest('.header-controls')?.getBoundingClientRect().top ?? rect.top)
       : rect.top;
+    if (dialog.classList.contains('login-panel')) {
+      dialog.style.maxHeight = Math.max(120, height - edge * 2) + 'px';
+      dialog.style.left = left + Math.max(edge, (width - dialog.offsetWidth) / 2) + 'px';
+      dialog.style.top = top + Math.max(edge, (height - dialog.offsetHeight) / 2) + 'px';
+      return;
+    }
     dialog.style.maxHeight =
       (mobileDock
         ? Math.max(80, Math.min(height - edge * 2, anchorTop - top - edge - gap))
@@ -313,13 +321,17 @@ export function createAccount(dependencies, host = globalThis) {
   }
   function openAccount() {
     renderAccount();
-    dialog.show();
+    if (dialog.classList.contains('login-panel') && dialog.showModal) dialog.showModal();
+    else dialog.show();
     button.setAttribute('aria-expanded', 'true');
     positionAccount();
     environment.window.dispatchEvent(new environment.Event('frangaflix:account-opened'));
   }
   function closeAccount(focus = false) {
     resetPasswordForm();
+    const login = dialog.querySelector('[data-account-login]');
+    login.elements.password.value = '';
+    dependencies.passwords.resetVisibility?.(login);
     addons.close();
     viewings.close();
     usage.close();
@@ -337,6 +349,20 @@ export function createAccount(dependencies, host = globalThis) {
     button.setAttribute('aria-label', signedIn ? 'Tu cuenta: ' + name : 'Cuenta');
     button.title = signedIn ? name : 'Cuenta';
     button.classList.toggle('signed-in', signedIn);
+    const login =
+      state.mode === 'locked' && !environment.document.body.classList.contains('tv-mode');
+    if (
+      !login &&
+      dialog.open &&
+      dialog.classList.contains('login-panel') &&
+      state.mode === 'account'
+    )
+      closeAccount(true);
+    dialog.classList.toggle('login-panel', login);
+    const heading = dialog.querySelector('h2');
+    heading.tabIndex = -1;
+    heading.toggleAttribute('autofocus', login);
+    heading.textContent = login ? 'Iniciar sesión' : 'Tu cuenta';
     const status = dialog.querySelector('[data-account-status]');
     status.textContent = state.message;
     dialog.querySelector('[data-account-username]').textContent = name;
@@ -356,6 +382,7 @@ export function createAccount(dependencies, host = globalThis) {
     dialog.querySelector('[data-account-change-password]').hidden = state.mode !== 'account';
     if (state.mode !== 'account') resetPasswordForm();
     dialog.querySelector('[data-account-logout]').hidden = state.mode !== 'account';
+    dialog.querySelector('[data-account-retry]').hidden = login && !state.sessionUnavailable;
     dialog.querySelector('[data-account-retry]').disabled = state.mode === 'loading';
     dialog.querySelector('[data-account-login]').hidden = state.mode !== 'locked';
   }
@@ -377,7 +404,13 @@ export function createAccount(dependencies, host = globalThis) {
       dependencies.passwords.field('currentPassword', 'Contraseña actual', 'current-password', 1) +
       dependencies.passwords.field('password', 'Nueva contraseña') +
       dependencies.passwords.field('confirmPassword', 'Repetir nueva contraseña') +
-      '<p class="fine">Mínimo 6 caracteres. Al guardar, tendrás que volver a ingresar en tus dispositivos.</p><button type="submit" class="primary">Guardar contraseña</button><button type="button" data-account-password-cancel>Cancelar</button><p data-account-password-status role="status" aria-live="polite"></p></form><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label><label>Contraseña <input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button type="submit" class="primary">Ingresar</button><p class="fine">Solo pueden ingresar las cuentas habilitadas por el administrador. No hay registro público.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
+      '<p class="fine">Mínimo 6 caracteres. Al guardar, tendrás que volver a ingresar en tus dispositivos.</p><button type="submit" class="primary">Guardar contraseña</button><button type="button" data-account-password-cancel>Cancelar</button><p data-account-password-status role="status" aria-live="polite"></p></form><form data-account-login hidden><label>Usuario <input type="text" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="2" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,31}"></label>' +
+      dependencies.passwords.field('password', 'Contraseña', 'current-password', 1) +
+      '<button type="submit" class="primary">Ingresar</button><p class="fine">¿Necesitás acceso? Pedile una cuenta al administrador.</p></form><button type="button" data-account-logout hidden>Cerrar sesión</button>';
+    const wordmark = environment.document.createElement('div');
+    wordmark.className = 'login-brand';
+    wordmark.innerHTML = 'FRANGA<span>FLIX</span>';
+    dialog.prepend(wordmark);
     usage = mountUsage(dialog, environment, api, () =>
       state.mode === 'account' ? state.user.id : null,
     );
@@ -481,7 +514,9 @@ export function createAccount(dependencies, host = globalThis) {
     const loginForm = dialog.querySelector('[data-account-login]');
     loginForm.onsubmit = async (event) => {
       event.preventDefault();
-      const submit = loginForm.querySelector('button');
+      const submit = loginForm.querySelector('button[type="submit"]');
+      if (submit.disabled) return;
+      submit.textContent = 'Ingresando…';
       submit.disabled = true;
       try {
         await api('login', {
@@ -493,12 +528,14 @@ export function createAccount(dependencies, host = globalThis) {
           }),
         });
         loginForm.elements.password.value = '';
+        dependencies.passwords.resetVisibility?.(loginForm);
         await initialize();
       } catch (error) {
         state.message = error.message;
         renderAccount();
       } finally {
         submit.disabled = false;
+        submit.textContent = 'Ingresar';
       }
     };
     dialog.querySelector('[data-account-logout]').onclick = async () => {
