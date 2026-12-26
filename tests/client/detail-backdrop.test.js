@@ -46,6 +46,7 @@ describe('panorama de la ficha', () => {
     expect(f.get('detail-backdrop').getAttribute('aria-hidden')).toBe('true');
     image.dispatchEvent(new f.window.Event('load'));
     expect(f.get('detail-backdrop').hidden).toBe(false);
+    expect(f.get('detail-backdrop').querySelector('canvas')).toBeNull();
     expect(f.get('detail').classList.contains('has-backdrop')).toBe(true);
     expect(f.get('detail-info').querySelector('img').src).toBe(movie.poster);
     expect(f.get('detail-info').querySelector('h2').textContent).toBe(movie.title);
@@ -113,7 +114,7 @@ describe('panorama de la ficha', () => {
     expect(f.deps.catalog.play).toHaveBeenCalledWith(false);
   });
 });
-it('reutiliza la imagen de la ficha para pintar el fondo de color', () => {
+it('muestra el panorama sin generar una segunda capa de color', () => {
   const f = fixture();
   const drawImage = vi.fn();
   const spy = vi
@@ -125,9 +126,9 @@ it('reutiliza la imagen de la ficha para pintar el fondo de color', () => {
     const img = root.querySelector('img');
     Object.defineProperty(img, 'naturalWidth', { value: 1280, configurable: true });
     img.dispatchEvent(new f.window.Event('load'));
-    expect(drawImage).toHaveBeenCalledWith(img, 0, 0, 8, 5);
+    expect(spy).not.toHaveBeenCalled();
     expect(root.querySelectorAll('img')).toHaveLength(1);
-    expect(root.querySelector('canvas').getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelector('canvas')).toBeNull();
   } finally {
     spy.mockRestore();
   }

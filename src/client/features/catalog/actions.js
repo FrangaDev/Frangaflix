@@ -514,30 +514,6 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
       detail.classList.remove('has-backdrop');
     };
     root.append(image);
-    if (!environment.document.body.classList.contains('tv-mode')) {
-      // La miniatura conserva los colores sin leer píxeles ni solicitar otra imagen.
-      image.addEventListener(
-        'load',
-        () => {
-          if (
-            catalogState.selected !== media ||
-            root.firstElementChild !== image ||
-            !image.naturalWidth
-          )
-            return;
-          const halo = environment.document.createElement('canvas');
-          halo.width = 8;
-          halo.height = 5;
-          halo.className = 'detail-halo';
-          halo.setAttribute('aria-hidden', 'true');
-          const context = halo.getContext('2d');
-          if (!context) return;
-          context.drawImage(image, 0, 0, 8, 5);
-          root.append(halo);
-        },
-        { once: true },
-      );
-    }
     backdropArtwork(image, media.backdrop, environment);
   }
   function openDetail(input, options = {}) {

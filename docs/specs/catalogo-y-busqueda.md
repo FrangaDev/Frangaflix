@@ -313,3 +313,7 @@ Las filas públicas reutilizan tarjetas dentro de la misma cuenta, modo y opcion
 ## Indicadores de apertura (FGX-155)
 
 Los desplegables usan una flecha vectorial centrada que gira al abrir secciones. Los selectores simples reservan espacio a la derecha y conservan el control nativo en colores forzados.
+
+## Fondo de las fichas (FGX-158)
+
+La imagen panorámica se funde con el fondo oscuro mediante un degradé neutro. Las fichas no generan un halo de color bajo la imagen, independientemente de la preferencia de iluminación de las portadas.

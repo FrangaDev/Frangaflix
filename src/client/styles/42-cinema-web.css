@@ -131,7 +131,15 @@ body:not(.tv-mode) {
   }
   & #detail-backdrop::after {
     background:
-      linear-gradient(0deg, #030303 1%, #03030377 32%, transparent 82%),
+      linear-gradient(
+        0deg,
+        #030303 0%,
+        #030303f5 6%,
+        #030303bd 19%,
+        #03030373 36%,
+        #03030325 58%,
+        transparent 82%
+      ),
       linear-gradient(90deg, #08090d94, transparent 65%);
   }
   & #detail #detail-info img {
@@ -425,7 +433,7 @@ body.tv-mode #appearance-open {
     transform: translateX(15px);
   }
 }
-body.no-light :is(.detail-halo, .poster-halo) {
+body.no-light .poster-halo {
   display: none !important;
 }
 body:not(.tv-mode)[data-motion='soft'] #hero .hero-artwork img {

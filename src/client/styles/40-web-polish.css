@@ -108,15 +108,6 @@
 #account-dialog.login-panel [data-account-retry][hidden] {
   display: none;
 }
-body:not(.tv-mode) #detail-backdrop canvas.detail-halo {
-  position: absolute;
-  inset: 48% 7% auto;
-  width: 86%;
-  height: 88%;
-  opacity: 0.51;
-  filter: blur(35px) saturate(1.8);
-  mask-image: linear-gradient(transparent, #000 48%, #000 70%, transparent);
-}
 .loading-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 40vw), 1fr));

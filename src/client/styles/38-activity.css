@@ -1,5 +1,4 @@
 .brand-intro,
-.detail-halo,
 #season-state {
   display: none;
 }
@@ -36,16 +35,6 @@ body:not(.tv-mode) {
   & #next-episode-countdown {
     height: 6px;
     accent-color: #ff375e;
-  }
-  & #detail-backdrop .detail-halo {
-    display: block;
-    inset: 35% 8% auto;
-    width: 84%;
-    height: 75%;
-    filter: blur(48px) saturate(1.65);
-    opacity: 0.36;
-    mix-blend-mode: screen;
-    pointer-events: none;
   }
   & #hero .featured-logo:not([hidden]) {
     display: block;
