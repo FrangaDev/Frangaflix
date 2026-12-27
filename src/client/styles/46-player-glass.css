@@ -1,0 +1,186 @@
+.server-symbol {
+  display: none;
+}
+body:not(.tv-mode) #player-shell:not(.portable-player) {
+  --pane: #171b24;
+  --frost: none;
+  --rim: inset 0 1px 0 #ffffff2b, inset 0 -1px 0 #ffffff0c, 0 6px 24px #0003, 0 2px 4px #0002;
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    --pane: rgb(9 13 21 / 48%);
+    --frost: blur(24px) saturate(165%) brightness(0.76);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    --pane: #10131a;
+    --frost: none;
+  }
+  & #server-toggle,
+  &.custom-player .fx-bottom,
+  & .fx-center button {
+    background:
+      radial-gradient(ellipse at 10% -80%, #ffffff38, transparent 60%),
+      linear-gradient(115deg, #ffffff11, transparent 27%, transparent 74%, #ffffff0b),
+      linear-gradient(#ffffff0a, transparent 60%), var(--pane);
+    border: 1px solid #ffffff35;
+    border-top-color: #ffffff61;
+    border-bottom-color: #ffffff23;
+    box-shadow: var(--rim);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+    color: #fff;
+  }
+  & #server-toggle {
+    font: 600 14px/1.25 var(--font-ui);
+    letter-spacing: 0.005em;
+    min-height: 46px;
+    padding: 8px 14px 8px 16px;
+    gap: 12px;
+    text-shadow: 0 1px 3px #0005;
+  }
+  & .server-symbol {
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  & .server-symbol svg {
+    width: 21px;
+    height: 21px;
+  }
+  & #server-toggle .server-dot {
+    position: absolute;
+    left: 30px;
+    top: calc(50% + 3px);
+    width: 8px;
+    height: 8px;
+    box-shadow: 0 0 0 2px #181c25;
+  }
+  & #server-toggle[data-state='connected'] .server-dot {
+    background: #49efb0;
+  }
+  & .server-trigger-icon {
+    color: white;
+  }
+  & .server-trigger-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  & #server-toggle:is(:hover, [aria-expanded='true']),
+  & .fx-center button:hover {
+    border-color: #ffffff8a;
+    box-shadow:
+      var(--rim),
+      inset 0 0 0 50px #ffffff13;
+  }
+  &.custom-player .fx-bottom {
+    border-radius: 22px;
+    padding: 9px 14px 8px;
+    font: 500 13px/1.35 var(--font-ui);
+    font-variant-numeric: tabular-nums;
+  }
+  & .fx-chrome .fx-time {
+    font: 600 13px var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    color: white;
+  }
+  & .fx-reserve {
+    color: #e5ecf7;
+    font-weight: 500;
+  }
+  & .fx-finish {
+    color: #f3f6ff;
+    font-weight: 500;
+  }
+  & .fx-bottom button {
+    color: white;
+  }
+  & .fx-bottom button:hover {
+    background-color: #ffffff20;
+  }
+  & .fx-seek {
+    background-size: 100% 5px;
+  }
+  & .fx-volume {
+    appearance: none;
+    border-radius: 4px;
+    background: linear-gradient(
+        to right,
+        white var(--volume-fill, 100%),
+        #ffffff45 var(--volume-fill, 100%)
+      )
+      center/100% 4px no-repeat;
+  }
+  & :is(.fx-volume, .fx-seek)::-webkit-slider-thumb {
+    appearance: none;
+    background: white;
+    border: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: 0 1px 5px #0006;
+  }
+  & :is(.fx-volume, .fx-seek)::-moz-range-thumb {
+    background: white;
+    border: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: 0 1px 5px #0006;
+  }
+  & .fx-title {
+    font: 600 clamp(14px, 1.5cqw, 18px) / 1.3 var(--font-ui);
+    letter-spacing: 0;
+  }
+  @container (min-width: 780px) {
+    & .fx-bottom .fx-icon {
+      width: 23px;
+      height: 23px;
+    }
+    & .fx-tools {
+      gap: 6px;
+    }
+    & .fx-button-row {
+      margin-top: 3px;
+    }
+    & .fx-volume {
+      width: 90px;
+    }
+    & .fx-finish {
+      position: absolute;
+      bottom: 20px;
+      left: 206px;
+      right: 300px;
+      text-align: left;
+      padding: 0 0 0 16px;
+      border-left: 1px solid #ffffff40;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+    & .fx-finish:empty {
+      display: none;
+    }
+  }
+  @container (max-width:700px) {
+    &.custom-player .fx-bottom {
+      padding: 3px 5px 2px;
+      border-radius: 17px;
+    }
+    & .fx-finish {
+      font-size: 11px;
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+    & .fx-chrome .fx-time {
+      font-size: 11px;
+    }
+    & #server-toggle {
+      font-size: 12px;
+      gap: 8px;
+      padding: 6px 10px;
+      min-height: 40px;
+    }
+    & #server-toggle .server-dot {
+      left: 24px;
+    }
+  }
+}

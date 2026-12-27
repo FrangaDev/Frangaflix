@@ -125,6 +125,7 @@ describe('controls', () => {
     q('.fx-volume').value = '80';
     q('.fx-volume').emit('input');
     assert.equal(video.volume, 0.8);
+    assert.equal(q('.fx-volume').style.getPropertyValue('--volume-fill'), '80%');
     assert.equal(prefs.volume, 0.8);
     el('playback-speed').value = '2';
     el('playback-speed').onchange();

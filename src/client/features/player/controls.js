@@ -249,6 +249,7 @@ export function createControls(dependencies, host = globalThis) {
     }
     function updateVolume() {
       q('.fx-volume').value = Math.round((playback().muted ? 0 : playback().volume) * 100);
+      q('.fx-volume').style.setProperty('--volume-fill', q('.fx-volume').value + '%');
       const muted = playback().muted || playback().volume === 0;
       q('.fx-mute').toggleAttribute('data-muted', muted);
       q('.fx-mute').setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar');

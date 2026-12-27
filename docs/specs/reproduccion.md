@@ -173,3 +173,5 @@ Los controles web usan superficies oscuras, indicador de carga FX, barra ampliad
 ## Ajustes de escritorio (FGX-153)
 
 El menú y sus categorías se alinean a la derecha de la barra de controles, con 12 px de separación vertical. Si falta altura, el panel permite desplazarse sin tapar la barra.
+
+En la web, la barra, el selector de proveedor y los controles centrales comparten una superficie translúcida con contraste reforzado. Cuando el sistema reduce la transparencia o solicita más contraste se usa un fondo sólido.

@@ -43,7 +43,11 @@ export function createServers(dependencies, host = globalThis) {
   icon.setAttribute('aria-hidden', 'true');
   icon.className = 'server-trigger-icon';
   icon.innerHTML = playerIcon('chevron');
-  trigger.append(dot, label, icon);
+  const symbol = environment.document.createElement('span');
+  symbol.className = 'server-symbol';
+  symbol.setAttribute('aria-hidden', 'true');
+  symbol.innerHTML = playerIcon('servers');
+  trigger.append(symbol, dot, label, icon);
   const card = environment.document.createElement('div');
   card.id = 'server-connection';
   card.className = 'server-connection';
