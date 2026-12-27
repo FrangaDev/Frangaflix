@@ -2313,7 +2313,7 @@ export function createPlayer(dependencies, host = globalThis) {
     restoringChoice = !!saved?.subtitle;
     resumeProvider = !!saved?.provider;
     restoreSettings(saved);
-    const requestedProvider = el('provider-select').value;
+    const requestedProvider = settings.provider ?? el('provider-select').value;
     pinnedAddon = usesAddonRanges(requestedProvider) ? requestedProvider : '';
     requestedStart = Math.max(0, Number(start) || 0);
     progressCallback = onProgress;
@@ -2328,6 +2328,21 @@ export function createPlayer(dependencies, host = globalThis) {
     status('Consultando fuentes de video…');
     try {
       let data;
+      if (!requestedProvider && dependencies.sources.setProviders) {
+        if (inventoryUnavailable) providerReady = refreshProviders();
+        let inventory;
+        do {
+          inventory = providerReady;
+          await inventory;
+          if (token !== generation || controller.signal.aborted) return;
+        } while (inventory !== providerReady);
+        if (inventoryUnavailable) {
+          status('No se pudo cargar la lista de proveedores de tu cuenta. Volvé a intentar.', true);
+          return;
+        }
+        el('provider-select').value = '';
+        el('control-provider-select').value = '';
+      }
       try {
         data = await dependencies.sources.resolve(
           media,
@@ -2413,6 +2428,13 @@ export function createPlayer(dependencies, host = globalThis) {
       listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
+      if (error?.code === 'NO_AUTO_ADDONS') {
+        status(
+          'No hay complementos habilitados para Automático. Revisá Tu cuenta → Administrar complementos.',
+          true,
+        );
+        return;
+      }
       if (pinnedAddon === 'nuve' && error?.code === 'ADDON_UHD_ONLY') {
         status(personalAddonErrors.ADDON_UHD_ONLY, true);
         return;
@@ -2733,8 +2755,7 @@ export function createPlayer(dependencies, host = globalThis) {
     }
   };
 
-  function restoreProvider() {
-    const value = dependencies.preferences.get('provider');
+  function restoreProvider(value) {
     if (isRetiredFrameProvider(value)) {
       dependencies.preferences.set('provider', '');
       el('provider-select').value = '';
@@ -3368,14 +3389,18 @@ export function createPlayer(dependencies, host = globalThis) {
     if (video) autoCaptions(generation, video);
   };
   subtitleLanguageOptions();
-  let providerInventory = 0;
+  let providerInventory = 0,
+    inventoryUnavailable = false;
   async function refreshProviders() {
     const generation = ++providerInventory;
+    inventoryUnavailable = false;
+    const previous = el('provider-select').value;
     const fallback = Object.keys(fallbackFrameProviders)
       .filter((id) => !pausedProvider(id))
       .sort(compareFrameProviderDisplay);
     try {
       const response = await environment.fetch('/api/frame/api/providers', {
+        cache: 'no-store',
         signal: environment.AbortSignal.timeout(15000),
       });
       if (!response.ok) throw Error('Sin proveedores');
@@ -3390,10 +3415,11 @@ export function createPlayer(dependencies, host = globalThis) {
           byId.get(id) || dependencies.sources.providerName?.(id) || id.replaceAll('_', ' '),
         ]),
       ]);
-      restoreProvider();
+      restoreProvider(previous);
       dependencies.servers?.refresh?.();
     } catch {
       if (generation !== providerInventory) return;
+      inventoryUnavailable = true;
       const ids =
         dependencies.sources.setProviders?.([]) ||
         dependencies.sources.providerList?.() ||
@@ -3405,11 +3431,13 @@ export function createPlayer(dependencies, host = globalThis) {
           dependencies.sources.providerName?.(id) || id.replaceAll('_', ' '),
         ]),
       ]);
-      restoreProvider();
+      restoreProvider(previous);
     }
   }
-  environment.window.addEventListener?.('frangaflix:providers-updated', refreshProviders);
-  void refreshProviders();
+  let providerReady = refreshProviders();
+  environment.window.addEventListener?.('frangaflix:providers-updated', () => {
+    providerReady = refreshProviders();
+  });
   async function selectProvider(provider, at = null) {
     if (pausedProvider(provider) || isRetiredFrameProvider(provider)) return false;
     if (

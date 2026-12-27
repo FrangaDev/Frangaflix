@@ -215,7 +215,7 @@ El orden visual de proveedores comienza con LatinoBrid y AIOStreams cuando está
 
 Si FrameXTV falla o supera dos segundos, el servidor devuelve el inventario local con `degraded: true`. Los complementos personales se resuelven en paralelo según los permisos de la cuenta.
 
-En Automático, LatinoBrid y AIOStreams tienen prioridad en ese orden durante los primeros dos segundos de consulta. Se conserva la mejor respuesta disponible mientras se espera a un proveedor preferido. Si ninguno responde a tiempo, gana la primera fuente utilizable. Se respetan exclusiones, caídas y el período de recuperación. En manual solo se consulta el proveedor elegido.
+En Automático se espera el inventario de la cuenta y se consultan, de a uno, Addon Latam, LatinoBrid y AIOStreams. Se omiten los que no están habilitados o ya se agotaron durante el intento. El orden no depende del historial de fallos ni del proveedor usado en otra ficha. Mientras FrameXTV esté pausado, Movy queda disponible en manual. La selección directa se respeta.
 
 La salud local distingue las fuentes privadas mediante un identificador HMAC por cuenta, proveedor, contenido y ruta. Cuando varias opciones comparten ruta se incluye la consulta en el cálculo, por lo que una firma renovada puede reiniciar su historial.
 

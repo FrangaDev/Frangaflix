@@ -17,3 +17,49 @@ it('descarta inventarios antiguos y evita consultas de FrameXTV incluso con sele
   );
   expect(resolve).not.toHaveBeenCalled();
 });
+
+it.each([
+  [['addon_latam', 'latinobrid', 'aiostreams'], 'addon_latam', ['addon_latam']],
+  [['addon_latam', 'latinobrid', 'aiostreams'], 'latinobrid', ['addon_latam', 'latinobrid']],
+  [
+    ['addon_latam', 'latinobrid', 'aiostreams'],
+    'aiostreams',
+    ['addon_latam', 'latinobrid', 'aiostreams'],
+  ],
+  [['addon_latam', 'aiostreams'], 'aiostreams', ['addon_latam', 'aiostreams']],
+  [['latinobrid'], 'latinobrid', ['latinobrid']],
+])(
+  'consulta en orden solo los complementos habilitados %j hasta %s',
+  async (ids, winner, expected) => {
+    const calls = [];
+    const sources = createSources(
+      {},
+      {
+        location: new URL('https://demo.test'),
+        fetch: async (path) => {
+          const provider = new URL(path, 'https://demo.test').searchParams.get('provider');
+          calls.push(provider);
+          return Response.json({
+            success: true,
+            sources:
+              provider === winner
+                ? [{ provider, url: 'https://media.test/serie.m3u8', type: 'hls' }]
+                : [],
+          });
+        },
+      },
+    );
+    sources.setProviders(
+      ['movy', ...ids.slice().reverse()].map((id) => ({ id, category: 'movie_tv' })),
+    );
+    const result = await sources.resolve(
+      { id: '603', type: 'tv', imdb: 'tt0133093' },
+      { season: 1, episode: 3 },
+      '',
+      new AbortController().signal,
+      () => {},
+    );
+    expect(result.provider).toBe(winner);
+    expect(calls).toEqual(expected);
+  },
+);

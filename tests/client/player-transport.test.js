@@ -1577,3 +1577,23 @@ it('reconecta HLS en el destino tras cinco segundos de espera sin cambiar de fue
   assert.equal(video(), v);
   player.stop();
 });
+
+it('espera el inventario real antes del primer Play automático', async () => {
+  const events = [];
+  const sources = {
+    setProviders: () => {
+      events.push('inventario');
+      return ['addon_latam'];
+    },
+    resolve: async () => {
+      events.push('consulta');
+      throw Error('fin de prueba');
+    },
+  };
+  const { player } = harness([], null, { sources });
+  await player.play({ type: 'movie', id: '603', title: 'Matrix' }, null, 0, () => {}, {
+    provider: '',
+  });
+  assert.deepEqual(events, ['inventario', 'consulta']);
+  player.stop();
+});

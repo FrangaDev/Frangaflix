@@ -545,70 +545,35 @@ export function createSources(dependencies, host = globalThis) {
    * Corre hasta PROVIDER_CONCURRENCY consultas y devuelve la primera fuente utilizable.
    * @returns {Promise<any>}
    */
-  function firstUsable(providers, query, signal, priority) {
+  function firstUsable(providers, query, signal, serial = false) {
     return new Promise((resolve, reject) => {
       let next = 0,
         running = 0,
-        done = false,
-        lastError = null;
-      const pending = new Set(priority);
-      let candidate,
-        timer,
-        expired = false,
-        best = Infinity;
-      const abort = () => settle(reject, signal.reason);
-      const settle = (callback, value) => {
-        signal.removeEventListener('abort', abort);
-        if (timer !== undefined) environment.clearTimeout(timer);
+        done = false;
+      const finish = (cb, result) => {
         if (done) return;
         done = true;
-        callback(value);
+        signal.removeEventListener('abort', abort);
+        cb(result);
       };
+      const abort = () => finish(reject, signal.reason);
       if (signal.aborted) return abort();
+      if (!providers.length) return finish(reject, Error('Sin proveedores'));
       signal.addEventListener('abort', abort, { once: true });
-      const choose = () => {
-        if (candidate && (expired || !priority.slice(0, best).some((id) => pending.has(id))))
-          settle(resolve, candidate);
-      };
-      if (priority.length)
-        timer = environment.setTimeout(
-          () => {
-            expired = true;
-            choose();
-          },
-          Math.min(2000, automaticTimeout / 2),
-        );
-      const launch = () => {
-        while (!done && running < PROVIDER_CONCURRENCY && next < providers.length) {
-          running++;
+      function launch() {
+        while (!done && running < (serial ? 1 : PROVIDER_CONCURRENCY) && next < providers.length) {
           const provider = providers[next++];
+          running++;
           query(provider).then(
-            (value) => {
-              pending.delete(provider);
-              const rank = priority.includes(provider)
-                ? priority.indexOf(provider)
-                : priority.length;
-              if (rank < best) {
-                candidate = value;
-                best = rank;
-              }
-              choose();
-            },
+            (value) => finish(resolve, value),
             (error) => {
-              pending.delete(provider);
-              if (candidate) {
-                choose();
-                return;
-              }
-              lastError = error;
               running--;
-              if (next >= providers.length && running === 0) settle(reject, lastError);
+              if (next === providers.length && !running) finish(reject, error);
               else launch();
             },
           );
         }
-        if (!providers.length) settle(reject, Error('Sin proveedores'));
-      };
+      }
       launch();
     });
   }
@@ -632,32 +597,29 @@ export function createSources(dependencies, host = globalThis) {
       isPersonalAddon(selected)
         ? Object.assign(Error(personalAddonErrors.ADDON_TIMEOUT), { code: 'ADDON_TIMEOUT' })
         : Error('Las fuentes tardaron demasiado en responder. Elegí otro servidor o reintentá.');
+    // La prioridad de reproducción es independiente del orden visual del menú.
     const priority = selected
       ? []
-      : featuredProviders.filter(
-          (id) =>
-            ranked.includes(id) &&
-            !excluded.has(id) &&
-            !reportedDown.has(id) &&
-            !dependencies.sourceHealth?.coolingDown?.(id),
+      : ['addon_latam', ...featuredProviders].filter(
+          (id) => available.includes(id) && !excluded.has(id),
         );
     const providers = [
         ...priority,
-        ...ordered.filter((provider) => !excluded.has(provider) && !priority.includes(provider)),
+        ...ordered.filter(
+          (id) =>
+            !excluded.has(id) &&
+            !priority.includes(id) &&
+            (selected || !framePlaybackPaused || id !== 'movy'),
+        ),
       ],
       attemptedProviders = [],
       diagnostics = [],
       exhausted = new Set(),
       controllers = new Map();
-    onStatus(
-      'Consultando ' +
-        providers
-          .slice(0, PROVIDER_CONCURRENCY)
-          .map((provider) => names[provider] || provider)
-          .join(', ') +
-        ' · prioridad inglés y alta calidad…',
-    );
+    if (!selected && !excluded.size && !providers.length)
+      throw Object.assign(Error('Sin complementos habilitados'), { code: 'NO_AUTO_ADDONS' });
     const query = async (provider) => {
+      onStatus('Consultando ' + (names[provider] || provider) + '…');
       const controller = new environment.AbortController();
       controllers.set(provider, controller);
       const querySignal = environment.AbortSignal.any([signal, controller.signal]);
@@ -741,7 +703,30 @@ export function createSources(dependencies, host = globalThis) {
       }
     };
     try {
-      const result = await firstUsable(providers, query, signal, priority);
+      // Reservar tiempo para el siguiente complemento aunque uno no responda.
+      const attempt = async (provider) => {
+        if (!priority.includes(provider) || provider === providers.at(-1)) return query(provider);
+        const timeout = provider === 'addon_latam' ? 15000 : 25000;
+        let timer;
+        try {
+          return await Promise.race([
+            query(provider),
+            new Promise((_, reject) => {
+              timer = environment.setTimeout(
+                () => {
+                  exhausted.add(provider);
+                  controllers.get(provider)?.abort();
+                  reject(Error('La consulta tardó demasiado.'));
+                },
+                Math.min(timeout, Math.max(1, Math.floor(automaticTimeout / priority.length))),
+              );
+            }),
+          ]);
+        } finally {
+          environment.clearTimeout(timer);
+        }
+      };
+      const result = await firstUsable(providers, attempt, signal, priority.length > 0);
       exhausted.add(result.provider);
       for (const [provider, controller] of controllers) {
         if (provider !== result.provider) controller.abort();

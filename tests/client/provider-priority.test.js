@@ -55,15 +55,15 @@ it('deja de esperar a LatinoBrid y conserva AIOStreams', async () => {
   try {
     const { resolve } = setup(new Promise(() => {}));
     const result = resolve();
-    await vi.advanceTimersByTimeAsync(2001);
+    await vi.advanceTimersByTimeAsync(25001);
     expect((await result).provider).toBe('aiostreams');
   } finally {
     vi.useRealTimers();
   }
 });
-it('no da prioridad a un proveedor en recuperación', async () => {
+it('respeta el orden de complementos incluso después de un fallo', async () => {
   expect((await setup(undefined, (id) => id === 'latinobrid').resolve()).provider).toBe(
-    'aiostreams',
+    'latinobrid',
   );
 });
 it('distingue archivos privados aun cuando cambian los pases', () => {

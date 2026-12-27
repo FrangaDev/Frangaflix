@@ -554,14 +554,8 @@ export function createOpenDetail(dependencies, catalogState, host = globalThis) 
     dependencies.catalog.stop();
     const m = dependencies.catalog.rememberMedia(input);
     catalogState.selected = m;
-    const remembered = dependencies.preferences?.seriesProvider?.(m);
     const picker = dependencies.dom.$('provider-select');
-    if (
-      remembered !== undefined &&
-      picker?.options &&
-      [...picker.options].some((o) => o.value === remembered)
-    )
-      picker.value = remembered;
+    if (picker) picker.value = '';
     updateBackdrop(m, options.watch);
     const old = dependencies.store.playbackHistory[dependencies.media.key(m)];
     dependencies.dom.$('detail-info').innerHTML =
@@ -876,14 +870,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
       same = m.type === 'movie' || (old?.season === nums.season && old?.episode === nums.episode);
     const start = same && !old?.completed ? Number(old?.time) || 0 : 0;
     const playback = same ? old?.playback : nextEpisodeSettings(old?.playback);
-    const storedProvider = dependencies.preferences?.seriesProvider?.(m);
-    if (provider === undefined && storedProvider !== undefined) {
-      const picker = dependencies.dom.$('provider-select');
-      if (picker?.options && [...picker.options].some((o) => o.value === storedProvider)) {
-        provider = storedProvider;
-        picker.value = storedProvider;
-      }
-    }
+    provider ??= dependencies.dom.$('provider-select')?.value || '';
     const key = dependencies.media.key(m);
     const owner = dependencies.account?.user?.id;
     const session = { owner };
@@ -927,16 +914,8 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         }
       : nums;
     dependencies.player.play(m, playbackEpisode, start, progress, {
-      resume: playback
-        ? {
-            ...playback,
-            provider:
-              provider ??
-              (same && !old?.upNext
-                ? playback.provider
-                : dependencies.dom.$('provider-select').value),
-          }
-        : null,
+      provider,
+      resume: playback ? { ...playback, provider } : null,
       onEpisodeEnded: (next) => {
         if (current() && started) dependencies.catalog.queueNextEpisode(m, nums, next);
       },
