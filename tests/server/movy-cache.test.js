@@ -191,7 +191,7 @@ it.each([
         .slice(0, count)
         .map((path) => [
           'https://api.cloudflare.com/client/v4/' + path + '/tokens/verify',
-          'error',
+          'manual',
         ]),
     );
     expect(JSON.stringify(data)).not.toMatch(/private|fixture-token/);
@@ -206,6 +206,7 @@ it('preview utiliza el servicio privado sin credencial REST ni parámetros exter
   const service = {
     fetch: async (url, options) => {
       expect(options.headers).toBeUndefined();
+      expect(options.redirect).toBe('manual');
       return worker.fetch(new Request(url, options), { BROWSER: { quickAction } });
     },
   };

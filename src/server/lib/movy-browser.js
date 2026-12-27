@@ -51,7 +51,7 @@ export async function verifyBrowserToken(env, parent) {
         'https://api.cloudflare.com/client/v4/' + scope + '/tokens/verify',
         {
           headers: { Authorization: 'Bearer ' + token },
-          redirect: 'error',
+          redirect: 'manual',
           signal,
           cache: 'no-store',
         },
@@ -91,7 +91,7 @@ export async function resolveMovyBrowser(params, parent, env) {
       ? await service.fetch('https://movy.internal/movie/' + id, {
           method: 'POST',
           signal,
-          redirect: 'error',
+          redirect: 'manual',
         })
       : await fetch(
           'https://api.cloudflare.com/client/v4/accounts/' +

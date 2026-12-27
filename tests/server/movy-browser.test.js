@@ -241,3 +241,14 @@ it('normaliza el prefijo Bearer de Browser Run y conserva el diagnóstico 401 si
     'https://www.movy.sc/movie/603?play=true',
   );
 });
+
+it('rechaza redirecciones del Worker sin seguir el destino ni recurrir al token REST', async () => {
+  const rest = vi.fn();
+  vi.stubGlobal('fetch', rest);
+  const service = { fetch: vi.fn(async () => Response.redirect('https://example.invalid/', 302)) };
+  await expect(
+    resolveMovyBrowser(params(), new AbortController().signal, { ...env, MOVY_PREVIEW: service }),
+  ).rejects.toMatchObject({ code: 'MOVY_BROWSER_FAILED', upstreamStatus: 302 });
+  expect(service.fetch).toHaveBeenCalledTimes(1);
+  expect(rest).not.toHaveBeenCalled();
+});

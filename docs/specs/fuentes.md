@@ -256,3 +256,5 @@ La selección inicial de TorBox combina historial local, compatibilidad estimada
 Mientras `framePlaybackPaused` esté activo en `src/shared/frame-providers.js`, el inventario se arma localmente con Movy y los complementos visibles habilitados por cuenta. Esta regla tiene prioridad sobre el orden y los respaldos anteriores. No se consulta el inventario de FrameXTV. Sus enlaces de consulta devuelven 404 y el progreso se reanuda en Automático. La pausa no afecta a las fichas, el catálogo ni los subtítulos. Las pruebas históricas de integración usan la configuración activa para conservar la cobertura de la futura reactivación.
 
 FGX-176. En preview, Pages usa el servicio privado MOVY_PREVIEW (frangaflix-movy-preview) para películas. El Worker workers/movy-preview.js recibe solo POST /movie/{id} y usa BROWSER.quickAction con opciones fijas, sin token REST. Desplegar junto con src/server/lib/movy-action.js y src/shared/movy-site.js cuando cambien. Producción conserva REST.
+
+En Movy, las llamadas al servicio privado y a la verificación de credenciales usan redirección manual. Ningún destino redirigido recibe la consulta ni la credencial.
