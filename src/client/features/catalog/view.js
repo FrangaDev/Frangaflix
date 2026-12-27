@@ -631,11 +631,9 @@ export function createUpdatePlayAction(dependencies, catalogState) {
  * Construye la acción renderEpisodes con estado y contratos explícitos.
  * @param {object} dependencies Puertos de catálogo, datos, navegación y vista.
  * @param {object} catalogState Estado privado del catálogo.
- * @param {object} host APIs del navegador.
  * @returns {Function} Acción de la funcionalidad.
  */
-export function createRenderEpisodes(dependencies, catalogState, host = globalThis) {
-  const environment = browserEnvironment(host);
+export function createRenderEpisodes(dependencies, catalogState) {
   function renderEpisodes() {
     if (
       !catalogState.selected ||
@@ -653,33 +651,7 @@ export function createRenderEpisodes(dependencies, catalogState, host = globalTh
     dependencies.dom.$('mark-watched').textContent = isSeen
       ? '✓ Visto · desmarcar'
       : 'Marcar como visto';
-    const panel = dependencies.dom.$('episode-history');
-    panel.replaceChildren();
-    panel.hidden = catalogState.selected.type !== 'tv';
-    if (panel.hidden) return;
-    dependencies.details?.renderEpisodes();
-    const list = Object.entries(dependencies.store.watched)
-      .filter(
-        ([k, v]) =>
-          k.startsWith(dependencies.media.key(catalogState.selected) + ':') &&
-          v.season === nums.season,
-      )
-      .sort((a, b) => a[1].episode - b[1].episode);
-    const label = environment.document.createElement('span');
-    label.textContent = list.length
-      ? 'Vistos · temporada ' + nums.season + ':'
-      : 'Todavía no marcaste episodios de esta temporada.';
-    panel.append(label);
-    for (const [, entry] of list) {
-      const b = environment.document.createElement('button');
-      b.textContent = '✓ E' + entry.episode;
-      b.onclick = () => {
-        dependencies.dom.$('episode').value = entry.episode;
-        dependencies.catalog.renderEpisodes();
-        dependencies.catalog.play();
-      };
-      panel.append(b);
-    }
+    if (catalogState.selected.type === 'tv') dependencies.details?.renderEpisodes();
   }
   return renderEpisodes;
 }

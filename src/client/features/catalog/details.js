@@ -170,6 +170,9 @@ export function createDetails(dependencies, host = globalThis) {
       el('actor-titles').replaceChildren();
     }
     current = media;
+    const trailer = el('detail-trailer');
+    trailer.hidden = true;
+    trailer.removeAttribute('href');
     if (expand) expandCast(false);
     el('cast-members').scrollLeft = 0;
     const brand = el('detail-brand');
@@ -224,14 +227,9 @@ export function createDetails(dependencies, host = globalThis) {
         .filter(Boolean)
         .join(' · ');
       el('extended-info').append(info);
-      if (data.trailers[0]) {
-        const trailer = environment.document.createElement('a');
-        trailer.className = 'trailer-link';
-        trailer.href = 'https://www.youtube.com/watch?v=' + data.trailers[0];
-        trailer.target = '_blank';
-        trailer.rel = 'noopener noreferrer';
-        trailer.textContent = '▶ Ver tráiler ↗';
-        el('extended-info').append(trailer);
+      if (data.trailers?.[0]) {
+        trailer.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(data.trailers[0]);
+        trailer.hidden = false;
       }
       if (media.type === 'tv' && data.episodes.length) {
         el('episode-browser').hidden = false;

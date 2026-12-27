@@ -25,7 +25,7 @@ describe('series-ui', () => {
       runtime: '61 min',
       genres: ['Drama'],
       cast: [],
-      trailers: [],
+      trailers: ['abcdefghijk'],
       episodes,
       seasons: counts.map((listed, i) => ({ number: i + 1, listed })),
       seriesSource: 'TVmaze',
@@ -109,6 +109,10 @@ describe('series-ui', () => {
       el('series-summary').textContent,
       '8 temporadas · 73 episodios numerados registrados',
     );
+    assert.equal(el('detail-trailer').previousElementSibling, el('favorite'));
+    assert.equal(el('detail-trailer').hidden, false);
+    assert.equal(el('detail-trailer').href, 'https://www.youtube.com/watch?v=abcdefghijk');
+    assert.equal(document.getElementById('episode-history'), null);
     assert.equal(el('season-picker').children.length, 8);
     assert.equal(el('season-picker').children[7].textContent, 'Temporada 8 · 6 episodios');
     assert.equal(el('manual-episode-inputs').hidden, true);
@@ -135,6 +139,8 @@ describe('series-ui', () => {
     assert.equal(el('series-recovery').hidden, false);
     assert.equal(el('play').disabled, false);
     assert.match(el('play').textContent, /Reintentar/);
+    assert.equal(el('detail-trailer').hidden, true);
+    assert.equal(el('detail-trailer').hasAttribute('href'), false);
     assert.equal(el('season-picker-label').hidden, true);
     console.log(
       'Passed: visible season/episode counts, thumbnails, hidden number inputs, invalid history correction, next season and retry state.',

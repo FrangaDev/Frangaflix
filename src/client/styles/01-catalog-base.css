@@ -63,20 +63,6 @@ header #query {
 .watch-progress::-webkit-progress-value {
   background: var(--accent);
 }
-#episode-history {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 12px 0;
-}
-#episode-history button {
-  font-size: 12px;
-  padding: 6px 10px;
-  color: var(--accent);
-}
 #episode-controls input[type='checkbox'] {
   width: 18px;
   accent-color: var(--accent);
@@ -477,7 +463,6 @@ button {
 #detail.cinema > .playback-mode,
 #detail.cinema > .actions,
 #detail.cinema > #episode-controls,
-#detail.cinema > #episode-history,
 #detail.cinema > #related-section,
 #detail.cinema > .fine {
   display: none !important;

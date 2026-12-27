@@ -135,3 +135,5 @@ En web, la ficha con fondo muestra el logo disponible sin desplazar el título. 
 El logo se coloca sobre el borde superior del resumen con separación propia y sin superponerse al póster o al texto.
 
 En escritorio se anticipa la ficha tras 380 ms sobre una portada, con una precarga simultánea y al menos 1,8 segundos entre inicios. El modo rendimiento y el ahorro de datos desactivan esa precarga. La consulta se comparte con la ficha y la carga de temporadas. Se conservan hasta 80 fichas con fotos. El reparto admite rutas relativas de TMDB y créditos separados si falla la ficha. Los nombres con identificador abren la filmografía en la página y mantienen un enlace externo alternativo.
+
+El enlace Ver tráiler se muestra junto a Mi lista cuando hay un tráiler disponible. Los episodios vistos siguen indicados en las tarjetas sin una fila adicional debajo del explorador.

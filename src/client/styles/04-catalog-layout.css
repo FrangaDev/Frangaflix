@@ -470,7 +470,6 @@ body.route-watch #episode-browser,
 body.route-watch #detail > .playback-mode,
 body.route-watch #detail > .actions,
 body.route-watch #detail > #episode-controls,
-body.route-watch #detail > #episode-history,
 body.route-watch #detail > .fine {
   display: none !important;
 }

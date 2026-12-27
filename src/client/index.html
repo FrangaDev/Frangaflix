@@ -405,6 +405,24 @@
               <p id="play-resume-hint" hidden></p>
             </div>
             <button id="favorite">＋ Mi lista</button
+            ><a
+              id="detail-trailer"
+              hidden
+              class="trailer-link"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                aria-hidden="true"
+              >
+                <rect x="2" y="4" width="20" height="16" rx="4" />
+                <path d="M10 9l5 3-5 3z" fill="currentColor" stroke-linejoin="round" /></svg
+              >Ver tráiler</a
             ><button id="mark-watched">Marcar como visto</button>
           </div>
           <details class="detail-playback-options">
@@ -558,7 +576,6 @@
           hidden
         ></a>
       </section>
-      <div id="episode-history" hidden></div>
       <div id="player-shell" hidden>
         <p id="player-status" class="notice" role="status"></p>
         <div id="player" hidden></div>

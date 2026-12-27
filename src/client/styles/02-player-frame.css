@@ -342,11 +342,6 @@ dialog::backdrop {
   border-color: #333339;
   border-radius: 7px;
 }
-#episode-history button {
-  color: #6ee7b7;
-  background: #0d231b;
-  border-color: #24463a;
-}
 #diagnostics {
   background: #261216;
   border-color: #63343e;
