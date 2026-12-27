@@ -237,6 +237,27 @@ describe('Contrato del router Hono', () => {
       );
       expect(session.status).toBe(200);
       expect((await session.json()).user.isAdmin).toBe(true);
+      const publish = (message) =>
+        through(
+          new Request(origin + '/api/account/admin/control', {
+            method: 'PUT',
+            headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'announcement', message }),
+          }),
+        );
+      const read = async (path) =>
+        (
+          await through(
+            new Request(origin + '/api/account/' + path, { headers: { Cookie: cookie } }),
+          )
+        ).json();
+      expect((await publish('a'.repeat(281))).status).toBe(400);
+      expect((await publish('  Novedades  ')).status).toBe(200);
+      expect((await read('session')).settings.announcement.message).toBe('Novedades');
+      expect((await read('admin/control?announcement=1')).announcement.message).toBe('Novedades');
+      expect((await publish('')).status).toBe(200);
+      expect((await read('session')).settings.announcement).toBeUndefined();
+      expect((await read('admin/control')).breakdown).toEqual([]);
       const admin = await through(
         new Request(origin + '/api/account/admin/users', { headers: { Cookie: cookie } }),
       );

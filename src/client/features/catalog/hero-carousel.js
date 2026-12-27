@@ -283,20 +283,26 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     // Precargar solo la próxima imagen; el navegador reutiliza su caché al avanzar.
     const upcoming = choices[(index + 1) % choices.length];
     const nextBackdrop = upcoming?.backdrop;
-    preview.hidden = choices.length < 2 || !nextBackdrop || !!still();
+    preview.hidden =
+      choices.length < 2 ||
+      !nextBackdrop ||
+      !!still() ||
+      !!environment.navigator?.connection?.saveData ||
+      document.body.classList.contains('lite');
     preview.querySelector('strong').textContent = upcoming.title;
     preview.querySelector('span').textContent =
       'A continuación · ' +
       String(((index + 1) % choices.length) + 1).padStart(2, '0') +
       ' / ' +
       String(choices.length).padStart(2, '0');
-    if (choices.length > 1 && nextBackdrop && preloadedBackdrop !== nextBackdrop && !still()) {
+    if (!preview.hidden && preloadedBackdrop !== nextBackdrop) {
       preloadedBackdrop = nextBackdrop;
       const preload = document.createElement('img');
       preload.alt = '';
       preload.onerror = () => {
         if (preview.contains(preload)) preview.hidden = true;
       };
+      preload.decoding = 'async';
       preload.fetchPriority = 'low';
       backdropArtwork(preload, nextBackdrop, environment);
       preview.querySelector('img')?.remove();

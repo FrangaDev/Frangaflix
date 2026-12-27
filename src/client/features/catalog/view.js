@@ -91,6 +91,10 @@ export function createCard(dependencies, catalogState, host = globalThis) {
       b.addEventListener('pointerenter', (event) => {
         if (event.pointerType === 'mouse') warm();
       });
+      b.addEventListener('focus', () => {
+        if (b.matches(':focus-visible')) warm();
+      });
+      b.addEventListener('blur', () => environment.clearTimeout(hoverTimer));
       b.addEventListener('pointerleave', () => environment.clearTimeout(hoverTimer));
     }
     const saved = dependencies.store.playbackHistory[dependencies.media.key(m)];

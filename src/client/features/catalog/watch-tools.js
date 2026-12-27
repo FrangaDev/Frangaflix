@@ -8,6 +8,8 @@ const shortcuts = {
   m: 'Silenciar',
   '[': 'Adelantar subtítulos',
   ']': 'Retrasar subtítulos',
+  n: 'Siguiente episodio',
+  p: 'Imagen en imagen',
 };
 const keys = Object.keys(shortcuts);
 export function mountWatchTools(doc, prefs, getSeries, play) {
@@ -65,7 +67,12 @@ export function mountWatchTools(doc, prefs, getSeries, play) {
   const status = editor.querySelector('p');
   const display = (k) => (k === ' ' ? 'Espacio' : k);
   const read = () => {
-    const saved = prefs?.get('shortcuts');
+    let saved = prefs?.get('shortcuts');
+    if (Array.isArray(saved) && saved.length === 8) {
+      saved = [...saved];
+      for (const key of ['n', 'p'])
+        saved.push([...(key + 'abcdefghijklmnopqrstuvwxyz')].find((k) => !saved.includes(k)));
+    }
     return Array.isArray(saved) &&
       saved.length === keys.length &&
       new Set(saved).size === keys.length &&

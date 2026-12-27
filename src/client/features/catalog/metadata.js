@@ -91,7 +91,13 @@ export function createMetadata(dependencies, host = globalThis) {
       .sort((a, b) => a.season - b.season || a.episode - b.episode);
   }
   const movies = new Map();
-  async function byIMDb(id, type, parent, refresh = false) {
+  const queryMovie = createQueryPool(environment.AbortController);
+  function byIMDb(id, type, parent = new environment.AbortController().signal, refresh = false) {
+    return queryMovie(type + ':' + id + ':' + refresh, parent, (signal) =>
+      fetchIMDb(id, type, signal, refresh),
+    );
+  }
+  async function fetchIMDb(id, type, parent, refresh) {
     parent?.throwIfAborted?.();
     const saved = movies.get(id);
     if (!refresh && type === 'movie' && saved?.until > Date.now()) return saved.meta;

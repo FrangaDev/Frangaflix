@@ -67,3 +67,34 @@ it('recupera el cuadro anterior al cruzar el límite entre intervalos', () => {
   preview.show(0.21, 100);
   expect(output.firstChild).toBe(canvas);
 });
+
+it('comparte consultas simultáneas de películas aunque se cierre una ficha', async () => {
+  const { createMetadata } = await import('../../src/client/features/catalog/metadata.js');
+  const fetch = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ meta: { name: 'Ejemplo' } }),
+  }));
+  const api = createMetadata({}, { fetch, AbortController, AbortSignal });
+  const controller = new AbortController();
+  const a = api.byIMDb('tt123', 'movie', controller.signal);
+  const b = api.byIMDb('tt123', 'movie', new AbortController().signal);
+  await Promise.resolve();
+  controller.abort();
+  await expect(a).rejects.toMatchObject({ name: 'AbortError' });
+  expect((await b).name).toBe('Ejemplo');
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+it('conserva las ocho teclas anteriores aunque N y P ya estuvieran elegidas', async () => {
+  const { mountWatchTools } = await import('../../src/client/features/catalog/watch-tools.js');
+  const { document } = browserFixture();
+  const hub = document.createElement('div');
+  hub.className = 'settings-hub';
+  document.body.append(hub);
+  const keys = ['n', 'ArrowLeft', 'ArrowRight', 'p', 'c', 'm', '[', ']'];
+  const action = mountWatchTools(document, { get: () => keys });
+  expect(action('n')).toBe(' ');
+  expect(action('p')).toBe('f');
+  expect(action('a')).toBe('n');
+  expect(action('b')).toBe('p');
+  expect(keys).toHaveLength(8);
+});

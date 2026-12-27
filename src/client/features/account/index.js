@@ -152,7 +152,31 @@ export function createAccount(dependencies, host = globalThis) {
       records.map((record) => [recordId(record.collection, record.key), record]),
     );
   }
+  function showNotice(notice) {
+    const box = environment.document.querySelector?.('#global-notice');
+    if (!box) return;
+    box.hidden = true;
+    if (!notice || !state.user) return;
+    const key = 'fgx-notice:' + state.user.id;
+    const revision = String(notice.revision);
+    try {
+      if (environment.localStorage.getItem(key) === revision) return;
+    } catch {
+      /* El cierre dura hasta recargar si no hay almacenamiento. */
+    }
+    box.querySelector('span').textContent = notice.message;
+    box.querySelector('button').onclick = () => {
+      box.hidden = true;
+      try {
+        environment.localStorage.setItem(key, revision);
+      } catch {
+        /* El cierre dura hasta recargar si no hay almacenamiento. */
+      }
+    };
+    box.hidden = false;
+  }
   function lock() {
+    showNotice(null);
     generation++;
     state.mode = 'locked';
     state.sessionUnavailable = false;
@@ -242,6 +266,7 @@ export function createAccount(dependencies, host = globalThis) {
       if (attempt !== generation) return state.mode;
       state.user = user;
       applySettings(settings);
+      showNotice(settings?.announcement);
       const cached = load(cacheKey());
       state.records = cached?.records || {};
       state.pending = cached?.pending || {};

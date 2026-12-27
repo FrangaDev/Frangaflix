@@ -1,4 +1,4 @@
-import { control, device } from '../lib/control.js';
+import { control, device, announcement } from '../lib/control.js';
 import { playbackUsage } from '../lib/playback-usage.js';
 import { viewingSessions, weeklyTrends } from '../lib/viewing-sessions.js';
 import { sanitizePlaybackState } from '../lib/resume-state.js';
@@ -272,7 +272,8 @@ export async function accountRoute(request, env, options) {
     if (route === '/api/account/session') {
       await device(request, env.DB).catch(() => {});
       const { frameProxy } = await readSettings(env);
-      return reply({ user, settings: { frameProxy } });
+      const notice = await announcement(env.DB).catch(() => null);
+      return reply({ user, settings: { frameProxy, ...(notice ? { announcement: notice } : {}) } });
     }
     if (request.method === 'GET') {
       if (url.searchParams.get('presence') === '1') await device(request, env.DB).catch(() => {});

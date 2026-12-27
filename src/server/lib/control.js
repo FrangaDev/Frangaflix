@@ -16,11 +16,22 @@ export async function device(request, db, session) {
     .bind(session ?? (await token(request)), randomHex(16), os + ' · ' + browser, Date.now())
     .run();
 }
+export async function announcement(db) {
+  const row = await db
+    .prepare(
+      'SELECT setting_value AS message, updated_at AS revision FROM app_settings WHERE setting_key=?',
+    )
+    .bind('announcement')
+    .first();
+  return row?.message ? { message: row.message, revision: row.revision } : null;
+}
 export async function control(request, env, user, bodyJSON, reply) {
   const db = env.DB;
   if (!user.isAdmin) return reply({ error: 'Solo administradores.' }, 403);
   if (request.method === 'GET') {
     const now = Date.now();
+    if (new URL(request.url).searchParams.has('announcement'))
+      return reply({ announcement: await announcement(db) });
     const local = new Date(now - 10800000);
     const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
     const today = Math.floor(local.getTime() / 86400000);
@@ -83,12 +94,46 @@ export async function control(request, env, user, bodyJSON, reply) {
         .bind(now - 30 * 86400000)
         .all()
     ).results;
-    const [stats, shares] = await Promise.all([activity(db, now), ownedGrants(env, user)]);
-    return reply({ users, devices, top, ...stats, shares, queryMs: Date.now() - now });
+    const [stats, shares, breakdown] = await Promise.all([
+      activity(db, now),
+      ownedGrants(env, user),
+      db
+        .prepare(
+          `SELECT a.username,u.provider,SUM(u.estimated_bytes) AS bytes,SUM(u.seconds) AS seconds,SUM(u.failures) AS failures,MAX(u.last_error) AS lastError FROM playback_usage u JOIN accounts a ON a.id=u.user_id WHERE u.day>=? GROUP BY u.user_id,u.provider ORDER BY bytes DESC`,
+        )
+        .bind(today - 29)
+        .all(),
+    ]);
+    return reply({
+      users,
+      devices,
+      top,
+      breakdown: breakdown.results,
+      ...stats,
+      shares,
+      queryMs: Date.now() - now,
+    });
   }
   if (request.method !== 'PUT' || request.headers.get('Origin') !== new URL(request.url).origin)
     return reply({ error: 'Operación no permitida.' }, 403);
   const data = await bodyJSON(request).catch(() => null);
+  if (data?.action === 'announcement') {
+    if (typeof data.message !== 'string' || data.message.length > 280)
+      return reply({ error: 'El anuncio admite hasta 280 caracteres.' }, 400);
+    const message = data.message.trim(),
+      now = Date.now();
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO app_settings(setting_key,setting_value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value, updated_at=excluded.updated_at,updated_by=excluded.updated_by`,
+        )
+        .bind('announcement', message, now, user.username),
+      db
+        .prepare('INSERT INTO admin_events(actor,action,created) VALUES(?,?,?)')
+        .bind(user.username, message ? 'Publicó un anuncio' : 'Retiró el anuncio', now),
+    ]);
+    return reply({ ok: true });
+  }
   if (!data || typeof data.id !== 'string') return reply({ error: 'Cuenta no válida.' }, 400);
   const { id, action, simultaneous, monthly } = data;
   if (

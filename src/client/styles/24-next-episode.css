@@ -148,3 +148,19 @@ body.tv-mode .next-episode-actions button {
     margin: 10px;
   }
 }
+#next-synopsis:not([hidden]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 4px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #d2d4df;
+  white-space: normal;
+}
+@media (max-height: 400px) {
+  #next-synopsis:not([hidden]) {
+    -webkit-line-clamp: 1;
+  }
+}

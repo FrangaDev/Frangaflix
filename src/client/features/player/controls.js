@@ -695,6 +695,7 @@ export function createControls(dependencies, host = globalThis) {
         update();
       },
       destroy() {
+        preview.destroy();
         disposed = true;
         controller.abort();
         captionResize?.disconnect();

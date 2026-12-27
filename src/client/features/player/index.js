@@ -3168,6 +3168,9 @@ export function createPlayer(dependencies, host = globalThis) {
       ' · Episodio ' +
       next.episode +
       (next.runtime ? ' · ' + next.runtime : '');
+    const synopsis = el('next-synopsis');
+    synopsis.textContent = next.overview || next.description || '';
+    synopsis.hidden = !synopsis.textContent;
     const image = el('next-episode-image'),
       url = dependencies.metadata?.safeImage?.(next.image) || '';
     image.hidden = !url;

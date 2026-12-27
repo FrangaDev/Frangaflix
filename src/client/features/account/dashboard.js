@@ -53,6 +53,56 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
     if (!res.ok) throw Error(result.error || 'No se pudo consultar el panel.');
     return result;
   };
+  const editor = node('article'),
+    draft = node('textarea'),
+    publish = node('button', 'Publicar'),
+    remove = node('button', 'Retirar'),
+    status = node('p');
+  editor.className = 'announcement-editor';
+  draft.maxLength = 280;
+  draft.setAttribute('aria-label', 'Anuncio global');
+  draft.placeholder = 'Mensaje para todas las cuentas (hasta 280 caracteres)';
+  status.setAttribute('role', 'status');
+  publish.type = remove.type = 'button';
+  editor.append(
+    node('h3', 'Anuncio global'),
+    node('small', 'Aparece en el catálogo al iniciar sesión o recargar la página.'),
+    draft,
+    publish,
+    remove,
+    status,
+  );
+  settings.append(editor);
+  async function editNotice(message) {
+    const ticket = epoch;
+    draft.disabled = publish.disabled = remove.disabled = true;
+    status.textContent = 'Cargando…';
+    try {
+      const result = await request(
+        'admin/control?announcement=1',
+        message === undefined ? undefined : { action: 'announcement', message },
+      );
+      if (ticket !== epoch || !authorized()) return;
+      draft.value = message ?? result.announcement?.message ?? '';
+      status.textContent =
+        message === undefined
+          ? draft.value
+            ? 'Publicado'
+            : 'Sin anuncio activo'
+          : message
+            ? 'Anuncio publicado'
+            : 'Anuncio retirado';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      if (ticket === epoch) draft.disabled = publish.disabled = remove.disabled = false;
+    }
+  }
+  publish.onclick = () => {
+    if (draft.value.trim()) void editNotice(draft.value.trim());
+    else status.textContent = 'Escribí un mensaje para publicar.';
+  };
+  remove.onclick = () => void editNotice('');
   function stop() {
     env.clearTimeout(timer);
     epoch++;
@@ -177,6 +227,21 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
             .filter((u) => u.bytes > 0)
             .sort((a, b) => b.bytes - a.bytes)
             .map((u) => u.username + ' · ' + (u.bytes / 1e9).toFixed(2) + ' GB'),
+        );
+        block(
+          'Por cuenta y proveedor · 30 días',
+          (data.breakdown || []).map((r) =>
+            [
+              r.username,
+              r.provider,
+              (r.bytes / 1e9).toFixed(2) + ' GB estimados',
+              Math.round(r.seconds / 60) + ' min',
+              r.failures + ' errores',
+              r.lastError ? 'Último error ' + new Date(r.lastError).toLocaleString('es-AR') : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ),
         );
         for (const type of ['movie', 'tv'])
           block(
@@ -344,6 +409,7 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         '#' + ['actividad', 'usuarios', 'dispositivos', 'configuracion'][index],
       );
     }
+    if (index === 3) void editNotice();
     if (index === 1) return loadUsers();
     if (index === 0 || index === 2) {
       panes[index].textContent = 'Cargando…';

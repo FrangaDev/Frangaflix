@@ -467,6 +467,10 @@ export function createDetails(dependencies, host = globalThis) {
       ArrowRight: () => el('seek-forward').click(),
       f: () => el('player-fullscreen').click(),
       c: () => el('cinema-mode').click(),
+      n: () => {
+        if (!el('player-next').hidden) el('player-next').click();
+      },
+      p: () => el('player-shell').querySelector('.fx-pip:not([hidden])')?.click(),
       m: () => {
         v.muted = !v.muted;
       },
