@@ -353,6 +353,7 @@ export function createSources(dependencies, host = globalThis) {
                     upstreamStatus: detail.direct.httpProveedor,
                   }),
                   movyAttempt('browser_run', {
+                    cloudflareCode: detail.cloudflareCode,
                     code: detail.code,
                     upstreamStatus: detail.upstreamStatus,
                   }),

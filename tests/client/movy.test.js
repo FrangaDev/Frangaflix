@@ -305,6 +305,7 @@ it('Pages identifica la consulta directa y el rechazo de Browser Run sin copiar 
       {
         environment: 'preview',
         code: 'MOVY_BROWSER_AUTH',
+        cloudflareCode: 10000,
         upstreamStatus: 401,
         direct: { codigo: 'MOVY_SEED_FAILED', httpProveedor: 403, secret: 'private' },
       },
@@ -325,6 +326,12 @@ it('Pages identifica la consulta directa y el rechazo de Browser Run sin copiar 
   expect(error.movyEnvironment).toBe('preview');
   expect(error.attempts).toEqual([
     { via: 'directa', http: 0, codigo: 'MOVY_SEED_FAILED', httpProveedor: 403 },
-    { via: 'browser_run', http: 0, codigo: 'MOVY_BROWSER_AUTH', httpProveedor: 401 },
+    {
+      via: 'browser_run',
+      codigoCloudflare: 10000,
+      http: 0,
+      codigo: 'MOVY_BROWSER_AUTH',
+      httpProveedor: 401,
+    },
   ]);
 });

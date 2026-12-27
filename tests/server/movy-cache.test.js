@@ -129,7 +129,9 @@ describe('caché interna de fuentes de Movy', () => {
 });
 it('conserva el fallo directo y separa el 401 de Browser Run sin filtrar la respuesta', async () => {
   cacheFixture();
-  browserUpstream(async () => new Response('secret-failure', { status: 401 }));
+  browserUpstream(async () =>
+    Response.json({ errors: [{ code: 10000, message: 'secret-failure' }] }, { status: 401 }),
+  );
   const response = await frameRoute(
     new Request(origin + '/api/frame/stream?' + params(), {
       headers: { Cookie: SESSION_COOKIE + '=' + 'a'.repeat(64) },
@@ -139,6 +141,7 @@ it('conserva el fallo directo y separa el 401 de Browser Run sin filtrar la resp
   const data = await response.json();
   expect(data).toMatchObject({
     code: 'MOVY_BROWSER_AUTH',
+    cloudflareCode: 10000,
     upstreamStatus: 401,
     environment: 'preview',
     direct: { codigo: 'MOVY_SEED_FAILED', httpProveedor: 403 },

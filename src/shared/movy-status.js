@@ -24,6 +24,12 @@ export function movyAttempt(via, error) {
   return {
     via,
     http: movyHttpStatus(error?.status),
+    ...(via === 'browser_run' &&
+    Number.isInteger(error?.cloudflareCode) &&
+    error.cloudflareCode > 0 &&
+    error.cloudflareCode <= 999999
+      ? { codigoCloudflare: error.cloudflareCode }
+      : {}),
     ...(Object.hasOwn(MOVY_ERRORS, error?.code || '')
       ? { codigo: error.code, httpProveedor: movyHttpStatus(error.upstreamStatus) }
       : {}),

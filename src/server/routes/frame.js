@@ -796,6 +796,7 @@ export async function frameRoute(request, env = {}, user = null) {
           error: error.message,
           code: error.code,
           upstreamStatus: error.upstreamStatus,
+          ...(error.cloudflareCode ? { cloudflareCode: error.cloudflareCode } : {}),
           environment: env.ADDONS_STORAGE_SCOPE === 'production' ? 'production' : 'preview',
           ...(error.directFailure ? { direct: movyAttempt('directa', error.directFailure) } : {}),
         },

@@ -233,7 +233,7 @@ it('normaliza el prefijo Bearer de Browser Run y conserva el diagnóstico 401 si
   vi.stubGlobal('fetch', fetch);
   const result = resolveMovyBrowser(params(), new AbortController().signal, {
     ...env,
-    MOVY_BROWSER_TOKEN: ' Bearer fixture-token  ',
+    MOVY_BROWSER_TOKEN: ' Authorization: Bearer fixture-token  ',
   });
   await expect(result).rejects.toMatchObject({ code: 'MOVY_BROWSER_AUTH', upstreamStatus: 401 });
   expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer fixture-token');

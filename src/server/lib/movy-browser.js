@@ -80,7 +80,7 @@ export async function resolveMovyBrowser(params, parent, env) {
     throw new MovySourceError('MOVY_BROWSER_FAILED');
   const token =
     typeof env.MOVY_BROWSER_TOKEN === 'string'
-      ? env.MOVY_BROWSER_TOKEN.trim().replace(/^Bearer[ \t]+/i, '')
+      ? env.MOVY_BROWSER_TOKEN.trim().replace(/^(?:Authorization:[ \t]*)?Bearer[ \t]+/i, '')
       : '';
   if (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !token || /\s/.test(token))
     throw new MovySourceError('MOVY_BROWSER_CONFIG');
@@ -110,13 +110,20 @@ export async function resolveMovyBrowser(params, parent, env) {
       },
     );
     if (!response.ok) {
+      if ([401, 403].includes(response.status)) {
+        const failure = new MovySourceError('MOVY_BROWSER_AUTH', response.status);
+        try {
+          const payload = JSON.parse(await extractionText(response, 16384));
+          const code = payload?.errors?.[0]?.code;
+          if (Number.isInteger(code) && code > 0 && code <= 999999) failure.cloudflareCode = code;
+        } catch {
+          // Conservar el estado HTTP incluso ante HTML o una respuesta vacía.
+        }
+        throw failure;
+      }
       await response.body?.cancel();
       throw new MovySourceError(
-        response.status === 429
-          ? 'MOVY_BROWSER_LIMITED'
-          : [401, 403].includes(response.status)
-            ? 'MOVY_BROWSER_AUTH'
-            : 'MOVY_BROWSER_FAILED',
+        response.status === 429 ? 'MOVY_BROWSER_LIMITED' : 'MOVY_BROWSER_FAILED',
         response.status,
       );
     }
