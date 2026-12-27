@@ -1,4 +1,5 @@
 // @ts-check
+import { completeCast, commonsPhoto } from './movie-cast.js';
 import { mountWatchTools } from './watch-tools.js';
 import { showTitleLogo } from './title-logo.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -116,10 +117,22 @@ export function createDetails(dependencies, host = globalThis) {
         image.onerror = () => {
           if (image.src.startsWith('https://image.tmdb.org/t/p/w185/')) {
             image.src = image.src.replace('/w185/', '/original/');
-          } else image.remove();
+          } else (image.closest('a') || image).remove();
         };
         image.src = person.image;
-        portrait.append(image);
+        if (commonsPhoto(person.image)) {
+          const credit = environment.document.createElement('a');
+          credit.href = person.image.replace('Special:FilePath/', 'File:').split('?')[0];
+          credit.target = '_blank';
+          credit.rel = 'noopener noreferrer';
+          credit.title = 'Autor y licencia de la foto en Wikimedia Commons';
+          credit.setAttribute(
+            'aria-label',
+            'Créditos de la foto de ' + person.name + ' en Wikimedia Commons',
+          );
+          credit.append(image);
+          portrait.append(credit);
+        } else portrait.append(image);
       }
       const name = environment.document.createElement('strong'),
         character = environment.document.createElement('span');
@@ -203,6 +216,48 @@ export function createDetails(dependencies, host = globalThis) {
     el('related-count').textContent = '';
     el('cast-count').textContent = '';
     dependencies.catalog.updatePlayAction?.();
+    let movieCast = [],
+      supplement = [],
+      requested = false,
+      castTimer;
+    let lastCast = '';
+
+    function updateMovieCast(rows = []) {
+      if (signal.aborted || current !== media) return;
+      if (rows.length) movieCast = rows;
+      const base = completeCast(movieCast, dependencies.metadata.castMembers(details?.cast || []));
+      const combined = completeCast(base, supplement);
+      const signature = JSON.stringify(combined);
+      if (combined.length && signature !== lastCast) {
+        lastCast = signature;
+        renderCast(combined);
+      }
+      if (
+        requested ||
+        !dependencies.metadata.moviePortraits ||
+        base.filter((p) => p.image).length >= 5
+      )
+        return;
+      requested = true;
+      void dependencies.metadata
+        .moviePortraits(media.id, signal)
+        .then((people) => {
+          if (signal.aborted || current !== media || !people.length) return;
+          supplement = people;
+          updateMovieCast();
+        })
+        .catch(() => {
+          /* Conservamos el reparto ya disponible. */
+        });
+    }
+    const enrich =
+      media.type === 'movie' &&
+      dependencies.metadata.castMembers &&
+      dependencies.metadata.moviePortraits;
+    if (enrich) {
+      castTimer = environment.setTimeout(() => updateMovieCast(), 1800);
+      signal.addEventListener('abort', () => environment.clearTimeout(castTimer), { once: true });
+    }
     const extraPromise = (
       dependencies.metadata.extras
         ? dependencies.metadata.extras(media, signal).catch(() => null)
@@ -210,7 +265,10 @@ export function createDetails(dependencies, host = globalThis) {
     ).then((extra) => {
       if (signal.aborted || current !== media) return null;
       // La información ya recibida no espera a identificar todas las temporadas.
-      if (extra?.cast?.length) renderCast(extra.cast);
+      if (enrich) {
+        environment.clearTimeout(castTimer);
+        updateMovieCast(dependencies.metadata.castMembers(extra?.cast || []));
+      } else if (extra?.cast?.length) renderCast(extra.cast);
       if (extra?.suggestions?.length) renderRelated(media, extra.suggestions);
       return extra;
     });
@@ -218,6 +276,10 @@ export function createDetails(dependencies, host = globalThis) {
       const data = await dependencies.metadata.load(media, signal);
       if (signal.aborted || current !== media) return;
       details = data;
+      if (enrich) {
+        if (requested || movieCast.length) updateMovieCast();
+        else if (data.cast?.length) renderCast(data.cast);
+      }
       media.imdb = data.imdb || media.imdb;
       if (media.backdrop) showTitleLogo(brand, media);
       el('extended-info').replaceChildren();
@@ -335,7 +397,7 @@ export function createDetails(dependencies, host = globalThis) {
     if (signal.aborted || current !== media) return;
     const hasPortraits = details?.cast?.some((person) => person.image);
     const hasExtraPortraits = extra?.cast?.some((person) => person.image);
-    if (!extra?.cast?.length || (hasPortraits && !hasExtraPortraits))
+    if (!enrich && (!extra?.cast?.length || (hasPortraits && !hasExtraPortraits)))
       renderCast(details?.cast || []);
     if (
       media.type === 'tv' &&

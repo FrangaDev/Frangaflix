@@ -211,6 +211,23 @@ describe('series-ui', () => {
     assert.equal(el('related-titles').children.length, 1);
     assert.equal(el('related-titles').children[0].media.id, '702');
     assert.equal(el('related-count').textContent, '1 título');
+    context.FxMetadata.moviePortraits = async () => [
+      { name: 'Actor', image: '', character: '' },
+      {
+        name: 'Nueva',
+        image: 'https://commons.wikimedia.org/wiki/Special:FilePath/Foto.jpg?width=250',
+        character: '',
+      },
+    ];
+    await context.FxExperience.loadDetail({ id: '701', type: 'movie', title: 'Actual' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(el('cast-members').children.length, 2);
+    assert.equal(el('cast-members').children[0].children[2].textContent, 'Personaje');
+    const photo = el('cast-members').querySelector('a img');
+    assert.ok(photo.src.includes('Foto.jpg'));
+    photo.dispatchEvent(new document.defaultView.Event('error'));
+    assert.equal(el('cast-members').querySelectorAll('img').length, 1);
+    delete context.FxMetadata.moviePortraits;
     let resolveExtras;
     context.FxMetadata.extras = () => new Promise((resolve) => (resolveExtras = resolve));
     const oldDetail = context.FxExperience.loadDetail({

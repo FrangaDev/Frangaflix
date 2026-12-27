@@ -1,4 +1,5 @@
 // @ts-check
+import { castQuery, commonsPhoto, movieRows } from './movie-cast.js';
 import { createQueryPool } from '../../core/query-pool.js';
 import { browserEnvironment } from '../../core/environment.js';
 
@@ -169,7 +170,8 @@ export function createMetadata(dependencies, host = globalThis) {
                     ? 'https://image.tmdb.org/t/p/w185' + item.profile_path
                     : item?.profile_path,
                 ) ||
-                safeImage(item?.image),
+                safeImage(item?.image) ||
+                commonsPhoto(item?.image),
             },
       )
       .filter((item) => {
@@ -178,6 +180,28 @@ export function createMetadata(dependencies, host = globalThis) {
         return true;
       })
       .slice(0, 30);
+  }
+  const portraitCache = new Map();
+  const queryPortraits = createQueryPool(environment.AbortController);
+  function moviePortraits(id, parent) {
+    const query = castQuery(id);
+    return queryPortraits(String(id), parent, async (signal) => {
+      if (portraitCache.has(String(id))) return portraitCache.get(String(id));
+      const r = await environment.fetch(
+        'https://query.wikidata.org/sparql?' +
+          new environment.URLSearchParams({ query, format: 'json' }),
+        {
+          headers: { Accept: 'application/sparql-results+json' },
+          referrerPolicy: 'no-referrer',
+          signal: environment.AbortSignal.any([signal, environment.AbortSignal.timeout(7500)]),
+        },
+      );
+      if (!r.ok) throw Error('No se pudo ampliar el reparto');
+      const cast = castMembers(movieRows((await r.json()).results.bindings));
+      if (!signal.aborted && cast.some((row) => row.image))
+        remember(portraitCache, String(id), cast);
+      return cast;
+    });
   }
   const queryExtras = createQueryPool(environment.AbortController);
   function extras(media, parent = new environment.AbortController().signal) {
@@ -310,6 +334,7 @@ export function createMetadata(dependencies, host = globalThis) {
     get,
     extras,
     castMembers,
+    moviePortraits,
     seriesPortraits: (id, signal) => dependencies.series.portraits(id, signal),
     next,
     episodes,
