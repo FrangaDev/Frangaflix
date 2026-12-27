@@ -5,7 +5,7 @@ export function mountCatalogSettings(panel, environment, authorized) {
   const section = document.createElement('details');
   section.className = 'catalog-settings';
   section.innerHTML =
-    '<summary>Catálogos y destacados</summary><p class="fine">Elegí el carrusel de inicio para todos los usuarios. Automático muestra cinco tendencias. Las demás listas muestran hasta diez títulos con imagen de fondo.</p><label>Destacados del inicio<select disabled></select></label><h4>Filas de Cinemeta</h4><p class="fine">Para elegir una de estas filas como carrusel, activala primero. Los títulos pueden aparecer en inglés.</p><div></div><button type="button" class="primary">Guardar catálogos</button><p class="fine" role="status"></p>';
+    '<summary>Catálogos y destacados</summary><p class="fine">Elegí el carrusel de inicio para todos los usuarios. Automático muestra cinco tendencias. Las demás listas muestran hasta diez títulos con imagen de fondo.</p><label>Destacados del inicio<select disabled></select></label><h4>Filas de Cinemeta</h4><p class="fine">Podés elegir una lista para destacados aunque su fila esté desactivada. Los títulos pueden aparecer en inglés.</p><div></div><button type="button" class="primary">Guardar catálogos</button><p class="fine" role="status"></p>';
   panel.append(section);
   const list = section.querySelector('div'),
     save = section.querySelector('button'),
@@ -17,16 +17,10 @@ export function mountCatalogSettings(panel, environment, authorized) {
     option.textContent = title;
     picker.append(option);
   }
-  function updateOptions() {
-    for (const option of picker.options)
-      option.disabled = Object.hasOwn(catalogLists, option.value) && !enabled.has(option.value);
-    if (picker.selectedOptions[0]?.disabled) picker.value = 'auto';
-  }
   let order = [],
     enabled = new Set(),
     revision = 0;
   function render() {
-    updateOptions();
     list.replaceChildren();
     order.forEach((id, index) => {
       const row = document.createElement('div'),
@@ -38,7 +32,6 @@ export function mountCatalogSettings(panel, environment, authorized) {
       input.onchange = () => {
         if (input.checked) enabled.add(id);
         else enabled.delete(id);
-        updateOptions();
       };
       label.append(input, catalogLists[id]);
       row.append(label);

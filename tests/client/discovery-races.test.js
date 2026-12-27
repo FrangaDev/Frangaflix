@@ -300,3 +300,22 @@ it('espera la configuración y muestra solo la colección elegida', () => {
   expect(dots()[0].getAttribute('aria-label')).toContain('Semanal 11');
   f.window.close();
 });
+it('carga la plataforma elegida para destacados sin tener que abrir su pestaña', async () => {
+  const api = vi.fn(async (path) => {
+    if (path === '/api/discovery') return { rails: {}, platforms: { netflix: [movie] } };
+    if (path === '/catalog') return { lists: [], featured: 'platform_hulu' };
+    if (path === '/api/discovery?platform=hulu')
+      return {
+        results: [{ ...series, backdrop: 'https://image.tmdb.org/t/p/original/serie.jpg' }],
+      };
+    throw Error(path);
+  });
+  const f = fixture(api);
+  await f.discovery.load();
+  await f.discovery.loadPublic();
+  await settle();
+  expect(api).toHaveBeenCalledWith('/api/discovery?platform=hulu');
+  expect(f.get('hero').hidden).toBe(false);
+  expect(f.get('hero').textContent).toContain('HULU');
+  f.window.close();
+});

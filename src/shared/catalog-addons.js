@@ -17,6 +17,15 @@ export function validLists(value) {
   );
 }
 
+export const PLATFORMS = [
+  ['netflix', 'Netflix'],
+  ['primevideo', 'Prime Video'],
+  ['hbomax', 'HBO Max'],
+  ['disney', 'Disney+'],
+  ['appletv', 'Apple TV+'],
+  ['paramount', 'Paramount+'],
+  ['hulu', 'Hulu'],
+];
 export const featuredLists = Object.freeze({
   auto: 'Automático · 5 tendencias',
   trending_movies: 'Top 10 semanal de películas',
@@ -30,12 +39,13 @@ export const featuredLists = Object.freeze({
   new_releases: 'Recién llegadas',
   action_movies: 'Que suba la adrenalina',
   scifi_movies: 'Fuera de este mundo',
+  thriller_movies: 'Suspenso',
+  comedy_movies: 'Comedia',
+  discovery_movies: 'Películas en tendencia',
+  discovery_tv: 'Series en tendencia',
+  ...Object.fromEntries(PLATFORMS.map(([id, name]) => ['platform_' + id, name])),
   ...catalogLists,
 });
-export function validFeatured(id, lists) {
-  return (
-    typeof id === 'string' &&
-    Object.hasOwn(featuredLists, id) &&
-    (!Object.hasOwn(catalogLists, id) || lists.includes(id))
-  );
+export function validFeatured(id) {
+  return typeof id === 'string' && Object.hasOwn(featuredLists, id);
 }

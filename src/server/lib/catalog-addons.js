@@ -24,7 +24,7 @@ async function readSettings(env) {
   const saved = row ? JSON.parse(row.setting_value) : null;
   const raw = Array.isArray(saved) ? saved : saved?.lists;
   const lists = validLists(raw) ? raw : defaultLists;
-  return { lists, featured: validFeatured(saved?.featured, lists) ? saved.featured : 'auto' };
+  return { lists, featured: validFeatured(saved?.featured) ? saved.featured : 'auto' };
 }
 
 export async function editCatalog(request, env, user) {
@@ -38,8 +38,7 @@ export async function editCatalog(request, env, user) {
     .catch(() => null);
   if (!validLists(input?.lists)) return reply({ error: 'Selección de catálogos inválida.' }, 400);
   const featured = input.featured === undefined ? 'auto' : input.featured;
-  if (!validFeatured(featured, input.lists))
-    return reply({ error: 'Lista de destacados inválida.' }, 400);
+  if (!validFeatured(featured)) return reply({ error: 'Lista de destacados inválida.' }, 400);
   const settings = { lists: input.lists, featured };
   await env.DB.prepare(
     `INSERT INTO app_settings (setting_key,setting_value,updated_at,updated_by) VALUES (?,?,?,?)
@@ -157,7 +156,7 @@ export async function catalogRoute(request, env) {
     const q = (url.searchParams.get('q') || '').trim();
     if (
       !Object.hasOwn(catalogLists, key) ||
-      !lists.includes(key) ||
+      (!lists.includes(key) && (settings.featured !== key || q)) ||
       q.length > 120 ||
       [...url.searchParams.keys()].some((k) => !['list', 'q'].includes(k))
     )

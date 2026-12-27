@@ -16,16 +16,20 @@ export function createPublicLists(dependencies, state, refresh) {
     const current = ++revision;
     const { lists, featured } = await dependencies.api('/catalog').catch(() => ({}));
     if (current !== revision || !validLists(lists)) return;
+    const next = validFeatured(featured) ? featured : 'auto';
+    const queue = Object.hasOwn(catalogLists, next)
+      ? [next, ...lists.filter((id) => id !== next)]
+      : lists;
     for (const key of Object.keys(catalogLists))
-      if (!lists.includes(key)) delete state.discoveryRails[key];
+      if (!queue.includes(key)) delete state.discoveryRails[key];
     const previous = state.publicLists || [];
-    const next = validFeatured(featured, lists) ? featured : 'auto';
+
     const changed = state.featured === null || (state.featured ?? 'auto') !== next;
     state.featured = next;
     state.publicLists = lists;
-    if (changed || (previous.length && previous.join() !== lists.join())) refresh();
-    if (!lists.length) return;
-    const queue = lists.includes(next) ? [next, ...lists.filter((id) => id !== next)] : lists;
+    const hasRows =
+      previous.length || lists.some((id) => state.discoveryRails[id]?.results?.length);
+    if (changed || (hasRows && previous.join() !== lists.join())) refresh();
     let index = 0,
       timer;
     function flush() {

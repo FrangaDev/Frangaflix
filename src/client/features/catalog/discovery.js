@@ -1,21 +1,11 @@
 // @ts-check
-import { featuredLists } from '../../../shared/catalog-addons.js';
+import { featuredLists, PLATFORMS } from '../../../shared/catalog-addons.js';
 import { countdown, releaseTime } from '../../core/release-date.js';
 import { homeLayout } from './home-layout.js';
 import { catalogSections, createPublicLists } from './public-lists.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { rankForYou } from './for-you.js';
 import { createHeroCarousel } from './hero-carousel.js';
-
-const PLATFORMS = [
-  ['netflix', 'Netflix'],
-  ['primevideo', 'Prime Video'],
-  ['hbomax', 'HBO Max'],
-  ['disney', 'Disney+'],
-  ['appletv', 'Apple TV+'],
-  ['paramount', 'Paramount+'],
-  ['hulu', 'Hulu'],
-];
 
 /**
  * Portada y selecciones de descubrimiento; conserva las acciones nativas de las tarjetas.
@@ -328,6 +318,11 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       restoreInteraction(next, saved);
     } else previous.remove();
   }
+  function ensureFeaturedPlatform() {
+    if (loadingHome) return;
+    const name = PLATFORMS.find(([key]) => state.featured === 'platform_' + key)?.[0];
+    if (name && !state.platforms[name]?.length && !failed.has(name)) void loadPlatform(name);
+  }
   async function loadPlatform(name) {
     if (pending.has(name)) return;
     pending.add(name);
@@ -355,6 +350,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       if (updated && state.view === 'home' && !state.searchTerm) {
         dependencies.filters.years?.(dependencies.catalog.allCatalogItems?.() || []);
         refreshForYou();
+        if (state.featured === 'platform_' + name) hero();
       }
       if (name === selectedPlatform) renderPlatforms();
     }
@@ -720,10 +716,12 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       // El catálogo habitual sigue disponible si cambia o falla la portada externa.
     }
     loadingHome = false;
+    ensureFeaturedPlatform();
     renderPlatforms();
     if (!state.platforms[selectedPlatform]) void loadPlatform(selectedPlatform);
   }
   const loadPublic = createPublicLists(dependencies, state, () => {
+    ensureFeaturedPlatform();
     if (state.searchTerm || !['home', 'movie', 'tv'].includes(state.view)) return;
     const content = el('content');
     const saved = rememberInteraction(content);

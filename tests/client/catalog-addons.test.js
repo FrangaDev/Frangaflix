@@ -50,3 +50,34 @@ it('actualiza el carrusel aun cuando no hay filas públicas', async () => {
   expect(state.featured).toBe('trending_movies');
   expect(refresh).toHaveBeenCalledOnce();
 });
+it('permite destacar Cinemeta sin activar su fila y la carga una sola vez', async () => {
+  const state = { discoveryRails: {} };
+  const api = vi
+    .fn()
+    .mockResolvedValueOnce({ lists: [], featured: 'series_year' })
+    .mockResolvedValueOnce({ results: [{ id: '42' }] });
+  await createPublicLists({ api }, state, vi.fn())();
+  expect(api).toHaveBeenLastCalledWith('/catalog?list=series_year');
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(state.discoveryRails.series_year.results[0].id).toBe('42');
+  expect(catalogSections(state)).toEqual([]);
+});
+it('mantiene la selección de destacados al apagar la fila', async () => {
+  const panel = document.createElement('div');
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ lists: ['series_top'], featured: 'series_top' }))
+    .mockResolvedValueOnce(Response.json({ lists: [], featured: 'series_top' }));
+  mountCatalogSettings(panel, { window, Event, AbortSignal, fetch }, () => true);
+  panel.querySelector('details').open = true;
+  await vi.waitFor(() => expect(panel.querySelectorAll('input')).toHaveLength(6));
+  const input = panel.querySelector('input');
+  input.checked = false;
+  input.dispatchEvent(new Event('change'));
+  const select = panel.querySelector('select');
+  expect(select.value).toBe('series_top');
+  expect(Array.from(select.options).some((o) => o.disabled)).toBe(false);
+  panel.querySelector('.primary').click();
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ lists: [], featured: 'series_top' });
+});
