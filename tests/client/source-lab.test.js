@@ -254,6 +254,30 @@ describe('Laboratorio experimental de fuentes', () => {
     });
   });
 
+  it('informa la etapa y el estado de la lista firmada de Movy', async () => {
+    resolver.resolve.mockResolvedValue({
+      sources: [
+        {
+          ...source,
+          provider: 'movy',
+          transports: source.transports.filter((t) => t.kind === 'signed'),
+        },
+      ],
+    });
+    await query();
+    get('play').click();
+    instances[0].emit('error', {
+      details: 'manifestLoadError',
+      fatal: true,
+      response: { code: 502 },
+      networkDetails: {
+        headers: new Headers({ 'X-Movy-Stage': 'proveedor', 'X-Movy-Status': '403' }),
+      },
+    });
+    expect(JSON.parse(get('report').textContent).eventos).toContainEqual(
+      expect.objectContaining({ evento: 'error_hls', etapaMovy: 'proveedor', httpProveedor: 403 }),
+    );
+  });
   it('protege el búfer UHD de Movy y espera las listas grandes sin cambiar los fragmentos', async () => {
     resolver.resolve.mockResolvedValue({
       sources: [{ ...source, provider: 'movy', server: 'Movy · Miami' }],

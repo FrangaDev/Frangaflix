@@ -258,3 +258,5 @@ Mientras `framePlaybackPaused` esté activo en `src/shared/frame-providers.js`, 
 FGX-176. En preview, Pages usa el servicio privado MOVY_PREVIEW (frangaflix-movy-preview) para películas. El Worker workers/movy-preview.js recibe solo POST /movie/{id} y usa BROWSER.quickAction con opciones fijas, sin token REST. Desplegar junto con src/server/lib/movy-action.js y src/shared/movy-site.js cuando cambien. Producción conserva REST.
 
 En Movy, las llamadas al servicio privado y a la verificación de credenciales usan redirección manual. Ningún destino redirigido recibe la consulta ni la credencial.
+
+Las listas .m3u8 de Movy con pase firmado admiten hasta dos redirecciones HTTPS en el mismo origen autorizado. Las rutas relativas usan la ubicación final. El laboratorio muestra etapaMovy y httpProveedor si Pages devuelve un fallo de lista, sin publicar enlaces ni el cuerpo del proveedor.

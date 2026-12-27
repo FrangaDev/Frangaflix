@@ -296,3 +296,42 @@ describe('interruptor de FrameXTV', () => {
     assert.equal(data.transport.frameProxy, false);
   });
 });
+
+async function movyPlaylist() {
+  const signer = await passSigner(new Request(ORIGIN, { headers: SESSION }));
+  const link = await signer.sign('https://cdn.test/first/master.m3u8', {
+    origin: 'https://www.movy.sc',
+    referer: 'https://www.movy.sc/',
+  });
+  return frameRoute(new Request(new URL(link, ORIGIN), { headers: SESSION }), {});
+}
+it('Movy resuelve la lista en el origen firmado y usa la base final', async () => {
+  const calls = upstream((url) =>
+    url.pathname.startsWith('/first')
+      ? new Response(null, { status: 302, headers: { Location: '/final/list' } })
+      : new Response('#EXTM3U\nchunk.ts'),
+  );
+  const response = await movyPlaylist();
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
+  const child = new URL((await response.text()).split('\n')[1], ORIGIN);
+  assert.equal(child.searchParams.get('u'), 'https://cdn.test/final/chunk.ts');
+});
+it('Movy informa el fallo de lista sin seguir otros orígenes ni divulgar respuestas', async () => {
+  for (const [status, stage] of [
+    [302, 'redireccion'],
+    [403, 'proveedor'],
+    [200, 'formato'],
+  ]) {
+    const calls = upstream(
+      () =>
+        new Response('private', { status, headers: { Location: 'https://other.test/private' } }),
+    );
+    const reply = await movyPlaylist();
+    assert.equal(calls.length, 1);
+    assert.equal(reply.status, 502);
+    assert.equal(reply.headers.get('X-Movy-Stage'), stage);
+    assert.equal(reply.headers.get('X-Movy-Status'), String(status));
+    assert.doesNotMatch(await reply.text(), /private/);
+  }
+});

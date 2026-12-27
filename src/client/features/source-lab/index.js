@@ -828,7 +828,25 @@ export function createSourceLab(dependencies, host = globalThis) {
           : /^(manifest|level)/.test(data?.details || '')
             ? 'lista'
             : 'otro';
+        const details = data?.networkDetails;
+        const header = (name) =>
+          details?.getResponseHeader?.(name) ?? details?.headers?.get?.(name);
+        const stage =
+          source.provider === 'movy' && transport.kind === 'signed' && resource === 'lista'
+            ? header('X-Movy-Stage')
+            : null;
         record('error_hls', {
+          ...([
+            'conexion',
+            'redireccion',
+            'proveedor',
+            'lectura',
+            'formato',
+            'referencias',
+            'tiempo',
+          ].includes(stage)
+            ? { etapaMovy: stage, httpProveedor: movyHttpStatus(Number(header('X-Movy-Status'))) }
+            : {}),
           fatal: !!data?.fatal,
           recurso: resource,
           http: code >= 100 && code <= 599 ? code : 0,

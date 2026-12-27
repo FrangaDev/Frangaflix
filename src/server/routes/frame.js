@@ -316,6 +316,15 @@ function rangeHeader(request, headers) {
   headers.Range = range;
   return true;
 }
+function movyFailure(stage, status = 0) {
+  const reply = json(
+    { success: false, error: 'No se pudo cargar la lista de Movy' },
+    status === 404 ? 404 : 502,
+  );
+  reply.headers.set('X-Movy-Stage', stage);
+  if (status) reply.headers.set('X-Movy-Status', String(status));
+  return reply;
+}
 function upstreamFailure(response) {
   if (response.status >= 300 && response.status < 400)
     return json(
@@ -398,13 +407,35 @@ async function directRoute(request, incoming, env, user) {
   const timeout = AbortSignal.timeout(
     prefixRequested ? (opened?.aioOrigin ? 20000 : 7000) : chunk ? 12000 : MEDIA_TIMEOUT_MS,
   );
+  const movyList = !opened && pass.requestOrigin === MOVY_SITE && isPlaylist('', target.pathname);
+  let stage = 'conexion';
   let receivedStatus = 0;
   try {
-    const result = await fetchSignedMedia(target, {
+    let result = await fetchSignedMedia(target, {
       headers,
       pass,
       signal: AbortSignal.any([request.signal, timeout]),
     });
+    if (movyList) {
+      for (let hop = 0; [301, 302, 303, 307, 308].includes(result.response.status); hop++) {
+        const redirect = result.response;
+        await redirect.body?.cancel();
+        const location = redirect.headers.get('Location');
+        if (!location || hop >= 2) return movyFailure('redireccion', redirect.status);
+        let next;
+        try {
+          next = mediaTarget(new URL(location, result.target).href);
+          if (next.origin !== pass.origin || next.hash) throw Error();
+        } catch {
+          return movyFailure('redireccion', redirect.status);
+        }
+        result = await fetchSignedMedia(next, {
+          headers,
+          pass,
+          signal: AbortSignal.any([request.signal, timeout]),
+        });
+      }
+    }
     const { response } = result;
     receivedStatus = response.status;
     target = result.target;
@@ -432,7 +463,7 @@ async function directRoute(request, incoming, env, user) {
         }
         return reply;
       }
-      return upstreamFailure(response);
+      return movyList ? movyFailure('proveedor', response.status) : upstreamFailure(response);
     }
     const max = opened?.aioOrigin ? await limitBytes(env) : 0;
     if (max) {
@@ -465,7 +496,7 @@ async function directRoute(request, incoming, env, user) {
         stream: Boolean(opened?.aioOrigin && !partialBinary),
       });
     if (chunk) return json(await nuveChunk(response, outHeaders, chunk));
-    if (!isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {
+    if (!movyList && !isPlaylist(outHeaders.get('Content-Type'), target.pathname)) {
       if (!opened)
         return new Response(response.body, { status: response.status, headers: outHeaders });
       outHeaders.set('Content-Security-Policy', "sandbox; default-src 'none'");
@@ -473,11 +504,16 @@ async function directRoute(request, incoming, env, user) {
         if (response.headers.has(name)) outHeaders.set(name, response.headers.get(name));
       return await nuveMediaBody(response, outHeaders);
     }
-    const text = opened
-      ? await extractionText(response, MAX_PLAYLIST_LENGTH)
-      : await response.text();
+    stage = 'lectura';
+    const text =
+      opened || movyList
+        ? await extractionText(response, MAX_PLAYLIST_LENGTH)
+        : await response.text();
     if (!text.trimStart().startsWith('#EXTM3U') || text.length > MAX_PLAYLIST_LENGTH)
-      return json({ success: false, error: 'Lista multimedia no válida' }, 502);
+      return movyList
+        ? movyFailure('formato', receivedStatus)
+        : json({ success: false, error: 'Lista multimedia no válida' }, 502);
+    stage = 'referencias';
     const issue = opened
       ? await nuveTicketSigner(request, env.ADDONS_ENCRYPTION_KEY, opened.grantId)
       : null;
@@ -500,6 +536,7 @@ async function directRoute(request, incoming, env, user) {
     return new Response(rewritten, { status: 200, headers: outHeaders });
   } catch (error) {
     const timedOut = timeout.aborted || error.name === 'TimeoutError';
+    if (movyList) return movyFailure(timedOut ? 'tiempo' : stage, receivedStatus);
     if (opened?.aioOrigin) {
       const redirect = error instanceof SignedMediaRedirectError ? error : null;
       const upstreamStatus = redirect?.status || receivedStatus;
