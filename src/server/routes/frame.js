@@ -1,3 +1,4 @@
+import { movyAttempt } from '../../shared/movy-status.js';
 import { MOVY_SITE } from '../../shared/movy-site.js';
 import { catalogMetadata } from '../lib/catalog-metadata.js';
 import { playbackBlock } from '../lib/control.js';
@@ -795,6 +796,8 @@ export async function frameRoute(request, env = {}, user = null) {
           error: error.message,
           code: error.code,
           upstreamStatus: error.upstreamStatus,
+          environment: env.ADDONS_STORAGE_SCOPE === 'production' ? 'production' : 'preview',
+          ...(error.directFailure ? { direct: movyAttempt('directa', error.directFailure) } : {}),
         },
         502,
       );

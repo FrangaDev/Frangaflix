@@ -344,6 +344,19 @@ export function createSources(dependencies, host = globalThis) {
             const detail = await response.json().catch(() => null);
             if (Object.hasOwn(MOVY_ERRORS, detail?.code || '')) {
               error.code = detail.code;
+              if (['preview', 'production'].includes(detail.environment))
+                error.movyEnvironment = detail.environment;
+              if (Object.hasOwn(MOVY_ERRORS, detail.direct?.codigo || ''))
+                error.attempts = [
+                  movyAttempt('directa', {
+                    code: detail.direct.codigo,
+                    upstreamStatus: detail.direct.httpProveedor,
+                  }),
+                  movyAttempt('browser_run', {
+                    code: detail.code,
+                    upstreamStatus: detail.upstreamStatus,
+                  }),
+                ];
               error.message = MOVY_ERRORS[detail.code];
               error.upstreamStatus = movyHttpStatus(detail.upstreamStatus);
             }
@@ -432,8 +445,9 @@ export function createSources(dependencies, host = globalThis) {
               failure.code = code;
               failure.upstreamStatus = movyHttpStatus(primary.upstreamStatus);
             }
+            failure.movyEnvironment = error.movyEnvironment;
             failure.attempts = [
-              movyAttempt('pages', error),
+              ...(error.attempts || [movyAttempt('pages', error)]),
               movyAttempt('navegador', fallbackError),
             ];
             throw failure;
@@ -746,6 +760,7 @@ export function createSources(dependencies, host = globalThis) {
       );
       failure.status = movyHttpStatus(error?.status);
       if (error?.attempts) failure.attempts = error.attempts;
+      if (error?.movyEnvironment) failure.movyEnvironment = error.movyEnvironment;
       if (Object.hasOwn(personalAddonErrors, error?.code || '')) {
         failure.provider = error.provider;
         failure.code = error.code;

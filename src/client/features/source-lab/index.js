@@ -146,7 +146,9 @@ export function createSourceLab(dependencies, host = globalThis) {
             ? 'FGX-113'
             : identity?.provider === 'aiostreams'
               ? 'FGX-112'
-              : 'FGX-106',
+              : identity?.provider === 'movy'
+                ? 'FGX-176'
+                : 'FGX-106',
         consulta: identity,
         prueba: {
           ...attempt,
@@ -350,6 +352,9 @@ export function createSourceLab(dependencies, host = globalThis) {
                 ? { httpProveedor: movyHttpStatus(error.upstreamStatus) }
                 : {}),
             }
+          : {}),
+        ...(movyCode && ['preview', 'production'].includes(error.movyEnvironment)
+          ? { entorno: error.movyEnvironment }
           : {}),
         ...(error?.attempts ? { intentos: error.attempts } : {}),
         ...(aioStreams ? { fuentesAIOStreams: aioStreams } : {}),

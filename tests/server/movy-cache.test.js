@@ -127,3 +127,21 @@ describe('caché interna de fuentes de Movy', () => {
     expect(cache.match).toHaveBeenCalledTimes(1);
   });
 });
+it('conserva el fallo directo y separa el 401 de Browser Run sin filtrar la respuesta', async () => {
+  cacheFixture();
+  browserUpstream(async () => new Response('secret-failure', { status: 401 }));
+  const response = await frameRoute(
+    new Request(origin + '/api/frame/stream?' + params(), {
+      headers: { Cookie: SESSION_COOKIE + '=' + 'a'.repeat(64) },
+    }),
+    env,
+  );
+  const data = await response.json();
+  expect(data).toMatchObject({
+    code: 'MOVY_BROWSER_AUTH',
+    upstreamStatus: 401,
+    environment: 'preview',
+    direct: { codigo: 'MOVY_SEED_FAILED', httpProveedor: 403 },
+  });
+  expect(JSON.stringify(data)).not.toMatch(/fixture-token|secret-failure/);
+});

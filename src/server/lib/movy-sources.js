@@ -51,10 +51,20 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
   let data;
   try {
     data = await resolveDirect(params, signal, globalThis, undefined, DIRECT_BEFORE_BROWSER_MS);
-  } catch {
+  } catch (directError) {
     // La extracción directa puede estar limitada en Pages. Browser Run tiene su propio plazo.
     signal.throwIfAborted();
-    data = await resolveMovyBrowser(params, signal, env);
+    try {
+      data = await resolveMovyBrowser(params, signal, env);
+    } catch (browserError) {
+      signal.throwIfAborted();
+      if (directError instanceof Error && browserError instanceof Error)
+        browserError.directFailure = {
+          code: directError.code,
+          upstreamStatus: directError.upstreamStatus,
+        };
+      throw browserError;
+    }
   }
   signal.throwIfAborted();
   if (key) {

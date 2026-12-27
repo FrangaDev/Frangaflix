@@ -299,3 +299,32 @@ describe('Movy en el reproductor', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
+it('Pages identifica la consulta directa y el rechazo de Browser Run sin copiar campos externos', async () => {
+  const fetch = vi.fn(async () =>
+    Response.json(
+      {
+        environment: 'preview',
+        code: 'MOVY_BROWSER_AUTH',
+        upstreamStatus: 401,
+        direct: { codigo: 'MOVY_SEED_FAILED', httpProveedor: 403, secret: 'private' },
+      },
+      { status: 502 },
+    ),
+  );
+  const sources = createSources({}, { location: new URL('https://frangaflix.test/'), fetch });
+  sources.setBrowserQueryMode('pages');
+  const error = await sources
+    .resolve(
+      { id: '969681', type: 'movie' },
+      { season: 1, episode: 1 },
+      'movy',
+      new AbortController().signal,
+      () => {},
+    )
+    .catch((e) => e);
+  expect(error.movyEnvironment).toBe('preview');
+  expect(error.attempts).toEqual([
+    { via: 'directa', http: 0, codigo: 'MOVY_SEED_FAILED', httpProveedor: 403 },
+    { via: 'browser_run', http: 0, codigo: 'MOVY_BROWSER_AUTH', httpProveedor: 401 },
+  ]);
+});
