@@ -48,6 +48,7 @@ import {
 export function createCatalog(dependencies, host = globalThis) {
   const environment = browserEnvironment(host);
   const state = createCatalogState();
+  if (dependencies.account) state.featured = null;
   state.libraryMode = dependencies.account?.mode;
   const controller = {};
   const ports = Object.create(dependencies, { catalog: { get: () => controller } });
@@ -212,7 +213,10 @@ export function createCatalog(dependencies, host = globalThis) {
   let loadedFor;
   function refreshLists() {
     const owner = dependencies.account?.user?.id;
-    if (owner && owner !== loadedFor) void controller.discovery.loadPublic();
+    if (owner && owner !== loadedFor) {
+      state.featured = null;
+      void controller.discovery.loadPublic();
+    } else if (!owner && state.featured === null) state.featured = 'auto';
     loadedFor = owner;
   }
   environment.window.addEventListener('frangaflix:library-updated', refreshLists);

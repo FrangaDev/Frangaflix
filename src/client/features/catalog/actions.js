@@ -262,6 +262,7 @@ export function createInit(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   async function init() {
     let updated = false;
+    catalogState.homePending = true;
     function display(data) {
       environment.document?.getElementById?.('catalog-loading')?.remove();
       catalogState.catalog = data;
@@ -288,13 +289,23 @@ export function createInit(dependencies, catalogState, host = globalThis) {
     try {
       const data = await dependencies.api('/api/home');
       if (!data?.rails) throw Error('Catálogo no válido');
+      catalogState.homePending = false;
       display(data);
       updated = true;
       dependencies.dom.notice(
         'Catálogo actualizado · La disponibilidad se comprueba al reproducir.',
       );
     } catch {
+      catalogState.homePending = false;
       const available = await fallback;
+      if (
+        available &&
+        catalogState.featured &&
+        catalogState.featured !== 'auto' &&
+        catalogState.view === 'home' &&
+        !catalogState.searchTerm
+      )
+        dependencies.catalog.discovery?.hero?.(catalogState.catalog?.hero);
       const discovered = !!catalogState.discoveryRails?.discovery_trending?.results?.length;
       dependencies.dom.notice(
         discovered

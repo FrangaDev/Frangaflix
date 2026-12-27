@@ -410,6 +410,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       schedule();
       return;
     }
+    if (dependencies.isHome()) root.hidden = false;
     const selected = choices.findIndex((item) => dependencies.media.key(item) === selectedKey);
     index = selected >= 0 ? selected : 0;
     const nextSignature = JSON.stringify(

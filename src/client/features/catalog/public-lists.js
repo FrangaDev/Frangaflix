@@ -20,11 +20,12 @@ export function createPublicLists(dependencies, state, refresh) {
       if (!lists.includes(key)) delete state.discoveryRails[key];
     const previous = state.publicLists || [];
     const next = validFeatured(featured, lists) ? featured : 'auto';
-    const changed = (state.featured ?? 'auto') !== next;
+    const changed = state.featured === null || (state.featured ?? 'auto') !== next;
     state.featured = next;
     state.publicLists = lists;
     if (changed || (previous.length && previous.join() !== lists.join())) refresh();
     if (!lists.length) return;
+    const queue = lists.includes(next) ? [next, ...lists.filter((id) => id !== next)] : lists;
     let index = 0,
       timer;
     function flush() {
@@ -33,8 +34,8 @@ export function createPublicLists(dependencies, state, refresh) {
       if (current === revision) refresh();
     }
     async function worker() {
-      while (current === revision && index < lists.length) {
-        const id = lists[index++];
+      while (current === revision && index < queue.length) {
+        const id = queue[index++];
         const result = await dependencies.api('/catalog?list=' + id).catch(() => null);
         if (current !== revision) return;
         if (

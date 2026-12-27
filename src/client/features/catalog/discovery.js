@@ -69,17 +69,17 @@ export function createDiscovery(dependencies, state, host = globalThis) {
   function hero(fallback) {
     const eligible = (item) => item.backdrop && layout.visible(item);
     const source = state.featured;
+    const automatic = source === undefined || source === 'auto';
+    const collection = automatic ? 'En el foco' : featuredLists[source];
     const choices =
-      source && source !== 'auto' ? items(source, source).filter(eligible).slice(0, 10) : [];
-    const collection =
-      !source || source === 'auto'
-        ? 'En el foco'
-        : choices.length
-          ? featuredLists[source]
-          : 'Selección automática';
-    if (!choices.length)
-      choices.push(...items('discovery_trending', 'trending_movies').filter(eligible).slice(0, 5));
-    if (!choices.length && fallback) {
+      source === null
+        ? []
+        : automatic
+          ? items('discovery_trending', 'trending_movies').filter(eligible).slice(0, 5)
+          : state.homePending && !state.discoveryRails[source]
+            ? []
+            : items(source, source).filter(eligible).slice(0, 10);
+    if (automatic && !choices.length && fallback) {
       const item = dependencies.media.normalize(fallback);
       if (layout.visible(item)) choices.push(item);
     }

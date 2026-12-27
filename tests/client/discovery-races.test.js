@@ -268,7 +268,7 @@ it('conserva la portada al actualizar la puntuación y espera a la imagen nueva'
   again.dispatchEvent(loaded());
   expect(animate).toHaveBeenCalledTimes(1);
 });
-it('elige hasta diez películas semanales y vuelve a cinco tendencias si falta la lista', () => {
+it('espera la configuración y muestra solo la colección elegida', () => {
   const f = fixture(vi.fn());
   const results = Array.from({ length: 12 }, (_, i) => ({
     ...movie,
@@ -278,13 +278,24 @@ it('elige hasta diez películas semanales y vuelve a cinco tendencias si falta l
   }));
   f.state.catalog.rails.trending_movies.results = results;
   f.state.discoveryRails.discovery_trending = { results: results.slice().reverse() };
+  f.state.featured = null;
+  f.discovery.hero(results[0]);
+  expect(f.get('hero').hidden).toBe(true);
   f.state.featured = 'trending_movies';
+  f.state.homePending = true;
+  f.discovery.hero(results[0]);
+  expect(f.get('hero').hidden).toBe(true);
+  f.state.homePending = false;
   f.discovery.hero();
   const dots = () => f.get('hero').querySelectorAll('.hero-dot');
   expect(dots()).toHaveLength(10);
   expect(dots()[0].getAttribute('aria-label')).toContain('Semanal 0');
   f.state.featured = 'discovery_recent';
   f.discovery.hero();
+  expect(f.get('hero').hidden).toBe(true);
+  f.state.featured = 'auto';
+  f.discovery.hero();
+  expect(f.get('hero').hidden).toBe(false);
   expect(dots()).toHaveLength(5);
   expect(dots()[0].getAttribute('aria-label')).toContain('Semanal 11');
   f.window.close();
