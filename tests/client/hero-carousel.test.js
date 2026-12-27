@@ -73,6 +73,17 @@ afterEach(async () => {
 });
 
 describe('carrusel de destacados', () => {
+  it('renueva el logo al cambiar de título y conserva el texto ante errores', () => {
+    const f = fixture();
+    f.carousel.render(items.map((m, i) => ({ ...m, imdb: 'tt123456' + i })));
+    const logo = () => f.root.querySelector('.featured-logo');
+    expect(logo().src).toContain('tt1234560');
+    f.control('Siguiente destacado').click();
+    expect(logo().src).toContain('tt1234561');
+    logo().dispatchEvent(new f.window.Event('error'));
+    expect(logo()).toBeNull();
+    expect(f.title()).toBe('Destacado 2');
+  });
   it('avanza cada siete segundos, vuelve al principio y no duplica temporizadores al renderizar', async () => {
     const f = fixture();
     f.carousel.render(items);

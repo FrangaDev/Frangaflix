@@ -152,6 +152,7 @@ export function createMetadata(dependencies, host = globalThis) {
         typeof item === 'string'
           ? { name: item, character: '', image: '' }
           : {
+              ...(/^[1-9]\d{0,11}$/.test(item?.tmdbPerson) ? { tmdbPerson: item.tmdbPerson } : {}),
               name: typeof item?.name === 'string' ? item.name : '',
               character: typeof item?.character === 'string' ? item.character : '',
               image: safeImage(item?.profile || item?.profile_path || item?.image),

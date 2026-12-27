@@ -2,9 +2,10 @@
 import { browserEnvironment } from '../../core/environment.js';
 import { backdropArtwork } from '../../core/artwork.js';
 
+import { titleLogo } from './title-logo.js';
 const INTERVAL_MS = 7000;
-const ARTWORK_MS = 480;
-const CONTENT_MS = 300;
+const ARTWORK_MS = 620;
+const CONTENT_MS = 360;
 const SWIPE_MIN_PX = 45;
 const SWIPE_AXIS_RATIO = 1.25;
 const ICONS = {
@@ -156,7 +157,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
           };
           const exit = old.animate([{ opacity: 1 }, { opacity: 0 }], timing);
           const enter = next.animate(
-            [{ transform: 'scale(1.045)' }, { transform: 'scale(1)' }],
+            [{ transform: 'scale(1.025)' }, { transform: 'scale(1)' }],
             timing,
           );
           exit.onfinish = () => {
@@ -177,13 +178,10 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     title.textContent = item.title;
     const previousLogo = root.querySelector('.featured-logo');
     if (!document.body.classList.contains('tv-mode')) {
-      const url =
-        item.logo ||
-        (/^tt\d{5,12}$/.test(item.imdb)
-          ? 'https://images.metahub.space/logo/medium/' + item.imdb + '/img'
-          : null);
-      if (previousLogo?.getAttribute('src') !== url) previousLogo?.remove();
-      if (url && !previousLogo?.isConnected) {
+      const url = titleLogo(item);
+      const sameLogo = previousLogo?.getAttribute('src') === url;
+      if (!sameLogo) previousLogo?.remove();
+      if (url && !sameLogo) {
         const logo = document.createElement('img');
         logo.className = 'featured-logo';
         logo.alt = '';
@@ -197,7 +195,11 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       }
     }
     title.classList.toggle('long-title', item.title.length > 32);
-    root.querySelector('.eyebrow').textContent = 'EN EL FOCO';
+    root.querySelector('.eyebrow').textContent =
+      'EN EL FOCO · ' +
+      String(index + 1).padStart(2, '0') +
+      ' / ' +
+      String(choices.length).padStart(2, '0');
     dependencies.dom.$('hero-description').textContent =
       item.overview || 'Encontrá tu próxima historia entre las tendencias de la semana.';
     let meta = root.querySelector('.hero-meta');
@@ -266,8 +268,8 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       trackAnimation(
         root.querySelector('.hero-content').animate(
           [
-            { opacity: 0.6, transform: 'translateY(8px)' },
-            { opacity: 1, transform: 'translateY(0)' },
+            { opacity: 0.35, transform: 'translateX(' + (direction > 0 ? 12 : -12) + 'px)' },
+            { opacity: 1, transform: 'translateX(0)' },
           ],
           {
             duration: document.body.dataset.motion === 'soft' ? 150 : CONTENT_MS,

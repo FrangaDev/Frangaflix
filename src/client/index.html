@@ -393,6 +393,7 @@
         </button>
       </div>
       <div id="detail-backdrop" hidden aria-hidden="true"></div>
+      <div id="detail-brand" aria-hidden="true"></div>
       <section id="detail-summary" aria-label="Ficha y acciones">
         <div id="detail-info"></div>
         <p id="detail-overview" class="detail-overview"></p>
@@ -851,7 +852,18 @@
       <section id="cast-section" class="detail-discovery" hidden aria-labelledby="cast-heading">
         <div class="discovery-head">
           <h3 id="cast-heading">Reparto y personajes</h3>
-          <span id="cast-count" class="fine"></span>
+          <div class="cast-actions">
+            <span id="cast-count" class="fine"></span
+            ><button
+              hidden
+              type="button"
+              id="cast-expand"
+              aria-controls="cast-members"
+              aria-expanded="false"
+            >
+              Ver todo
+            </button>
+          </div>
         </div>
         <div id="cast-members" class="cast-rail" role="list" aria-label="Reparto"></div>
       </section>

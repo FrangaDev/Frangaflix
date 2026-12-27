@@ -1,4 +1,5 @@
 // @ts-check
+import { showTitleLogo } from './title-logo.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { createEpisodeBrowser } from './episode-browser.js';
 
@@ -39,6 +40,13 @@ export function createDetails(dependencies, host = globalThis) {
   );
   const renderSeasonTabs = episodeBrowser.renderSeasonTabs;
   const renderEpisodes = episodeBrowser.render;
+  const expand = el('cast-expand');
+  function expandCast(open) {
+    el('cast-members').classList.toggle('expanded', open);
+    expand.setAttribute('aria-expanded', String(open));
+    expand.textContent = open ? 'Ver menos' : 'Ver todo';
+  }
+  if (expand) expand.onclick = () => expandCast(expand.getAttribute('aria-expanded') !== 'true');
   function renderCast(items) {
     const root = el('cast-members');
     root.replaceChildren();
@@ -73,11 +81,20 @@ export function createDetails(dependencies, host = globalThis) {
       }
       const name = environment.document.createElement('strong'),
         character = environment.document.createElement('span');
-      name.textContent = person.name;
+      if (/^[1-9]\d{0,11}$/.test(person.tmdbPerson)) {
+        const link = environment.document.createElement('a');
+        link.href = 'https://www.themoviedb.org/person/' + person.tmdbPerson;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = 'Ver filmografía en TMDB · ' + person.name;
+        link.textContent = person.name;
+        name.append(link);
+      } else name.textContent = person.name;
       character.textContent = person.character;
       item.append(portrait, name, character);
       root.append(item);
     }
+    if (expand) expand.hidden = members.length < 4;
     el('cast-section').hidden = !members.length;
     el('cast-count').textContent =
       members.length + (members.length === 1 ? ' integrante' : ' integrantes');
@@ -101,6 +118,11 @@ export function createDetails(dependencies, host = globalThis) {
     controller = new environment.AbortController();
     const signal = controller.signal;
     current = media;
+    if (expand) expandCast(false);
+    el('cast-members').scrollLeft = 0;
+    const brand = el('detail-brand');
+    brand?.replaceChildren();
+    if (media.backdrop) showTitleLogo(brand, media);
     details = null;
     episodeBrowser.reset();
     detailFailed = false;
@@ -141,7 +163,8 @@ export function createDetails(dependencies, host = globalThis) {
       const data = await dependencies.metadata.load(media, signal);
       if (signal.aborted || current !== media) return;
       details = data;
-      media.imdb = data.imdb;
+      media.imdb = data.imdb || media.imdb;
+      if (media.backdrop) showTitleLogo(brand, media);
       el('extended-info').replaceChildren();
       const info = environment.document.createElement('p');
       info.className = 'fine';

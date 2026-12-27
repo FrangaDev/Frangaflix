@@ -129,3 +129,5 @@ Para un IMDb conocido, la carga de temporadas y episodios comienza en cuanto TVM
 En la lista web, el número se separa del título y la miniatura se funde con la fila. La búsqueda mantiene el código de temporada y episodio. Solo se muestra una valoración del episodio si el catálogo aporta una nota positiva de hasta diez.
 
 Por encima de 800 px, el explorador web ocupa el 92 % del ancho de la ventana. Las miniaturas de lista se desvanecen antes del borde derecho, conservando visibles los indicadores de progreso.
+
+En web, la ficha con fondo muestra el logo disponible sin desplazar el título. El reparto puede expandirse a una cuadrícula y los nombres con identificador TMDB enlazan a su ficha externa. El carrusel renueva el logo al cambiar de título y conserva el texto ante errores.

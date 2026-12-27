@@ -29,6 +29,7 @@ function castList(items) {
     .filter((item) => typeof item?.name === 'string')
     .slice(0, 30)
     .map((item) => ({
+      ...(/^[1-9]\d{0,11}$/.test(item.id) ? { tmdbPerson: String(item.id) } : {}),
       name: item.name,
       character: item.character || item.roles?.[0]?.character || '',
       profile: portrait(item.profile_path) || portrait(item.profile) || portrait(item.image),
