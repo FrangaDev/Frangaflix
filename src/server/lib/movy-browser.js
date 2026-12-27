@@ -1,3 +1,4 @@
+import { MOVY_SITE } from '../../shared/movy-site.js';
 // @ts-check
 import { decryptMovy } from '../../shared/movy-codec.js';
 import { normalizeMovyData, MovySourceError } from '../../shared/movy-sources.js';
@@ -77,7 +78,11 @@ export async function resolveMovyBrowser(params, parent, env) {
   const id = params.get('id') || '';
   if (!/^\d{1,12}$/.test(id) || params.get('type') !== 'movie')
     throw new MovySourceError('MOVY_BROWSER_FAILED');
-  if (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !env.MOVY_BROWSER_TOKEN)
+  const token =
+    typeof env.MOVY_BROWSER_TOKEN === 'string'
+      ? env.MOVY_BROWSER_TOKEN.trim().replace(/^Bearer[ \t]+/i, '')
+      : '';
+  if (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !token || /\s/.test(token))
     throw new MovySourceError('MOVY_BROWSER_CONFIG');
   parent.throwIfAborted();
   try {
@@ -90,11 +95,11 @@ export async function resolveMovyBrowser(params, parent, env) {
         redirect: 'manual',
         signal: AbortSignal.any([parent, AbortSignal.timeout(35000)]),
         headers: {
-          Authorization: 'Bearer ' + env.MOVY_BROWSER_TOKEN,
+          Authorization: 'Bearer ' + token,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          url: 'https://www.movy.sx/movie/' + id + '?play=true',
+          url: MOVY_SITE + '/movie/' + id + '?play=true',
           gotoOptions: { waitUntil: 'domcontentloaded', timeout: 12000 },
           addScriptTag: [{ content: MOVY_BROWSER_SCRIPT }],
           waitForSelector: {

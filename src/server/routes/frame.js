@@ -1,3 +1,4 @@
+import { MOVY_SITE } from '../../shared/movy-site.js';
 import { catalogMetadata } from '../lib/catalog-metadata.js';
 import { playbackBlock } from '../lib/control.js';
 import { framePlaybackPaused, pausedProvider } from '../../shared/frame-playback.js';
@@ -276,8 +277,8 @@ async function streamPayload(
         const proxy = new URL('/api/proxy', UPSTREAM);
         proxy.searchParams.set('url', target.url);
         if (movy) {
-          proxy.searchParams.set('ref', 'https://www.movy.sx/');
-          proxy.searchParams.set('origin', 'https://www.movy.sx');
+          proxy.searchParams.set('ref', MOVY_SITE + '/');
+          proxy.searchParams.set('origin', MOVY_SITE);
         }
         normalized.frameUrl = address(proxy.href, origin);
       }

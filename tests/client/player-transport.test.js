@@ -1597,3 +1597,13 @@ it('espera el inventario real antes del primer Play automático', async () => {
   assert.deepEqual(events, ['inventario', 'consulta']);
   player.stop();
 });
+it('muestra el motivo de rechazo del navegador remoto al elegir Movy', async () => {
+  const { player, messages } = harness([], async () => {
+    throw Object.assign(Error('interno'), { code: 'MOVY_BROWSER_AUTH' });
+  });
+  await player.play({ type: 'movie', id: '603', title: 'Matrix' }, null, 0, () => {}, {
+    provider: 'movy',
+  });
+  assert.match(messages.at(-1), /Cloudflare rechazó/);
+  player.stop();
+});

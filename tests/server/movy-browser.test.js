@@ -62,7 +62,7 @@ describe('Movy mediante navegador remoto', () => {
       expect(options.redirect).toBe('manual');
       expect(options.headers.Authorization).toBe('Bearer fixture-browser-secret');
       const request = JSON.parse(options.body);
-      expect(request.url).toBe('https://www.movy.sx/movie/603?play=true');
+      expect(request.url).toBe('https://www.movy.sc/movie/603?play=true');
       expect(request.waitForTimeout).toBeUndefined();
       expect(request.waitForSelector).toEqual({
         selector: 'meta[name="fgx-movy-source"][data-ready="true"]',
@@ -227,4 +227,17 @@ describe('Movy mediante navegador remoto', () => {
     }
     expect(error).toMatchObject({ code: 'MOVY_SOURCES_FAILED', upstreamStatus: 401 });
   });
+});
+it('normaliza el prefijo Bearer de Browser Run y conserva el diagnóstico 401 sin filtrar credenciales', async () => {
+  const fetch = vi.fn(async () => new Response(null, { status: 401 }));
+  vi.stubGlobal('fetch', fetch);
+  const result = resolveMovyBrowser(params(), new AbortController().signal, {
+    ...env,
+    MOVY_BROWSER_TOKEN: ' Bearer fixture-token  ',
+  });
+  await expect(result).rejects.toMatchObject({ code: 'MOVY_BROWSER_AUTH', upstreamStatus: 401 });
+  expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer fixture-token');
+  expect(JSON.parse(fetch.mock.calls[0][1].body).url).toBe(
+    'https://www.movy.sc/movie/603?play=true',
+  );
 });

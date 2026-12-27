@@ -34,6 +34,7 @@ import {
   fallbackFrameProviders,
   isRetiredFrameProvider,
 } from '../../../shared/frame-providers.js';
+import { MOVY_ERRORS } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
   personalAddonErrors,
@@ -2428,6 +2429,10 @@ export function createPlayer(dependencies, host = globalThis) {
       listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
+      if (requestedProvider === 'movy' && Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
+        status(MOVY_ERRORS[error.code] + ' Podés elegir otro proveedor.', true);
+        return;
+      }
       if (error?.code === 'NO_AUTO_ADDONS') {
         status(
           'No hay complementos habilitados para Automático. Revisá Tu cuenta → Administrar complementos.',
