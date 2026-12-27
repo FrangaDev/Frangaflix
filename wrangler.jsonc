@@ -20,6 +20,7 @@
   ],
   "env": {
     "preview": {
+      "services": [{ "binding": "MOVY_PREVIEW", "service": "frangaflix-movy-preview" }],
       "vars": {
         "USAGE_CLEANUP": "false",
         "MOVY_BROWSER_ENABLED": "true",

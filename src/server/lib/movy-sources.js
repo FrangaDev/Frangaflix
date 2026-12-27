@@ -12,8 +12,8 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
   if (
     env.MOVY_BROWSER_ENABLED !== 'true' ||
     params.get('type') !== 'movie' ||
-    !/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') ||
-    !env.MOVY_BROWSER_TOKEN
+    (!env.MOVY_PREVIEW &&
+      (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !env.MOVY_BROWSER_TOKEN))
   )
     return resolveDirect(params, signal);
   signal.throwIfAborted();

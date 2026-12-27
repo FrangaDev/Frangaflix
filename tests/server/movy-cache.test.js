@@ -197,3 +197,35 @@ it.each([
     expect(JSON.stringify(data)).not.toMatch(/private|fixture-token/);
   },
 );
+
+it('preview utiliza el servicio privado sin credencial REST ni parámetros externos', async () => {
+  cacheFixture();
+  const { browser } = browserUpstream(async () => new Response(null, { status: 401 }));
+  const worker = (await import('../../workers/movy-preview.js')).default;
+  const quickAction = vi.fn(async () => success());
+  const service = {
+    fetch: async (url, options) => {
+      expect(options.headers).toBeUndefined();
+      return worker.fetch(new Request(url, options), { BROWSER: { quickAction } });
+    },
+  };
+  await expect(
+    resolveMovySources(
+      params(),
+      signal(),
+      { MOVY_BROWSER_ENABLED: 'true', MOVY_PREVIEW: service },
+      origin,
+    ),
+  ).resolves.toMatchObject({ success: true });
+  expect(browser).not.toHaveBeenCalled();
+  expect(quickAction).toHaveBeenCalledWith(
+    'content',
+    expect.objectContaining({ url: 'https://www.movy.sc/movie/603?play=true' }),
+  );
+  for (const path of ['/movie/abc', '/movie/1234567890123', '/other']) {
+    expect(
+      (await worker.fetch(new Request('https://movy.internal' + path, { method: 'POST' }), {}))
+        .status,
+    ).toBe(404);
+  }
+});
