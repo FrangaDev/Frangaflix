@@ -9,3 +9,5 @@ Las filas se cargan de a dos, con hasta 12 títulos por fila y tres consultas si
 El buscador usa las listas populares habilitadas como respaldo de la primera página si la consulta habitual falla o no da resultados. Se conservan el catálogo previo, las fuentes de reproducción y el historial. Los títulos y las sinopsis de Cinemeta pueden estar en inglés.
 
 El selector Destacados del inicio es global por entorno. Automático conserva cinco tendencias. El Top 10 semanal de películas usa trending/movie/week. El Top 10 general sigue la fila de tendencias de descubrimiento. Se pueden elegir también colecciones del inicio y filas activas de Cinemeta. Se toman hasta diez títulos visibles con fondo, en orden de catálogo. Si faltan, se vuelve temporalmente a Automático. Las configuraciones anteriores mantienen sus filas.
+
+Al guardar, las otras pestañas del mismo origen vuelven a consultar la configuración. El carrusel indica la colección efectiva y empieza en su primer título al cambiar de lista. Si la lista aún no aporta imágenes elegibles, la cabecera identifica el respaldo automático.

@@ -5,14 +5,13 @@ body.tv-mode #cast-expand {
 body:not(.tv-mode) {
   & #detail.has-backdrop:not(.cinema) #detail-brand {
     display: block;
-    position: relative;
-    height: 0;
+    position: absolute;
+    bottom: calc(100% + 24px);
+    left: 0;
     pointer-events: none;
   }
   & #detail-brand img {
-    position: absolute;
-    bottom: 116px;
-    left: 0;
+    vertical-align: bottom;
     width: min(36vw, 400px);
     height: clamp(80px, 10vw, 150px);
     object-fit: contain;
@@ -99,7 +98,6 @@ body:not(.tv-mode) {
   }
   @media (max-width: 560px) {
     & #detail-brand img {
-      bottom: 74px;
       width: 55vw;
     }
     & #cast-members {

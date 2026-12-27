@@ -205,6 +205,10 @@ export function createCatalog(dependencies, host = globalThis) {
     'frangaflix:catalog-updated',
     controller.discovery.loadPublic,
   );
+  environment.window.addEventListener('storage', (event) => {
+    if (event.key === 'frangaflix:catalog-updated' && dependencies.account?.user?.id)
+      void controller.discovery.loadPublic();
+  });
   let loadedFor;
   function refreshLists() {
     const owner = dependencies.account?.user?.id;

@@ -29,6 +29,7 @@ export function createHeroCarousel(dependencies, host = globalThis) {
   const still = () =>
     reducedMotion?.matches ||
     (!document.body.classList.contains('tv-mode') && document.body.dataset.motion === 'off');
+  let collection = 'En el foco';
   let choices = [];
   let index = 0;
   let timer;
@@ -196,7 +197,8 @@ export function createHeroCarousel(dependencies, host = globalThis) {
     }
     title.classList.toggle('long-title', item.title.length > 32);
     root.querySelector('.eyebrow').textContent =
-      'EN EL FOCO · ' +
+      collection.toUpperCase() +
+      ' · ' +
       String(index + 1).padStart(2, '0') +
       ' / ' +
       String(choices.length).padStart(2, '0');
@@ -393,13 +395,15 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       attributeFilter: ['hidden'],
     });
   }
-  function render(items) {
+  function render(items, label = 'En el foco') {
     init();
     const focused = pagination.contains(document.activeElement) ? document.activeElement : null;
     const focusedLabel = focused?.getAttribute('aria-label');
     const focusedDot = dots.indexOf(focused);
     const focusedKey = focusedDot >= 0 && dependencies.media.key(choices[focusedDot]);
-    const selectedKey = choices[index] && dependencies.media.key(choices[index]);
+    const selectedKey =
+      collection === label && choices[index] && dependencies.media.key(choices[index]);
+    collection = label;
     choices = items;
     if (!choices.length) {
       root.hidden = true;

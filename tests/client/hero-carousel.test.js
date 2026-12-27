@@ -73,6 +73,13 @@ afterEach(async () => {
 });
 
 describe('carrusel de destacados', () => {
+  it('al cambiar de colección vuelve al primer título aunque compartan películas', () => {
+    const f = fixture();
+    f.control('Siguiente destacado').click();
+    f.carousel.render(items, 'Recién añadidos');
+    expect(f.title()).toBe('Destacado 1');
+    expect(f.root.querySelector('.eyebrow').textContent).toContain('RECIÉN AÑADIDOS');
+  });
   it('renueva el logo al cambiar de título y conserva el texto ante errores', () => {
     const f = fixture();
     f.carousel.render(items.map((m, i) => ({ ...m, imdb: 'tt123456' + i })));

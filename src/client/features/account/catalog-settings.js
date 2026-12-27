@@ -95,8 +95,14 @@ export function mountCatalogSettings(panel, environment, authorized) {
       order = [...lists, ...Object.keys(catalogLists).filter((id) => !enabled.has(id))];
       render();
       status.textContent = write ? 'Guardado. Los demás usuarios verán el cambio al recargar.' : '';
-      if (write)
+      if (write) {
         environment.window.dispatchEvent(new environment.Event('frangaflix:catalog-updated'));
+        try {
+          environment.window.localStorage.setItem('frangaflix:catalog-updated', String(Date.now()));
+        } catch {
+          status.textContent = 'Guardado. Recargá el inicio para aplicar el cambio.';
+        }
+      }
     } catch {
       if (token === revision)
         status.textContent = 'No se pudo completar la operación. Volvé a intentarlo.';

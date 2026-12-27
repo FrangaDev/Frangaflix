@@ -1,4 +1,5 @@
 // @ts-check
+import { featuredLists } from '../../../shared/catalog-addons.js';
 import { countdown, releaseTime } from '../../core/release-date.js';
 import { homeLayout } from './home-layout.js';
 import { catalogSections, createPublicLists } from './public-lists.js';
@@ -70,6 +71,12 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const source = state.featured;
     const choices =
       source && source !== 'auto' ? items(source, source).filter(eligible).slice(0, 10) : [];
+    const collection =
+      !source || source === 'auto'
+        ? 'En el foco'
+        : choices.length
+          ? featuredLists[source]
+          : 'Selección automática';
     if (!choices.length)
       choices.push(...items('discovery_trending', 'trending_movies').filter(eligible).slice(0, 5));
     if (!choices.length && fallback) {
@@ -87,6 +94,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         const extra = dependencies.media.normalize(match);
         return { ...item, logo: extra.logo, imdb: item.imdb || extra.imdb };
       }),
+      collection,
     );
   }
 
