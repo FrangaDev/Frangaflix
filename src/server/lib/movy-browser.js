@@ -86,7 +86,7 @@ export async function resolveMovyBrowser(params, parent, env) {
     throw new MovySourceError('MOVY_BROWSER_CONFIG');
   parent.throwIfAborted();
   try {
-    const signal = AbortSignal.any([parent, AbortSignal.timeout(35000)]);
+    const signal = AbortSignal.any([parent, AbortSignal.timeout(45000)]);
     const response = service
       ? await service.fetch('https://movy.internal/movie/' + id, {
           method: 'POST',

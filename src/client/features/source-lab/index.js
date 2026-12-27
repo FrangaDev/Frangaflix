@@ -240,7 +240,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('transport').disabled = !connections.length;
     get('play').disabled = !connections.length || !hlsReady;
   }
-  function addSources(batch) {
+  function addSources(batch, via = '') {
     const seen = new Set(found.map((source) => source.url));
     for (const source of batch || []) {
       if (!source.url || seen.has(source.url)) continue;
@@ -257,7 +257,10 @@ export function createSourceLab(dependencies, host = globalThis) {
     if (get('transport').disabled) connectionOptions();
     get('status').textContent =
       `${found.length} fuentes disponibles. Elegí una conexión y probala.`;
-    record('fuentes_disponibles', { cantidad: found.length });
+    record('fuentes_disponibles', {
+      cantidad: found.length,
+      ...(['cache', 'directa', 'browser_run', 'navegador'].includes(via) ? { via } : {}),
+    });
   }
   async function query(event) {
     event.preventDefault();
@@ -320,7 +323,7 @@ export function createSourceLab(dependencies, host = globalThis) {
         record('sin_fuentes');
         return;
       }
-      addSources(result.sources);
+      addSources(result.sources, provider === 'movy' ? result.movyVia : '');
       unsubscribe = result.subscribeAdditional?.((batch) => {
         if (!current.signal.aborted) addSources(batch);
       });

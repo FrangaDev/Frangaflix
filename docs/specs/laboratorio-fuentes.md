@@ -94,3 +94,5 @@ proveedor. Las pruebas locales automatizadas siguen usando sus fixtures y D1 de 
 Ante un 401 o 403 de Browser Run, el intento incluye `codigoCloudflare` si existe un código numérico válido. Se descartan mensajes y credenciales. Se admite el prefijo opcional `Authorization: Bearer`.
 
 En preview, ante MOVY_BROWSER_AUTH de un administrador, el servidor verifica el secreto en Cloudflare como token de usuario y, si hace falta, de cuenta. El informe muestra solo `estadoCredencial`. La comprobación tiene un límite conjunto de tres segundos. Un token activo puede carecer del permiso Browser Run Edit para la cuenta.
+
+FGX-176. El evento fuentes_disponibles de Movy identifica la vía confirmada (cache, directa, browser_run o navegador) sin registrar enlaces.

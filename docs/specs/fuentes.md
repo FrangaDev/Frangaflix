@@ -160,14 +160,14 @@ Run operativo por configuración usan el extractor directo con su plazo completo
 La configuración requiere un account y un token limitado a Browser Run guardado como
 secreto del servidor. Producción y previews usan credenciales independientes, con
 alcance limitado a Browser Run. La credencial de producción no tiene el vencimiento
-de siete días de la prueba experimental. Cada consulta tiene techo de 35 s y no reintenta límites del navegador. La captura
+de siete días de la prueba experimental. Cada consulta tiene techo de 45 s en Browser Run (56 s para la consulta de Pages desde el cliente) y no reintenta límites del navegador. La captura
 espera la marca de respuesta del script, con hasta quince segundos para observar la
 consulta y cinco para leerla, en lugar de una pausa fija.
 No guarda fuentes en D1 ni modifica requests por segmento. El plan gratuito tiene diez
 minutos diarios de navegador; alcanzar ese límite no activa un plan pago.
 
 La captura espera las consultas renovadas tras un 401 y no vuelve a usar la URL vencida.
-Pages reutiliza las fuentes normalizadas durante 60 segundos en una caché con nombre
+Pages reutiliza las fuentes normalizadas durante 180 segundos en una caché con nombre
 propio, separada del CDN público y con claves bajo el prefijo API protegido. Se separan
 por origen de preview e id. Las firmas se generan después para cada sesión; las respuestas
 al cliente conservan no-store. Esta caché es local al centro de datos y no coordina la cuota

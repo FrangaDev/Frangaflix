@@ -52,6 +52,8 @@ describe('caché interna de fuentes de Movy', () => {
     const first = await (await frameRoute(request('a'), env)).json();
     const secondResponse = await frameRoute(request('b'), env);
     const second = await secondResponse.json();
+    expect(first.movyVia).toBe('browser_run');
+    expect(second.movyVia).toBe('cache');
     expect(first.sources).toHaveLength(2);
     expect(second.sources).toHaveLength(2);
     expect(first.sources[0].signedUrl).not.toBe(second.sources[0].signedUrl);
@@ -73,6 +75,9 @@ describe('caché interna de fuentes de Movy', () => {
     await resolveMovySources(params(), signal(), env, origin);
     expect(browser).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(60001);
+    expect((await resolveMovySources(params(), signal(), env, origin)).movyVia).toBe('cache');
+    expect(browser).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(120000);
     await resolveMovySources(params(), signal(), env, origin);
     await resolveMovySources(params(), signal(), env, 'https://other.frangaflix.test');
     expect(browser).toHaveBeenCalledTimes(3);

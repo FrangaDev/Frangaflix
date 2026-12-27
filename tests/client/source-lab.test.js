@@ -272,12 +272,17 @@ describe('Laboratorio experimental de fuentes', () => {
   });
 
   it('identifica servidores conocidos de Movy sin exportar etiquetas arbitrarias', async () => {
+    get('provider').value = 'movy';
     resolver.resolve.mockResolvedValue({
+      movyVia: 'cache',
       sources: [{ ...source, provider: 'movy', server: 'Movy · Phoenix' }],
     });
     await query();
     get('play').click();
     expect(JSON.parse(get('report').textContent).prueba.servidorMovy).toBe('phoenix');
+    expect(JSON.parse(get('report').textContent).eventos).toContainEqual(
+      expect.objectContaining({ evento: 'fuentes_disponibles', via: 'cache' }),
+    );
     resolver.resolve.mockResolvedValue({
       sources: [
         { ...source, provider: 'movy', server: 'Movy · https://secret.test/?token=private' },

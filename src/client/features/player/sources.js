@@ -292,7 +292,7 @@ export function createSources(dependencies, host = globalThis) {
     const apiSignal = environment.AbortSignal.any([
       parent,
       environment.AbortSignal.timeout(
-        provider === 'movy' || usesTorBoxTransport(provider) ? 45000 : 25000,
+        provider === 'movy' ? 56000 : usesTorBoxTransport(provider) ? 45000 : 25000,
       ),
     ]);
     let hedgeTimer;
@@ -434,7 +434,7 @@ export function createSources(dependencies, host = globalThis) {
             throw error;
           // El respaldo consulta la API de Movy desde el navegador si Pages no consigue fuentes.
           try {
-            return pack(await queryDirect());
+            return pack({ ...(await queryDirect()), movyVia: 'navegador' });
           } catch (fallbackError) {
             if (parent.aborted) throw parent.reason;
             const primary = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error : fallbackError;
