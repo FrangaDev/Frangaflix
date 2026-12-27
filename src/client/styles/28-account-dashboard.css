@@ -172,3 +172,20 @@ body.tv-mode #account-dialog .account-diagnostics {
   font-size: 12px;
   margin-top: 3px;
 }
+.catalog-settings > label {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+  font-weight: 600;
+}
+.catalog-settings select {
+  width: 100%;
+  min-width: 0;
+  max-width: 32rem;
+  min-height: 44px;
+  padding: 10px 36px 10px 12px;
+  border: 1px solid #ffffff30;
+  border-radius: 10px;
+  background-color: #191c26;
+  color: white;
+}

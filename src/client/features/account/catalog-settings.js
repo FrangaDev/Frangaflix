@@ -1,19 +1,32 @@
-import { catalogLists, validLists } from '../../../shared/catalog-addons.js';
+import { catalogLists, featuredLists, validLists } from '../../../shared/catalog-addons.js';
 
 export function mountCatalogSettings(panel, environment, authorized) {
   const document = panel.ownerDocument;
   const section = document.createElement('details');
   section.className = 'catalog-settings';
   section.innerHTML =
-    '<summary>Catálogos de Cinemeta</summary><p class="fine">Elegí las filas de inicio para todos los usuarios. No se necesita clave. Los títulos pueden aparecer en inglés.</p><div></div><button type="button" class="primary">Guardar catálogos</button><p class="fine" role="status"></p>';
+    '<summary>Catálogos y destacados</summary><p class="fine">Elegí el carrusel de inicio para todos los usuarios. Automático muestra cinco tendencias. Las demás listas muestran hasta diez títulos con imagen de fondo.</p><label>Destacados del inicio<select disabled></select></label><h4>Filas de Cinemeta</h4><p class="fine">Para elegir una de estas filas como carrusel, activala primero. Los títulos pueden aparecer en inglés.</p><div></div><button type="button" class="primary">Guardar catálogos</button><p class="fine" role="status"></p>';
   panel.append(section);
   const list = section.querySelector('div'),
     save = section.querySelector('button'),
     status = section.querySelector('[role=status]');
+  const picker = section.querySelector('select');
+  for (const [value, title] of Object.entries(featuredLists)) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = title;
+    picker.append(option);
+  }
+  function updateOptions() {
+    for (const option of picker.options)
+      option.disabled = Object.hasOwn(catalogLists, option.value) && !enabled.has(option.value);
+    if (picker.selectedOptions[0]?.disabled) picker.value = 'auto';
+  }
   let order = [],
     enabled = new Set(),
     revision = 0;
   function render() {
+    updateOptions();
     list.replaceChildren();
     order.forEach((id, index) => {
       const row = document.createElement('div'),
@@ -22,7 +35,11 @@ export function mountCatalogSettings(panel, environment, authorized) {
       label.className = 'account-switch';
       input.type = 'checkbox';
       input.checked = enabled.has(id);
-      input.onchange = () => (input.checked ? enabled.add(id) : enabled.delete(id));
+      input.onchange = () => {
+        if (input.checked) enabled.add(id);
+        else enabled.delete(id);
+        updateOptions();
+      };
       label.append(input, catalogLists[id]);
       row.append(label);
       for (const delta of [-1, 1]) {
@@ -47,6 +64,7 @@ export function mountCatalogSettings(panel, environment, authorized) {
     if (!authorized()) return;
     const token = ++revision;
     save.disabled = true;
+    picker.disabled = true;
     list.inert = true;
     status.textContent = write ? 'Guardando…' : 'Cargando…';
     try {
@@ -60,16 +78,20 @@ export function mountCatalogSettings(panel, environment, authorized) {
             ? {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ lists: order.filter((id) => enabled.has(id)) }),
+                body: JSON.stringify({
+                  featured: picker.value,
+                  lists: order.filter((id) => enabled.has(id)),
+                }),
               }
             : {}),
         },
       );
       if (!response.ok) throw Error();
-      const { lists } = await response.json();
+      const { lists, featured = 'auto' } = await response.json();
       if (!validLists(lists)) throw Error();
       if (token !== revision || !authorized()) return;
       enabled = new Set(lists);
+      picker.value = featured;
       order = [...lists, ...Object.keys(catalogLists).filter((id) => !enabled.has(id))];
       render();
       status.textContent = write ? 'Guardado. Los demás usuarios verán el cambio al recargar.' : '';
@@ -81,7 +103,7 @@ export function mountCatalogSettings(panel, environment, authorized) {
     } finally {
       if (token === revision) {
         list.inert = false;
-        save.disabled = !order.length;
+        picker.disabled = save.disabled = !order.length;
       }
     }
   }

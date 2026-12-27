@@ -16,3 +16,26 @@ export function validLists(value) {
     value.every((id) => typeof id === 'string' && Object.hasOwn(catalogLists, id))
   );
 }
+
+export const featuredLists = Object.freeze({
+  auto: 'Automático · 5 tendencias',
+  trending_movies: 'Top 10 semanal de películas',
+  discovery_trending: 'El Top 10',
+  discovery_weekly: 'Tendencias de la semana',
+  discovery_recent: 'Recién añadidos',
+  discovery_rated: 'Mejor valorados',
+  discovery_upcoming: 'Series actuales y próximas',
+  popular_movies: 'Una noche de película',
+  popular_tv: 'Series que dan que hablar',
+  new_releases: 'Recién llegadas',
+  action_movies: 'Que suba la adrenalina',
+  scifi_movies: 'Fuera de este mundo',
+  ...catalogLists,
+});
+export function validFeatured(id, lists) {
+  return (
+    typeof id === 'string' &&
+    Object.hasOwn(featuredLists, id) &&
+    (!Object.hasOwn(catalogLists, id) || lists.includes(id))
+  );
+}

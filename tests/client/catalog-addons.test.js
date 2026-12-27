@@ -36,7 +36,17 @@ it('guarda el orden de las filas que selecciona el administrador', async () => {
   section.open = true;
   await vi.waitFor(() => expect(section.querySelectorAll('input')).toHaveLength(6));
   section.querySelector('[aria-label="Subir Series populares"]').click();
+  section.querySelector('select').value = 'trending_movies';
   section.querySelector('.primary').click();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(JSON.parse(fetch.mock.calls[1][1].body).featured).toBe('trending_movies');
   expect(JSON.parse(fetch.mock.calls[1][1].body).lists).toEqual(['series_top', 'movie_top']);
+});
+it('actualiza el carrusel aun cuando no hay filas públicas', async () => {
+  const state = { discoveryRails: {} },
+    refresh = vi.fn();
+  const api = vi.fn().mockResolvedValue({ lists: [], featured: 'trending_movies' });
+  await createPublicLists({ api }, state, refresh)();
+  expect(state.featured).toBe('trending_movies');
+  expect(refresh).toHaveBeenCalledOnce();
 });

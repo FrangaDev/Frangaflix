@@ -108,3 +108,25 @@ it('detiene nuevas solicitudes cuando el proveedor limita las lecturas', async (
   expect((await catalogRoute(request(page), {})).status).toBe(502);
   expect(fetch.mock.calls.length).toBeLessThanOrEqual(4);
 });
+it('valida y persiste el origen de destacados en cada entorno', async () => {
+  const { env } = await database();
+  const put = (featured) =>
+    editCatalog(
+      new Request(origin + '/api/account/admin/catalog', {
+        method: 'PUT',
+        headers: { Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lists: ['movie_top'], featured }),
+      }),
+      env,
+      { isAdmin: true, username: 'ana' },
+    );
+  for (const id of ['series_top', '__proto__', 'https://example.org'])
+    expect((await put(id)).status).toBe(400);
+  for (const featured of ['movie_top', 'trending_movies', 'auto']) {
+    expect((await put(featured)).status).toBe(200);
+    expect(await (await catalogRoute(request(), env)).json()).toEqual({
+      lists: ['movie_top'],
+      featured,
+    });
+  }
+});

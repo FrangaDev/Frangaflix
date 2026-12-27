@@ -66,9 +66,12 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     host,
   );
   function hero(fallback) {
-    const choices = items('discovery_trending', 'trending_movies')
-      .filter((item) => item.backdrop && layout.visible(item))
-      .slice(0, 5);
+    const eligible = (item) => item.backdrop && layout.visible(item);
+    const source = state.featured;
+    const choices =
+      source && source !== 'auto' ? items(source, source).filter(eligible).slice(0, 10) : [];
+    if (!choices.length)
+      choices.push(...items('discovery_trending', 'trending_movies').filter(eligible).slice(0, 5));
     if (!choices.length && fallback) {
       const item = dependencies.media.normalize(fallback);
       if (layout.visible(item)) choices.push(item);

@@ -1,4 +1,4 @@
-import { catalogLists, validLists } from '../../../shared/catalog-addons.js';
+import { catalogLists, validFeatured, validLists } from '../../../shared/catalog-addons.js';
 
 export function catalogSections(state) {
   return (state.publicLists || [])
@@ -14,13 +14,16 @@ export function createPublicLists(dependencies, state, refresh) {
   let revision = 0;
   return async function load() {
     const current = ++revision;
-    const { lists } = await dependencies.api('/catalog').catch(() => ({}));
+    const { lists, featured } = await dependencies.api('/catalog').catch(() => ({}));
     if (current !== revision || !validLists(lists)) return;
     for (const key of Object.keys(catalogLists))
       if (!lists.includes(key)) delete state.discoveryRails[key];
     const previous = state.publicLists || [];
+    const next = validFeatured(featured, lists) ? featured : 'auto';
+    const changed = (state.featured ?? 'auto') !== next;
+    state.featured = next;
     state.publicLists = lists;
-    if (previous.length && previous.join() !== lists.join()) refresh();
+    if (changed || (previous.length && previous.join() !== lists.join())) refresh();
     if (!lists.length) return;
     let index = 0,
       timer;

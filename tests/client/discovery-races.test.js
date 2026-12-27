@@ -268,3 +268,24 @@ it('conserva la portada al actualizar la puntuación y espera a la imagen nueva'
   again.dispatchEvent(loaded());
   expect(animate).toHaveBeenCalledTimes(1);
 });
+it('elige hasta diez películas semanales y vuelve a cinco tendencias si falta la lista', () => {
+  const f = fixture(vi.fn());
+  const results = Array.from({ length: 12 }, (_, i) => ({
+    ...movie,
+    id: String(i + 1),
+    title: 'Semanal ' + i,
+    backdrop: 'https://image.tmdb.org/t/p/original/test.jpg',
+  }));
+  f.state.catalog.rails.trending_movies.results = results;
+  f.state.discoveryRails.discovery_trending = { results: results.slice().reverse() };
+  f.state.featured = 'trending_movies';
+  f.discovery.hero();
+  const dots = () => f.get('hero').querySelectorAll('.hero-dot');
+  expect(dots()).toHaveLength(10);
+  expect(dots()[0].getAttribute('aria-label')).toContain('Semanal 0');
+  f.state.featured = 'discovery_recent';
+  f.discovery.hero();
+  expect(dots()).toHaveLength(5);
+  expect(dots()[0].getAttribute('aria-label')).toContain('Semanal 11');
+  f.window.close();
+});

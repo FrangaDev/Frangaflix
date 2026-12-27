@@ -1,5 +1,10 @@
 import { audit } from './activity.js';
-import { catalogLists, defaultLists, validLists } from '../../shared/catalog-addons.js';
+import {
+  catalogLists,
+  defaultLists,
+  validFeatured,
+  validLists,
+} from '../../shared/catalog-addons.js';
 import { extractionText } from './extracted-sources.js';
 
 const base = 'https://v3-cinemeta.strem.io';
@@ -9,12 +14,17 @@ const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
 
 export async function catalogSettings(env) {
-  if (!env.DB) return defaultLists;
+  return (await readSettings(env)).lists;
+}
+async function readSettings(env) {
+  if (!env.DB) return { lists: defaultLists, featured: 'auto' };
   const row = await env.DB.prepare('SELECT setting_value FROM app_settings WHERE setting_key=?')
     .bind(settingsKey(env))
     .first();
-  const lists = row ? JSON.parse(row.setting_value) : null;
-  return validLists(lists) ? lists : defaultLists;
+  const saved = row ? JSON.parse(row.setting_value) : null;
+  const raw = Array.isArray(saved) ? saved : saved?.lists;
+  const lists = validLists(raw) ? raw : defaultLists;
+  return { lists, featured: validFeatured(saved?.featured, lists) ? saved.featured : 'auto' };
 }
 
 export async function editCatalog(request, env, user) {
@@ -27,14 +37,18 @@ export async function editCatalog(request, env, user) {
     .then(JSON.parse)
     .catch(() => null);
   if (!validLists(input?.lists)) return reply({ error: 'Selección de catálogos inválida.' }, 400);
+  const featured = input.featured === undefined ? 'auto' : input.featured;
+  if (!validFeatured(featured, input.lists))
+    return reply({ error: 'Lista de destacados inválida.' }, 400);
+  const settings = { lists: input.lists, featured };
   await env.DB.prepare(
     `INSERT INTO app_settings (setting_key,setting_value,updated_at,updated_by) VALUES (?,?,?,?)
  ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at,updated_by=excluded.updated_by`,
   )
-    .bind(settingsKey(env), JSON.stringify(input.lists), Date.now(), user.username)
+    .bind(settingsKey(env), JSON.stringify(settings), Date.now(), user.username)
     .run();
   await audit(env.DB, user, 'Actualizó catálogos');
-  return reply({ lists: input.lists });
+  return reply(settings);
 }
 
 async function read(path, signal) {
@@ -136,8 +150,9 @@ async function resolveList(key, q, signal) {
 export async function catalogRoute(request, env) {
   const url = new URL(request.url);
   try {
-    const lists = await catalogSettings(env);
-    if (!url.search) return reply({ lists });
+    const settings = await readSettings(env);
+    if (!url.search) return reply(settings);
+    const { lists } = settings;
     const key = url.searchParams.get('list');
     const q = (url.searchParams.get('q') || '').trim();
     if (
