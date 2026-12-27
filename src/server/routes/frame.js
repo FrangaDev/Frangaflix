@@ -598,7 +598,7 @@ export async function frameRoute(request, env = {}, user = null) {
     if (['home', 'search', 'details', 'season'].includes(route))
       return catalogMetadata(request, route, target.searchParams);
     if (route === 'stream') {
-      const block = await playbackBlock(request, env, user);
+      const block = await playbackBlock(request, env, user, target.searchParams.get('provider'));
       if (block) return json({ success: false, code: 'ACCOUNT_PLAYBACK_LIMIT', error: block }, 403);
       const provider = target.searchParams.get('provider');
       if (isRetiredFrameProvider(provider))

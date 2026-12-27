@@ -1,3 +1,5 @@
+import { quotaProviders } from '../../../shared/quotas.js';
+import { insights } from './insights.js';
 import { forecast, unusualUsage, stability } from './forecast.js';
 import { chart } from './charts.js';
 export function consumptionAlerts(users) {
@@ -31,7 +33,8 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
   users.dataset.usersPane = '';
   settings.prepend(lab);
   dialog.append(nav, overview, users, devices, settings);
-  let mode = 0,
+  let selectedProvider = '',
+    mode = 0,
     metric = 'seconds';
   let timer,
     epoch = 0;
@@ -164,18 +167,41 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
               ' s · Conexiones recientes (90 s) · Reproducción (75 s)',
           ),
         );
-        root.append(
-          chart(
-            node,
-            data,
-            mode,
-            (i, m) => {
-              mode = i;
-              metric = m;
-            },
-            metric,
-          ),
-        );
+        const filter = node('select');
+        filter.setAttribute('aria-label', 'Proveedor del gráfico');
+        const providersList = [...new Set((data.series || []).map((r) => r.provider))];
+        if (!providersList.includes(selectedProvider)) selectedProvider = '';
+        for (const id of ['', ...providersList]) {
+          const item = node('option', quotaProviders[id] || id || 'Todos los proveedores');
+          item.value = id;
+          filter.append(item);
+        }
+        filter.value = selectedProvider;
+        const plot = node('div');
+        function draw() {
+          selectedProvider = filter.value;
+          plot.replaceChildren(
+            chart(
+              node,
+              {
+                ...data,
+                series: (data.series || []).filter(
+                  (r) => !selectedProvider || r.provider === selectedProvider,
+                ),
+              },
+              mode,
+              (i, m) => {
+                mode = i;
+                metric = m;
+              },
+              metric,
+            ),
+          );
+        }
+        filter.onchange = draw;
+        draw();
+        root.append(filter, plot);
+        root.append(insights(node, data, env));
         const alerts = consumptionAlerts(data.users);
         const totalMonth = data.users.reduce((sum, u) => sum + (Number(u.used) || 0), 0);
         root.append(
@@ -442,7 +468,7 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
     node('h3', u.username),
     node('p', 'Este mes · ' + ((u.used || 0) / 1e9).toFixed(2) + ' GB estimados'),
   );
-  function field(text, value, max) {
+  function field(text, value, max, container = box) {
     const label = node('label', text),
       input = node('input');
     input.type = 'number';
@@ -451,11 +477,18 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
     input.required = true;
     input.value = value;
     label.append(input);
-    box.append(label);
+    container.append(label);
     return input;
   }
   const simultaneous = field('Reproducciones simultáneas', u.simultaneous, 100),
     monthly = field('GB mensuales', u.monthly, 100000);
+  const panel = node('details');
+  panel.append(node('summary', 'GB mensuales por proveedor'));
+  box.append(panel);
+  const fields = Object.entries(quotaProviders).map(([key, name]) => [
+    key,
+    field(name, u.quotas?.[key] ?? 0, 100000, panel),
+  ]);
   function action(label, device) {
     const btn = node('button', label);
     btn.onclick = async () => {
@@ -467,20 +500,28 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
         )
       )
         return;
-      if (device === undefined && (!simultaneous.reportValidity() || !monthly.reportValidity()))
+      if (
+        device === undefined &&
+        (!simultaneous.reportValidity() ||
+          !monthly.reportValidity() ||
+          fields.some(([, input]) => !input.reportValidity()))
+      )
         return;
       btn.disabled = true;
       try {
+        const quotas = Object.fromEntries(fields.map(([key, input]) => [key, Number(input.value)]));
         await request('admin/control', {
           id: u.id,
           ...(device !== undefined
             ? { action: 'logout', device }
             : {
                 action: 'limits',
+                quotas,
                 simultaneous: Number(simultaneous.value),
                 monthly: Number(monthly.value),
               }),
         });
+        if (device === undefined) u.quotas = quotas;
         msg.textContent = device === undefined ? 'Límites guardados' : 'Sesión cerrada';
         if (valid()) onChange(device, Number(simultaneous.value), Number(monthly.value));
       } catch (e) {

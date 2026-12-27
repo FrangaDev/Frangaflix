@@ -98,3 +98,14 @@ it('conserva las ocho teclas anteriores aunque N y P ya estuvieran elegidas', as
   expect(action('b')).toBe('p');
   expect(keys).toHaveLength(8);
 });
+it('compara períodos sin solaparlos y exporta texto seguro para planillas', async () => {
+  const { compare, csv } = await import('../../src/client/features/account/insights.js');
+  expect(
+    compare(
+      [100, 94, 93, 87, 86].map((day) => ({ day, bytes: 1 })),
+      100,
+      7,
+    ),
+  ).toEqual([2, 2]);
+  expect(csv([{ username: '=1+2', provider: 'uno' }])).toContain("'=1+2");
+});

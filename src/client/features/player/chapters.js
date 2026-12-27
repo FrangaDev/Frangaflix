@@ -29,10 +29,14 @@ export function skipAt(video, episode, time, duration) {
       time >= end
     )
       continue;
-    if (/^(credits|end credits|closing credits|outro|cr[eé]ditos( finales)?|ending)$/i.test(label))
+    if (
+      /^(credits|end credits|closing credits|outro|cr[eé]ditos( finales)?|ending|end titles|closing titles|cr[eé]ditos de cierre|cr[eé]ditos de fin)$/i.test(
+        label,
+      )
+    )
       return { end, label: 'Saltar créditos' };
     if (
-      /^(intro|opening theme|secuencia de apertura|introducci[oó]n|opening(?: credits)?|op|cr[eé]ditos iniciales)$/i.test(
+      /^(intro|opening theme|secuencia de apertura|introducci[oó]n|opening(?: credits)?|op|cr[eé]ditos iniciales|opening titles|main titles|cabecera|t[ií]tulos de apertura)$/i.test(
         label,
       )
     )

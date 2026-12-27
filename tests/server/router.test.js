@@ -258,6 +258,44 @@ describe('Contrato del router Hono', () => {
       expect((await publish('')).status).toBe(200);
       expect((await read('session')).settings.announcement).toBeUndefined();
       expect((await read('admin/control')).breakdown).toEqual([]);
+      const limits = (quotas) =>
+        through(
+          new Request(origin + '/api/account/admin/control', {
+            method: 'PUT',
+            headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'limits',
+              id: 'pages',
+              simultaneous: 0,
+              monthly: 0,
+              quotas,
+            }),
+          }),
+        );
+      expect((await limits({ aiostreams: -1 })).status).toBe(400);
+      expect((await limits({ aiostreams: 1 })).status).toBe(200);
+      expect((await read('admin/control?devices=1')).users[0].quotas.aiostreams).toBe(1);
+      sqlite
+        .prepare(
+          'INSERT INTO playback_usage(user_id,day,provider,seconds,estimated_bytes,failures,last_error,updated,playing) VALUES(?,?,?,?,?,?,?,?,?)',
+        )
+        .run(
+          'pages',
+          Math.floor((Date.now() - 10800000) / 86400000),
+          'aiostreams',
+          50,
+          1e9,
+          0,
+          0,
+          Date.now(),
+          0,
+        );
+      const { playbackBlock } = await import('../../src/server/lib/control.js');
+      const req = new Request(origin, { headers: { Cookie: cookie } });
+      expect(await playbackBlock(req, env, { id: 'pages' }, 'aiostreams')).toContain('AIOStreams');
+      expect(await playbackBlock(req, env, { id: 'pages' }, 'latinobrid')).toBeUndefined();
+      expect((await limits({ aiostreams: 0 })).status).toBe(200);
+      expect(await playbackBlock(req, env, { id: 'pages' }, 'aiostreams')).toBeUndefined();
       const admin = await through(
         new Request(origin + '/api/account/admin/users', { headers: { Cookie: cookie } }),
       );

@@ -1,6 +1,7 @@
 // Muestreo acotado del video ya decodificado. Nunca busca ni abre otra conexión.
 export function createSeekPreview(video, output, clock) {
   const frames = new Map();
+  const limit = output.ownerDocument.defaultView?.navigator?.deviceMemory <= 4 ? 32 : 96;
   let disabled = false,
     shown,
     previousLabel;
@@ -18,7 +19,7 @@ export function createSeekPreview(video, output, clock) {
     const slot = Math.floor(video.currentTime / 10);
     if (frames.has(slot)) return;
     try {
-      const oldest = frames.size >= 96 ? frames.keys().next().value : undefined;
+      const oldest = frames.size >= limit ? frames.keys().next().value : undefined;
       const canvas = frames.get(oldest)?.canvas ?? output.ownerDocument.createElement('canvas');
       if (oldest !== undefined) frames.delete(oldest);
       canvas.width = 160;

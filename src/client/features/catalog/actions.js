@@ -332,6 +332,31 @@ export function createInit(dependencies, catalogState, host = globalThis) {
  */
 export function createSearch(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
+  const searches = new Map();
+  function cachedSearch(url) {
+    const key = (dependencies.account?.user?.id || 'local') + '|' + url;
+    const saved = searches.get(key);
+    if (saved && saved.api === dependencies.api && saved.until > Date.now()) return saved.promise;
+    const entry = { api: dependencies.api, until: Date.now() + 90000, promise: null };
+    const discard = () => {
+      if (searches.get(key) === entry) searches.delete(key);
+    };
+    entry.promise = Promise.resolve(dependencies.api(url)).then(
+      (data) => {
+        if (!data?.results?.length) discard();
+        return data;
+      },
+      (err) => {
+        discard();
+        throw err;
+      },
+    );
+    searches.delete(key);
+    searches.set(key, entry);
+    if (searches.size > (environment.navigator?.deviceMemory <= 4 ? 4 : 16))
+      searches.delete(searches.keys().next().value);
+    return entry.promise;
+  }
   async function search(append = false) {
     const q = dependencies.dom.$('query').value.trim().slice(0, 120);
     dependencies.suggestions?.submitted(q);
@@ -406,14 +431,12 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
         const type = ['movie', 'tv'].includes(catalogState.view) ? catalogState.view : 'multi';
         let data =
           (!append && dependencies.suggestions?.cached?.(term, type)) ||
-          (await dependencies
-            .api(
-              `/api/search?q=${encodeURIComponent(term)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
-            )
-            .catch((error) => {
-              failure = error;
-              return null;
-            }));
+          (await cachedSearch(
+            `/api/search?q=${encodeURIComponent(term)}&type=${catalogState.view === 'movie' ? 'movie' : catalogState.view === 'tv' ? 'tv' : 'multi'}&page=${targetPage}`,
+          ).catch((error) => {
+            failure = error;
+            return null;
+          }));
         if (ticket !== catalogState.request) return;
         if (!append && !data?.results?.length && ![401, 403, 429].includes(failure?.status)) {
           data =

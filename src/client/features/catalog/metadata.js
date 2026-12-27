@@ -18,7 +18,8 @@ export function createMetadata(dependencies, host = globalThis) {
   function remember(map, key, detail) {
     map.delete(key);
     map.set(key, detail);
-    if (map.size > 80) map.delete(map.keys().next().value);
+    if (map.size > (environment.navigator?.deviceMemory <= 4 ? 24 : 80))
+      map.delete(map.keys().next().value);
   }
   const genreNames = {
     Action: 'Acción',

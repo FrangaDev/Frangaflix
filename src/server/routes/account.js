@@ -276,7 +276,14 @@ export async function accountRoute(request, env, options) {
       return reply({ user, settings: { frameProxy, ...(notice ? { announcement: notice } : {}) } });
     }
     if (request.method === 'GET') {
-      if (url.searchParams.get('presence') === '1') await device(request, env.DB).catch(() => {});
+      if (url.searchParams.get('presence') === '1') {
+        const [list, notice] = await Promise.all([
+          records(env.DB, user),
+          announcement(env.DB).catch(() => undefined),
+          device(request, env.DB).catch(() => {}),
+        ]);
+        return reply({ records: list, announcement: notice });
+      }
       return reply({ records: await records(env.DB, user) });
     }
     if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))

@@ -1,3 +1,4 @@
+import { quotaProviders } from '../../shared/quotas.js';
 import { ownedGrants } from './addon-shares.js';
 import { audit, activity } from './activity.js';
 import { hash, sessionToken, randomHex } from './auth.js';
@@ -50,8 +51,8 @@ export async function control(request, env, user, bodyJSON, reply) {
     const users = (
       await db
         .prepare(
-          `SELECT a.id,a.username,COALESCE(u.seconds30,0) AS seconds30,COALESCE(u.errors30,0) AS errors30,COALESCE(u.days30,0) AS days30,COALESCE(u.today,0) AS today,COALESCE(u.baseline,0) AS baseline,COALESCE(u.activeDays,0) AS activeDays,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
-          FROM accounts a LEFT JOIN user_limits l ON l.user_id=a.id LEFT JOIN (
+          `SELECT a.id,a.username,q.setting_value AS quotas,COALESCE(u.seconds30,0) AS seconds30,COALESCE(u.errors30,0) AS errors30,COALESCE(u.days30,0) AS days30,COALESCE(u.today,0) AS today,COALESCE(u.baseline,0) AS baseline,COALESCE(u.activeDays,0) AS activeDays,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
+          FROM accounts a LEFT JOIN app_settings q ON q.setting_key='quota:'||a.id LEFT JOIN user_limits l ON l.user_id=a.id LEFT JOIN (
             SELECT user_id,
  SUM(CASE WHEN day>=? THEN seconds ELSE 0 END) AS seconds30,
  SUM(CASE WHEN day>=? THEN failures ELSE 0 END) AS errors30,
@@ -77,6 +78,7 @@ export async function control(request, env, user, bodyJSON, reply) {
         )
         .all()
     ).results;
+    for (const u of users) u.quotas = JSON.parse(u.quotas || '{}');
     const devices = (
       await db
         .prepare(
@@ -145,12 +147,37 @@ export async function control(request, env, user, bodyJSON, reply) {
     monthly >= 0 &&
     monthly <= 100000
   ) {
-    await db
-      .prepare(
-        'INSERT INTO user_limits VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET simultaneous=excluded.simultaneous,monthly=excluded.monthly',
+    const writes = [
+      db
+        .prepare(
+          'INSERT INTO user_limits VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET simultaneous=excluded.simultaneous,monthly=excluded.monthly',
+        )
+        .bind(id, simultaneous, monthly),
+    ];
+    if (data.quotas !== undefined) {
+      const q = data.quotas;
+      if (
+        !q ||
+        typeof q !== 'object' ||
+        Array.isArray(q) ||
+        Object.entries(q).some(
+          ([key, value]) =>
+            !Object.hasOwn(quotaProviders, key) ||
+            !Number.isInteger(value) ||
+            value < 0 ||
+            value > 100000,
+        )
       )
-      .bind(id, simultaneous, monthly)
-      .run();
+        return reply({ error: 'Límite por proveedor no válido.' }, 400);
+      writes.push(
+        db
+          .prepare(
+            `INSERT INTO app_settings(setting_key,setting_value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at,updated_by=excluded.updated_by`,
+          )
+          .bind('quota:' + id, JSON.stringify(q), Date.now(), user.username),
+      );
+    }
+    await db.batch(writes);
   } else if (
     action === 'logout' &&
     (data.device === null || (typeof data.device === 'string' && data.device))
@@ -166,6 +193,18 @@ export async function control(request, env, user, bodyJSON, reply) {
   return reply({ ok: true });
 }
 
+async function quotaExceeded(db, limit, id, provider, day) {
+  if (!limit?.quotas || !Object.hasOwn(quotaProviders, provider)) return false;
+  const gb = JSON.parse(limit.quotas)[provider];
+  if (!gb) return false;
+  const row = await db
+    .prepare(
+      'SELECT SUM(estimated_bytes) AS used FROM playback_usage WHERE user_id=? AND provider=? AND day>=?',
+    )
+    .bind(id, provider, day)
+    .first();
+  return row.used >= gb * 1e9;
+}
 export async function checkPlayer(request, db, user, data, reply) {
   const player = data.player ?? '00000000-0000-0000-0000-000000000000';
   if (typeof player !== 'string' || !/^[a-f0-9-]{36}$/i.test(player))
@@ -182,9 +221,16 @@ export async function checkPlayer(request, db, user, data, reply) {
     return;
   }
   const limit = await db
-    .prepare('SELECT monthly,simultaneous FROM user_limits WHERE user_id=?')
+    .prepare(
+      `SELECT l.monthly,l.simultaneous,q.setting_value AS quotas FROM user_limits l LEFT JOIN app_settings q ON q.setting_key='quota:'||l.user_id WHERE l.user_id=?`,
+    )
     .bind(user.id)
     .first();
+  if (await quotaExceeded(db, limit, user.id, data.provider, day))
+    return reply(
+      { error: 'Alcanzaste el límite mensual de ' + quotaProviders[data.provider] + '.' },
+      429,
+    );
   if (limit?.monthly) {
     const usage = await db
       .prepare(
@@ -218,19 +264,21 @@ export async function checkPlayer(request, db, user, data, reply) {
   }
 }
 
-export async function playbackBlock(request, env, user) {
+export async function playbackBlock(request, env, user, provider) {
   if (!user?.id || !env.DB) return;
   const now = Date.now(),
     local = new Date(now - 10800000);
   const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
   const limits = await env.DB.prepare(
-    `SELECT l.monthly,l.simultaneous,
+    `SELECT l.monthly,l.simultaneous,q.setting_value AS quotas,
  (SELECT SUM(estimated_bytes) FROM playback_usage WHERE user_id=l.user_id AND day>=?) AS used,
  (SELECT COUNT(*) FROM active_players WHERE user_id=l.user_id AND expires>? AND token_hash<>?) AS others
- FROM user_limits l WHERE l.user_id=?`,
+ FROM user_limits l LEFT JOIN app_settings q ON q.setting_key='quota:'||l.user_id WHERE l.user_id=?`,
   )
     .bind(day, now, await token(request), user.id)
     .first();
+  if (await quotaExceeded(env.DB, limits, user.id, provider, day))
+    return 'Alcanzaste el límite mensual de ' + quotaProviders[provider] + '.';
   if (limits?.monthly && limits.used >= limits.monthly * 1e9)
     return 'Alcanzaste el límite mensual de datos.';
   if (limits?.simultaneous && limits.others >= limits.simultaneous)

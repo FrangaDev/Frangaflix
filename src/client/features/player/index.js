@@ -3087,6 +3087,11 @@ export function createPlayer(dependencies, host = globalThis) {
       : 'Episodio terminado. Continuá cuando quieras.';
     el('next-episode-countdown').hidden = !automatic;
     el('next-episode-countdown').value = nextSeconds;
+    el('next-episode-message').style.setProperty(
+      '--remaining',
+      automatic ? String((360 * nextSeconds) / el('next-episode-countdown').max) + 'deg' : '0deg',
+    );
+    el('next-episode-message').classList.toggle('counting', automatic);
   }
   function cancelNext() {
     environment.clearInterval(nextTimer);

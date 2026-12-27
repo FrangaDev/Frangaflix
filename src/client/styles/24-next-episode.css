@@ -164,3 +164,39 @@ body.tv-mode .next-episode-actions button {
     -webkit-line-clamp: 1;
   }
 }
+#next-episode-message.counting {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#next-episode-message.counting::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: conic-gradient(#ff4168 var(--remaining), #ffffff30 0);
+  mask: radial-gradient(circle, transparent 47%, black 51%);
+}
+body.route-watch:not(.no-light, .lite) #player-shell:not(:fullscreen) {
+  box-shadow:
+    0 22px 85px -35px color-mix(in srgb, var(--cine, #ff295c) 30%, transparent),
+    0 0 50px -32px #6284f680;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.lite, [data-motion='off']).route-detail #detail[open] #episode-browser:not([hidden]),
+  body:not(.lite, [data-motion='off']).route-watch #player-shell:not([hidden]),
+  body:not(.lite, [data-motion='off']) #next-episode-prompt:not([hidden]) {
+    animation: fgx-enter 240ms ease-out;
+  }
+  @keyframes fgx-enter {
+    from {
+      opacity: 0.3;
+      translate: 0 5px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}

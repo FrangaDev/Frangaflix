@@ -152,7 +152,15 @@ export function createAccount(dependencies, host = globalThis) {
       records.map((record) => [recordId(record.collection, record.key), record]),
     );
   }
+  let currentNotice = null;
   function showNotice(notice) {
+    currentNotice = notice || null;
+    const center = dialog?.querySelector('[data-notice-center]');
+    if (center) {
+      center.hidden = !notice || !state.user;
+      center.querySelector('p').textContent = notice?.message || '';
+      if (!notice) center.open = false;
+    }
     const box = environment.document.querySelector?.('#global-notice');
     if (!box) return;
     box.hidden = true;
@@ -213,6 +221,8 @@ export function createAccount(dependencies, host = globalThis) {
           })
         : await api(presence ? 'library?presence=1' : 'library');
       if (!current()) return;
+      if ('announcement' in data && currentNotice?.revision !== data.announcement?.revision)
+        showNotice(data.announcement);
       lastSync = environment.Date.now();
       accept(data.records);
       for (const operation of batch) {
@@ -425,7 +435,7 @@ export function createAccount(dependencies, host = globalThis) {
     dialog = environment.document.createElement('dialog');
     dialog.id = 'account-dialog';
     dialog.innerHTML =
-      '<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><div class="account-profile" data-account-profile hidden><span class="account-avatar" data-account-avatar aria-hidden="true"></span><div><p data-account-username></p><p class="account-role" data-account-role></p></div></div><dl class="account-stats" data-account-stats hidden><div><dt>Mi lista</dt><dd data-stat="favorites">0</dd></div><div><dt>Seguir viendo</dt><dd data-stat="history">0</dd></div><div><dt>Vistos</dt><dd data-stat="watched">0</dd></div></dl><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-addons hidden>Administrar complementos</button><button type="button" data-account-change-password hidden>Cambiar contraseña</button><form data-account-password hidden>' +
+      '<div class="modal-head"><h2>Tu cuenta</h2><button type="button" data-account-close aria-label="Cerrar cuenta">×</button></div><div class="account-profile" data-account-profile hidden><span class="account-avatar" data-account-avatar aria-hidden="true"></span><div><p data-account-username></p><p class="account-role" data-account-role></p></div></div><dl class="account-stats" data-account-stats hidden><div><dt>Mi lista</dt><dd data-stat="favorites">0</dd></div><div><dt>Seguir viendo</dt><dd data-stat="history">0</dd></div><div><dt>Vistos</dt><dd data-stat="watched">0</dd></div></dl><details data-notice-center hidden><summary>Anuncios de administración</summary><p></p></details><p data-account-status role="status" aria-live="polite"></p><p class="fine">Tu lista, capítulos vistos y progreso se sincronizan entre dispositivos con la misma cuenta.</p><button type="button" data-account-retry>Sincronizar ahora</button><button type="button" data-account-addons hidden>Administrar complementos</button><button type="button" data-account-change-password hidden>Cambiar contraseña</button><form data-account-password hidden>' +
       dependencies.passwords.field('currentPassword', 'Contraseña actual', 'current-password', 1) +
       dependencies.passwords.field('password', 'Nueva contraseña') +
       dependencies.passwords.field('confirmPassword', 'Repetir nueva contraseña') +
@@ -436,6 +446,7 @@ export function createAccount(dependencies, host = globalThis) {
     wordmark.className = 'login-brand';
     wordmark.innerHTML = 'FRANGA<span>FLIX</span>';
     dialog.prepend(wordmark);
+    showNotice(currentNotice);
     usage = mountUsage(dialog, environment, api, () =>
       state.mode === 'account' ? state.user.id : null,
     );
@@ -593,8 +604,21 @@ export function createAccount(dependencies, host = globalThis) {
   environment.setInterval(() => {
     if (environment.document.hidden || state.mode !== 'account') return;
     // Si ya se sincronizó el progreso, solo renovar la presencia.
-    if (environment.Date.now() - lastSync < 45000) void api('session').catch(() => {});
-    else void flush(false, true);
+    if (environment.Date.now() - lastSync < 45000) {
+      const owner = state.user.id;
+      void api('session')
+        .then(({ user, settings }) => {
+          if (
+            owner === user?.id &&
+            owner === state.user?.id &&
+            currentNotice?.revision !== settings?.announcement?.revision
+          )
+            showNotice(settings?.announcement);
+        })
+        .catch(() => {
+          /* Se vuelve a consultar con la sesión. */
+        });
+    } else void flush(false, true);
   }, 60000);
   const ready = initialize();
   return {

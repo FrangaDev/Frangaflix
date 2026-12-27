@@ -219,3 +219,26 @@ body.tv-mode #account-dialog .account-diagnostics {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.service-insights span {
+  display: inline-block;
+  margin: 4px 6px 4px 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #ffffff0b;
+  font-size: 12px;
+}
+.service-insights small,
+.service-insights button {
+  display: block;
+  margin: 12px 0;
+}
+[data-notice-center] {
+  border: 1px solid #ffffff22;
+  border-radius: 12px;
+  padding: 12px;
+  margin: 10px 0;
+}
+[data-notice-center] p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
