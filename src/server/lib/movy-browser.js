@@ -73,15 +73,52 @@ export function decodeBrowserSources(html, id) {
   }
 }
 
+function browserToken(env) {
+  return typeof env.MOVY_BROWSER_TOKEN === 'string'
+    ? env.MOVY_BROWSER_TOKEN.trim().replace(/^(?:Authorization:[ \t]*)?Bearer[ \t]+/i, '')
+    : '';
+}
+
+// Solo ante rechazo de Browser Run en una consulta administrativa de preview.
+export async function verifyBrowserToken(env, parent) {
+  const token = browserToken(env);
+  const account = env.MOVY_BROWSER_ACCOUNT;
+  if (!token || !/^[a-f0-9]{32}$/.test(account)) return 'indeterminado';
+  const signal = AbortSignal.any([parent, AbortSignal.timeout(3000)]);
+  let rejected = 0;
+  for (const scope of ['user', 'accounts/' + account]) {
+    try {
+      const response = await fetch(
+        'https://api.cloudflare.com/client/v4/' + scope + '/tokens/verify',
+        {
+          headers: { Authorization: 'Bearer ' + token },
+          redirect: 'error',
+          signal,
+          cache: 'no-store',
+        },
+      );
+      const body = JSON.parse(await extractionText(response, 16384));
+      if (response.ok && body?.success === true) {
+        if (body.result?.status === 'active')
+          return scope === 'user' ? 'usuario_activo' : 'cuenta_activa';
+        if (body.result?.status === 'expired') return 'vencido';
+        if (body.result?.status === 'disabled') return 'deshabilitado';
+      }
+      if ([400, 401, 403].includes(response.status) && body?.success === false) rejected++;
+      if (response.status === 429) break;
+    } catch {
+      if (signal.aborted) break;
+    }
+  }
+  return rejected === 2 ? 'rechazado_en_ambos' : 'indeterminado';
+}
+
 /** Recuperación experimental de películas: navegador remoto, sin iframe ni URLs del cliente. */
 export async function resolveMovyBrowser(params, parent, env) {
   const id = params.get('id') || '';
   if (!/^\d{1,12}$/.test(id) || params.get('type') !== 'movie')
     throw new MovySourceError('MOVY_BROWSER_FAILED');
-  const token =
-    typeof env.MOVY_BROWSER_TOKEN === 'string'
-      ? env.MOVY_BROWSER_TOKEN.trim().replace(/^(?:Authorization:[ \t]*)?Bearer[ \t]+/i, '')
-      : '';
+  const token = browserToken(env);
   if (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !token || /\s/.test(token))
     throw new MovySourceError('MOVY_BROWSER_CONFIG');
   parent.throwIfAborted();

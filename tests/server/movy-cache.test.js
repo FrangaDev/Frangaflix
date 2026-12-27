@@ -148,3 +148,52 @@ it('conserva el fallo directo y separa el 401 de Browser Run sin filtrar la resp
   });
   expect(JSON.stringify(data)).not.toMatch(/fixture-token|secret-failure/);
 });
+
+it.each([
+  [true, 'preview', 'active', 'usuario_activo', 1],
+  [true, 'preview', 'account', 'cuenta_activa', 2],
+  [true, 'preview', 'expired', 'vencido', 1],
+  [true, 'preview', 'bad', 'rechazado_en_ambos', 2],
+  [true, 'preview', 'offline', 'indeterminado', 2],
+  [false, 'preview', 'active', undefined, 0],
+  [true, 'production', 'active', undefined, 0],
+])(
+  'verificación restringida de Browser Run %s %s %s',
+  async (isAdmin, scope, status, expected, count) => {
+    cacheFixture();
+    const checks = [];
+    vi.stubGlobal('fetch', async (url, options) => {
+      if (!String(url).endsWith('/tokens/verify'))
+        return new Response(null, {
+          status: new URL(url).hostname === 'api.cloudflare.com' ? 401 : 403,
+        });
+      checks.push([url, options.redirect]);
+      if (status === 'offline') throw Error('private');
+      if (status === 'bad' || (status === 'account' && checks.length === 1))
+        return Response.json({ success: false }, { status: 401 });
+      return Response.json({
+        success: true,
+        result: { id: 'private', status: status === 'account' ? 'active' : status },
+      });
+    });
+    const response = await frameRoute(
+      new Request(origin + '/api/frame/stream?' + params(), {
+        headers: { Cookie: SESSION_COOKIE + '=' + 'a'.repeat(64) },
+      }),
+      { ...env, ADDONS_STORAGE_SCOPE: scope },
+      { isAdmin },
+    );
+    const data = await response.json();
+    expect(data.code).toBe('MOVY_BROWSER_AUTH');
+    expect(data.credentialState).toBe(expected);
+    expect(checks).toEqual(
+      ['user', 'accounts/' + env.MOVY_BROWSER_ACCOUNT]
+        .slice(0, count)
+        .map((path) => [
+          'https://api.cloudflare.com/client/v4/' + path + '/tokens/verify',
+          'error',
+        ]),
+    );
+    expect(JSON.stringify(data)).not.toMatch(/private|fixture-token/);
+  },
+);

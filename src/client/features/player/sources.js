@@ -354,6 +354,7 @@ export function createSources(dependencies, host = globalThis) {
                   }),
                   movyAttempt('browser_run', {
                     cloudflareCode: detail.cloudflareCode,
+                    credentialState: detail.credentialState,
                     code: detail.code,
                     upstreamStatus: detail.upstreamStatus,
                   }),

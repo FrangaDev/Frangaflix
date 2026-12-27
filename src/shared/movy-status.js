@@ -25,6 +25,17 @@ export function movyAttempt(via, error) {
     via,
     http: movyHttpStatus(error?.status),
     ...(via === 'browser_run' &&
+    [
+      'usuario_activo',
+      'cuenta_activa',
+      'vencido',
+      'deshabilitado',
+      'rechazado_en_ambos',
+      'indeterminado',
+    ].includes(error?.credentialState)
+      ? { estadoCredencial: error.credentialState }
+      : {}),
+    ...(via === 'browser_run' &&
     Number.isInteger(error?.cloudflareCode) &&
     error.cloudflareCode > 0 &&
     error.cloudflareCode <= 999999
