@@ -71,8 +71,8 @@ export function createMetadata(dependencies, host = globalThis) {
     return (meta.videos || [])
       .map((v) => ({
         season: Number(v.season),
-        ...(v.intro || v.recap || v.chapters
-          ? { intro: v.intro, recap: v.recap, chapters: v.chapters }
+        ...(v.intro || v.recap || v.credits || v.chapters
+          ? { intro: v.intro, recap: v.recap, credits: v.credits, chapters: v.chapters }
           : {}),
         episode: Number(v.episode ?? v.number),
         title: v.name || v.title || '',
@@ -155,7 +155,14 @@ export function createMetadata(dependencies, host = globalThis) {
               ...(/^[1-9]\d{0,11}$/.test(item?.tmdbPerson) ? { tmdbPerson: item.tmdbPerson } : {}),
               name: typeof item?.name === 'string' ? item.name : '',
               character: typeof item?.character === 'string' ? item.character : '',
-              image: safeImage(item?.profile || item?.profile_path || item?.image),
+              image:
+                safeImage(item?.profile) ||
+                safeImage(
+                  /^\/[\w.-]+\.(jpg|png|webp)$/i.test(item?.profile_path)
+                    ? 'https://image.tmdb.org/t/p/w185' + item.profile_path
+                    : item?.profile_path,
+                ) ||
+                safeImage(item?.image),
             },
       )
       .filter((item) => {
@@ -165,7 +172,11 @@ export function createMetadata(dependencies, host = globalThis) {
       })
       .slice(0, 30);
   }
-  async function extras(media, parent) {
+  const queryExtras = createQueryPool(environment.AbortController);
+  function extras(media, parent = new environment.AbortController().signal) {
+    return queryExtras(media.type + ':' + media.id, parent, (signal) => fetchExtras(media, signal));
+  }
+  async function fetchExtras(media, parent) {
     const key = media.type + ':' + media.id;
     if (extrasCache.has(key)) return extrasCache.get(key);
     if (!/^\d{1,12}$/.test(String(media.id)) || !['movie', 'tv'].includes(media.type))
@@ -203,8 +214,15 @@ export function createMetadata(dependencies, host = globalThis) {
       });
       if (suggestions.length === 12) break;
     }
-    const detail = { cast: castMembers(data.cast), suggestions };
-    if (!parent.aborted) remember(extrasCache, key, detail);
+    const detail = {
+      cast: castMembers(data.cast),
+      suggestions,
+      ...(media.type === 'tv'
+        ? { id: media.id, type: media.type, seasons: data.seasons || [] }
+        : {}),
+    };
+    if (!data.partial && !parent.aborted && detail.cast.some((person) => person.image))
+      remember(extrasCache, key, detail);
     return detail;
   }
   function get(media) {

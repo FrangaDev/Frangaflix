@@ -121,9 +121,20 @@ async function load(route, params, signal) {
       ),
     };
   }
-  const data = await read(type + '/' + id, {
-    append_to_response: 'credits,recommendations,similar,external_ids',
+  const data = await read(
+    type + '/' + id,
+    {
+      append_to_response: 'credits,recommendations,similar,external_ids',
+    },
+    6500,
+  ).catch(async (error) => {
+    if (signal.aborted) throw error;
+    const credits = await read(type + '/' + id + '/credits', {}, 2500);
+    const cast = castList(credits.cast);
+    if (String(credits.id) !== id || !cast.length) throw error;
+    return { partialCast: cast };
   });
+  if (data.partialCast) return { id, type, success: true, cast: data.partialCast, partial: true };
   const [title] = discoveryTitles([data], type);
   if (!title || title.id !== id || title.type !== type) throw Error('Ficha incorrecta');
   let cast = castList(data.credits?.cast);
@@ -181,7 +192,7 @@ export async function catalogMetadata(request, route, query) {
   // No guardar búsquedas de usuarios en la caché pública.
   const cache = route === 'search' ? null : globalThis.caches?.default;
   const key = new URL(
-    (route === 'details' ? '/__catalog/v2/' : '/__catalog/v1/') + route,
+    (route === 'details' ? '/__catalog/v3/' : '/__catalog/v1/') + route,
     new URL(request.url).origin,
   );
   key.search = new URLSearchParams(params).toString();
@@ -199,7 +210,8 @@ export async function catalogMetadata(request, route, query) {
     );
     if (cache) {
       const ttl =
-        route === 'home' && Object.keys(data.rails).length < Object.keys(sections).length
+        (route === 'home' && Object.keys(data.rails).length < Object.keys(sections).length) ||
+        (route === 'details' && (data.partial || !data.cast.some((person) => person.profile)))
           ? 120
           : 1800;
       try {

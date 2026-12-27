@@ -1,0 +1,99 @@
+.watch-tools details {
+  border-top: 1px solid #ffffff20;
+  padding: 12px 4px;
+}
+.watch-tools summary {
+  font: 600 14px var(--font-ui);
+  cursor: pointer;
+}
+.watch-tools select,
+.watch-tools button,
+.watch-tools input,
+#actor-close {
+  color: white;
+  background: #ffffff10;
+  border: 1px solid #ffffff26;
+  border-radius: 10px;
+  padding: 10px;
+}
+.watch-tools select,
+.watch-tools button {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+}
+.watch-tools label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0;
+}
+.watch-tools input {
+  width: 108px;
+  text-align: center;
+}
+.watch-tools p {
+  font-size: 13px;
+  color: #c3c8d7;
+}
+#filmography {
+  margin-block: 24px;
+}
+#actor-titles .card-wrap {
+  flex: 0 0 clamp(138px, 13vw, 190px);
+}
+#cast-members .cast-portrait img {
+  display: block;
+  opacity: 1;
+}
+body:not(.tv-mode) #search-suggestions {
+  border-radius: 18px;
+  padding: 12px;
+  background: #10131df5;
+}
+body:not(.tv-mode) .search-suggestion img {
+  width: 44px;
+  height: 66px;
+  border-radius: 7px;
+}
+body:not(.tv-mode) .search-suggestion[aria-selected='true'] {
+  background: #ffffff17;
+  box-shadow: inset 3px 0 var(--cine);
+}
+@supports (backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+    body:not(.lite, .tv-mode) :is(#search-suggestions, #appearance, #account-dialog) {
+      background: linear-gradient(140deg, #252732d9, #0b0d14eb);
+      backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid #ffffff2b;
+      box-shadow:
+        inset 0 1px #ffffff20,
+        0 16px 50px #0006;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-motion='normal']:not(.lite, .tv-mode)
+    :is(.card-favorite, .hero-save)[aria-pressed='true']
+    svg {
+    animation: save-title 0.28s ease-out;
+  }
+  body.route-detail[data-motion='normal']:not(.lite, .tv-mode) #detail-backdrop img {
+    animation: reveal-title 0.4s ease-out;
+  }
+}
+@keyframes reveal-title {
+  from {
+    opacity: 0.5;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes save-title {
+  50% {
+    transform: scale(1.23);
+  }
+}

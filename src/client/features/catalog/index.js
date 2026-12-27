@@ -155,8 +155,20 @@ export function createCatalog(dependencies, host = globalThis) {
     controller.toggleFavorite(state.selected);
   };
   dependencies.dom.$('close').onclick = () => {
-    dependencies.router.setRoute('/');
-    controller.applyRoute();
+    const doc = environment.document;
+    const close = () => {
+      dependencies.router.setRoute('/');
+      controller.applyRoute();
+    };
+    if (
+      doc.startViewTransition &&
+      doc.body.classList.contains('route-detail') &&
+      doc.body.dataset.motion === 'normal' &&
+      !doc.body.classList.contains('lite') &&
+      !environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      doc.startViewTransition(close);
+    else close();
   };
   dependencies.dom.$('detail').addEventListener('cancel', (e) => {
     e.preventDefault();

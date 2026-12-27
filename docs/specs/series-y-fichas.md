@@ -130,6 +130,8 @@ En la lista web, el número se separa del título y la miniatura se funde con la
 
 Por encima de 800 px, el explorador web ocupa el 92 % del ancho de la ventana. Las miniaturas de lista se desvanecen antes del borde derecho, conservando visibles los indicadores de progreso.
 
-En web, la ficha con fondo muestra el logo disponible sin desplazar el título. El reparto puede expandirse a una cuadrícula y los nombres con identificador TMDB enlazan a su ficha externa. El carrusel renueva el logo al cambiar de título y conserva el texto ante errores.
+En web, la ficha con fondo muestra el logo disponible sin desplazar el título. El reparto puede expandirse a una cuadrícula y los nombres con identificador TMDB abren la filmografía integrada. El carrusel renueva el logo al cambiar de título y conserva el texto ante errores.
 
 El logo se coloca sobre el borde superior del resumen con separación propia y sin superponerse al póster o al texto.
+
+En escritorio se anticipa la ficha tras 380 ms sobre una portada, con una precarga simultánea y al menos 1,8 segundos entre inicios. El modo rendimiento y el ahorro de datos desactivan esa precarga. La consulta se comparte con la ficha y la carga de temporadas. Se conservan hasta 80 fichas con fotos. El reparto admite rutas relativas de TMDB y créditos separados si falla la ficha. Los nombres con identificador abren la filmografía en la página y mantienen un enlace externo alternativo.

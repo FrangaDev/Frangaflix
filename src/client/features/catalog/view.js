@@ -54,11 +54,45 @@ export function createCard(dependencies, catalogState, host = globalThis) {
       id: 'poster-reveal',
     });
   }
+  let hoverTimer,
+    warming = false,
+    lastWarm = 0;
   function card(m, container) {
     if (!/^\d+$/.test(m.id)) return;
     const b = environment.document.createElement('button');
     b.className = 'card';
     b.title = m.title;
+    if (
+      dependencies.metadata?.extras &&
+      !environment.navigator?.connection?.saveData &&
+      !environment.document.body.classList.contains('lite')
+    ) {
+      const warm = () => {
+        environment.clearTimeout(hoverTimer);
+        hoverTimer = environment.setTimeout(async () => {
+          if (
+            !b.isConnected ||
+            warming ||
+            environment.document.hidden ||
+            Date.now() - lastWarm < 1800
+          )
+            return;
+          warming = true;
+          lastWarm = Date.now();
+          try {
+            await dependencies.metadata.extras(m, environment.AbortSignal.timeout(6000));
+          } catch {
+            /* La ficha reintenta al abrir. */
+          } finally {
+            warming = false;
+          }
+        }, 380);
+      };
+      b.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') warm();
+      });
+      b.addEventListener('pointerleave', () => environment.clearTimeout(hoverTimer));
+    }
     const saved = dependencies.store.playbackHistory[dependencies.media.key(m)];
     const resume =
       container === dependencies.dom.$('resume') &&

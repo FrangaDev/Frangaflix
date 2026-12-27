@@ -105,3 +105,18 @@ it('ignora créditos de otro título y conserva los nombres', async () => {
   const data = await (await call('details?id=603&type=movie')).json();
   expect(data.cast.map((p) => p.name)).toEqual(['Actor']);
 });
+it('recupera el reparto por separado si falla la ficha y verifica la identidad', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('', { status: 503 }))
+    .mockResolvedValueOnce(
+      Response.json({ id: 603, cast: [{ id: 22, name: 'Actor', profile_path: '/portrait.jpg' }] }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  const data = await (await call('details?type=movie&id=603')).json();
+  expect(data.partial).toBe(true);
+  expect(data.cast[0]).toMatchObject({
+    tmdbPerson: '22',
+    profile: 'https://image.tmdb.org/t/p/w185/portrait.jpg',
+  });
+});

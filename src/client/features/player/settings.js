@@ -297,6 +297,7 @@ export function createSettings(dependencies, host = globalThis) {
     }
   }
   function showHub() {
+    hub.dispatchEvent(new environment.Event('watch-tools-open'));
     activePane = null;
     for (const pane of panes.values()) pane.hidden = true;
     hub.hidden = false;

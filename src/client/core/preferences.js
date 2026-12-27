@@ -10,6 +10,7 @@ export function createPreferences(host = globalThis, owner = () => null) {
   const environment = browserEnvironment(host);
 
   const defaults = {
+    shortcuts: [],
     quality: 'auto',
     aspectRatio: 'auto',
     playbackProfile: 'balanced',
@@ -35,6 +36,7 @@ export function createPreferences(host = globalThis, owner = () => null) {
     values = { ...defaults };
   }
   const scoped = new Set([
+    'shortcuts',
     'provider',
     'audio',
     'subtitle',
@@ -61,7 +63,40 @@ export function createPreferences(host = globalThis, owner = () => null) {
     }
     return { key: personal, data: accounts.get(personal) };
   }
+  let series = null;
+  const languages = ['audio', 'subtitle', 'autoSubtitles', 'showOtherSubtitleLanguages'];
+  function selectSeries(media) {
+    series = null;
+    if (media?.type !== 'tv' || !/^\d+$/.test(String(media.id))) return;
+    const key = 'frangaflix-series-languages:' + (owner() || 'local'),
+      id = String(media.id);
+    try {
+      const rows = JSON.parse(environment.localStorage.getItem(key) || '[]');
+      const data = rows.find((row) => row?.[0] === id)?.[1] || {};
+      series = { key, id, data, owner: owner() };
+    } catch {
+      /* Usar los ajustes de la cuenta. */
+    }
+  }
   function set(name, value) {
+    if (series && series.owner === owner() && languages.includes(name)) {
+      series.data[name] = value;
+      try {
+        const rows = JSON.parse(environment.localStorage.getItem(series.key) || '[]');
+        environment.localStorage.setItem(
+          series.key,
+          JSON.stringify(
+            [[series.id, series.data], ...rows.filter((row) => row?.[0] !== series.id)].slice(
+              0,
+              100,
+            ),
+          ),
+        );
+      } catch {
+        /* La elección sigue activa durante esta reproducción. */
+      }
+      return;
+    }
     if (!(name in defaults)) return;
     const { key, data } = storage(name);
     data[name] = value;
@@ -135,7 +170,11 @@ export function createPreferences(host = globalThis, owner = () => null) {
   return {
     seriesSource,
     seriesProvider,
-    get: (name) => storage(name).data[name],
+    selectSeries,
+    get: (name) =>
+      (series && series.owner === owner() && languages.includes(name)
+        ? series.data[name]
+        : undefined) ?? storage(name).data[name],
     set,
     snapshot,
     restore,

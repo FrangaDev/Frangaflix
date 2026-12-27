@@ -86,3 +86,24 @@ it('recuerda solo el proveedor de cada serie y cuenta, incluso Automático', () 
 it('prioriza variantes latinoamericanas antes del español genérico', () => {
   expect(matchingLanguage(['es-es', 'spa', 'es_MX'], 'es-419', (v) => v)).toBe('es_MX');
 });
+it('separa idiomas por serie, película y usuario', () => {
+  const data = new Map();
+  let owner = 'a';
+  const prefs = createPreferences(
+    { localStorage: { getItem: (k) => data.get(k), setItem: (k, v) => data.set(k, v) } },
+    () => owner,
+  );
+  const show = { type: 'tv', id: 33 };
+  prefs.selectSeries(show);
+  prefs.set('audio', 'en');
+  prefs.set('subtitle', 'off');
+  prefs.selectSeries({ type: 'tv', id: 34 });
+  expect(prefs.get('audio')).toBe('');
+  prefs.selectSeries(show);
+  expect(prefs.get('subtitle')).toBe('off');
+  owner = 'b';
+  expect(prefs.get('subtitle')).toBe('es-419');
+  owner = 'a';
+  prefs.selectSeries(null);
+  expect(prefs.get('audio')).toBe('');
+});

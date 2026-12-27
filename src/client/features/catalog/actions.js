@@ -891,7 +891,19 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
     dependencies.dom.$('player-shell').hidden = false;
     dependencies.dom.$('player').hidden = false;
     dependencies.catalog.renderEpisodes();
-    dependencies.player.play(m, nums, start, progress, {
+    const marks = dependencies.metadata
+      ?.get?.(m)
+      ?.episodes?.find((e) => e.season === nums.season && e.episode === nums.episode);
+    const playbackEpisode = marks
+      ? {
+          ...nums,
+          intro: marks.intro,
+          recap: marks.recap,
+          credits: marks.credits,
+          chapters: marks.chapters,
+        }
+      : nums;
+    dependencies.player.play(m, playbackEpisode, start, progress, {
       resume: playback
         ? {
             ...playback,

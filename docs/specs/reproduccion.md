@@ -175,3 +175,5 @@ Los controles web usan superficies oscuras, indicador de carga FX, barra ampliad
 El menú y sus categorías se alinean a la derecha de la barra de controles, con 12 px de separación vertical. Si falta altura, el panel permite desplazarse sin tapar la barra.
 
 En la web, la barra, el selector de proveedor y los controles centrales comparten una superficie translúcida con contraste reforzado. Cuando el sistema reduce la transparencia o solicita más contraste se usa un fondo sólido.
+
+En Ajustes del reproductor se puede elegir un episodio publicado de la serie actual y editar ocho atajos. Los idiomas se guardan por cuenta y serie en este navegador, hasta 100 series. Intro, resumen y créditos requieren marcas de tiempo válidas. Las miniaturas se limitan a cuadros ya reproducidos y se suspende el muestreo con la pestaña oculta.

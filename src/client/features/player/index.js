@@ -793,6 +793,7 @@ export function createPlayer(dependencies, host = globalThis) {
     subtitleSearchAbort?.abort();
     subtitleSearchAbort = null;
     activeMedia = null;
+    dependencies.preferences.selectSeries?.(null);
     activeEpisode = null;
     el('subtitle-match').hidden = true;
     el('subtitle-match-confirm').hidden = true;
@@ -2297,6 +2298,7 @@ export function createPlayer(dependencies, host = globalThis) {
       dependencies.captions.describeOffset();
     }
     activeMedia = media;
+    dependencies.preferences.selectSeries?.(media);
     activeEpisode = episode;
     settingsCallback = settings.onSettings || null;
     endedCallback = settings.onEpisodeEnded || null;

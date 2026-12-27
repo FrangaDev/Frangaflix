@@ -403,6 +403,8 @@ createBackups({
   },
 });
 details = createDetails({
+  api,
+  preferences,
   get account() {
     return account;
   },

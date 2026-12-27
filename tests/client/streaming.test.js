@@ -49,3 +49,10 @@ it('avisa una vez por estreno posterior al permiso y separa las cuentas', async 
   expect(get('episode-alerts').getAttribute('aria-pressed')).toBe('false');
   await window.happyDOM.close();
 });
+it('solo salta créditos marcados dentro del video', () => {
+  expect(skipAt({}, { credits: [120, 160] }, 135, 170)).toEqual({
+    end: 160,
+    label: 'Saltar créditos',
+  });
+  expect(skipAt({}, { credits: [120, 180] }, 135, 170)).toBeUndefined();
+});

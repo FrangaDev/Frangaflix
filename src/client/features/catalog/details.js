@@ -1,4 +1,5 @@
 // @ts-check
+import { mountWatchTools } from './watch-tools.js';
 import { showTitleLogo } from './title-logo.js';
 import { browserEnvironment } from '../../core/environment.js';
 import { createEpisodeBrowser } from './episode-browser.js';
@@ -47,6 +48,44 @@ export function createDetails(dependencies, host = globalThis) {
     expand.textContent = open ? 'Ver menos' : 'Ver todo';
   }
   if (expand) expand.onclick = () => expandCast(expand.getAttribute('aria-expanded') !== 'true');
+  const filmography = el('filmography');
+  let actorTicket = 0;
+  async function openActor(person, trigger) {
+    const ticket = ++actorTicket;
+    const list = el('actor-titles'),
+      heading = el('actor-heading');
+    filmography.hidden = false;
+    heading.textContent = 'Filmografía de ' + person.name;
+    list.textContent = 'Buscando títulos…';
+    el('actor-close').onclick = () => {
+      actorTicket++;
+      filmography.hidden = true;
+      list.replaceChildren();
+      trigger.focus();
+    };
+    filmography.scrollIntoView({ block: 'nearest' });
+    el('actor-close').focus({ preventScroll: true });
+    try {
+      const data = await dependencies.api(
+        '/api/discovery?explore=filmography&q=' + person.tmdbPerson,
+      );
+      if (ticket !== actorTicket) return;
+      list.replaceChildren();
+      const seen = new Set();
+      for (const raw of data.results) {
+        const m = dependencies.media.normalize(raw),
+          key = dependencies.media.key(m);
+        if (!m.poster || seen.has(key) || key === dependencies.media.key(current)) continue;
+        seen.add(key);
+        dependencies.catalog.card(m, list);
+      }
+      if (!seen.size) list.textContent = 'No encontramos otros títulos.';
+    } catch {
+      if (ticket === actorTicket)
+        list.textContent =
+          'No se pudo cargar la filmografía. Volvé a seleccionar el nombre para reintentar.';
+    }
+  }
   function renderCast(items) {
     const root = el('cast-members');
     root.replaceChildren();
@@ -69,14 +108,17 @@ export function createDetails(dependencies, host = globalThis) {
       portrait.append(placeholder);
       if (person.image) {
         const image = environment.document.createElement('img');
-        image.src = person.image;
+
         image.alt = '';
-        image.loading = 'lazy';
+        image.loading = root.childElementCount < 6 ? 'eager' : 'lazy';
+        image.referrerPolicy = 'no-referrer';
+        image.decoding = 'async';
         image.onerror = () => {
           if (image.src.startsWith('https://image.tmdb.org/t/p/w185/')) {
             image.src = image.src.replace('/w185/', '/original/');
           } else image.remove();
         };
+        image.src = person.image;
         portrait.append(image);
       }
       const name = environment.document.createElement('strong'),
@@ -86,7 +128,12 @@ export function createDetails(dependencies, host = globalThis) {
         link.href = 'https://www.themoviedb.org/person/' + person.tmdbPerson;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        link.title = 'Ver filmografía en TMDB · ' + person.name;
+        link.title = 'Ver filmografía · ' + person.name;
+        link.onclick = (event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          void openActor(person, link);
+        };
         link.textContent = person.name;
         name.append(link);
       } else name.textContent = person.name;
@@ -117,6 +164,11 @@ export function createDetails(dependencies, host = globalThis) {
     controller?.abort();
     controller = new environment.AbortController();
     const signal = controller.signal;
+    actorTicket++;
+    if (filmography) {
+      filmography.hidden = true;
+      el('actor-titles').replaceChildren();
+    }
     current = media;
     if (expand) expandCast(false);
     el('cast-members').scrollLeft = 0;
@@ -289,14 +341,14 @@ export function createDetails(dependencies, host = globalThis) {
       renderCast(details?.cast || []);
     if (
       media.type === 'tv' &&
-      details?.mazeId &&
+      (details?.mazeId || details?.imdb) &&
       !hasPortraits &&
       !hasExtraPortraits &&
       dependencies.metadata.seriesPortraits
     ) {
       const selected = details;
       void dependencies.metadata
-        .seriesPortraits(selected.mazeId, signal)
+        .seriesPortraits(selected.mazeId || selected.imdb, signal)
         .then((rows) => {
           if (
             signal.aborted ||
@@ -351,6 +403,7 @@ export function createDetails(dependencies, host = globalThis) {
     el('apply').disabled = false;
     el('next').disabled = false;
     controller?.abort();
+    actorTicket++;
     current = null;
     details = null;
     el('detail').classList.remove('cinema');
@@ -382,6 +435,19 @@ export function createDetails(dependencies, host = globalThis) {
     el('cinema-mode').textContent = active ? '▣ Salir de modo cine' : '▣ Modo cine';
     el('player-shell').scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
+  const actionKey = mountWatchTools(
+    environment.document,
+    dependencies.preferences,
+    () => (current?.type === 'tv' ? details?.episodes : []),
+    (season, episode) => {
+      if (!details?.episodes?.some((e) => e.season === season && e.episode === episode)) return;
+      el('season').value = String(season);
+      el('episode').value = String(episode);
+      el('player-panel-close').click();
+      dependencies.catalog.renderEpisodes();
+      dependencies.catalog.play();
+    },
+  );
   environment.document.addEventListener('keydown', (e) => {
     if (
       !el('detail').open ||
@@ -408,7 +474,7 @@ export function createDetails(dependencies, host = globalThis) {
       },
       '[': () => el('caption-earlier').click(),
       ']': () => el('caption-later').click(),
-    }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    }[actionKey(e.key.length === 1 ? e.key.toLowerCase() : e.key)];
     if (action) {
       e.preventDefault();
       action();

@@ -104,6 +104,15 @@ export async function explore(url, request) {
         results: discoveryTitles(parts, 'movie'),
       });
     }
+    if (mode === 'filmography' && /^[1-9]\d{0,11}$/.test(q)) {
+      const credits = await read('person/' + q + '/combined_credits?language=es-ES');
+      if (String(credits.id) !== q || !Array.isArray(credits.cast)) return reply({ results: [] });
+      return reply({
+        results: discoveryTitles(
+          credits.cast.sort((a, b) => b.popularity - a.popularity).slice(0, 80),
+        ),
+      });
+    }
     if (['actor', 'director'].includes(mode) && q.length >= 2 && q.length <= 100) {
       const person = (await read('search/person?language=es-ES&query=' + encodeURIComponent(q)))
         .results[0];

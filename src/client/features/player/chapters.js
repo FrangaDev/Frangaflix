@@ -3,7 +3,7 @@ export function skipAt(video, episode, time, duration) {
   const chapters = Array.isArray(episode?.chapters) ? episode.chapters.slice(0, 100) : [];
   const candidates = [
     ...chapters,
-    ...['intro', 'recap'].map((type) => {
+    ...['intro', 'recap', 'credits'].map((type) => {
       const range = episode?.[type];
       return Array.isArray(range)
         ? { start: range[0], end: range[1], type }
@@ -29,6 +29,8 @@ export function skipAt(video, episode, time, duration) {
       time >= end
     )
       continue;
+    if (/^(credits|end credits|closing credits|outro|cr[eé]ditos( finales)?|ending)$/i.test(label))
+      return { end, label: 'Saltar créditos' };
     if (
       /^(intro|opening theme|secuencia de apertura|introducci[oó]n|opening(?: credits)?|op|cr[eé]ditos iniciales)$/i.test(
         label,

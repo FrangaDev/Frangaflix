@@ -5,6 +5,7 @@ export function createSeekPreview(video, output, clock) {
   function sample() {
     if (
       disabled ||
+      output.ownerDocument.hidden ||
       video.paused ||
       video.seeking ||
       video.readyState < 2 ||
@@ -31,7 +32,9 @@ export function createSeekPreview(video, output, clock) {
   function show(ratio, duration) {
     const time = ratio * duration;
     output.hidden = false;
-    output.style.left = 'clamp(25%, ' + ratio * 100 + '%, 75%)';
+    const width = output.parentElement?.clientWidth || 0;
+    const half = width ? Math.min(50, 9000 / width) : 25;
+    output.style.left = 'clamp(' + half + '%, ' + ratio * 100 + '%, ' + (100 - half) + '%)';
     output.textContent = clock(time);
     const slot = Math.floor(time / 10);
     const near = [frames.get(slot), frames.get(slot - 1), frames.get(slot + 1)]

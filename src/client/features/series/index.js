@@ -74,8 +74,8 @@ export function createSeries(dependencies, host = globalThis) {
       .map((e) => ({
         season: e.season,
         episode: e.number,
-        ...(e.intro || e.recap || e.chapters
-          ? { intro: e.intro, recap: e.recap, chapters: e.chapters }
+        ...(e.intro || e.recap || e.credits || e.chapters
+          ? { intro: e.intro, recap: e.recap, credits: e.credits, chapters: e.chapters }
           : {}),
         title: e.name || 'Episodio ' + e.number,
         overview: plain(e.summary),
@@ -142,9 +142,9 @@ export function createSeries(dependencies, host = globalThis) {
       return data;
     };
     try {
-      const data = await call(
-        'details?' + new environment.URLSearchParams({ id: media.id, type: 'tv' }),
-      );
+      const data = dependencies.metadata.extras
+        ? await dependencies.metadata.extras(media, signal)
+        : await call('details?' + new environment.URLSearchParams({ id: media.id, type: 'tv' }));
       if (String(data.id) !== String(media.id) || data.type !== 'tv')
         throw Error('La ficha de temporadas no coincide con la serie.');
       const index = (data.seasons || [])
@@ -171,8 +171,8 @@ export function createSeries(dependencies, host = globalThis) {
             episodes = season.episodes
               .map((e) => ({
                 season: Number(e.season_number ?? item.number),
-                ...(e.intro || e.recap || e.chapters
-                  ? { intro: e.intro, recap: e.recap, chapters: e.chapters }
+                ...(e.intro || e.recap || e.credits || e.chapters
+                  ? { intro: e.intro, recap: e.recap, credits: e.credits, chapters: e.chapters }
                   : {}),
                 episode: Number(e.number ?? e.episode_number),
                 title: e.name || e.title || '',
@@ -474,6 +474,11 @@ export function createSeries(dependencies, host = globalThis) {
     throw error;
   }
   async function portraits(id, signal) {
+    if (/^tt\d{5,12}$/.test(id)) {
+      const show = await maze('/lookup/shows?imdb=' + id, signal);
+      if (show?.externals?.imdb !== id) return [];
+      id = show.id;
+    }
     if (!/^[1-9]\d{0,11}$/.test(String(id))) return [];
     const rows = await maze('/shows/' + id + '/cast', signal);
     return dependencies.metadata.castMembers(
