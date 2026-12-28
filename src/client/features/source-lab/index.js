@@ -695,89 +695,111 @@ export function createSourceLab(dependencies, host = globalThis) {
     }
     if (isHls && environment.Hls?.isSupported()) {
       const instance = new environment.Hls(
-        movyHlsConfig(source, {
-          startPosition: start,
-          // El banco tiene que medir la misma tolerancia de red que el reproductor.
-          // Las listas de Movy pueden tardar varios segundos y un búfer de 20 s
-          // convertía esa espera en un atasco artificial durante las búsquedas.
-          maxBufferLength: 120,
-          maxMaxBufferLength: 240,
-          maxBufferSize: 128 * 1000 * 1000,
-          abrBandWidthFactor: 0.75,
-          abrBandWidthUpFactor: 0.55,
-          abrEwmaDefaultEstimate: 2500000,
-          maxStarvationDelay: 2,
-          backBufferLength: 45,
-          maxBufferHole: 0.5,
-          highBufferWatchdogPeriod: 2,
-          nudgeOffset: 0.1,
-          nudgeMaxRetry: 4,
-          lowLatencyMode: false,
-          startFragPrefetch: true,
-          enableWorker: true,
-          useMediaCapabilities: true,
-          capLevelOnFPSDrop: true,
-          maxLoadingDelay: 4,
-          fragLoadPolicy: {
-            default: {
-              maxTimeToFirstByteMs: 12000,
-              maxLoadTimeMs: 120000,
-              timeoutRetry: {
-                maxNumRetry: 4,
-                retryDelayMs: 500,
-                maxRetryDelayMs: 8000,
-                backoff: 'exponential',
+        movyHlsConfig(
+          source,
+          {
+            startPosition: start,
+            // El banco tiene que medir la misma tolerancia de red que el reproductor.
+            // Las listas de Movy pueden tardar varios segundos y un búfer de 20 s
+            // convertía esa espera en un atasco artificial durante las búsquedas.
+            maxBufferLength: 120,
+            maxMaxBufferLength: 240,
+            maxBufferSize: 128 * 1000 * 1000,
+            abrBandWidthFactor: 0.75,
+            abrBandWidthUpFactor: 0.55,
+            abrEwmaDefaultEstimate: 2500000,
+            maxStarvationDelay: 2,
+            backBufferLength: 45,
+            maxBufferHole: 0.5,
+            highBufferWatchdogPeriod: 2,
+            nudgeOffset: 0.1,
+            nudgeMaxRetry: 4,
+            lowLatencyMode: false,
+            startFragPrefetch: true,
+            enableWorker: true,
+            useMediaCapabilities: true,
+            capLevelOnFPSDrop: true,
+            maxLoadingDelay: 4,
+            fragLoadPolicy: {
+              default: {
+                maxTimeToFirstByteMs: 12000,
+                maxLoadTimeMs: 120000,
+                timeoutRetry: {
+                  maxNumRetry: 4,
+                  retryDelayMs: 500,
+                  maxRetryDelayMs: 8000,
+                  backoff: 'exponential',
+                },
+                errorRetry: {
+                  maxNumRetry: 6,
+                  retryDelayMs: 1000,
+                  maxRetryDelayMs: 8000,
+                  backoff: 'exponential',
+                },
               },
-              errorRetry: {
-                maxNumRetry: 6,
-                retryDelayMs: 1000,
-                maxRetryDelayMs: 8000,
-                backoff: 'exponential',
+            },
+            playlistLoadPolicy: {
+              default: {
+                maxTimeToFirstByteMs: 12000,
+                maxLoadTimeMs: 30000,
+                timeoutRetry: {
+                  maxNumRetry: 3,
+                  retryDelayMs: 750,
+                  maxRetryDelayMs: 8000,
+                  backoff: 'exponential',
+                },
+                errorRetry: {
+                  maxNumRetry: 4,
+                  retryDelayMs: 1000,
+                  maxRetryDelayMs: 8000,
+                  backoff: 'exponential',
+                },
+              },
+            },
+            manifestLoadPolicy: {
+              default: {
+                maxTimeToFirstByteMs: 12000,
+                maxLoadTimeMs: 30000,
+                timeoutRetry: {
+                  maxNumRetry: 3,
+                  retryDelayMs: 750,
+                  maxRetryDelayMs: 8000,
+                  backoff: 'exponential',
+                },
+                errorRetry: {
+                  maxNumRetry: 3,
+                  retryDelayMs: 1000,
+                  maxRetryDelayMs: 8000,
+                  backoff: 'exponential',
+                },
               },
             },
           },
-          playlistLoadPolicy: {
-            default: {
-              maxTimeToFirstByteMs: 12000,
-              maxLoadTimeMs: 30000,
-              timeoutRetry: {
-                maxNumRetry: 3,
-                retryDelayMs: 750,
-                maxRetryDelayMs: 8000,
-                backoff: 'exponential',
-              },
-              errorRetry: {
-                maxNumRetry: 4,
-                retryDelayMs: 1000,
-                maxRetryDelayMs: 8000,
-                backoff: 'exponential',
-              },
-            },
-          },
-          manifestLoadPolicy: {
-            default: {
-              maxTimeToFirstByteMs: 12000,
-              maxLoadTimeMs: 30000,
-              timeoutRetry: {
-                maxNumRetry: 3,
-                retryDelayMs: 750,
-                maxRetryDelayMs: 8000,
-                backoff: 'exponential',
-              },
-              errorRetry: {
-                maxNumRetry: 3,
-                retryDelayMs: 1000,
-                maxRetryDelayMs: 8000,
-                backoff: 'exponential',
-              },
-            },
-          },
-        }),
+          transport.kind === 'signed',
+        ),
       );
       hls = instance;
+      let waitingForManifest = source.provider === 'movy';
+      const began = environment.performance.now();
+      const manifestTime = () => Math.round(environment.performance.now() - began);
+      signal.addEventListener(
+        'abort',
+        () => {
+          if (waitingForManifest)
+            record('manifiesto_interrumpido', {
+              fuente: sourceIndex + 1,
+              esperaMs: manifestTime(),
+            });
+        },
+        { once: true },
+      );
       instance.on(environment.Hls.Events.MANIFEST_PARSED, () => {
         if (signal.aborted) return;
+        waitingForManifest = false;
         record('manifiesto_recibido', {
+          ...(source.provider === 'movy'
+            ? { fuente: sourceIndex + 1, esperaMs: manifestTime() }
+            : {}),
           variantes: instance.levels?.length || 0,
           codecsVideo: [
             ...new Set(
@@ -835,7 +857,10 @@ export function createSourceLab(dependencies, host = globalThis) {
           source.provider === 'movy' && transport.kind === 'signed' && resource === 'lista'
             ? header('X-Movy-Stage')
             : null;
+        const manifestFailure = waitingForManifest && resource === 'lista';
+        if (data?.fatal) waitingForManifest = false;
         record('error_hls', {
+          ...(manifestFailure ? { fuente: sourceIndex + 1, esperaMs: manifestTime() } : {}),
           ...([
             'conexion',
             'redireccion',

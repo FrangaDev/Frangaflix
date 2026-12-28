@@ -254,6 +254,19 @@ describe('Laboratorio experimental de fuentes', () => {
     });
   });
 
+  it('informa una prueba Movy cancelada antes de recibir la lista', async () => {
+    resolver.resolve.mockResolvedValue({ sources: [{ ...source, provider: 'movy' }] });
+    await query();
+    get('play').click();
+    get('source').dispatchEvent(new Event('change'));
+    expect(JSON.parse(get('report').textContent).eventos).toContainEqual(
+      expect.objectContaining({
+        evento: 'manifiesto_interrumpido',
+        fuente: 1,
+        esperaMs: expect.any(Number),
+      }),
+    );
+  });
   it('informa la etapa y el estado de la lista firmada de Movy', async () => {
     resolver.resolve.mockResolvedValue({
       sources: [

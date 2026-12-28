@@ -337,3 +337,15 @@ it('Pages identifica la consulta directa y el rechazo de Browser Run sin copiar 
     },
   ]);
 });
+
+it('da una sola ventana al manifiesto firmado de Movy sin cambiar el transporte directo', () => {
+  const source = { provider: 'movy' };
+  const base = { manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 6000 } } };
+  expect(movyHlsConfig(source, base, true).manifestLoadPolicy.default).toEqual({
+    maxTimeToFirstByteMs: 30000,
+    maxLoadTimeMs: 35000,
+    timeoutRetry: null,
+    errorRetry: null,
+  });
+  expect(movyHlsConfig(source, base).manifestLoadPolicy.default.maxTimeToFirstByteMs).toBe(6000);
+});

@@ -1925,7 +1925,7 @@ export function createPlayer(dependencies, host = globalThis) {
         .catch(() => fail(`No se pudo cargar el reproductor de ${addonName}.`));
     } else if (isHLS && environment.window.Hls?.isSupported()) {
       const instance = new environment.Hls({
-        ...movyHlsConfig(source, hlsConfig(direct)),
+        ...movyHlsConfig(source, hlsConfig(direct), transport?.kind === 'signed'),
         // Evita descargar el inicio antes de buscar el minuto guardado en loadedmetadata.
         startPosition: Math.max(0, Number(start) || 0),
         // Sólo datos recibidos renuevan el plazo; una conexión abierta no prueba avance.
@@ -2029,6 +2029,18 @@ export function createPlayer(dependencies, host = globalThis) {
           return;
         }
         if (!data.fatal) return;
+        if (
+          source.provider === 'movy' &&
+          transport?.kind === 'signed' &&
+          ['manifestLoadTimeOut', 'manifestLoadError'].includes(data.details)
+        ) {
+          fail(
+            http
+              ? 'Falló la lista de Movy (HTTP ' + http + ').'
+              : 'La lista de Movy no respondió a tiempo.',
+          );
+          return;
+        }
         if (data.type === environment.Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries++ < 2) {
           status('Recuperando reproducción…');
           instance.recoverMediaError();
