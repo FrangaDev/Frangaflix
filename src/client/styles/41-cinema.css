@@ -57,11 +57,10 @@ body:not(.tv-mode) {
   }
   & .discovery-ranking .discovery-rank {
     color: #111218;
-    -webkit-text-stroke: 2px #ececf6;
+    -webkit-text-stroke: 3.5px #ececf6;
     font-weight: 950;
-    background: linear-gradient(150deg, #606171, #101116 68%);
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    paint-order: stroke fill;
+    -webkit-text-fill-color: currentColor;
     text-shadow: none;
     filter: drop-shadow(0 5px 6px #0009);
   }
@@ -194,4 +193,69 @@ body.discovery-home:not(.tv-mode) #surprise-movie {
 }
 .new-episodes-head {
   flex-wrap: wrap;
+}
+
+body:not(.tv-mode) .discovery-ranking .discovery-rank {
+  padding-inline: 3px 0;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.075em;
+}
+.popular-genres > .discovery-track {
+  gap: clamp(9px, 1vw, 16px);
+}
+.popular-genres .genre-tile {
+  display: grid;
+  align-items: end;
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 clamp(185px, 20.2vw, 390px);
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  border-radius: 12px;
+  scroll-snap-align: start;
+  background: linear-gradient(135deg, #394055, #101119);
+  color: white;
+  text-align: left;
+}
+.genre-tile img,
+.genre-tile::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.genre-tile img {
+  object-fit: cover;
+  z-index: -2;
+  transition: transform 0.35s ease;
+}
+.genre-tile::before {
+  content: '';
+  z-index: -1;
+  background:
+    linear-gradient(0deg, #000b, transparent 72%),
+    linear-gradient(90deg, #05070c85, transparent 80%);
+}
+.genre-tile span {
+  padding: clamp(13px, 1.1vw, 20px);
+  font: 800 clamp(17px, 1.42vw, 26px) / 1.15 var(--font-ui);
+  letter-spacing: -0.035em;
+  text-shadow: 0 1px 6px #0009;
+}
+.popular-genres .genre-tile:is(:focus-visible, [aria-expanded='true']) {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  body:not([data-motion='off']) .genre-tile:hover img {
+    transform: scale(1.06);
+  }
+}
+.genre-results:not(:empty) {
+  margin-top: 22px;
+}
+.genre-status {
+  color: #d5d5df;
 }

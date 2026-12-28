@@ -2,6 +2,7 @@ import { discoveryTitles, readDiscoveryText } from '../../shared/discovery-catal
 
 const sections = {
   trending_movies: ['trending/movie/week', 'movie'],
+  trending_all: ['trending/all/week', ''],
   popular_movies: ['movie/popular', 'movie'],
   popular_tv: ['tv/popular', 'tv'],
   new_releases: ['movie/now_playing', 'movie', { region: 'AR' }],
@@ -192,7 +193,11 @@ export async function catalogMetadata(request, route, query) {
   // No guardar búsquedas de usuarios en la caché pública.
   const cache = route === 'search' ? null : globalThis.caches?.default;
   const key = new URL(
-    (route === 'details' ? '/__catalog/v3/' : '/__catalog/v1/') + route,
+    (route === 'details'
+      ? '/__catalog/v3/'
+      : route === 'home'
+        ? '/__catalog/v2/'
+        : '/__catalog/v1/') + route,
     new URL(request.url).origin,
   );
   key.search = new URLSearchParams(params).toString();

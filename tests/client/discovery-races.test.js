@@ -24,7 +24,9 @@ function fixture(api) {
   const state = {
     view: 'home',
     searchTerm: '',
-    catalog: { rails: { trending_movies: { results: [movie] } } },
+    catalog: {
+      rails: { trending_all: { results: [movie] }, trending_movies: { results: [movie] } },
+    },
   };
   const metadata = { get: () => null };
   const deps = {
@@ -50,7 +52,11 @@ describe('regresiones del PR review: cargas concurrentes del catálogo', () => {
     const f = fixture(vi.fn());
     f.state.catalog = null;
     f.state.discoveryRails.discovery_trending = { results: [movie] };
+    f.state.discoveryRails.discovery_weekly = { results: [movie] };
     f.deps.catalog.render();
+    expect(f.get('content').querySelector('.discovery-ranking h3').textContent).toBe(
+      'Top 10 de Movy',
+    );
     expect(f.get('content').querySelectorAll('.card')).toHaveLength(1);
     expect(f.get('content').textContent).toContain('Película');
   });
@@ -190,7 +196,7 @@ it('reutiliza las filas sin cambios y actualiza favoritos y metadatos', () => {
       .querySelector('.discovery-ranking .card-favorite')
       .getAttribute('aria-pressed'),
   ).toBe('true');
-  f.state.catalog.rails.trending_movies.results = [{ ...movie, title: 'Actualizada' }];
+  f.state.catalog.rails.trending_all.results = [{ ...movie, title: 'Actualizada' }];
   f.deps.catalog.render();
   expect(f.get('content').querySelector('.discovery-ranking .card').textContent).toContain(
     'Actualizada',
@@ -245,7 +251,7 @@ it('separa las próximas películas de la búsqueda y reutiliza los estrenos ya 
 it('conserva la portada al actualizar la puntuación y espera a la imagen nueva', () => {
   const f = fixture(vi.fn());
   const show = (rating, poster) => {
-    f.state.catalog.rails.trending_movies.results = [{ ...movie, rating, poster }];
+    f.state.catalog.rails.trending_all.results = [{ ...movie, rating, poster }];
     f.deps.catalog.render();
     return f.get('content').querySelector('.card');
   };

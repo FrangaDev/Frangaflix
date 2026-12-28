@@ -1,3 +1,4 @@
+import { phraseQuery } from '../../shared/catalog-phrase.js';
 import { readDiscoveryText, discoveryTitles } from '../../shared/discovery-catalog.js';
 export async function explore(url, request) {
   const mode = url.searchParams.get('explore'),
@@ -10,13 +11,34 @@ export async function explore(url, request) {
       await readDiscoveryText(
         await fetch('https://db.wecollege.net/3/' + path, {
           signal,
-          redirect: 'error',
+          redirect: 'manual',
           headers: { Accept: 'application/json' },
         }),
       ),
     );
   }
   try {
+    if (mode === 'phrase') {
+      const path = phraseQuery(url.searchParams);
+      if (!path) return reply({ error: 'Filtros no válidos.' }, 400);
+      const data = await read(path);
+      if (!Array.isArray(data.results)) throw Error('Catálogo inválido');
+      const raw = new Map(data.results.filter(Boolean).map((row) => [String(row.id), row]));
+      const results = discoveryTitles(data.results, url.searchParams.get('type')).map((item) => {
+        const source = raw.get(item.id);
+        const date = source.release_date || source.first_air_date || '';
+        return {
+          ...item,
+          popularity: Number(source.popularity) || 0,
+          release: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+        };
+      });
+      return reply({
+        results,
+        total: Number(data.total_results) || results.length,
+        pages: Math.min(500, Number(data.total_pages) || 1),
+      });
+    }
     const platforms = {
       netflix: 8,
       primevideo: 119,
@@ -25,7 +47,7 @@ export async function explore(url, request) {
       appletv: 350,
       paramount: 531,
     };
-    if ((mode === 'movie' || mode === 'tv') && Object.hasOwn(platforms, q)) {
+    if ((mode === 'movie' || mode === 'tv') && (Object.hasOwn(platforms, q) || !q)) {
       const extra = new URLSearchParams();
       const genre = url.searchParams.get('genre'),
         year = url.searchParams.get('year'),
@@ -45,6 +67,7 @@ export async function explore(url, request) {
         Thriller: 53,
       };
       const tv = { Action: 10759, Adventure: 10759, Fantasy: 10765, 'Sci-Fi': 10765 };
+      if (!q && !Object.hasOwn(genres, genre)) return reply({ error: 'Género no válido.' }, 400);
       if (genre && Object.hasOwn(genres, genre))
         extra.set(
           'with_genres',
@@ -56,8 +79,11 @@ export async function explore(url, request) {
       const data = await read(
         'discover/' +
           mode +
-          '?language=es-ES&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers=' +
-          platforms[q] +
+          '?language=es-ES' +
+          (q
+            ? '&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers=' +
+              platforms[q]
+            : '&sort_by=popularity.desc&include_adult=false') +
           (extra.size ? '&' + extra : ''),
       );
       return reply({ results: discoveryTitles(data.results, mode) });

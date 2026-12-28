@@ -1,4 +1,5 @@
 // @ts-check
+import { popularGenres } from './genres.js';
 import { featuredLists, PLATFORMS } from '../../../shared/catalog-addons.js';
 import { countdown, releaseTime } from '../../core/release-date.js';
 import { homeLayout } from './home-layout.js';
@@ -102,7 +103,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const previous = cached?.scope === scope ? cached.cards : null;
     function fill(track) {
       const ordered = [];
-      for (const [index, item] of filtered.entries()) {
+      for (const item of filtered) {
         const key = item.type + ':' + item.id;
         const saved = dependencies.store.playbackHistory?.[key];
         const signature = JSON.stringify([
@@ -175,7 +176,8 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         }
         if (options.ranking) {
           const rank = entry.wrap.querySelector('.discovery-rank');
-          if (rank.textContent !== String(index + 1)) rank.textContent = String(index + 1);
+          const position = selection.findIndex((m) => m.id === item.id && m.type === item.type) + 1;
+          if (rank.textContent !== String(position)) rank.textContent = String(position);
         }
         if (!cards.has(key)) cards.set(key, entry);
         ordered.push(entry.wrap);
@@ -193,6 +195,28 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       restoreScroll(cached.track, title);
       return cached.section;
     }
+    const { section, track } = railShell(title, options);
+    fill(track);
+    if (!document.body.classList.contains('tv-mode')) {
+      const prepare = () => {
+        if (environment.navigator?.connection?.saveData) return;
+        const width = track.firstElementChild?.clientWidth;
+        if (!width) return;
+        const next = Math.ceil((track.scrollLeft + track.clientWidth) / width);
+        for (const img of [...track.querySelectorAll('.poster img')].slice(next, next + 2))
+          img.loading = 'eager';
+      };
+      track.addEventListener('pointerenter', prepare, { once: true });
+      track.addEventListener('focusin', prepare, { once: true });
+    }
+    if (reusable) {
+      railCache.set(title, { scope, cards, section, track });
+      if (railCache.size > 32) railCache.delete(railCache.keys().next().value);
+    }
+    restoreScroll(track, title);
+    return section;
+  }
+  function railShell(title, options = {}) {
     const section = node(
       'section',
       `discovery-section${options.ranking ? ' discovery-ranking' : ''}`,
@@ -227,7 +251,6 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       arrows.append(arrow);
     }
     head.append(arrows);
-    fill(track);
     track.onscroll = () => scrollPositions.set(title, track.scrollLeft);
     track.onkeydown = (event) => {
       if (event.target !== track || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -235,25 +258,104 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       move(event.key === 'ArrowLeft' ? -1 : 1);
     };
     section.append(head, track);
-    if (!document.body.classList.contains('tv-mode')) {
-      const prepare = () => {
-        if (environment.navigator?.connection?.saveData) return;
-        const width = track.firstElementChild?.clientWidth;
-        if (!width) return;
-        const next = Math.ceil((track.scrollLeft + track.clientWidth) / width);
-        for (const img of [...track.querySelectorAll('.poster img')].slice(next, next + 2))
-          img.loading = 'eager';
+
+    return { section, track };
+  }
+
+  const categoryGenres = {
+    action_movies: 'Action',
+    scifi_movies: 'Sci-Fi',
+    thriller_movies: 'Thriller',
+    comedy_movies: 'Comedy',
+  };
+  let selectedGenre = '';
+  const genreLists = new Map();
+  function genreSection() {
+    const title = 'Géneros populares';
+    const { section, track } = railShell(title);
+    section.classList.add('popular-genres');
+    const results = node('div', 'genre-results');
+    results.id = 'genre-results';
+    results.setAttribute('aria-live', 'polite');
+    section.append(results);
+    for (const [key, label, image] of popularGenres) {
+      const tile = button(
+        '',
+        () => {
+          selectedGenre = selectedGenre === key ? '' : key;
+          update();
+        },
+        'genre-tile',
+      );
+      tile.dataset.genre = key;
+      tile.setAttribute('aria-controls', results.id);
+      const img = node('img', '');
+      img.alt = '';
+      img.onerror = () => img.remove();
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = 'https://image.tmdb.org/t/p/w500/' + image + '.jpg';
+      tile.append(img, node('span', '', label));
+      track.append(tile);
+    }
+    function update() {
+      const key = selectedGenre;
+      for (const tile of track.children)
+        tile.setAttribute('aria-expanded', String(tile.dataset.genre === key));
+      results.replaceChildren();
+      if (!key) return;
+      const label = popularGenres.find((row) => row[0] === key)[1];
+      const local = (dependencies.catalog.allCatalogItems?.() || []).filter((item) =>
+        (dependencies.metadata?.get?.(item)?.genres || item.genres || []).includes(key),
+      );
+      for (const [id, genre] of Object.entries(categoryGenres)) {
+        if (genre === key) local.push(...items(id, id));
+      }
+      const draw = (selection) => {
+        const unique = [
+          ...new Map(selection.map((item) => [dependencies.media.key(item), item])).values(),
+        ];
+        results.replaceChildren(rail(label, unique, { personal: true }));
       };
-      track.addEventListener('pointerenter', prepare, { once: true });
-      track.addEventListener('focusin', prepare, { once: true });
+      if (local.length) draw(local);
+      else results.append(node('p', 'genre-status', 'Buscando títulos de ' + label + '…'));
+      let loading = genreLists.get(key);
+      if (!loading) {
+        const modes = ['Horror', 'Romance', 'Thriller'].includes(key) ? ['movie'] : ['movie', 'tv'];
+        loading = Promise.allSettled(
+          modes.map((mode) =>
+            dependencies.api(
+              '/api/discovery?explore=' + mode + '&genre=' + encodeURIComponent(key),
+            ),
+          ),
+        ).then((rows) => {
+          const lists = rows.map((row) =>
+            row.status === 'fulfilled' ? normalized(row.value?.results) : [],
+          );
+          const titles = [];
+          for (let i = 0; i < Math.max(...lists.map((list) => list.length)); i++)
+            for (const list of lists) if (list[i]) titles.push(list[i]);
+          if (rows.some((row) => row.status === 'rejected') || !titles.length)
+            genreLists.delete(key);
+          return titles;
+        });
+        genreLists.set(key, loading);
+      }
+      loading.then((titles) => {
+        if (!section.isConnected || selectedGenre !== key) return;
+        if (titles.length) draw([...local, ...titles]);
+        else if (!local.length)
+          results.replaceChildren(
+            node('p', 'genre-status', 'No se pudieron cargar los títulos.'),
+            button('Reintentar', update),
+          );
+      });
     }
-    if (reusable) {
-      railCache.set(title, { scope, cards, section, track });
-      if (railCache.size > 32) railCache.delete(railCache.keys().next().value);
-    }
+    update();
     restoreScroll(track, title);
     return section;
   }
+
   function restoreScroll(track, title) {
     track.scrollLeft = scrollPositions.get(title) || 0;
     // Restaurar tras insertar en el documento para conservar el desplazamiento al guardar.
@@ -475,12 +577,6 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     if (dependencies.account && !['account', 'local'].includes(dependencies.account.mode))
       return null;
     const library = dependencies.store;
-    const categoryGenres = {
-      action_movies: 'Action',
-      scifi_movies: 'Sci-Fi',
-      thriller_movies: 'Thriller',
-      comedy_movies: 'Comedy',
-    };
     const hasSignals = [library.favorites, library.playbackHistory, library.watched].some(
       (records) => records && Object.keys(records).length,
     );
@@ -644,23 +740,42 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const content = el('content');
     const personalized = renderForYou();
     if (personalized) content.append(personalized);
-    for (const row of catalogSections(state))
-      content.append(rail(row.title, normalized(row.results), { eyebrow: 'CINEMETA' }));
-    const trending = items('discovery_trending', 'trending_movies');
-    if (trending.length)
+    const mixed = state.homeSnapshot ? [] : normalized(state.catalog?.rails?.trending_all?.results);
+    const popular = items('discovery_weekly');
+    const movy = popular.length ? popular : items('discovery_trending');
+    const useMovy = !mixed.length || (mixed.length < 10 && movy.length >= 10);
+    let top = (useMovy ? movy : mixed).slice(0, 10);
+    let title = useMovy ? 'Top 10 de Movy' : 'Top 10 semanal';
+    let source = useMovy ? 'MOVY' : 'TMDB';
+    if (!top.length) {
+      const movies = items('movie_top');
+      const series = items('series_top');
+      title = 'Top 10 de populares';
+      source = 'CINEMETA';
+      for (let i = 0; i < Math.max(movies.length, series.length) && top.length < 10; i++) {
+        for (const item of [movies[i], series[i]]) {
+          if (item && top.length < 10 && !top.some((m) => m.type === item.type && m.id === item.id))
+            top.push(item);
+        }
+      }
+    }
+    if (top.length)
       content.append(
-        rail('El Top 10', trending.slice(0, 10), {
+        rail(title, top, {
           ranking: true,
-          eyebrow: 'LO QUE TODOS ESTÁN VIENDO',
+          eyebrow: 'PELÍCULAS Y SERIES · ' + source,
         }),
       );
+    for (const row of catalogSections(state))
+      content.append(rail(row.title, normalized(row.results), { eyebrow: 'CINEMETA' }));
+    content.append(genreSection());
     const fromMovy = !!state.discoveryRails.discovery_trending?.results?.length;
     const tv = fromMovy ? items('discovery_upcoming') : items('discovery_tv', 'popular_tv');
     if (tv.length)
       content.append(
         rail(fromMovy ? 'Series actuales y próximas' : 'Series que dan que hablar', tv),
       );
-    const weekly = fromMovy ? items('discovery_weekly') : trending;
+    const weekly = useMovy ? popular.slice(10) : popular;
     if (weekly.length) content.append(rail('Tendencias de la semana', weekly));
     const platforms = node('section', 'discovery-section discovery-platforms');
     if (hasRendered) platforms.style.animation = 'none';

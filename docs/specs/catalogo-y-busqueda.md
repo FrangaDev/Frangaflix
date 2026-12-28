@@ -42,8 +42,8 @@ permite desplazarse por su contenido. El cambio a escritorio elimina el desplaza
 
 La portada revisada en `experimental/fgx-044-apariencia-catalogo` presenta un destacado seleccionable,
 «Para ti» antes de las selecciones públicas de Movy, que conservan su orden: Top 10, series actuales y próximas, tendencias
-semanales, plataformas, recién añadidos y mejor valorados. El Top 10 usa los primeros diez
-resultados del destacado; las tendencias alternan películas y series populares, y mejor
+semanales, plataformas, recién añadidos y mejor valorados. El Top 10 semanal usa los primeros diez
+resultados de trending/all/week de TMDB. Las tendencias alternan películas y series populares, y mejor
 valorados alterna películas y series con mejor puntuación, manteniendo el orden de cada lista
 y quitando duplicados por tipo e ID. Cuando responde Movy, estas selecciones no se mezclan
 con las colecciones del catálogo alternativo.
@@ -327,3 +327,19 @@ Los enlaces directos a títulos se resuelven por tipo e identificador. El reprod
 ## Fotos del reparto (FGX-160)
 
 Las fichas admiten retratos TMDB relativos y completos. Si faltan, se consultan los créditos del mismo título. Las series identificadas también pueden usar el reparto de TVMaze. Los retratos se solicitan en tamaño de perfil y se intenta la imagen original si falla la miniatura.
+
+## Géneros populares
+
+Debajo del Top 10 se ofrece una fila reordenable de doce géneros. Al elegir uno, se muestran coincidencias locales y se amplía la selección desde el catálogo de descubrimiento, sin restringirla a una plataforma. Terror, romance y suspenso consultan películas y conservan series locales etiquetadas. Las respuestas tardías no reemplazan la elección actual.
+
+## Frase de catálogo
+
+En la web se puede elegir sección, géneros simultáneos, años o décadas alternativos, país de origen y orden. La opción Borrar frase vuelve al catálogo de la sección. Inicio, Mi lista, búsqueda y TV mantienen sus filtros. Anime combina animación japonesa de cine y televisión cuando el género está disponible. Las peticiones usan parámetros validados, dos consultas simultáneas por selección y paginación. Si falla el catálogo se pueden mostrar coincidencias locales sin inferir el país del idioma.
+
+## Colecciones de películas
+
+En Películas sin filtros, cada colección abre sus títulos por orden de estreno. Se cuentan como vistas las películas marcadas o completadas en el historial de la cuenta. Volver a pulsar la colección o elegir «Ver todas las películas» restaura el listado general.
+
+El Top 10 semanal de películas y series queda fijo después de Para ti y antes de Cinemeta. Conserva los puestos al aplicar filtros. Si solo hay una copia estática o falta la lista semanal, se muestra el Top 10 de Movy alternando películas y series populares o, en su defecto, sus tendencias generales. La selección del carrusel principal es independiente.
+
+Si tampoco responde Movy, se alternan las películas y series populares disponibles de Cinemeta, respetando el orden de cada lista. La fila se identifica como Top 10 de populares y se reemplaza cuando llega el ranking semanal.

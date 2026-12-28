@@ -105,3 +105,39 @@ describe('sagas', () => {
     );
   });
 });
+
+import { createCollections } from '../../src/client/features/catalog/collections.js';
+import { createCard } from '../../src/client/features/catalog/view.js';
+
+it('abre las fases del Infinito, cuenta vistas y vuelve al catálogo', () => {
+  const { window, get } = browserFixture();
+  const store = {
+    watched: { 'movie:1726': {} },
+    favorites: {},
+    playbackHistory: { 'movie:1724': { completed: true } },
+  };
+  const deps = {
+    store,
+    dom: { $: get, esc: (v) => String(v) },
+    media: { key: (m) => m.type + ':' + m.id },
+    catalog: { allCatalogItems: () => [], openDetail: () => {}, toggleFavorite: () => false },
+  };
+  deps.sagas = createSagas(deps, window);
+  deps.catalog.card = createCard(deps, {}, window);
+  const collections = createCollections(deps, window);
+  const root = get('content');
+  deps.catalog.render = () => {
+    root.replaceChildren();
+    return collections.render();
+  };
+  assert.equal(deps.catalog.render(), false);
+  assert.equal(root.querySelectorAll('[data-collection]').length, 9);
+  root.querySelector('[data-collection="infinity"]').click();
+  assert.match(root.querySelector('.collection-title small').textContent, /2 de 23 vistas/);
+  assert.deepEqual(
+    Array.from(root.querySelectorAll('.movie-collections .grid'), (row) => row.children.length),
+    [6, 6, 11],
+  );
+  root.querySelector('[aria-label="Cerrar colección"]').click();
+  assert.equal(root.querySelector('.collection-title'), null);
+});

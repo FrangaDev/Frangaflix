@@ -263,7 +263,8 @@ export function createInit(dependencies, catalogState, host = globalThis) {
   async function init() {
     let updated = false;
     catalogState.homePending = true;
-    function display(data) {
+    function display(data, snapshot = false) {
+      catalogState.homeSnapshot = snapshot;
       environment.document?.getElementById?.('catalog-loading')?.remove();
       catalogState.catalog = data;
       if (
@@ -279,7 +280,7 @@ export function createInit(dependencies, catalogState, host = globalThis) {
       .then((response) => response.json())
       .then((data) => {
         if (updated || !data?.rails) return false;
-        display(data);
+        display(data, true);
         if (!catalogState.discoveryRails?.discovery_trending?.results?.length)
           dependencies.dom.notice('Actualizando catálogo…');
         return true;
