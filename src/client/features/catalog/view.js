@@ -516,6 +516,7 @@ export function createRender(dependencies, catalogState, host = globalThis) {
       dependencies.catalog.anime.render();
       return;
     }
+    if (catalogState.view === 'movie' && dependencies.catalog.collections?.render()) return;
     for (const row of catalogSections(catalogState)) {
       const matches = row.results
         .map(dependencies.media.normalize)

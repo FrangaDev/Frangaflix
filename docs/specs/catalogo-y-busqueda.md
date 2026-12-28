@@ -335,3 +335,7 @@ Debajo del Top 10 se ofrece una fila reordenable de doce géneros. Al elegir uno
 ## Frase de catálogo
 
 En la web se puede elegir sección, géneros simultáneos, años o décadas alternativos, país de origen y orden. La opción Borrar frase vuelve al catálogo de la sección. Inicio, Mi lista, búsqueda y TV mantienen sus filtros. Anime combina animación japonesa de cine y televisión cuando el género está disponible. Las peticiones usan parámetros validados, dos consultas simultáneas por selección y paginación. Si falla el catálogo se pueden mostrar coincidencias locales sin inferir el país del idioma.
+
+## Colecciones de películas
+
+En Películas sin filtros, cada colección abre sus títulos por orden de estreno. Se cuentan como vistas las películas marcadas o completadas en el historial de la cuenta. Volver a pulsar la colección o elegir «Ver todas las películas» restaura el listado general.
