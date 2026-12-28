@@ -356,7 +356,8 @@ export function createHeroCarousel(dependencies, host = globalThis) {
       });
     root.onpointerdown = (event) => {
       if (
-        !['touch', 'pen'].includes(event.pointerType) ||
+        !['touch', 'pen', 'mouse'].includes(event.pointerType) ||
+        (event.pointerType === 'mouse' && event.button !== 0) ||
         event.isPrimary === false ||
         event.target.closest('button, a, input, select, textarea')
       )

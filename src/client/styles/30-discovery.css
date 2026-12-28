@@ -713,3 +713,30 @@ body.tv-mode .platform-tile {
     -webkit-line-clamp: 1;
   }
 }
+
+@media (any-pointer: fine) {
+  :is(
+    .discovery-track,
+    .rail,
+    .cast-rail,
+    .platform-selector,
+    .phrase-chips,
+    #episode-viewport[data-layout='grid'],
+    .discovery-home #hero
+  ) {
+    user-select: none;
+    cursor: grab;
+    & img {
+      -webkit-user-drag: none;
+    }
+  }
+}
+body .rail-dragging {
+  scroll-snap-type: none !important;
+  scroll-behavior: auto !important;
+}
+body .rail-dragging,
+body .rail-dragging *,
+.discovery-home #hero:active {
+  cursor: grabbing !important;
+}
