@@ -327,3 +327,7 @@ Los enlaces directos a títulos se resuelven por tipo e identificador. El reprod
 ## Fotos del reparto (FGX-160)
 
 Las fichas admiten retratos TMDB relativos y completos. Si faltan, se consultan los créditos del mismo título. Las series identificadas también pueden usar el reparto de TVMaze. Los retratos se solicitan en tamaño de perfil y se intenta la imagen original si falla la miniatura.
+
+## Géneros populares
+
+Debajo del Top 10 se ofrece una fila reordenable de doce géneros. Al elegir uno, se muestran coincidencias locales y se amplía la selección desde el catálogo de descubrimiento, sin restringirla a una plataforma. Terror, romance y suspenso consultan películas y conservan series locales etiquetadas. Las respuestas tardías no reemplazan la elección actual.

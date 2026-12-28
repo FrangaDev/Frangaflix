@@ -173,6 +173,7 @@ describe('portada de descubrimiento', () => {
     expect(headings).toEqual([
       'Para ti',
       'El Top 10',
+      'Géneros populares',
       'Series actuales y próximas',
       'Tendencias de la semana',
       'Explorá por plataforma',
@@ -274,4 +275,54 @@ it('sincroniza favoritos sin desmontar filas públicas, reiniciar destacados ni 
   const render = vi.spyOn(deps.catalog, 'render').mockImplementation(() => {});
   deps.catalog.toggleFavorite(first);
   expect(render).toHaveBeenCalledOnce();
+});
+
+it('carga los géneros bajo demanda, conserva el último elegido y no duplica títulos', async () => {
+  let finish;
+  const delayed = new Promise((resolve) => {
+    finish = resolve;
+  });
+  const api = vi.fn((path) =>
+    path.includes('Comedy') ? delayed : Promise.resolve({ results: [first, first] }),
+  );
+  const { discovery, get, deps } = fixture(api);
+  discovery.render();
+  const root = get('content');
+  const tiles = root.querySelectorAll('.genre-tile');
+  expect(tiles).toHaveLength(12);
+  expect(api).not.toHaveBeenCalled();
+  tiles[0].click();
+  tiles[1].click();
+  await settle();
+  finish({ results: [second] });
+  await settle();
+  expect(root.querySelector('.genre-results h3').textContent).toBe('Acción');
+  expect(root.querySelectorAll('.genre-results .card')).toHaveLength(1);
+  root.querySelector('.genre-results .card').click();
+  expect(deps.catalog.openDetail).toHaveBeenCalledWith(first);
+  tiles[1].click();
+  expect(root.querySelector('.genre-results').children).toHaveLength(0);
+  tiles[0].click();
+  await settle();
+  expect(api).toHaveBeenCalledTimes(4);
+  expect(root.querySelector('.genre-results h3').textContent).toBe('Comedia');
+});
+it('conserva la colección local cuando falla el catálogo remoto y numera hasta 10', async () => {
+  const { discovery, get, state } = fixture(
+    vi.fn(async () => {
+      throw Error('offline');
+    }),
+  );
+  state.catalog.rails.trending_movies.results = Array.from({ length: 10 }, (_, i) => ({
+    ...first,
+    id: String(i + 1),
+  }));
+  state.catalog.rails.comedy_movies = { results: [second] };
+  discovery.render();
+  expect(
+    [...get('content').querySelectorAll('.discovery-rank')].map((el) => el.textContent),
+  ).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+  get('content').querySelector('.genre-tile').click();
+  await settle();
+  expect(get('content').querySelector('.genre-results .card').textContent).toContain(second.title);
 });

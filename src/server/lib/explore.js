@@ -10,7 +10,7 @@ export async function explore(url, request) {
       await readDiscoveryText(
         await fetch('https://db.wecollege.net/3/' + path, {
           signal,
-          redirect: 'error',
+          redirect: 'manual',
           headers: { Accept: 'application/json' },
         }),
       ),
@@ -25,7 +25,7 @@ export async function explore(url, request) {
       appletv: 350,
       paramount: 531,
     };
-    if ((mode === 'movie' || mode === 'tv') && Object.hasOwn(platforms, q)) {
+    if ((mode === 'movie' || mode === 'tv') && (Object.hasOwn(platforms, q) || !q)) {
       const extra = new URLSearchParams();
       const genre = url.searchParams.get('genre'),
         year = url.searchParams.get('year'),
@@ -45,6 +45,7 @@ export async function explore(url, request) {
         Thriller: 53,
       };
       const tv = { Action: 10759, Adventure: 10759, Fantasy: 10765, 'Sci-Fi': 10765 };
+      if (!q && !Object.hasOwn(genres, genre)) return reply({ error: 'Género no válido.' }, 400);
       if (genre && Object.hasOwn(genres, genre))
         extra.set(
           'with_genres',
@@ -56,8 +57,11 @@ export async function explore(url, request) {
       const data = await read(
         'discover/' +
           mode +
-          '?language=es-ES&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers=' +
-          platforms[q] +
+          '?language=es-ES' +
+          (q
+            ? '&watch_region=AR&with_watch_monetization_types=flatrate&with_watch_providers=' +
+              platforms[q]
+            : '&sort_by=popularity.desc&include_adult=false') +
           (extra.size ? '&' + extra : ''),
       );
       return reply({ results: discoveryTitles(data.results, mode) });

@@ -37,3 +37,20 @@ it('filtra estrenos, créditos y plataformas sin solicitar videos', async () => 
   expect(params.get('primary_release_year')).toBe('2024');
   expect(remote.mock.calls.at(-1)[0]).toContain('watch_region=AR');
 });
+
+it('explora géneros sin limitar a una plataforma y rechaza claves desconocidas', async () => {
+  const remote = vi.fn(async () =>
+    Response.json({ results: [{ id: 123, name: 'Serie', genre_ids: [10759] }] }),
+  );
+  vi.stubGlobal('fetch', remote);
+  const query = (genre) =>
+    discoveryRoute(
+      new Request('https://fixture.test/api/frame/discovery?explore=tv&genre=' + genre),
+    );
+  expect((await (await query('Action')).json()).results[0].type).toBe('tv');
+  const params = new URL(remote.mock.calls[0][0]).searchParams;
+  expect(params.get('with_genres')).toBe('10759');
+  expect(params.has('with_watch_providers')).toBe(false);
+  expect((await query('fake')).status).toBe(400);
+  expect(remote).toHaveBeenCalledTimes(1);
+});
