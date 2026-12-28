@@ -345,3 +345,5 @@ El Top 10 semanal de películas y series queda fijo después de Para ti y antes 
 Si tampoco responde Movy, se alternan las películas y series populares disponibles de Cinemeta, respetando el orden de cada lista. La fila se identifica como Top 10 de populares y se reemplaza cuando llega el ranking semanal.
 
 Inicio oculta el panel manual de estrenos, plataformas y personas. El carrusel por plataforma y la búsqueda general se mantienen.
+
+Los carruseles se pueden arrastrar con el botón principal del mouse. Las filas siguen el movimiento y desaceleran al soltar salvo con movimiento reducido. En destacados, un gesto horizontal cambia un título. Se conservan las flechas.
