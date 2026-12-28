@@ -47,7 +47,7 @@ describe('portada de descubrimiento', () => {
   it('conserva las fichas y Mi lista y permite elegir el destacado sin HTML externo', () => {
     const { get, discovery, deps } = fixture(vi.fn());
     discovery.render();
-    expect(get('content').textContent).toContain('El Top 10');
+    expect(get('content').textContent).toContain('Top 10 semanal');
     get('hero-actions').firstElementChild.click();
     expect(deps.catalog.openDetail).toHaveBeenCalledWith(first);
     get('hero-actions').lastElementChild.click();
@@ -172,7 +172,7 @@ describe('portada de descubrimiento', () => {
     const headings = [...get('content').querySelectorAll('h3')].map((node) => node.textContent);
     expect(headings).toEqual([
       'Para ti',
-      'El Top 10',
+      'Top 10 semanal',
       'Géneros populares',
       'Series actuales y próximas',
       'Tendencias de la semana',
@@ -325,4 +325,25 @@ it('conserva la colección local cuando falla el catálogo remoto y numera hasta
   get('content').querySelector('.genre-tile').click();
   await settle();
   expect(get('content').querySelector('.genre-results .card').textContent).toContain(second.title);
+});
+
+it('fija las tendencias semanales antes de Cinemeta y conserva los puestos al filtrar', () => {
+  const { state, deps, get, window } = fixture(vi.fn());
+  state.publicLists = ['movie_top'];
+  state.discoveryRails.movie_top = { results: [first] };
+  state.discoveryRails.discovery_trending = { results: [first] };
+  window.localStorage.setItem(
+    'frangaflix-home:local',
+    JSON.stringify({ order: ['Películas populares', 'El Top 10'] }),
+  );
+  deps.filters.apply = (rows) => rows.filter((m) => m.id !== '1');
+  deps.catalog.render();
+  const root = get('content');
+  const top = root.querySelector('.discovery-ranking');
+  expect(root.querySelector('.for-you-section').nextElementSibling).toBe(top);
+  expect(top.querySelector('.discovery-rank').textContent).toBe('2');
+  expect(top.querySelector('.card-title').textContent).toBe(second.title);
+  state.homeSnapshot = true;
+  deps.catalog.render();
+  expect(root.querySelector('.discovery-ranking')).toBeNull();
 });

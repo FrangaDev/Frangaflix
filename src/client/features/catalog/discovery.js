@@ -103,7 +103,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const previous = cached?.scope === scope ? cached.cards : null;
     function fill(track) {
       const ordered = [];
-      for (const [index, item] of filtered.entries()) {
+      for (const item of filtered) {
         const key = item.type + ':' + item.id;
         const saved = dependencies.store.playbackHistory?.[key];
         const signature = JSON.stringify([
@@ -176,7 +176,8 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         }
         if (options.ranking) {
           const rank = entry.wrap.querySelector('.discovery-rank');
-          if (rank.textContent !== String(index + 1)) rank.textContent = String(index + 1);
+          const position = selection.findIndex((m) => m.id === item.id && m.type === item.type) + 1;
+          if (rank.textContent !== String(position)) rank.textContent = String(position);
         }
         if (!cards.has(key)) cards.set(key, entry);
         ordered.push(entry.wrap);
@@ -739,16 +740,18 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const content = el('content');
     const personalized = renderForYou();
     if (personalized) content.append(personalized);
-    for (const row of catalogSections(state))
-      content.append(rail(row.title, normalized(row.results), { eyebrow: 'CINEMETA' }));
-    const trending = items('discovery_trending', 'trending_movies');
-    if (trending.length)
+    const top = state.homeSnapshot
+      ? []
+      : normalized(state.catalog?.rails?.trending_movies?.results).slice(0, 10);
+    if (top.length)
       content.append(
-        rail('El Top 10', trending.slice(0, 10), {
+        rail('Top 10 semanal', top, {
           ranking: true,
-          eyebrow: 'LO QUE TODOS ESTÁN VIENDO',
+          eyebrow: 'PELÍCULAS EN TENDENCIA · TMDB',
         }),
       );
+    for (const row of catalogSections(state))
+      content.append(rail(row.title, normalized(row.results), { eyebrow: 'CINEMETA' }));
     content.append(genreSection());
     const fromMovy = !!state.discoveryRails.discovery_trending?.results?.length;
     const tv = fromMovy ? items('discovery_upcoming') : items('discovery_tv', 'popular_tv');
@@ -756,7 +759,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       content.append(
         rail(fromMovy ? 'Series actuales y próximas' : 'Series que dan que hablar', tv),
       );
-    const weekly = fromMovy ? items('discovery_weekly') : trending;
+    const weekly = items('discovery_weekly');
     if (weekly.length) content.append(rail('Tendencias de la semana', weekly));
     const platforms = node('section', 'discovery-section discovery-platforms');
     if (hasRendered) platforms.style.animation = 'none';

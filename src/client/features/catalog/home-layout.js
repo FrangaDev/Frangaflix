@@ -39,7 +39,8 @@ export function homeLayout(env, deps) {
     if (!panel || doc.body.classList.contains('tv-mode')) return;
     const rows = [...content.children].filter((row) => row.classList.contains('discovery-section'));
     const name = (row) => row.getAttribute('aria-label');
-    const names = rows.map(name);
+    const fixed = rows.filter((row) => row.matches('.for-you-section, .discovery-ranking')).length;
+    const names = rows.slice(fixed).map(name);
     const list = panel.querySelector('ol');
     const toggle = panel.querySelector('input');
     toggle.checked = hide;
@@ -53,7 +54,8 @@ export function homeLayout(env, deps) {
       list.replaceChildren();
       sorted.forEach((title, i) => {
         const row = rows.find((x) => name(x) === title);
-        if (content.children[i] !== row) content.insertBefore(row, content.children[i] || null);
+        if (content.children[i + fixed] !== row)
+          content.insertBefore(row, content.children[i + fixed] || null);
         const li = doc.createElement('li');
         const label = doc.createElement('span');
         label.textContent = title;

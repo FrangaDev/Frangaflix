@@ -50,7 +50,9 @@ describe('regresiones del PR review: cargas concurrentes del catálogo', () => {
     const f = fixture(vi.fn());
     f.state.catalog = null;
     f.state.discoveryRails.discovery_trending = { results: [movie] };
+    f.state.discoveryRails.discovery_weekly = { results: [movie] };
     f.deps.catalog.render();
+    expect(f.get('content').querySelector('.discovery-ranking')).toBeNull();
     expect(f.get('content').querySelectorAll('.card')).toHaveLength(1);
     expect(f.get('content').textContent).toContain('Película');
   });

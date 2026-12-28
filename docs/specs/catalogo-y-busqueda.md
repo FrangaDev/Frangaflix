@@ -42,8 +42,8 @@ permite desplazarse por su contenido. El cambio a escritorio elimina el desplaza
 
 La portada revisada en `experimental/fgx-044-apariencia-catalogo` presenta un destacado seleccionable,
 «Para ti» antes de las selecciones públicas de Movy, que conservan su orden: Top 10, series actuales y próximas, tendencias
-semanales, plataformas, recién añadidos y mejor valorados. El Top 10 usa los primeros diez
-resultados del destacado; las tendencias alternan películas y series populares, y mejor
+semanales, plataformas, recién añadidos y mejor valorados. El Top 10 semanal usa los primeros diez
+resultados de trending/movie/week de TMDB. Las tendencias alternan películas y series populares, y mejor
 valorados alterna películas y series con mejor puntuación, manteniendo el orden de cada lista
 y quitando duplicados por tipo e ID. Cuando responde Movy, estas selecciones no se mezclan
 con las colecciones del catálogo alternativo.
@@ -339,3 +339,5 @@ En la web se puede elegir sección, géneros simultáneos, años o décadas alte
 ## Colecciones de películas
 
 En Películas sin filtros, cada colección abre sus títulos por orden de estreno. Se cuentan como vistas las películas marcadas o completadas en el historial de la cuenta. Volver a pulsar la colección o elegir «Ver todas las películas» restaura el listado general.
+
+El Top 10 semanal de películas queda fijo después de Para ti y antes de Cinemeta. Conserva los puestos al aplicar filtros. Si solo hay una copia estática o falta la lista semanal, el ranking se oculta. La selección del carrusel principal es independiente.
