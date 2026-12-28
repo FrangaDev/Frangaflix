@@ -21,8 +21,13 @@ function fixture(api) {
   const { document, window, get } = browserFixture();
   const state = {
     view: 'home',
-    catalog: { rails: { trending_movies: { results: [first, second] } } },
+    catalog: {
+      rails: {
+        trending_movies: { results: [first, second] },
+      },
+    },
   };
+  state.catalog.rails.trending_all = state.catalog.rails.trending_movies;
   const deps = {
     api,
     dom: { $: get, esc: (text) => String(text).replaceAll('<', '&lt;').replaceAll('>', '&gt;') },
@@ -345,5 +350,29 @@ it('fija las tendencias semanales antes de Cinemeta y conserva los puestos al fi
   expect(top.querySelector('.card-title').textContent).toBe(second.title);
   state.homeSnapshot = true;
   deps.catalog.render();
-  expect(root.querySelector('.discovery-ranking')).toBeNull();
+  expect(root.querySelector('.discovery-ranking h3').textContent).toBe('Top 10 de Movy');
+});
+
+it('respeta el orden mixto semanal y usa Movy si falta la lista semanal', () => {
+  const { state, deps, get } = fixture(vi.fn());
+  const series = { ...first, type: 'tv', title: 'Serie' };
+  state.catalog.rails.trending_all.results = [
+    series,
+    first,
+    ...Array(10)
+      .fill(0)
+      .map((_, i) => ({ ...first, id: String(i + 3) })),
+  ];
+  state.discoveryRails.discovery_weekly = { results: [second, series] };
+  const titles = () =>
+    Array.from(
+      get('content').querySelectorAll('.discovery-ranking .card-title'),
+      (n) => n.textContent,
+    );
+  deps.catalog.render();
+  expect(titles()).toHaveLength(10);
+  expect(titles().slice(0, 2)).toEqual(['Serie', 'Primera']);
+  delete state.catalog.rails.trending_all;
+  deps.catalog.render();
+  expect(titles()).toEqual([second.title, 'Serie']);
 });

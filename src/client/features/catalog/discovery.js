@@ -740,14 +740,16 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const content = el('content');
     const personalized = renderForYou();
     if (personalized) content.append(personalized);
-    const top = state.homeSnapshot
-      ? []
-      : normalized(state.catalog?.rails?.trending_movies?.results).slice(0, 10);
+    const mixed = state.homeSnapshot ? [] : normalized(state.catalog?.rails?.trending_all?.results);
+    const popular = items('discovery_weekly');
+    const movy = popular.length ? popular : items('discovery_trending');
+    const useMovy = !mixed.length || (mixed.length < 10 && movy.length >= 10);
+    const top = (useMovy ? movy : mixed).slice(0, 10);
     if (top.length)
       content.append(
-        rail('Top 10 semanal', top, {
+        rail(useMovy ? 'Top 10 de Movy' : 'Top 10 semanal', top, {
           ranking: true,
-          eyebrow: 'PELÍCULAS EN TENDENCIA · TMDB',
+          eyebrow: useMovy ? 'PELÍCULAS Y SERIES · POPULARES' : 'PELÍCULAS Y SERIES · TMDB',
         }),
       );
     for (const row of catalogSections(state))
@@ -759,7 +761,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       content.append(
         rail(fromMovy ? 'Series actuales y próximas' : 'Series que dan que hablar', tv),
       );
-    const weekly = items('discovery_weekly');
+    const weekly = useMovy ? popular.slice(10) : popular;
     if (weekly.length) content.append(rail('Tendencias de la semana', weekly));
     const platforms = node('section', 'discovery-section discovery-platforms');
     if (hasRendered) platforms.style.animation = 'none';

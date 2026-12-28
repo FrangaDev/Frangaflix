@@ -21,7 +21,12 @@ function fixture() {
     filters: { apply: (items) => items },
     catalog: { openDetail: vi.fn(), toggleFavorite: vi.fn(() => true), resumeWatching: vi.fn() },
   };
-  const state = { view: 'home', catalog: { rails: { trending_movies: { results: [movie] } } } };
+  const state = {
+    view: 'home',
+    catalog: {
+      rails: { trending_all: { results: [movie] }, trending_movies: { results: [movie] } },
+    },
+  };
   deps.catalog.card = createCard(deps, state, { document, window });
   return { document, window, get, deps, state };
 }
