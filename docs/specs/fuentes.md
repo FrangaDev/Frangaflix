@@ -260,3 +260,5 @@ FGX-176. En preview, Pages usa el servicio privado MOVY_PREVIEW (frangaflix-movy
 En Movy, las llamadas al servicio privado y a la verificación de credenciales usan redirección manual. Ningún destino redirigido recibe la consulta ni la credencial.
 
 Las listas .m3u8 de Movy con pase firmado admiten hasta dos redirecciones HTTPS en el mismo origen autorizado. Las rutas relativas usan la ubicación final. El laboratorio muestra etapaMovy y httpProveedor si Pages devuelve un fallo de lista, sin publicar enlaces ni el cuerpo del proveedor.
+
+Las listas firmadas de Movy conservan los estados HTTP 403, 404 y 410 del proveedor. Ante un 403 confirmado del manifiesto el reproductor pasa a otra fuente disponible y recuerda el enlace en memoria hasta tres minutos para evitar elegirlo automáticamente desde caché. El laboratorio mantiene la selección manual.

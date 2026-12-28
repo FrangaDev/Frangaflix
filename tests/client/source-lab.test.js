@@ -269,7 +269,7 @@ describe('Laboratorio experimental de fuentes', () => {
     instances[0].emit('error', {
       details: 'manifestLoadError',
       fatal: true,
-      response: { code: 502 },
+      response: { code: 403 },
       networkDetails: {
         headers: new Headers({ 'X-Movy-Stage': 'proveedor', 'X-Movy-Status': '403' }),
       },

@@ -1607,3 +1607,36 @@ it('muestra el motivo de rechazo del navegador remoto al elegir Movy', async () 
   assert.match(messages.at(-1), /Cloudflare rechazó/);
   player.stop();
 });
+
+it('Movy omite el manifiesto firmado rechazado y recuerda el rechazo solo para caché', async () => {
+  const variants = ['a', 'b'].map((name) => ({
+    ...layered(name),
+    provider: 'movy',
+    server: 'Movy · Miami',
+    transports: layered(name).transports.slice(1),
+  }));
+  let via = 'browser_run';
+  const { player, instances, get } = harness(variants, async () => ({
+    provider: 'movy',
+    movyVia: via,
+    sources: variants,
+    subtitles: [],
+  }));
+  await play(player);
+  instances.at(-1).emit('error', {
+    fatal: true,
+    details: 'manifestLoadError',
+    response: { code: 403 },
+    networkDetails: { getResponseHeader: () => 'proveedor' },
+  });
+  assert.equal(get('source-select').value, '1');
+  player.stop();
+  via = 'cache';
+  await play(player);
+  assert.equal(get('source-select').value, '1');
+  player.stop();
+  via = 'browser_run';
+  await play(player);
+  assert.equal(get('source-select').value, '0');
+  player.stop();
+});

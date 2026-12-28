@@ -329,7 +329,7 @@ it('Movy informa el fallo de lista sin seguir otros orígenes ni divulgar respue
     );
     const reply = await movyPlaylist();
     assert.equal(calls.length, 1);
-    assert.equal(reply.status, 502);
+    assert.equal(reply.status, status === 403 ? 403 : 502);
     assert.equal(reply.headers.get('X-Movy-Stage'), stage);
     assert.equal(reply.headers.get('X-Movy-Status'), String(status));
     assert.doesNotMatch(await reply.text(), /private/);

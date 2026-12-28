@@ -93,6 +93,11 @@ export function createPlayer(dependencies, host = globalThis) {
     catAbort = null,
     activeSubtitle = null,
     pendingSubtitle = null;
+  // Solo en memoria y durante la vida máxima de la caché de Movy.
+  const deniedMovy = new Map();
+  function deniedMovySource(source) {
+    return source.provider === 'movy' && (deniedMovy.get(source.url) || 0) > environment.Date.now();
+  }
   let triedSources = new Set(),
     triedProviders = new Set(),
     resolving = false,
@@ -1465,6 +1470,7 @@ export function createPlayer(dependencies, host = globalThis) {
       environment.clearInterval(watchdogTimer);
       watchdogTimer = null;
       if (
+        !(source.provider === 'movy' && http === 403) &&
         !(aioStreams && (retryAt || http)) &&
         layers &&
         layer + 1 < layers.length &&
@@ -1993,6 +1999,19 @@ export function createPlayer(dependencies, host = globalThis) {
           'manifestIncompatibleCodecsError',
           'levelParsingError',
         ].includes(data.details);
+        if (
+          source.provider === 'movy' &&
+          transport?.kind === 'signed' &&
+          http === 403 &&
+          data.details === 'manifestLoadError' &&
+          (data.networkDetails?.getResponseHeader?.('X-Movy-Stage') ??
+            data.networkDetails?.headers?.get?.('X-Movy-Stage')) === 'proveedor'
+        ) {
+          if (deniedMovy.size >= 32) deniedMovy.delete(deniedMovy.keys().next().value);
+          deniedMovy.set(source.url, environment.Date.now() + 180000);
+          fail('Movy rechazó el acceso a la lista de video (HTTP 403).', 0, 403);
+          return;
+        }
         if (unavailable || invalid) {
           fail(
             unavailable
@@ -2416,16 +2435,31 @@ export function createPlayer(dependencies, host = globalThis) {
       subtitleOptions();
       el('direct-controls').hidden = false;
       el('subtitle-tools').hidden = false;
+      if (currentProvider === 'movy' && data.movyVia === 'cache') {
+        for (const item of sources) if (deniedMovySource(item)) triedSources.add(item.url);
+      }
       const wantedMovyQuality = /^movy:(\d+)$/.exec(dependencies.preferences.get('quality') || '');
       const preferredMovySource =
         currentProvider === 'movy' && wantedMovyQuality && dependencies.sources.quality
           ? sources.findIndex(
               (source) =>
                 source.provider === 'movy' &&
+                !(data.movyVia === 'cache' && deniedMovySource(source)) &&
                 dependencies.sources.quality(source) === Number(wantedMovyQuality[1]),
             )
           : -1;
-      mount(preferredMovySource >= 0 ? preferredMovySource : 0, start, token, onProgress);
+      const first =
+        currentProvider === 'movy' && data.movyVia === 'cache'
+          ? sources.findIndex((item) => !deniedMovySource(item))
+          : 0;
+      if (first < 0) {
+        status(
+          'Movy rechazó todas las listas guardadas. Elegí otra fuente o volvé a consultar en unos minutos.',
+          true,
+        );
+        return;
+      }
+      mount(preferredMovySource >= 0 ? preferredMovySource : first, start, token, onProgress);
       listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;

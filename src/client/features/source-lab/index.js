@@ -857,7 +857,10 @@ export function createSourceLab(dependencies, host = globalThis) {
           codigoVideo: finite(video.error?.code),
         });
         if (data?.fatal) {
-          get('status').textContent = 'Falló esta conexión. No se cambia automáticamente a otra.';
+          get('status').textContent =
+            stage === 'proveedor' && code === 403
+              ? 'Movy rechazó el acceso a esta lista (HTTP 403). Probá otra fuente.'
+              : 'Falló esta conexión. No se cambia automáticamente a otra.';
           stopPlayback();
         }
       });

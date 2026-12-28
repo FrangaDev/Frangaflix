@@ -319,7 +319,7 @@ function rangeHeader(request, headers) {
 function movyFailure(stage, status = 0) {
   const reply = json(
     { success: false, error: 'No se pudo cargar la lista de Movy' },
-    status === 404 ? 404 : 502,
+    stage === 'proveedor' && [403, 404, 410].includes(status) ? status : 502,
   );
   reply.headers.set('X-Movy-Stage', stage);
   if (status) reply.headers.set('X-Movy-Status', String(status));
