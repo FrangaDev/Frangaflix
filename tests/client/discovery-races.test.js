@@ -325,3 +325,17 @@ it('carga la plataforma elegida para destacados sin tener que abrir su pestaña'
   expect(f.get('hero').textContent).toContain('HULU');
   f.window.close();
 });
+
+it('oculta el panel de exploración manual al entrar y volver a Inicio', () => {
+  const f = fixture(vi.fn());
+  expect(f.get('explore').hidden).toBe(true);
+  f.deps.catalog.render();
+  expect(f.get('explore').hidden).toBe(true);
+  f.state.view = 'favorites';
+  f.deps.catalog.render();
+  expect(f.get('explore').hidden).toBe(false);
+  f.state.view = 'home';
+  f.deps.catalog.render();
+  expect(f.get('explore').hidden).toBe(true);
+  expect(f.get('content').querySelector('.discovery-ranking')).toBeTruthy();
+});

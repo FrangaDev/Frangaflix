@@ -380,6 +380,7 @@ export function createRender(dependencies, catalogState, host = globalThis) {
       'discovery-home',
       catalogState.view === 'home' && !catalogState.searchTerm,
     );
+    dependencies.dom.$('explore').hidden = catalogState.view === 'home';
     const favoriteType = dependencies.dom.$('favorites-type').value;
     dependencies.dom.$('favorites-type-label').hidden = catalogState.view !== 'favorites';
     const filterSaved = (items) =>

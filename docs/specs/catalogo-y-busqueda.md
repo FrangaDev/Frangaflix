@@ -343,3 +343,5 @@ En Películas sin filtros, cada colección abre sus títulos por orden de estren
 El Top 10 semanal de películas y series queda fijo después de Para ti y antes de Cinemeta. Conserva los puestos al aplicar filtros. Si solo hay una copia estática o falta la lista semanal, se muestra el Top 10 de Movy alternando películas y series populares o, en su defecto, sus tendencias generales. La selección del carrusel principal es independiente.
 
 Si tampoco responde Movy, se alternan las películas y series populares disponibles de Cinemeta, respetando el orden de cada lista. La fila se identifica como Top 10 de populares y se reemplaza cuando llega el ranking semanal.
+
+Inicio oculta el panel manual de estrenos, plataformas y personas. El carrusel por plataforma y la búsqueda general se mantienen.
