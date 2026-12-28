@@ -1,3 +1,4 @@
+import { createPhrase } from './phrase.js';
 import { surpriseMovie } from './surprise.js';
 // @ts-check
 
@@ -53,6 +54,7 @@ export function createCatalog(dependencies, host = globalThis) {
   const controller = {};
   const ports = Object.create(dependencies, { catalog: { get: () => controller } });
   controller.discovery = createDiscovery(ports, state, host);
+  controller.phrase = createPhrase(ports, state, environment);
   controller.anime = createAnimeCatalog(ports, state, host);
   controller.routeMedia = createRouteMedia(ports, state, host);
   controller.rememberMedia = createRememberMedia(ports, state, host);

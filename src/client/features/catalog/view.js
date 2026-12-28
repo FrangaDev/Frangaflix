@@ -107,7 +107,8 @@ export function createCard(dependencies, catalogState, host = globalThis) {
       dependencies.metadata
         ?.get?.(m)
         ?.episodes?.find((e) => e.season === saved?.season && e.episode === saved?.episode)?.image;
-    const artwork = (resume && (episodeImage || m.backdrop)) || m.poster;
+    const wide = container.classList?.contains('phrase-grid');
+    const artwork = (wide && m.backdrop) || (resume && (episodeImage || m.backdrop)) || m.poster;
     const progressLabel =
       saved?.upNext && m.type === 'tv'
         ? ` · T${saved.season} E${saved.episode} · Siguiente episodio`
@@ -122,10 +123,10 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     if (container !== dependencies.dom.$('resume')) progressBar(poster, saved);
     const img = b.querySelector('img');
     if (img) {
-      if (resume && artwork !== m.poster) resumeArtwork(img, artwork);
+      if ((resume || wide) && artwork !== m.poster) resumeArtwork(img, artwork);
       img.decoding = 'async';
       img.addEventListener('load', () => reveal(img, artwork), { once: true });
-      const fallback = [...new Set(resume ? [m.backdrop, m.poster] : [])].filter(
+      const fallback = [...new Set(resume || wide ? [m.backdrop, m.poster] : [])].filter(
         (url) => url && url !== artwork,
       );
       if (artwork === m.poster)
@@ -348,7 +349,9 @@ export function createGrid(dependencies, catalogState, host = globalThis) {
     }
     const el = environment.document.createElement('div');
     el.className = 'grid';
-    const filtered = dependencies.filters.apply(items);
+    const filtered = environment.document.body.classList.contains('phrase-view')
+      ? items
+      : dependencies.filters.apply(items);
     filtered.forEach((m) => dependencies.catalog.card(m, el));
     if (!filtered.length && items.length) {
       const p = environment.document.createElement('p');
@@ -438,6 +441,7 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     if (previousView && previousView !== view && content.dataset)
       content.dataset.arrival = content.dataset.arrival === 'a' ? 'b' : 'a';
     previousView = view;
+    if (dependencies.catalog.phrase?.render(view)) return;
     if (catalogState.searchTerm) {
       const results = filterSaved(catalogState.results);
       dependencies.catalog.grid(results);

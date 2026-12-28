@@ -331,3 +331,7 @@ Las fichas admiten retratos TMDB relativos y completos. Si faltan, se consultan 
 ## Géneros populares
 
 Debajo del Top 10 se ofrece una fila reordenable de doce géneros. Al elegir uno, se muestran coincidencias locales y se amplía la selección desde el catálogo de descubrimiento, sin restringirla a una plataforma. Terror, romance y suspenso consultan películas y conservan series locales etiquetadas. Las respuestas tardías no reemplazan la elección actual.
+
+## Frase de catálogo
+
+En la web se puede elegir sección, géneros simultáneos, años o décadas alternativos, país de origen y orden. La opción Borrar frase vuelve al catálogo de la sección. Inicio, Mi lista, búsqueda y TV mantienen sus filtros. Anime combina animación japonesa de cine y televisión cuando el género está disponible. Las peticiones usan parámetros validados, dos consultas simultáneas por selección y paginación. Si falla el catálogo se pueden mostrar coincidencias locales sin inferir el país del idioma.

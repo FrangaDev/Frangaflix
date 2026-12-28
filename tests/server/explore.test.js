@@ -54,3 +54,48 @@ it('explora géneros sin limitar a una plataforma y rechaza claves desconocidas'
   expect((await query('fake')).status).toBe(400);
   expect(remote).toHaveBeenCalledTimes(1);
 });
+
+it('limita las consultas por frase a opciones válidas y conserva país y fechas', async () => {
+  const remote = vi.fn(async () =>
+    Response.json({
+      results: [{ id: 1, title: 'Uno', popularity: 73 }],
+      total_results: 42,
+      total_pages: 3,
+    }),
+  );
+  vi.stubGlobal('fetch', remote);
+  const run = (query) =>
+    discoveryRoute(new Request('https://fixture.test/api/frame/discovery?explore=phrase&' + query));
+  const response = await run(
+    'section=movie&type=movie&genres=Drama,Thriller&country=AR&period=1990d&order=new&page=2',
+  );
+  expect(await response.json()).toMatchObject({
+    total: 42,
+    pages: 3,
+    results: [{ popularity: 73 }],
+  });
+  const params = new URL(remote.mock.calls[0][0]).searchParams;
+  expect(Object.fromEntries(params)).toMatchObject({
+    with_genres: '18,53',
+    with_origin_country: 'AR',
+    'primary_release_date.gte': '1990-01-01',
+    'primary_release_date.lte': '1999-12-31',
+    sort_by: 'primary_release_date.desc',
+    page: '2',
+  });
+  await run('section=anime&type=tv&genres=Action&period=2022');
+  expect(Object.fromEntries(new URL(remote.mock.calls[1][0]).searchParams)).toMatchObject({
+    with_genres: '16,10759',
+    with_original_language: 'ja',
+    'first_air_date.lte': '2022-12-31',
+  });
+  for (const invalid of [
+    'genres=unknown',
+    'period=1992d',
+    'country=xx',
+    'page=501',
+    'order=unknown',
+  ])
+    expect((await run('section=movie&type=movie&' + invalid)).status).toBe(400);
+  expect(remote).toHaveBeenCalledTimes(2);
+});
