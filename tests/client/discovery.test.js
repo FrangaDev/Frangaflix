@@ -376,3 +376,31 @@ it('respeta el orden mixto semanal y usa Movy si falta la lista semanal', () => 
   deps.catalog.render();
   expect(titles()).toEqual([second.title, 'Serie']);
 });
+
+it('muestra el Top 10 debajo de Para ti cuando solo responde Cinemeta', () => {
+  const { state, deps, get } = fixture(vi.fn());
+  state.homeSnapshot = true;
+  state.publicLists = ['movie_top', 'series_top'];
+  const results = Array.from({ length: 12 }, (_, i) => ({
+    ...first,
+    id: String(i + 1),
+    title: 'Película ' + i,
+  }));
+  state.discoveryRails.movie_top = { results };
+  deps.catalog.render();
+  const ranking = () => get('content').querySelector('.for-you-section').nextElementSibling;
+  expect(ranking().querySelectorAll('.discovery-rank')).toHaveLength(10);
+  state.discoveryRails.series_top = {
+    results: results.map((m) => ({ ...m, type: 'tv', title: 'Serie ' + m.id })),
+  };
+  deps.catalog.render();
+  expect(ranking().getAttribute('aria-label')).toBe('Top 10 de populares');
+  expect(
+    [...ranking().querySelectorAll('.card-title')].map((n) => n.textContent).slice(0, 4),
+  ).toEqual(['Película 0', 'Serie 1', 'Película 1', 'Serie 2']);
+  state.homeSnapshot = false;
+  state.catalog.rails.trending_all = { results };
+  deps.catalog.render();
+  expect(ranking().getAttribute('aria-label')).toBe('Top 10 semanal');
+  expect(get('content').querySelectorAll('.discovery-ranking')).toHaveLength(1);
+});

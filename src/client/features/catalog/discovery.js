@@ -744,12 +744,26 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const popular = items('discovery_weekly');
     const movy = popular.length ? popular : items('discovery_trending');
     const useMovy = !mixed.length || (mixed.length < 10 && movy.length >= 10);
-    const top = (useMovy ? movy : mixed).slice(0, 10);
+    let top = (useMovy ? movy : mixed).slice(0, 10);
+    let title = useMovy ? 'Top 10 de Movy' : 'Top 10 semanal';
+    let source = useMovy ? 'MOVY' : 'TMDB';
+    if (!top.length) {
+      const movies = items('movie_top');
+      const series = items('series_top');
+      title = 'Top 10 de populares';
+      source = 'CINEMETA';
+      for (let i = 0; i < Math.max(movies.length, series.length) && top.length < 10; i++) {
+        for (const item of [movies[i], series[i]]) {
+          if (item && top.length < 10 && !top.some((m) => m.type === item.type && m.id === item.id))
+            top.push(item);
+        }
+      }
+    }
     if (top.length)
       content.append(
-        rail(useMovy ? 'Top 10 de Movy' : 'Top 10 semanal', top, {
+        rail(title, top, {
           ranking: true,
-          eyebrow: useMovy ? 'PELÍCULAS Y SERIES · POPULARES' : 'PELÍCULAS Y SERIES · TMDB',
+          eyebrow: 'PELÍCULAS Y SERIES · ' + source,
         }),
       );
     for (const row of catalogSections(state))
