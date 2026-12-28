@@ -159,3 +159,7 @@ La alerta por cuenta requiere al menos 1 GB hoy, el doble de la media diaria act
 La carga proyectada para siete días repite los siete días completos anteriores si hubo tres con reproducción. Los reportes se estiman a uno cada 30 segundos y se calcula un escenario de video de TorBox servido desde Pages en bloques de 2 MiB. El tráfico estimado de todas las fuentes no equivale al tráfico facturado. La métrica de reproducción proviene de la base compartida por los despliegues.
 
 Con USAGE_CLEANUP activo, al entrar un administrador se purgan reproductores vencidos y hasta 500 filas de playback_usage de más de 180 días. Se limita a una ejecución diaria por instancia de base en memoria. Una instancia nueva puede realizar otro lote. No se purgan historial, biblioteca, auditoría ni sesiones válidas. Las vistas previas llevan la limpieza desactivada.
+
+## Anuncios de administración
+
+Cada cuenta ve el anuncio en una ventana centrada cuando la página está visible y no hay otros diálogos abiertos. Entendido, el botón de cierre y Escape guardan la revisión leída en ese navegador. Al retirar el mensaje o salir de la cuenta se cierra sin marcarlo leído. La instalación queda a cargo del navegador.

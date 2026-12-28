@@ -1,3 +1,4 @@
+import { mountNotice } from './notice.js';
 import { mountUsage } from './usage.js';
 // @ts-check
 import { browserEnvironment } from '../../core/environment.js';
@@ -152,6 +153,7 @@ export function createAccount(dependencies, host = globalThis) {
       records.map((record) => [recordId(record.collection, record.key), record]),
     );
   }
+  const updateNotice = mountNotice(environment);
   let currentNotice = null;
   function showNotice(notice) {
     currentNotice = notice || null;
@@ -161,27 +163,7 @@ export function createAccount(dependencies, host = globalThis) {
       center.querySelector('p').textContent = notice?.message || '';
       if (!notice) center.open = false;
     }
-    const box = environment.document.querySelector?.('#global-notice');
-    if (!box) return;
-    box.hidden = true;
-    if (!notice || !state.user) return;
-    const key = 'fgx-notice:' + state.user.id;
-    const revision = String(notice.revision);
-    try {
-      if (environment.localStorage.getItem(key) === revision) return;
-    } catch {
-      /* El cierre dura hasta recargar si no hay almacenamiento. */
-    }
-    box.querySelector('span').textContent = notice.message;
-    box.querySelector('button').onclick = () => {
-      box.hidden = true;
-      try {
-        environment.localStorage.setItem(key, revision);
-      } catch {
-        /* El cierre dura hasta recargar si no hay almacenamiento. */
-      }
-    };
-    box.hidden = false;
+    updateNotice(state.user, notice);
   }
   function lock() {
     showNotice(null);

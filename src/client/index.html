@@ -192,9 +192,6 @@
         </div>
       </section>
       <section class="catalog">
-        <aside id="global-notice" hidden role="status">
-          <span></span><button type="button" aria-label="Cerrar anuncio">×</button>
-        </aside>
         <div class="catalog-tools">
           <div class="toolbar">
             <div>
@@ -376,8 +373,7 @@
     </main>
     <footer>
       <span class="brand">FRANGAFLIX</span><span>Tu próxima historia · Fuentes externas</span
-      ><button id="data-tools">Mis datos</button
-      ><button id="install-app" hidden>Instalar app</button><button id="help">Cómo funciona</button>
+      ><button id="data-tools">Mis datos</button><button id="help">Cómo funciona</button>
     </footer>
     <dialog id="detail">
       <div class="modal-head">
@@ -935,13 +931,16 @@
         últimos diez minutos.
       </p>
     </dialog>
-    <dialog id="install-guide" aria-labelledby="install-title">
-      <div class="modal-head">
-        <h2 id="install-title">Instalar Frangaflix</h2>
-        <form method="dialog"><button aria-label="Cerrar">×</button></form>
-      </div>
-      <p></p>
-      <small>Necesitás conexión para explorar el catálogo y reproducir contenido.</small>
+    <dialog
+      id="global-notice"
+      aria-labelledby="announcement-title"
+      aria-describedby="announcement-message"
+    >
+      <div class="login-brand" aria-hidden="true">FRANGA<span>FLIX</span></div>
+      <button type="button" aria-label="Cerrar anuncio">×</button>
+      <h2 id="announcement-title">Anuncio de administración</h2>
+      <p id="announcement-message" dir="auto"></p>
+      <button type="button" class="primary" autofocus>Entendido</button>
     </dialog>
     <dialog id="help-dialog">
       <h2>Frangaflix · Ayuda</h2>
@@ -954,10 +953,10 @@
         botones físicos para el volumen.
       </p>
       <p>
-        Instalación: si aparece Instalar app, usá ese botón. En iPhone: Compartir → Agregar a
-        inicio. La reproducción en la web requiere conexión. Podés descargar videos compatibles en
-        MP4 o TS desde los ajustes del reproductor para abrirlos después en un reproductor de tu
-        dispositivo.
+        Podés instalar Frangaflix desde el menú del navegador. En iPhone, tocá Compartir y elegí
+        Agregar a inicio. La reproducción en la web requiere conexión. Podés descargar videos
+        compatibles en MP4 o TS desde los ajustes del reproductor para abrirlos después en un
+        reproductor de tu dispositivo.
       </p>
       <p>
         Buscá un título, abrí su ficha y tocá Reproducir. En series, elegí temporada y episodio.

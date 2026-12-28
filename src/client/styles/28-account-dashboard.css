@@ -205,20 +205,6 @@ body.tv-mode #account-dialog .account-diagnostics {
 .announcement-editor button {
   margin-right: 10px;
 }
-#global-notice:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 18px;
-  margin: 14px 0;
-  background: #181d2b;
-  border: 1px solid #ffffff22;
-  border-left: 3px solid var(--accent, #fa2958);
-  border-radius: 12px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
 .service-insights span {
   display: inline-block;
   margin: 4px 6px 4px 0;
