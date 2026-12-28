@@ -115,6 +115,10 @@ describe('series-ui', () => {
     assert.equal(document.getElementById('episode-history'), null);
     assert.equal(el('season-picker').children.length, 8);
     assert.equal(el('season-picker').children[7].textContent, 'Temporada 8 · 6 episodios');
+    assert.equal(
+      el('season-picker').children[7].querySelector('.season-count').textContent,
+      '6 episodios',
+    );
     assert.equal(el('manual-episode-inputs').hidden, true);
     assert.equal(el('episode').value, '1', 'invalid saved episode normalized');
     assert.equal(el('episode-list').children.length, 6);

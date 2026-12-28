@@ -308,13 +308,15 @@ export function createDetails(dependencies, host = globalThis) {
         for (const season of seasons) {
           const option = environment.document.createElement('option');
           option.value = season.number;
-          option.textContent =
-            'Temporada ' +
-            season.number +
-            ' · ' +
-            season.listed +
-            ' episodios' +
+          const divider = environment.document.createElement('span');
+          divider.className = 'season-divider';
+          divider.textContent = ' · ';
+          const count = environment.document.createElement('span');
+          count.className = 'season-count';
+          count.textContent =
+            (season.listed === 1 ? '1 episodio' : season.listed + ' episodios') +
             (season.announced > season.listed ? ' (' + season.announced + ' anunciados)' : '');
+          option.append('Temporada ' + season.number, divider, count);
           el('season-picker').append(option);
         }
         const legacy = data.legacyEpisodeMap?.[el('season').value + ':' + el('episode').value];
