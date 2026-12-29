@@ -261,6 +261,7 @@ export function createAllCatalogItems(dependencies, catalogState) {
 export function createInit(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   async function init() {
+    dependencies.catalog.render?.resume?.();
     let updated = false;
     catalogState.homePending = true;
     function display(data, snapshot = false) {
@@ -870,7 +871,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
       old = dependencies.store.playbackHistory[dependencies.media.key(m)],
       same = m.type === 'movie' || (old?.season === nums.season && old?.episode === nums.episode);
     const start = same && !old?.completed ? Number(old?.time) || 0 : 0;
-    const playback = same ? old?.playback : nextEpisodeSettings(old?.playback);
+    const playback = start > 0 ? old?.playback : nextEpisodeSettings(old?.playback);
     provider ??= dependencies.dom.$('provider-select')?.value || '';
     const key = dependencies.media.key(m);
     const owner = dependencies.account?.user?.id;
@@ -915,8 +916,8 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
         }
       : nums;
     dependencies.player.play(m, playbackEpisode, start, progress, {
-      provider,
-      resume: playback ? { ...playback, provider } : null,
+      provider: playback?.provider && !provider ? undefined : provider,
+      resume: playback && provider ? { ...playback, provider, resumeSource: undefined } : playback,
       onEpisodeEnded: (next) => {
         if (current() && started) dependencies.catalog.queueNextEpisode(m, nums, next);
       },

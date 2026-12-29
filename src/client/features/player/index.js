@@ -15,6 +15,7 @@ export function balancedBuffer(nav) {
 import { identity, prioritize, viableSources, syncMonitor, closestDialogue } from './continuity.js';
 import { trackUsage } from './usage.js';
 // @ts-check
+import { resumeSourceKey } from '../../../shared/track-preferences.js';
 import { pausedProvider } from '../../../shared/frame-playback.js';
 import {
   aioStreamsProbeFailure,
@@ -208,7 +209,11 @@ export function createPlayer(dependencies, host = globalThis) {
     if (!activeMedia) return null;
     return (
       dependencies.resume?.sanitize({
-        provider: currentProvider || el('provider-select').value,
+        resumeSource: resumeSourceKey(sources[Number(el('source-select').value)], sources),
+        provider:
+          sources[Number(el('source-select').value)]?.provider ||
+          currentProvider ||
+          el('provider-select').value,
         audio: dependencies.preferences.get('audio'),
         subtitle: subtitleChoice,
         subtitlePreference: dependencies.preferences.get('subtitle'),
@@ -2303,6 +2308,15 @@ export function createPlayer(dependencies, host = globalThis) {
     settingsCallback = settings.onSettings || null;
     endedCallback = settings.onEpisodeEnded || null;
     const resume = dependencies.resume?.sanitize(settings.resume);
+    if (resume?.provider && dependencies.sources.setProviders) {
+      const ticket = generation;
+      let inventory;
+      do {
+        inventory = providerReady;
+        await inventory;
+        if (generation !== ticket) return;
+      } while (inventory !== providerReady);
+    }
     const canRestoreProvider =
       !resume?.provider ||
       (!pausedProvider(resume.provider) &&
@@ -2313,7 +2327,7 @@ export function createPlayer(dependencies, host = globalThis) {
     restoringChoice = !!saved?.subtitle;
     resumeProvider = !!saved?.provider;
     restoreSettings(saved);
-    const requestedProvider = settings.provider ?? el('provider-select').value;
+    const requestedProvider = settings.provider ?? (saved?.provider || el('provider-select').value);
     pinnedAddon = usesAddonRanges(requestedProvider) ? requestedProvider : '';
     requestedStart = Math.max(0, Number(start) || 0);
     progressCallback = onProgress;
@@ -2424,7 +2438,16 @@ export function createPlayer(dependencies, host = globalThis) {
                 dependencies.sources.quality(source) === Number(wantedMovyQuality[1]),
             )
           : -1;
-      mount(preferredMovySource >= 0 ? preferredMovySource : 0, start, token, onProgress);
+      const restoredIndex =
+        start > 0 && saved?.resumeSource && currentProvider === saved.provider
+          ? sources.findIndex((source) => resumeSourceKey(source, sources) === saved.resumeSource)
+          : -1;
+      mount(
+        restoredIndex >= 0 ? restoredIndex : Math.max(0, preferredMovySource),
+        start,
+        token,
+        onProgress,
+      );
       listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;

@@ -256,3 +256,22 @@ body:not(.tv-mode)
     }
   }
 }
+
+#resume .resume-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  padding: 0 6% 5%;
+  background:
+    radial-gradient(ellipse at top right, #583046, transparent 78%),
+    linear-gradient(140deg, #283349, #14141d);
+  font: 750 clamp(14px, 1.15vw, 20px) / 1.2 var(--font-ui);
+  color: #f6f3f7;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#resume .poster:has(img.art-ready) .resume-placeholder {
+  display: none;
+}

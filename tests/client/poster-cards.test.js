@@ -71,3 +71,17 @@ describe('pósters verticales de Inicio', () => {
     await f.window.happyDOM.close();
   });
 });
+
+it('retira variantes rotas y mantiene el título al fallar las imágenes de Seguir viendo', async () => {
+  const f = fixture();
+  const rail = f.get('resume');
+  f.deps.catalog.card(movie, rail);
+  const image = rail.querySelector('img');
+  Object.defineProperty(image, 'currentSrc', { value: movie.backdrop });
+  image.dispatchEvent(new f.window.Event('error'));
+  expect(image.hasAttribute('srcset')).toBe(false);
+  expect(image.src).toBe(movie.poster);
+  image.dispatchEvent(new f.window.Event('error'));
+  expect(rail.querySelector('.resume-placeholder').textContent).toBe(movie.title);
+  await f.window.happyDOM.close();
+});

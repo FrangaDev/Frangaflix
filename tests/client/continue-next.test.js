@@ -151,7 +151,14 @@ it('protege el avance ante aperturas fallidas, cambios de episodio y eventos atr
   deps.catalog.stop = createStop(deps, state, { window, document });
   deps.catalog.recordProgress = createRecordProgress(deps, state, { window, document });
   const play = createPlay(deps, state, { window, document });
+  saved.playback = { provider: 'latinobrid', resumeSource: 'a'.repeat(32) };
+  episode = 2;
   play(false);
+  expect(attempts.pop().options.resume).toEqual(saved.playback);
+  episode = 3;
+  play(false);
+  expect(attempts[0].options.resume).not.toHaveProperty('resumeSource');
+  expect(attempts[0].options.resume).not.toHaveProperty('provider');
   attempts[0].progress(0, 0);
   attempts[0].options.onSettings({ audio: 'en' });
   expect(store.playbackHistory['tv:9']).toBe(saved);

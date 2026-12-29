@@ -1,4 +1,4 @@
-import { languageTag } from '../../shared/track-preferences.js';
+import { languageTag, safeResumeSource } from '../../shared/track-preferences.js';
 const text = (v, n = 220) => (typeof v === 'string' ? v.slice(0, n) : ''),
   num = (v, min, max, fallback) =>
     Number.isFinite(Number(v)) ? Math.max(min, Math.min(max, Number(v))) : fallback;
@@ -29,6 +29,7 @@ export function sanitizePlaybackState(value) {
   const c = value.appearance || {};
   return {
     ...(languageTag(value.audio) ? { audio: languageTag(value.audio) } : {}),
+    ...safeResumeSource(value.resumeSource),
     provider: /^[a-z0-9_]{1,50}$/.test(value.provider || '') ? value.provider : '',
     subtitle,
     subtitlePreference: ['es-419', 'es', 'en', 'off'].includes(value.subtitlePreference)
