@@ -1,5 +1,5 @@
 import { expandFranchises } from './franchises.js';
-import tags from './movie-genres.json' with { type: 'json' };
+import tags from './movie-genres.data.js';
 export function movieGroups() {
   const movie = (id, imdb, title, date) => ({
     imdb,

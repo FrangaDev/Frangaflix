@@ -1,4 +1,4 @@
-import data from './franchises.json' with { type: 'json' };
+import data from './franchises.data.js';
 
 // Cada referencia @ incluye una colección ya definida, sin duplicar sus películas.
 const originalCategories = {
