@@ -351,3 +351,7 @@ Los carruseles se pueden arrastrar con el botón principal del mouse. Las filas 
 ## Exclusivos por plataforma
 
 Se consultan películas y series, incluida animación japonesa de ambos formatos. La fila muestra una selección de hasta 24 candidatos por popularidad, sin duplicados por tipo e identificador. Se verifica la disponibilidad por suscripción en Argentina (Hulu en Estados Unidos). Se excluyen títulos compartidos con otros servicios por suscripción, con anuncios o gratuitos. Alquiler y compra no afectan la selección. La exclusividad es territorial según los datos disponibles, independiente de la productora. Se reutiliza la caché pública durante 15 minutos.
+
+### Directorio de colecciones
+
+En Películas, «Ver todas» abre el directorio con búsqueda por saga, título o categoría y un selector de género o universo. Al volver se conserva la búsqueda. Cada tarjeta indica progreso de la cuenta. Una misma película comparte estado en todas las colecciones. «Continuar» reproduce la primera pendiente en el orden elegido. Las cronologías son alternativas editoriales al orden de estreno. La Saga del Infinito, la del Multiverso y el universo cinematográfico de Marvel muestran sus fases en orden de estreno.

@@ -1,4 +1,5 @@
 // @ts-check
+import { expandFranchises } from './franchises.js';
 import { browserEnvironment } from '../../core/environment.js';
 
 /**
@@ -150,6 +151,7 @@ export function createSagas(dependencies, host = globalThis) {
       ],
     },
   ];
+  expandFranchises(groups, movie);
   const universe = {
     id: 'middle-earth',
     name: 'La Tierra Media',
