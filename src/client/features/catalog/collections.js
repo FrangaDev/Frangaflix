@@ -1,3 +1,4 @@
+import { collectionSync } from './collection-sync.js';
 // Los fondos identifican las colecciones. Cada ficha conserva su propia portada.
 const covers = {
   infinity: 'mDfJG3LC3Dqb67AZ52x3Z0jU0uB',
@@ -13,6 +14,8 @@ const covers = {
 
 export function createCollections(deps, env) {
   const doc = env.document;
+  const check = collectionSync(deps, doc);
+  let previousFilter = '';
   let directory = false,
     query = '',
     category = '',
@@ -39,9 +42,17 @@ export function createCollections(deps, env) {
     b.onclick = action;
     return b;
   }
-  function render() {
+  function render(genres = new Set()) {
     const groups = deps.sagas?.groups;
     if (!groups || doc.body.classList.contains('tv-mode')) return false;
+    const filterKey = [...genres].sort().join(',');
+    if (filterKey !== previousFilter) {
+      previousFilter = filterKey;
+      active = query = category = '';
+      chronological = directory = false;
+      offset = 0;
+    }
+    check(active);
     const section = element('section', 'movie-collections');
     section.setAttribute('aria-label', 'Colecciones');
     const heading = element('div', 'discovery-heading');
@@ -68,7 +79,15 @@ export function createCollections(deps, env) {
         deps.store.watched?.['movie:' + m.id] ||
         deps.store.playbackHistory?.['movie:' + m.id]?.completed
       );
-    const library = groups.filter((g) => g.id && g.category);
+    const library = groups.filter(
+      (g) =>
+        g.id &&
+        g.category &&
+        (!genres.size || g.items.some((m) => [...genres].every((tag) => m.genres?.includes(tag)))),
+    );
+    if (!library.length) return false;
+    const today = new Date().toISOString().slice(0, 10);
+    const upcoming = (m) => m.date > today;
     const group = library.find((g) => g.id === active);
     const featured = [
       'infinity',
@@ -113,7 +132,18 @@ export function createCollections(deps, env) {
       },
     );
     toggle.className = 'collection-toggle';
-    heading.append(element('h3', '', directory ? 'Todas las colecciones' : 'Colecciones'), toggle);
+    heading.append(
+      element(
+        'h3',
+        '',
+        directory
+          ? 'Todas las colecciones'
+          : genres.size
+            ? 'Colecciones por género'
+            : 'Colecciones',
+      ),
+      toggle,
+    );
     if (!directory) heading.append(arrows);
     if (!directory || !group) section.append(heading);
     deps.dom.$('content').append(section);
@@ -128,8 +158,16 @@ export function createCollections(deps, env) {
       img.decoding = 'async';
       img.alt = '';
       const film = items[id === 'mcu' || id === 'spidey' ? items.length - 1 : 0];
-      const fallback = 'https://images.metahub.space/background/medium/' + film.imdb + '/img';
+      const fallback =
+        film.backdrop ||
+        (film.imdb
+          ? 'https://images.metahub.space/background/medium/' + film.imdb + '/img'
+          : film.poster);
       img.onerror = () => {
+        if (!film.poster) {
+          img.remove();
+          return;
+        }
         if (img.src === film.poster) img.remove();
         else img.src = img.src === fallback ? film.poster : fallback;
       };
@@ -206,7 +244,10 @@ export function createCollections(deps, env) {
     }
     if (!directory) {
       section.append(track);
-      for (const id of featured) track.append(tile(library.find((g) => g.id === id)));
+      const picks = genres.size
+        ? library
+        : featured.map((id) => library.find((g) => g.id === id)).filter(Boolean);
+      for (const item of picks.length ? picks : library.slice(0, 17)) track.append(tile(item));
       track.scrollLeft = offset;
       track.onscroll = () => {
         if (track.isConnected) offset = track.scrollLeft;
@@ -256,7 +297,7 @@ export function createCollections(deps, env) {
       order.className = 'collection-order';
       tools.append(order);
     }
-    const next = ordered.find((m) => !watched(m));
+    const next = ordered.find((m) => !watched(m) && !upcoming(m));
     if (next) {
       const play = button(
         '▶ ' + (total ? 'Continuar' : 'Empezar') + ' · ' + next.title,
@@ -265,7 +306,16 @@ export function createCollections(deps, env) {
       );
       play.className = 'collection-play';
       tools.append(play);
-    } else tools.append(element('strong', '', '✓ Colección completada'));
+    } else
+      tools.append(
+        element(
+          'strong',
+          '',
+          total === ordered.length
+            ? '✓ Colección completada'
+            : 'Al día · Próximos estrenos pendientes',
+        ),
+      );
     section.append(tools);
     const phases = (!chronological && group.phases) || [0];
     phases.forEach((start, index) => {
@@ -294,6 +344,11 @@ export function createCollections(deps, env) {
         };
         deps.catalog.card(media, grid);
         const label = grid.lastElementChild.querySelector('.card-meta');
+        if (upcoming(film)) {
+          label.textContent = 'Estreno · ' + film.date.split('-').reverse().join('/');
+          grid.lastElementChild.classList.add('collection-upcoming');
+          continue;
+        }
         label.textContent = start + i + 1 + ' · ' + film.year + (watched(film) ? ' · ✓ Vista' : '');
       }
       section.append(grid);

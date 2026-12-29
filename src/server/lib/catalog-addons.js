@@ -190,3 +190,21 @@ export async function catalogRoute(request, env) {
     return reply({ error: 'No se pudo cargar Cinemeta.' }, 502);
   }
 }
+
+export async function lookupCollectionMovie(imdb, signal) {
+  const { meta } = await read('/meta/movie/' + imdb + '.json', signal);
+  const film = normalize(meta, 'movie', imdb);
+  if (!film || !film.year) return null;
+  const { id, title, poster, year, genres } = film;
+  const date = String(meta.released || '').slice(0, 10);
+  return {
+    id,
+    imdb,
+    type: 'movie',
+    title,
+    poster,
+    year,
+    genres,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : year + '-12-31',
+  };
+}

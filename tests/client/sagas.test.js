@@ -179,3 +179,31 @@ it('mantiene colecciones únicas, cronologías completas y pertenencia múltiple
   assert.deepEqual(memberships, ['infinity', 'avengers', 'mcu']);
   assert.equal(groups.find((g) => g.id === 'xmen').items.length, 13);
 });
+it('filtra colecciones por géneros de una misma película y muestra toda la saga al abrirla', () => {
+  const { window, get } = browserFixture();
+  const root = get('content');
+  const deps = {
+    dom: { $: get, esc: String },
+    media: { key: (m) => m.type + ':' + m.id },
+    store: { watched: {}, playbackHistory: {}, favorites: {} },
+    catalog: { allCatalogItems: () => [] },
+    sagas: createSagas({}, window),
+  };
+  const collections = createCollections(deps, window);
+  const tags = new Set(['Action', 'Sci-Fi']);
+  deps.catalog.card = createCard(deps, {}, window);
+  deps.catalog.render = () => {
+    root.replaceChildren();
+    return collections.render(tags);
+  };
+  deps.catalog.render();
+  const tiles = [...root.querySelectorAll('[data-collection]')];
+  assert.ok(tiles.some((b) => b.dataset.collection === 'xmen'));
+  assert.ok(!tiles.some((b) => b.dataset.collection === 'hang'));
+  for (const b of tiles) {
+    const group = deps.sagas.groups.find((g) => g.id === b.dataset.collection);
+    assert.ok(group.items.some((m) => m.genres.includes('Action') && m.genres.includes('Sci-Fi')));
+  }
+  root.querySelector('[data-collection="xmen"]').click();
+  assert.equal(root.querySelectorAll('.movie-collections .grid .card').length, 13);
+});

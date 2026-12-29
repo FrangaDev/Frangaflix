@@ -369,3 +369,8 @@ body.phrase-view #catalog-phrase {
     width: 100%;
   }
 }
+
+.collection-upcoming .card-meta {
+  color: #f3c379;
+  font-weight: 650;
+}

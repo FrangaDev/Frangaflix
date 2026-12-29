@@ -1,3 +1,4 @@
+import { mountCollectionSettings } from './collection-settings.js';
 import { directory } from './directory.js';
 import { dashboard } from './dashboard.js';
 // @ts-check
@@ -106,6 +107,7 @@ export function createAccountAdmin(dependencies, host = globalThis) {
   const authorized = () =>
     dependencies.account.mode === 'account' && dependencies.account.user?.isAdmin === true;
   mountCatalogSettings(panel, environment, authorized);
+  mountCollectionSettings(panel, environment, authorized);
   const message = (text, error = false) => {
     q('[data-admin-status]').textContent = text;
     q('[data-admin-status]').classList.toggle('error', error);

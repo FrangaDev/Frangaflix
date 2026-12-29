@@ -355,3 +355,11 @@ Se consultan películas y series, incluida animación japonesa de ambos formatos
 ### Directorio de colecciones
 
 En Películas, «Ver todas» abre el directorio con búsqueda por saga, título o categoría y un selector de género o universo. Al volver se conserva la búsqueda. Cada tarjeta indica progreso de la cuenta. Una misma película comparte estado en todas las colecciones. «Continuar» reproduce la primera pendiente en el orden elegido. Las cronologías son alternativas editoriales al orden de estreno. La Saga del Infinito, la del Multiverso y el universo cinematográfico de Marvel muestran sus fases en orden de estreno.
+
+### Filtros y mantenimiento de colecciones
+
+En Películas, la selección de géneros filtra el carrusel y el directorio. Una misma película debe reunir todos los géneros. Los otros filtros de la frase se aplican a títulos individuales. Al abrir la colección se conserva el contexto de la saga completa.
+
+Al abrir una saga compatible se consulta su colección de TMDB si han pasado 24 horas desde la última revisión correcta. Ante errores se conservan los datos y se espera 15 minutos. Se identifican estrenos futuros y se omiten al continuar. Las cronologías manuales se desactivan si cambia la composición para no aplicar un orden incorrecto.
+
+Administración → Configuración → Colecciones de películas permite crear, editar, ocultar, restaurar, agregar o quitar películas y forzar una revisión. Las modificaciones son globales por entorno y se aplican al recargar. Los universos compuestos usan reglas editoriales de pertenencia y pueden ajustarse manualmente.

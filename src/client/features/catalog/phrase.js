@@ -247,6 +247,10 @@ export function createPhrase(deps, state, env) {
     env.clearTimeout(timer);
     count.textContent = 'Buscando títulos…';
     content.replaceChildren();
+    if (view === 'movie' && choice.genres.size && deps.catalog.collections?.render(choice.genres)) {
+      count.textContent = 'Colecciones';
+      return;
+    }
     timer = env.setTimeout(() => load(id), 250);
   }
   async function load(id) {
@@ -272,7 +276,7 @@ export function createPhrase(deps, state, env) {
     const more = button('Cargar más', () => next(), 'phrase-more');
     const grid = make('div', 'grid phrase-grid');
     const status = make('p', 'fine');
-    content.replaceChildren(grid, status, more);
+    content.append(grid, status, more);
     async function next() {
       more.hidden = true;
       status.textContent = 'Cargando…';
