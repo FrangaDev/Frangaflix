@@ -113,6 +113,12 @@ body:not(.tv-mode) {
     aspect-ratio: 16/9;
     border-radius: 14px;
   }
+  & #resume > .card-wrap:first-child .poster {
+    transform-origin: left center;
+  }
+  & #resume > .card-wrap:last-child:not(:first-child) .poster {
+    transform-origin: right center;
+  }
   & #resume .poster img {
     object-fit: cover;
     object-position: center 32%;
