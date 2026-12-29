@@ -139,14 +139,14 @@ describe('portada de descubrimiento', () => {
     await discovery.load();
     const platform = (name) => document.querySelector(`[data-platform="${name}"]`);
     platform('disney').click();
-    expect(get('content').textContent).toContain('Buscando series de Disney+');
+    expect(get('content').textContent).toContain('Buscando exclusivos de Disney+');
     platform('netflix').click();
     resolveDisney({ results: [second] });
     await settle();
     expect(platform('netflix').getAttribute('aria-pressed')).toBe('true');
-    expect(get('content').textContent).toContain('Series de Netflix');
+    expect(get('content').textContent).toContain('Exclusivos de Netflix');
     platform('disney').click();
-    expect(get('content').textContent).toContain('Series de Disney+');
+    expect(get('content').textContent).toContain('Exclusivos de Disney+');
     expect(api.mock.calls.filter(([path]) => path.endsWith('disney'))).toHaveLength(1);
     platform('hulu').click();
     await settle();
@@ -182,7 +182,7 @@ describe('portada de descubrimiento', () => {
       'Series actuales y próximas',
       'Tendencias de la semana',
       'Explorá por plataforma',
-      'Series de Netflix',
+      'Exclusivos de Netflix',
       'Recién añadidos',
       'Mejor valorados',
     ]);

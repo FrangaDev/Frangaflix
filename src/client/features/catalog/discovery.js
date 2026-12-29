@@ -432,7 +432,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     if (name === selectedPlatform) renderPlatforms();
     let updated = false;
     try {
-      const data = await dependencies.api('/api/discovery?platform=' + name);
+      const data = await dependencies.api('/api/discovery?exclusive=' + name);
       state.platforms[name] = normalized(data.results);
       state.discoveryRails['platform_' + name] = { results: state.platforms[name] };
       failed.delete(name);
@@ -506,13 +506,20 @@ export function createDiscovery(dependencies, state, host = globalThis) {
     const status = node('div', 'platform-status');
     status.setAttribute('role', 'status');
     if (state.platforms[selectedPlatform]?.length) {
-      root.append(rail(`Series de ${title}`, state.platforms[selectedPlatform]));
+      root.append(
+        rail(`Exclusivos de ${title}`, state.platforms[selectedPlatform], {
+          eyebrow:
+            selectedPlatform === 'hulu'
+              ? 'SUSCRIPCIÓN · ESTADOS UNIDOS'
+              : 'SUSCRIPCIÓN · ARGENTINA',
+        }),
+      );
     } else if (loadingHome && !state.platforms[selectedPlatform]) {
       status.textContent = 'Preparando las selecciones de plataformas…';
       status.classList.add('discovery-loading');
       root.append(status);
     } else if (pending.has(selectedPlatform)) {
-      status.textContent = `Buscando series de ${title}…`;
+      status.textContent = `Buscando exclusivos de ${title}…`;
       status.classList.add('discovery-loading');
       root.append(status);
     } else if (failed.has(selectedPlatform)) {
@@ -537,7 +544,7 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       );
       root.append(status);
     } else {
-      status.textContent = 'No hay títulos disponibles en esta selección.';
+      status.textContent = 'No se encontraron exclusivos verificados para esta plataforma.';
       root.append(status);
     }
     restoreInteraction(root, saved);

@@ -347,3 +347,7 @@ Si tampoco responde Movy, se alternan las películas y series populares disponib
 Inicio oculta el panel manual de estrenos, plataformas y personas. El carrusel por plataforma y la búsqueda general se mantienen.
 
 Los carruseles se pueden arrastrar con el botón principal del mouse. Las filas siguen el movimiento y desaceleran al soltar salvo con movimiento reducido. En destacados, un gesto horizontal cambia un título. Se conservan las flechas.
+
+## Exclusivos por plataforma
+
+Se consultan películas y series, incluida animación japonesa de ambos formatos. La fila muestra una selección de hasta 24 candidatos por popularidad, sin duplicados por tipo e identificador. Se verifica la disponibilidad por suscripción en Argentina (Hulu en Estados Unidos). Se excluyen títulos compartidos con otros servicios por suscripción, con anuncios o gratuitos. Alquiler y compra no afectan la selección. La exclusividad es territorial según los datos disponibles, independiente de la productora. Se reutiliza la caché pública durante 15 minutos.

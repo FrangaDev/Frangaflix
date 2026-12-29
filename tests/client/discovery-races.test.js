@@ -310,7 +310,7 @@ it('carga la plataforma elegida para destacados sin tener que abrir su pestaña'
   const api = vi.fn(async (path) => {
     if (path === '/api/discovery') return { rails: {}, platforms: { netflix: [movie] } };
     if (path === '/catalog') return { lists: [], featured: 'platform_hulu' };
-    if (path === '/api/discovery?platform=hulu')
+    if (path === '/api/discovery?exclusive=hulu')
       return {
         results: [{ ...series, backdrop: 'https://image.tmdb.org/t/p/original/serie.jpg' }],
       };
@@ -320,7 +320,7 @@ it('carga la plataforma elegida para destacados sin tener que abrir su pestaña'
   await f.discovery.load();
   await f.discovery.loadPublic();
   await settle();
-  expect(api).toHaveBeenCalledWith('/api/discovery?platform=hulu');
+  expect(api).toHaveBeenCalledWith('/api/discovery?exclusive=hulu');
   expect(f.get('hero').hidden).toBe(false);
   expect(f.get('hero').textContent).toContain('HULU');
   f.window.close();

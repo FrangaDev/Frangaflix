@@ -83,7 +83,7 @@ export function createApi(host = globalThis) {
   const cache = new Map();
   return function cached(path) {
     if (
-      !/^\/api\/(?:home|discovery(?:\?(?:platform|category)=[a-z]+)?)$/.test(path) &&
+      !/^\/api\/(?:home|discovery(?:\?(?:platform|category|exclusive)=[a-z]+)?)$/.test(path) &&
       !/^\/catalog\?list=[a-z0-9_-]+$/i.test(path)
     )
       return api(path);

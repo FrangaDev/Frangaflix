@@ -56,8 +56,7 @@ describe('descubrimiento público normalizado', () => {
       genres: ['Drama', 'Sci-Fi', 'Fantasy'],
     });
     expect(data.rails.discovery_trending.results[1].poster).toBe('');
-    expect(data.platforms.netflix[0].title).toBe('<Serie>');
-    expect(data.platforms.disney).toEqual([]);
+    expect(data.platforms).toEqual({});
   });
 
   it('reproduce las colecciones públicas y alterna películas y series sin duplicarlas', async () => {
@@ -269,4 +268,47 @@ describe('descubrimiento público normalizado', () => {
     ).toBe(403);
     expect(fetch).not.toHaveBeenCalled();
   });
+});
+
+it('combina exclusivos por región, deduplica anime y excluye ofertas compartidas', async () => {
+  const fetch = vi.fn(async (target) => {
+    const url = new URL(target);
+    if (url.pathname.includes('/discover/')) {
+      expect(url.searchParams.get('watch_region')).toBe('AR');
+      expect(url.searchParams.get('with_watch_providers')).toBe('8');
+      const anime = url.searchParams.get('with_original_language') === 'ja';
+      return Response.json({
+        results: (anime ? [3] : [1, 2, 3, 4, 5]).map((id) => ({ id, title: 'Título ' + id })),
+      });
+    }
+    const id = Number(url.pathname.split('/')[3]);
+    const plan = { provider_id: 8 },
+      other = { provider_id: 119 };
+    return Response.json({
+      results: {
+        AR: {
+          flatrate: id === 2 ? [plan, other] : id === 4 ? [] : [plan],
+          rent: [other],
+          ads: id === 5 ? [other] : [],
+        },
+      },
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const data = await (await discoveryRoute(request('?exclusive=netflix'))).json();
+  expect(data.results.map((m) => m.type + m.id)).toEqual(['movie1', 'tv1', 'tv3', 'movie3']);
+  expect(fetch).toHaveBeenCalledTimes(14);
+});
+it('no muestra títulos sin verificación y rechaza plataformas desconocidas', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (target) =>
+      target.includes('/discover/')
+        ? Response.json({ results: [{ id: 42, title: 'Título' }] })
+        : new Response('', { status: 503 }),
+    ),
+  );
+  expect((await discoveryRoute(request('?exclusive=hulu'))).status).toBe(502);
+  expect((await discoveryRoute(request('?exclusive=otra'))).status).toBe(400);
+  expect((await discoveryRoute(request('?exclusive=hulu&platform=netflix'))).status).toBe(400);
 });

@@ -62,11 +62,11 @@ describe('logos del selector de plataformas', () => {
     tile.focus();
     tile.click();
     await settle();
-    expect(f.api).toHaveBeenCalledWith('/api/discovery?platform=primevideo');
+    expect(f.api).toHaveBeenCalledWith('/api/discovery?exclusive=primevideo');
     const selected = f.document.querySelector('[data-platform="primevideo"]');
     expect(selected.getAttribute('aria-pressed')).toBe('true');
     expect(f.document.activeElement).toBe(selected);
-    expect(f.get('content').textContent).toContain('Series de Prime Video');
+    expect(f.get('content').textContent).toContain('Exclusivos de Prime Video');
     await f.window.happyDOM.close();
   });
 });

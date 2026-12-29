@@ -367,6 +367,12 @@ body > header .private {
 .discovery-platforms .discovery-section {
   margin-bottom: 0;
 }
+.discovery-platforms .discovery-kicker {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
 .discovery-platforms .discovery-titles h3 {
   font-size: 21px;
 }

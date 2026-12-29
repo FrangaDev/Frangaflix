@@ -1,3 +1,4 @@
+import { exclusiveCatalog } from './exclusive-catalog.js';
 import { explore } from './explore.js';
 // @ts-check
 import {
@@ -33,11 +34,16 @@ function interleave(first, second) {
 export async function discoveryRoute(request) {
   const incoming = new URL(request.url);
   if (incoming.searchParams.has('explore')) return explore(incoming, request);
+  const exclusive = incoming.searchParams.get('exclusive');
   const platform = incoming.searchParams.get('platform');
   const category = incoming.searchParams.get('category');
   if (
-    [...incoming.searchParams.keys()].some((key) => !['platform', 'category'].includes(key)) ||
+    [...incoming.searchParams.keys()].some(
+      (key) => !['platform', 'category', 'exclusive'].includes(key),
+    ) ||
     incoming.searchParams.getAll('platform').length > 1 ||
+    (exclusive !== null &&
+      (incoming.searchParams.size !== 1 || !Object.hasOwn(DISCOVERY_NETWORKS, exclusive))) ||
     incoming.searchParams.getAll('category').length > 1 ||
     (category !== null && (category !== 'anime' || platform !== null)) ||
     (platform !== null && !Object.hasOwn(DISCOVERY_NETWORKS, platform))
@@ -48,7 +54,10 @@ export async function discoveryRoute(request) {
     );
   const cache = globalThis.caches?.default;
   const key = new Request(
-    new URL(`/__discovery-cache/v4/${category || platform || 'home'}`, incoming.origin),
+    new URL(
+      `/__discovery-cache/v5/${exclusive ? 'exclusive-' + exclusive : category || platform || 'home'}`,
+      incoming.origin,
+    ),
   );
   try {
     try {
@@ -66,7 +75,9 @@ export async function discoveryRoute(request) {
         await fetch(target, { redirect: 'error', signal, headers: { Accept: accept } }),
       );
     let data;
-    if (category) {
+    if (exclusive) {
+      data = await exclusiveCatalog(exclusive, read, signal);
+    } else if (category) {
       const texts = await Promise.all(
         ['tv', 'movie'].map((type) => read(discoveryAnimeUrl(type), 'application/json')),
       );
@@ -103,12 +114,8 @@ export async function discoveryRoute(request) {
             discovery_recent: { results: discoveryTitles(props.recent4k) },
             discovery_rated: { results: interleave(ratedMovies, ratedSeries) },
           },
-          platforms: Object.fromEntries(
-            Object.keys(DISCOVERY_NETWORKS).map((name) => [
-              name,
-              section(props.streamingSections, name),
-            ]),
-          ),
+          // Las selecciones de portada no acreditan exclusividad territorial.
+          platforms: {},
         };
         if (!trending.length) throw new DiscoveryError('DISCOVERY_EMPTY');
       }
