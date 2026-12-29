@@ -1,3 +1,4 @@
+import { collectionRoute } from '../lib/collection-updates.js';
 import { catalogMetadata } from '../lib/catalog-metadata.js';
 import { playbackBlock } from '../lib/control.js';
 import { framePlaybackPaused, pausedProvider } from '../../shared/frame-playback.js';
@@ -540,6 +541,7 @@ export async function frameRoute(request, env = {}, user = null) {
   if (request.headers.get('Origin') && request.headers.get('Origin') !== incoming.origin)
     return json({ success: false, error: 'Origen no permitido' }, 403);
   if (route === 'direct') return directRoute(request, incoming, env, user);
+  if (route === 'collections') return collectionRoute(request, env);
   if (route === 'catalog') return catalogRoute(request, env);
   if (route === 'discovery') return discoveryRoute(request);
   try {

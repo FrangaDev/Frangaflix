@@ -228,3 +228,13 @@ body.tv-mode #account-dialog .account-diagnostics {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.collection-settings input,
+.collection-settings select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.collection-settings .admin-actions {
+  flex-wrap: wrap;
+  margin: 14px 0;
+}

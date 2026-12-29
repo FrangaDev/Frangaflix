@@ -1,3 +1,4 @@
+import { editCollections } from '../lib/collection-updates.js';
 import { control, device, announcement } from '../lib/control.js';
 import { playbackUsage } from '../lib/playback-usage.js';
 import { viewingSessions, weeklyTrends } from '../lib/viewing-sessions.js';
@@ -164,6 +165,7 @@ export async function accountRoute(request, env, options) {
         '/api/account/admin/users',
         '/api/account/admin/settings',
         '/api/account/admin/catalog',
+        '/api/account/admin/collections',
       ].includes(route)
     )
       return reply({ error: 'Ruta no encontrada.' }, 404);
@@ -209,6 +211,8 @@ export async function accountRoute(request, env, options) {
     }
     if (route === '/api/account/admin/users')
       return await adminRoute(request, env, await authenticate(request, env, options));
+    if (route === '/api/account/admin/collections')
+      return await editCollections(request, env, await authenticate(request, env, options));
     if (route === '/api/account/admin/catalog')
       return await editCatalog(request, env, await authenticate(request, env, options));
     if (route === '/api/account/admin/settings')

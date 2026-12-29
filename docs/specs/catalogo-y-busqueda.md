@@ -351,3 +351,15 @@ Los carruseles se pueden arrastrar con el botón principal del mouse. Las filas 
 ## Exclusivos por plataforma
 
 Se consultan películas y series, incluida animación japonesa de ambos formatos. La fila muestra una selección de hasta 24 candidatos por popularidad, sin duplicados por tipo e identificador. Se verifica la disponibilidad por suscripción en Argentina (Hulu en Estados Unidos). Se excluyen títulos compartidos con otros servicios por suscripción, con anuncios o gratuitos. Alquiler y compra no afectan la selección. La exclusividad es territorial según los datos disponibles, independiente de la productora. Se reutiliza la caché pública durante 15 minutos.
+
+### Directorio de colecciones
+
+En Películas, «Ver todas» abre el directorio con búsqueda por saga, título o categoría y un selector de género o universo. Al volver se conserva la búsqueda. Cada tarjeta indica progreso de la cuenta. Una misma película comparte estado en todas las colecciones. «Continuar» reproduce la primera pendiente en el orden elegido. Las cronologías son alternativas editoriales al orden de estreno. La Saga del Infinito, la del Multiverso y el universo cinematográfico de Marvel muestran sus fases en orden de estreno.
+
+### Filtros y mantenimiento de colecciones
+
+En Películas, la selección de géneros filtra el carrusel y el directorio. Una misma película debe reunir todos los géneros. Los otros filtros de la frase se aplican a títulos individuales. Al abrir la colección se conserva el contexto de la saga completa.
+
+Al abrir una saga compatible se consulta su colección de TMDB si han pasado 24 horas desde la última revisión correcta. Ante errores se conservan los datos y se espera 15 minutos. Se identifican estrenos futuros y se omiten al continuar. Las cronologías manuales se desactivan si cambia la composición para no aplicar un orden incorrecto.
+
+Administración → Configuración → Colecciones de películas permite crear, editar, ocultar, restaurar, agregar o quitar películas y forzar una revisión. Las modificaciones son globales por entorno y se aplican al recargar. Los universos compuestos usan reglas editoriales de pertenencia y pueden ajustarse manualmente.
