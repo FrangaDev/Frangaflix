@@ -71,3 +71,41 @@ describe('pósters verticales de Inicio', () => {
     await f.window.happyDOM.close();
   });
 });
+
+it('retira variantes rotas y mantiene el título al fallar las imágenes de Seguir viendo', async () => {
+  const f = fixture();
+  const rail = f.get('resume');
+  f.deps.catalog.card(movie, rail);
+  const image = rail.querySelector('img');
+  Object.defineProperty(image, 'currentSrc', { value: movie.backdrop });
+  image.dispatchEvent(new f.window.Event('error'));
+  expect(image.hasAttribute('srcset')).toBe(false);
+  expect(image.src).toBe(movie.poster);
+  image.dispatchEvent(new f.window.Event('error'));
+  expect(rail.querySelector('.resume-placeholder').textContent).toBe(movie.title);
+  await f.window.happyDOM.close();
+});
+
+it('prioriza la panorámica de la serie y conserva la imagen del capítulo como respaldo', async () => {
+  const f = fixture();
+  const series = { ...movie, type: 'tv', season: 1, episode: 2 };
+  f.deps.store.playbackHistory['tv:1'] = series;
+  f.deps.metadata = {
+    get: () => ({
+      episodes: [{ season: 1, episode: 2, image: 'https://static.tvmaze.com/episode.jpg' }],
+    }),
+  };
+  const rail = f.get('resume');
+  f.deps.catalog.card(series, rail);
+  const img = rail.querySelector('img');
+  expect(img.src).toBe(series.backdrop);
+  img.dispatchEvent(new f.window.Event('error'));
+  expect(img.src).toBe('https://static.tvmaze.com/episode.jpg');
+  await f.window.happyDOM.close();
+});
+it('recupera la panorámica de una película del catálogo si falta en el historial', async () => {
+  const f = fixture();
+  f.deps.catalog.card({ ...movie, backdrop: '' }, f.get('resume'));
+  expect(f.get('resume').querySelector('img').src).toBe(movie.backdrop);
+  await f.window.happyDOM.close();
+});

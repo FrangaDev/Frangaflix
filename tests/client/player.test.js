@@ -965,11 +965,15 @@ describe('player', () => {
       providersUsed.push(p);
       return {
         provider: p || 'miner',
-        sources: [{ url: 'https://video.test/resume', type: 'hls' }],
+        sources: [
+          { url: 'https://video.test/other', type: 'hls', sourceId: 'b'.repeat(32) },
+          { url: 'https://video.test/resume', type: 'hls', sourceId: 'a'.repeat(32) },
+        ],
         subtitles: [],
       };
     };
     const savedResume = {
+      resumeSource: 'a'.repeat(32),
       provider: 'royal_champion',
       subtitle: { enabled: false },
       subtitlePreference: 'es',
@@ -992,6 +996,8 @@ describe('player', () => {
     await new Promise((r) => setImmediate(r));
     assert.equal(video.currentTime, 222);
     assert.equal(providersUsed[0], 'royal_champion');
+    assert.equal(savedState.resumeSource, 'a'.repeat(32));
+    assert.equal(get('source-select').value, '1');
     assert.equal(get('subtitle-select').value, '');
     assert.equal(get('subtitle-offset').value, '3');
     assert.equal(get('subtitle-rate').value, '104');

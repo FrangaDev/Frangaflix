@@ -45,3 +45,26 @@ export function nextEpisodeSettings(state) {
     appearance,
   };
 }
+
+// Sólo identificadores opacos. Nunca persistir la URL firmada ni el manifiesto.
+export function safeResumeSource(value) {
+  return typeof value === 'string' && /^(?:[a-f0-9]{32}|meta-[a-f0-9]{8}-\d{1,5})$/.test(value)
+    ? { resumeSource: value }
+    : {};
+}
+export function resumeSourceKey(source, list) {
+  if (!source) return '';
+  if (/^[a-f0-9]{32}$/.test(source.sourceId)) return source.sourceId;
+  const descriptor = (s) =>
+    JSON.stringify([s.server, s.name, s.quality, s.language, s.type, s.mime]);
+  const label = descriptor(source);
+  let hash = 2166136261;
+  for (const char of label) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  const matches = list.filter((s) => descriptor(s) === label);
+  return (
+    'meta-' +
+    (hash >>> 0).toString(16).padStart(8, '0') +
+    '-' +
+    (matches.length === 1 ? 0 : (source.sourceIndex ?? matches.indexOf(source)) + 1)
+  );
+}

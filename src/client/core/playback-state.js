@@ -1,5 +1,5 @@
 // @ts-check
-import { languageTag } from '../../shared/track-preferences.js';
+import { languageTag, safeResumeSource } from '../../shared/track-preferences.js';
 import { browserEnvironment } from './environment.js';
 
 /**
@@ -40,6 +40,7 @@ export function createPlaybackState(host = globalThis) {
     const c = value.appearance || {};
     return {
       ...(languageTag(value.audio) ? { audio: languageTag(value.audio) } : {}),
+      ...safeResumeSource(value.resumeSource),
       provider: /^[a-z0-9_]{1,50}$/.test(value.provider || '') ? value.provider : '',
       subtitle,
       subtitlePreference: ['es-419', 'es', 'en', 'off'].includes(value.subtitlePreference)

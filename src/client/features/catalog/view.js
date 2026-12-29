@@ -101,6 +101,32 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     const resume =
       container === dependencies.dom.$('resume') &&
       !environment.document.body.classList.contains('tv-mode');
+    let backdrop = m.backdrop;
+    if (resume && !backdrop) {
+      const key = dependencies.media.key(m);
+      const matches = (item) => item && dependencies.media.key(item) === key && item.backdrop;
+      const cached = [
+        dependencies.store.favorites?.[key],
+        dependencies.catalog.routeMedia?.()?.[key],
+        catalogState.catalog?.hero,
+      ];
+      backdrop = cached.find(matches)?.backdrop;
+      if (!backdrop) {
+        for (const rail of Object.values({
+          ...catalogState.catalog?.rails,
+          ...catalogState.discoveryRails,
+        })) {
+          const item = rail.results?.find(
+            (item) =>
+              String(item.id) === String(m.id) && matches(dependencies.media.normalize(item)),
+          );
+          if (item) {
+            backdrop = dependencies.media.normalize(item).backdrop;
+            break;
+          }
+        }
+      }
+    }
     const episodeImage =
       resume &&
       m.type === 'tv' &&
@@ -108,7 +134,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
         ?.get?.(m)
         ?.episodes?.find((e) => e.season === saved?.season && e.episode === saved?.episode)?.image;
     const wide = container.classList?.contains('phrase-grid');
-    const artwork = (wide && m.backdrop) || (resume && (episodeImage || m.backdrop)) || m.poster;
+    const artwork = (wide && m.backdrop) || (resume && (backdrop || episodeImage)) || m.poster;
     const progressLabel =
       saved?.upNext && m.type === 'tv'
         ? ` · T${saved.season} E${saved.episode} · Siguiente episodio`
@@ -118,23 +144,41 @@ export function createCard(dependencies, catalogState, host = globalThis) {
             Math.floor(saved.time / 60) +
             ' min'
           : '';
-    b.innerHTML = `<span class="poster">${artwork ? `<img src="${dependencies.dom.esc(artwork)}" alt="" loading="lazy">` : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
+    b.innerHTML = `<span class="poster">${artwork ? `<img src="${dependencies.dom.esc(artwork)}" alt="" loading="lazy">` : resume ? '' : '▶'}${m.rating ? `<span class="rating">★ ${dependencies.dom.esc(m.rating)}</span>` : ''}</span><span class="card-title">${dependencies.dom.esc(m.title)}</span><span class="card-meta">${dependencies.dom.esc(m.year)} · ${m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Serie' : 'Película'}${progressLabel}</span>`;
     const poster = b.querySelector('.poster');
     if (container !== dependencies.dom.$('resume')) progressBar(poster, saved);
+    if (resume) {
+      const title = environment.document.createElement('span');
+      title.className = 'resume-placeholder';
+      title.textContent = m.title;
+      title.setAttribute('aria-hidden', 'true');
+      poster.prepend(title);
+    }
     const img = b.querySelector('img');
     if (img) {
       if ((resume || wide) && artwork !== m.poster) resumeArtwork(img, artwork);
       img.decoding = 'async';
       img.addEventListener('load', () => reveal(img, artwork), { once: true });
-      const fallback = [...new Set(resume || wide ? [m.backdrop, m.poster] : [])].filter(
-        (url) => url && url !== artwork,
-      );
+      const fallback = [
+        ...new Set(resume ? [episodeImage, m.poster] : wide ? [m.poster] : []),
+      ].filter((url) => url && url !== artwork);
       if (artwork === m.poster)
         posterArtwork(img, m.poster, '(max-width: 760px) 42vw, (max-width: 1100px) 22vw, 220px');
+      let retried = false;
       img.addEventListener('error', () => {
-        if (img.srcset && img.currentSrc !== img.src) img.removeAttribute('srcset');
-        else if (fallback.length) img.src = fallback.shift();
-        else img.remove();
+        if (img.srcset) {
+          const variant = img.currentSrc && img.currentSrc !== img.src;
+          img.removeAttribute('srcset');
+          if (variant) return;
+        }
+        if (fallback.length) img.src = fallback.shift();
+        else if (resume && !retried) {
+          retried = true;
+          img.removeAttribute('src');
+          environment.setTimeout(() => {
+            if (img.isConnected) img.src = artwork;
+          }, 1500);
+        } else img.remove();
       });
     }
     if (m.quality && !resume) {
@@ -375,36 +419,7 @@ export function createRender(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   let libraryFilter = 'all';
   let previousView;
-  function render() {
-    environment.document.body.classList.toggle(
-      'discovery-home',
-      catalogState.view === 'home' && !catalogState.searchTerm,
-    );
-    dependencies.dom.$('explore').hidden = catalogState.view === 'home';
-    const favoriteType = dependencies.dom.$('favorites-type').value;
-    dependencies.dom.$('favorites-type-label').hidden = catalogState.view !== 'favorites';
-    const filterSaved = (items) =>
-      catalogState.view === 'favorites' && ['movie', 'tv'].includes(favoriteType)
-        ? items.filter((item) => item.type === favoriteType)
-        : items;
-    dependencies.filters.years(dependencies.catalog.allCatalogItems());
-    environment.document.querySelectorAll('[data-view]').forEach((b) => {
-      const active = b.dataset.view === catalogState.view;
-      b.classList.toggle('active', active);
-      if (active) b.setAttribute('aria-current', 'page');
-      else b.removeAttribute('aria-current');
-    });
-    dependencies.dom.$('hero').hidden = catalogState.view !== 'home' || !!catalogState.searchTerm;
-    dependencies.dom.$('heading').textContent = catalogState.searchTerm
-      ? `Resultados de “${catalogState.searchTerm}”`
-      : {
-          home: 'Explorá el catálogo',
-          movie: 'Películas',
-          tv: 'Series',
-          favorites: 'Mi lista',
-          anime: 'Anime',
-        }[catalogState.view];
-    dependencies.dom.$('content').replaceChildren();
+  function renderResume() {
     dependencies.dom.$('resume').replaceChildren();
     const recent = Object.values(dependencies.store.playbackHistory)
       .filter(
@@ -435,6 +450,38 @@ export function createRender(dependencies, catalogState, host = globalThis) {
       }
       appendPage(0);
     }
+  }
+  function render() {
+    environment.document.body.classList.toggle(
+      'discovery-home',
+      catalogState.view === 'home' && !catalogState.searchTerm,
+    );
+    dependencies.dom.$('explore').hidden = catalogState.view === 'home';
+    const favoriteType = dependencies.dom.$('favorites-type').value;
+    dependencies.dom.$('favorites-type-label').hidden = catalogState.view !== 'favorites';
+    const filterSaved = (items) =>
+      catalogState.view === 'favorites' && ['movie', 'tv'].includes(favoriteType)
+        ? items.filter((item) => item.type === favoriteType)
+        : items;
+    dependencies.filters.years(dependencies.catalog.allCatalogItems());
+    environment.document.querySelectorAll('[data-view]').forEach((b) => {
+      const active = b.dataset.view === catalogState.view;
+      b.classList.toggle('active', active);
+      if (active) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    dependencies.dom.$('hero').hidden = catalogState.view !== 'home' || !!catalogState.searchTerm;
+    dependencies.dom.$('heading').textContent = catalogState.searchTerm
+      ? `Resultados de “${catalogState.searchTerm}”`
+      : {
+          home: 'Explorá el catálogo',
+          movie: 'Películas',
+          tv: 'Series',
+          favorites: 'Mi lista',
+          anime: 'Anime',
+        }[catalogState.view];
+    dependencies.dom.$('content').replaceChildren();
+    renderResume();
     dependencies.dom.$('more').hidden = true;
     dependencies.catalog.syncNewEpisodes();
     const content = dependencies.dom.$('content');
@@ -548,6 +595,7 @@ export function createRender(dependencies, catalogState, host = globalThis) {
       if (list.length) dependencies.catalog.grid(list.map(dependencies.media.normalize), label);
     });
   }
+  render.resume = renderResume;
   return render;
 }
 

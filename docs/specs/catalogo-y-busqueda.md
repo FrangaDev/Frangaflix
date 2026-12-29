@@ -363,3 +363,11 @@ En Películas, la selección de géneros filtra el carrusel y el directorio. Una
 Al abrir una saga compatible se consulta su colección de TMDB si han pasado 24 horas desde la última revisión correcta. Ante errores se conservan los datos y se espera 15 minutos. Se identifican estrenos futuros y se omiten al continuar. Las cronologías manuales se desactivan si cambia la composición para no aplicar un orden incorrecto.
 
 Administración → Configuración → Colecciones de películas permite crear, editar, ocultar, restaurar, agregar o quitar películas y forzar una revisión. Las modificaciones son globales por entorno y se aplican al recargar. Los universos compuestos usan reglas editoriales de pertenencia y pueden ajustarse manualmente.
+
+## Continuidad de reproducción (FGX-190)
+
+Seguir viendo se dibuja desde el historial antes de consultar el catálogo. Las tarjetas intentan la imagen original, el póster y un reintento diferido, con el título como respaldo. El navegador conserva hasta 100 imágenes públicas de TMDB de tamaños admitidos.
+
+Al continuar con progreso pendiente se busca la fuente anterior entre las disponibles del proveedor habilitado. Se conserva un identificador opaco o una referencia derivada de los metadatos, nunca el enlace temporal. La selección manual tiene prioridad. Otro episodio empieza sin esa selección.
+
+Se prioriza la panorámica de la película o serie. Si falta en el historial, se busca en Mi lista, las fichas recientes y el catálogo local por tipo e identificador. La imagen del episodio queda como respaldo antes del póster vertical.
