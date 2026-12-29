@@ -369,3 +369,5 @@ Administración → Configuración → Colecciones de películas permite crear, 
 Seguir viendo se dibuja desde el historial antes de consultar el catálogo. Las tarjetas intentan la imagen original, el póster y un reintento diferido, con el título como respaldo. El navegador conserva hasta 100 imágenes públicas de TMDB de tamaños admitidos.
 
 Al continuar con progreso pendiente se busca la fuente anterior entre las disponibles del proveedor habilitado. Se conserva un identificador opaco o una referencia derivada de los metadatos, nunca el enlace temporal. La selección manual tiene prioridad. Otro episodio empieza sin esa selección.
+
+Se prioriza la panorámica de la película o serie. Si falta en el historial, se busca en Mi lista, las fichas recientes y el catálogo local por tipo e identificador. La imagen del episodio queda como respaldo antes del póster vertical.

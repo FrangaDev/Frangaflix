@@ -101,6 +101,32 @@ export function createCard(dependencies, catalogState, host = globalThis) {
     const resume =
       container === dependencies.dom.$('resume') &&
       !environment.document.body.classList.contains('tv-mode');
+    let backdrop = m.backdrop;
+    if (resume && !backdrop) {
+      const key = dependencies.media.key(m);
+      const matches = (item) => item && dependencies.media.key(item) === key && item.backdrop;
+      const cached = [
+        dependencies.store.favorites?.[key],
+        dependencies.catalog.routeMedia?.()?.[key],
+        catalogState.catalog?.hero,
+      ];
+      backdrop = cached.find(matches)?.backdrop;
+      if (!backdrop) {
+        for (const rail of Object.values({
+          ...catalogState.catalog?.rails,
+          ...catalogState.discoveryRails,
+        })) {
+          const item = rail.results?.find(
+            (item) =>
+              String(item.id) === String(m.id) && matches(dependencies.media.normalize(item)),
+          );
+          if (item) {
+            backdrop = dependencies.media.normalize(item).backdrop;
+            break;
+          }
+        }
+      }
+    }
     const episodeImage =
       resume &&
       m.type === 'tv' &&
@@ -108,7 +134,7 @@ export function createCard(dependencies, catalogState, host = globalThis) {
         ?.get?.(m)
         ?.episodes?.find((e) => e.season === saved?.season && e.episode === saved?.episode)?.image;
     const wide = container.classList?.contains('phrase-grid');
-    const artwork = (wide && m.backdrop) || (resume && (episodeImage || m.backdrop)) || m.poster;
+    const artwork = (wide && m.backdrop) || (resume && (backdrop || episodeImage)) || m.poster;
     const progressLabel =
       saved?.upNext && m.type === 'tv'
         ? ` · T${saved.season} E${saved.episode} · Siguiente episodio`
@@ -133,9 +159,9 @@ export function createCard(dependencies, catalogState, host = globalThis) {
       if ((resume || wide) && artwork !== m.poster) resumeArtwork(img, artwork);
       img.decoding = 'async';
       img.addEventListener('load', () => reveal(img, artwork), { once: true });
-      const fallback = [...new Set(resume || wide ? [m.backdrop, m.poster] : [])].filter(
-        (url) => url && url !== artwork,
-      );
+      const fallback = [
+        ...new Set(resume ? [episodeImage, m.poster] : wide ? [m.poster] : []),
+      ].filter((url) => url && url !== artwork);
       if (artwork === m.poster)
         posterArtwork(img, m.poster, '(max-width: 760px) 42vw, (max-width: 1100px) 22vw, 220px');
       let retried = false;
