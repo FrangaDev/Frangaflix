@@ -127,6 +127,23 @@
             ><span>Mi lista</span>
           </button>
         </nav>
+        <button id="inbox-button" aria-label="Notificaciones" aria-haspopup="dialog" hidden>
+          <svg
+            viewBox="0 0 24 24"
+            width="21"
+            height="21"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M18 9a6 6 0 0 0-12 0c0 5-2 5-2 8h16c0-3-2-3-2-8ZM10 20a2.5 2.5 0 0 0 4 0"
+            /></svg
+          ><span hidden></span>
+        </button>
         <button
           id="search-toggle"
           type="button"
@@ -988,5 +1005,13 @@
       </form>
     </dialog>
     <div id="toast" role="status"></div>
+    <dialog id="inbox-dialog" aria-labelledby="inbox-heading">
+      <div>
+        <h2 id="inbox-heading">Notificaciones</h2>
+        <button data-close aria-label="Cerrar notificaciones">×</button>
+      </div>
+      <button data-all>Marcar todas como leídas</button>
+      <section></section>
+    </dialog>
   </body>
 </html>

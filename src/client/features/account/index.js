@@ -157,6 +157,7 @@ export function createAccount(dependencies, host = globalThis) {
   let currentNotice = null;
   function showNotice(notice) {
     currentNotice = notice || null;
+    dependencies.onNotice?.(state.user?.id, notice);
     const center = dialog?.querySelector('[data-notice-center]');
     if (center) {
       center.hidden = !notice || !state.user;
@@ -171,6 +172,7 @@ export function createAccount(dependencies, host = globalThis) {
     state.mode = 'locked';
     state.sessionUnavailable = false;
     state.user = null;
+    dependencies.onNotice?.(null, null);
     state.records = {};
     state.pending = {};
     state.message = 'Volvé a tu lista y seguí donde quedaste.';
@@ -607,6 +609,17 @@ export function createAccount(dependencies, host = globalThis) {
     ready,
     recordViewing: viewings.record,
     trends: () => api('trends'),
+    lists: (data) =>
+      api(
+        'lists',
+        data
+          ? {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(data),
+            }
+          : {},
+      ),
     reportUsage(data) {
       if (state.mode === 'account' && state.user.id === data.owner)
         return api('usage', {

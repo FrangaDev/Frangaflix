@@ -1,3 +1,4 @@
+import { personalLists } from '../lib/personal-lists.js';
 import { editCollections } from '../lib/collection-updates.js';
 import { control, device, announcement } from '../lib/control.js';
 import { playbackUsage } from '../lib/playback-usage.js';
@@ -64,6 +65,12 @@ export function sanitizeOperation(operation) {
         type: value.type,
         title: text(value.title),
         year: text(String(value.year || ''), 4),
+        ...(operation.collection === 'favorites' && /^\d{4}-\d\d-\d\d$/.test(value.date)
+          ? { date: value.date }
+          : {}),
+        ...(operation.collection === 'favorites' && value.runtime
+          ? { runtime: text(value.runtime, 30) }
+          : {}),
         rating: number(value.rating, 10),
         poster: image(value.poster),
         backdrop: image(value.backdrop),
@@ -156,6 +163,7 @@ export async function accountRoute(request, env, options) {
         '/api/account/viewings',
         '/api/account/trends',
         '/api/account/usage',
+        '/api/account/lists',
         '/api/account/admin/control',
         '/api/account/library',
         '/api/account/login',
@@ -252,6 +260,14 @@ export async function accountRoute(request, env, options) {
         env,
         await authenticate(request, env, options),
         bodyJSON,
+        reply,
+      );
+    if (route === '/api/account/lists')
+      return await personalLists(
+        request,
+        env.DB,
+        await authenticate(request, env, options),
+        readBody,
         reply,
       );
     if (route === '/api/account/usage')

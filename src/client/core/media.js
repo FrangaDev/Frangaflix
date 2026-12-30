@@ -41,6 +41,9 @@ export function createMedia(dependencies, host = globalThis) {
         : {}),
       ...(m.isAnime ? { isAnime: true } : {}),
       year: m.year || (m.release_date || m.first_air_date || '').slice(0, 4),
+      ...(/^\d{4}-\d\d-\d\d$/.test(m.date || m.release_date || m.first_air_date)
+        ? { date: m.date || m.release_date || m.first_air_date }
+        : {}),
       ...(/^(?:4k|uhd|hd|full hd|(?:480|720|1080|2160)p)$/i.test(m.quality)
         ? { quality: String(m.quality) }
         : {}),

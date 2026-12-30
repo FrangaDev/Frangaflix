@@ -1,3 +1,4 @@
+import { createInbox } from './features/library/inbox.js';
 // @ts-check
 import { mountRailDrag } from './features/catalog/rail-drag.js';
 import { mountAppearance } from './core/appearance.js';
@@ -133,7 +134,9 @@ filters = createFilters({
 });
 passwords = createPasswords();
 resume = createPlaybackState();
+const inbox = createInbox((m) => catalog.openDetail(m));
 account = createAccount({
+  onNotice: inbox.notice,
   get passwords() {
     return passwords;
   },
@@ -443,6 +446,7 @@ sagas = createSagas({
   },
 });
 newEpisodes = createNewEpisodes({
+  inbox,
   get catalog() {
     return catalog;
   },

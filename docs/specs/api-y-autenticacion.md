@@ -175,3 +175,7 @@ El límite mensual global de LatinoBrid y AIOStreams suma los bytes estimados de
 ### FGX-196
 
 Actividad permite comparar los últimos 30 días calendario con el total ingresado de TorBox sin enviarlo al servidor. Cada contador de transferencia se acumula por separado. El resumen personal consulta D1 en un lote.
+
+### FGX-197
+
+GET y PUT /api/account/lists requieren sesión. Solo el propietario edita y elimina con revisión vigente. Hasta 20 listas por propietario y 10 destinatarios por lista. El servidor devuelve únicamente los metadatos admitidos y oculta los demás destinatarios a lectores. Migración 0015.

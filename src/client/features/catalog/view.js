@@ -1,3 +1,4 @@
+import { personalLists } from './lists.js';
 // @ts-check
 import { libraryState, progressBar } from './library-view.js';
 import { createPlayAction } from './play-action.js';
@@ -418,6 +419,7 @@ export function createGrid(dependencies, catalogState, host = globalThis) {
 export function createRender(dependencies, catalogState, host = globalThis) {
   const environment = browserEnvironment(host);
   let libraryFilter = 'all';
+  const personal = personalLists(dependencies, environment, render);
   let previousView;
   function renderResume() {
     dependencies.dom.$('resume').replaceChildren();
@@ -486,6 +488,8 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     dependencies.catalog.syncNewEpisodes();
     const content = dependencies.dom.$('content');
     const view = catalogState.searchTerm ? 'search' : catalogState.view;
+    personal.reset();
+    if (view !== 'favorites') personal.invalidate();
     if (previousView && previousView !== view && content.dataset)
       content.dataset.arrival = content.dataset.arrival === 'a' ? 'b' : 'a';
     previousView = view;
@@ -533,7 +537,8 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     }
     if (catalogState.view === 'favorites') {
       const saved = Object.values(dependencies.store.favorites);
-      const titles = filterSaved(saved);
+      const lists = personal.bar(content, saved);
+      const titles = filterSaved(lists.items);
       const groups = titles.map((m) =>
         libraryState(
           m,
@@ -571,20 +576,21 @@ export function createRender(dependencies, catalogState, host = globalThis) {
       const filtered = titles.filter(
         (_, i) => libraryFilter === 'all' || groups[i] === libraryFilter,
       );
+      lists.summary(filtered);
       if (filtered.length) dependencies.catalog.grid(filtered);
       else if (titles.length) {
         const empty = environment.document.createElement('p');
         empty.className = 'empty';
         empty.textContent = 'Todavía no hay títulos en esta categoría.';
         content.append(empty);
-      } else if (saved.length)
-        dependencies.dom.$('content').innerHTML =
-          '<p class="empty">' +
-          (favoriteType === 'tv' ? 'No tenés series guardadas.' : 'No tenés películas guardadas.') +
-          '</p>';
-      else
-        dependencies.dom.$('content').innerHTML =
-          '<p class="empty">Tu lista está esperando una buena historia. Abrí una ficha y tocá “Mi lista”.</p>';
+      } else {
+        const empty = environment.document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = lists.items.length
+          ? 'No hay títulos de este tipo en la lista.'
+          : 'Esta lista está vacía. Guardá títulos desde sus fichas y elegilos al editar la lista.';
+        content.append(empty);
+      }
       return;
     }
     if (catalogState.view === 'home' && dependencies.catalog.discovery) {

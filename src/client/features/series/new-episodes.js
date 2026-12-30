@@ -140,6 +140,7 @@ export function createNewEpisodes(dependencies, host = globalThis) {
             a.media.title.localeCompare(b.media.title, 'es') ||
             a.episodes[0].season - b.episodes[0].season,
         );
+    dependencies.inbox?.sync(state, cards);
     if (!busy) void notify(state, cards);
     const episodeCount = cards.reduce((total, card) => total + card.episodes.length, 0);
     const totals =
