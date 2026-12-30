@@ -1,3 +1,4 @@
+import { gb, nearTorbox } from './torbox.js';
 import { chart } from './charts.js';
 import { accountControls } from './dashboard.js';
 
@@ -11,7 +12,7 @@ export function directory(env, dialog, list, reload, authorized) {
   const toolbar = node('div');
   toolbar.className = 'directory-tools';
   toolbar.innerHTML =
-    '<input type="search" placeholder="Buscar usuario" aria-label="Buscar usuario"><select aria-label="Estado de cuenta"><option value="all">Todas las cuentas</option><option value="on">Activas</option><option value="off">Suspendidas</option><option value="near">Desde el 80 % del límite</option><option value="online">Conexión reciente</option></select><select aria-label="Orden"><option value="name">Nombre</option><option value="used">Mayor consumo</option><option value="hours">Más tiempo visto</option><option value="errors">Más errores</option></select>';
+    '<input type="search" placeholder="Buscar usuario" aria-label="Buscar usuario"><select aria-label="Estado de cuenta"><option value="all">Todas las cuentas</option><option value="on">Activas</option><option value="off">Suspendidas</option><option value="near">Desde el 80 % del límite</option><option value="torbox">LatinoBrid + AIOStreams ≥ 80 %</option><option value="online">Conexión reciente</option></select><select aria-label="Orden"><option value="name">Nombre</option><option value="used">Mayor consumo</option><option value="torbox">Mayor consumo de LatinoBrid + AIOStreams</option><option value="hours">Más tiempo visto</option><option value="errors">Más errores</option></select>';
   list.before(toolbar);
   const [search, filter, sort] = toolbar.children;
   let records = [],
@@ -19,7 +20,9 @@ export function directory(env, dialog, list, reload, authorized) {
   const empty = node('p', 'No hay cuentas que coincidan.');
   list.after(empty);
   function apply() {
-    const order = { used: 'used', hours: 'seconds30', errors: 'errors30' }[sort.value];
+    const order = { torbox: 'torboxUsed', used: 'used', hours: 'seconds30', errors: 'errors30' }[
+      sort.value
+    ];
     let total = 0;
     for (const r of [...records].sort((a, b) =>
       order
@@ -32,6 +35,7 @@ export function directory(env, dialog, list, reload, authorized) {
         on: r.user.active,
         off: !r.user.active,
         near: u.monthly > 0 && u.used >= u.monthly * 8e8,
+        torbox: nearTorbox(u),
         online: r.online,
       };
       r.row.hidden =
@@ -82,6 +86,15 @@ export function directory(env, dialog, list, reload, authorized) {
         quota.textContent = u
           ? (u.used / 1e9).toFixed(2) + ' GB / ' + (u.monthly ? u.monthly + ' GB' : 'sin tope')
           : 'Consumo no disponible';
+        if (u)
+          quota.append(
+            node(
+              'small',
+              'LatinoBrid + AIOStreams · ' +
+                gb(u.torboxUsed) +
+                (u.quotas?.torbox ? ' / ' + u.quotas.torbox + ' GB' : ''),
+            ),
+          );
         if (u?.monthly) {
           meter.max = u.monthly * 1e9;
           meter.value = u.used;
@@ -149,6 +162,7 @@ export function directory(env, dialog, list, reload, authorized) {
             if (device !== undefined) return void reload();
             Object.assign(u, { simultaneous, monthly });
             usage();
+            apply();
           },
         });
         box.querySelector('h3').textContent = 'Límites y dispositivos';

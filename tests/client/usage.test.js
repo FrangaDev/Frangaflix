@@ -55,3 +55,30 @@ it('ofrece saltos solo dentro de segmentos válidos', () => {
   expect(skipAt({}, item, 178, 500)).toBeUndefined();
   expect(skipAt({}, item, 125, 150)).toBeUndefined();
 });
+
+it('cuenta los bloques de TorBox una sola vez, incluidos los recibidos en pausa', () => {
+  const { window, document } = browserFixture(),
+    v = document.createElement('video'),
+    reports = [];
+  let now = 100;
+  const ranges = { binario: { bytes: 100 }, bloques: { bytes: 200 } };
+  const finish = trackUsage(
+    v,
+    { provider: 'aiostreams' },
+    { user: { id: 'a' }, reportUsage: (r) => reports.push(r) },
+    { window, Date: { now: () => now } },
+    () => true,
+    undefined,
+    '',
+    () => ranges,
+  );
+  const emit = (name) => v.dispatchEvent(new window.Event(name));
+  emit('playing');
+  ranges.bloques.bytes += 400;
+  now += 30000;
+  emit('timeupdate');
+  emit('pause');
+  ranges.binario.bytes += 60;
+  finish();
+  expect(reports.map((r) => r.bytes)).toEqual([300, 400, 0, 60]);
+});

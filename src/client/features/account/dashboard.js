@@ -1,3 +1,4 @@
+import { gb, nearTorbox, remaining, torboxOverview } from './torbox.js';
 import { quotaProviders } from '../../../shared/quotas.js';
 import { insights } from './insights.js';
 import { forecast, unusualUsage, stability } from './forecast.js';
@@ -200,9 +201,19 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         }
         filter.onchange = draw;
         draw();
-        root.append(filter, plot);
+        root.append(torboxOverview(node, data.users), filter, plot);
         root.append(insights(node, data, env));
         const alerts = consumptionAlerts(data.users);
+        for (const u of data.users.filter(nearTorbox))
+          alerts.push(
+            u.username +
+              ' · LatinoBrid + AIOStreams · ' +
+              gb(u.torboxUsed) +
+              ' de ' +
+              u.quotas.torbox +
+              ' GB · ' +
+              remaining(u),
+          );
         const totalMonth = data.users.reduce((sum, u) => sum + (Number(u.used) || 0), 0);
         root.append(
           node(
@@ -481,7 +492,34 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
     return input;
   }
   const simultaneous = field('Reproducciones simultáneas', u.simultaneous, 100),
-    monthly = field('GB mensuales', u.monthly, 100000);
+    monthly = field('GB mensuales · todos los proveedores', u.monthly, 100000);
+  const shared = node('div');
+  shared.className = 'torbox-editor';
+  const balance = node('p');
+  const meter = node('progress');
+  meter.setAttribute('aria-label', 'Cuota conjunta de ' + u.username);
+  shared.append(
+    node('strong', 'LatinoBrid + AIOStreams'),
+    node('p', 'LatinoBrid · ' + gb(u.latinobrid) + ' / AIOStreams · ' + gb(u.aiostreams)),
+    balance,
+    meter,
+  );
+  const combined = field('Tope conjunto mensual (GB)', u.quotas?.torbox ?? 0, 100000, shared);
+  shared.append(
+    node(
+      'small',
+      'Un tope conjunto reemplaza los dos topes individuales. Con 0 vuelven a regir los individuales. El límite general sigue vigente.',
+    ),
+  );
+  box.append(shared);
+  function updateBalance() {
+    balance.textContent = gb(u.torboxUsed) + ' usados · ' + remaining(u);
+    meter.hidden = !u.quotas?.torbox;
+    meter.max = (u.quotas?.torbox || 1) * 1e9;
+    meter.value = u.torboxUsed || 0;
+    balance.classList.toggle('quota-warning', nearTorbox(u));
+  }
+  updateBalance();
   const panel = node('details');
   panel.append(node('summary', 'GB mensuales por proveedor'));
   box.append(panel);
@@ -489,6 +527,13 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
     key,
     field(name, u.quotas?.[key] ?? 0, 100000, panel),
   ]);
+  function updateIndividual() {
+    for (const [key, input] of fields)
+      if (key === 'latinobrid' || key === 'aiostreams') input.disabled = Number(combined.value) > 0;
+  }
+  combined.oninput = updateIndividual;
+  updateIndividual();
+  fields.push(['torbox', combined]);
   function action(label, device) {
     const btn = node('button', label);
     btn.onclick = async () => {
@@ -521,7 +566,10 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
                 monthly: Number(monthly.value),
               }),
         });
-        if (device === undefined) u.quotas = quotas;
+        if (device === undefined) {
+          u.quotas = quotas;
+          updateBalance();
+        }
         msg.textContent = device === undefined ? 'Límites guardados' : 'Sesión cerrada';
         if (valid()) onChange(device, Number(simultaneous.value), Number(monthly.value));
       } catch (e) {

@@ -1,5 +1,6 @@
 // Solo tiempo de reproducción efectiva. No contar saltos ni esperas.
-export function trackUsage(video, source, account, env, current, onDenied, title = '') {
+export function trackUsage(video, source, account, env, current, onDenied, title = '', readRanges) {
+  let counted = 0;
   const owner = account?.user?.id;
   if (!owner || !account?.reportUsage) return;
   let since = 0,
@@ -14,8 +15,14 @@ export function trackUsage(video, source, account, env, current, onDenied, title
     if (since) elapsed += Math.min(60000, Math.max(0, now - since));
     since = active ? now : 0;
   }
+  function transferred() {
+    const ranges = readRanges?.();
+    const total = ranges?.binario?.bytes + ranges?.bloques?.bytes;
+    return Number.isSafeInteger(total) && total >= 0 ? total : null;
+  }
   function send(playing, failure = false) {
     const seconds = Math.round(elapsed / 1000);
+    const received = transferred();
     const bytes = source.details?.bytes;
     const rate =
       bytes && Number.isFinite(video.duration) && video.duration > 0
@@ -30,7 +37,12 @@ export function trackUsage(video, source, account, env, current, onDenied, title
         playing,
         failure,
         seconds,
-        bytes: Math.min(5e9, Math.round(rate * seconds * (video.playbackRate || 1))),
+        bytes: Math.min(
+          5e9,
+          received === null
+            ? Math.round(rate * seconds * (video.playbackRate || 1))
+            : Math.max(0, received - counted),
+        ),
       }),
     ).catch((error) => {
       if (!closed && current() && [401, 403, 429].includes(error.status)) {
@@ -38,6 +50,7 @@ export function trackUsage(video, source, account, env, current, onDenied, title
         onDenied?.(error.message);
       }
     });
+    if (received !== null) counted = received;
     elapsed = 0;
     reported = playing;
   }
@@ -68,12 +81,15 @@ export function trackUsage(video, source, account, env, current, onDenied, title
     if (closed) return;
     closed = true;
     pause();
-    if (reported || failure) send(false, failure);
+    if (reported || failure || hasPending()) send(false, failure);
     env.window.removeEventListener('pagehide', hide);
   };
+  function hasPending() {
+    return transferred() > counted;
+  }
   function hide() {
     pause();
-    if (reported) send(false);
+    if (reported || hasPending()) send(false);
   }
   env.window.addEventListener('pagehide', hide);
   return finish;

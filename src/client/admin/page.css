@@ -372,3 +372,61 @@ body.admin-page {
 #admin-dialog .member-history[open] summary {
   margin-bottom: 14px;
 }
+
+.torbox-overview,
+.torbox-editor {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #343747;
+  border-radius: 12px;
+  background: #191b26;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.torbox-overview > strong {
+  font-size: 28px;
+}
+.torbox-overview > div {
+  overflow: auto;
+  max-height: 350px;
+  margin: 12px 0;
+}
+.torbox-overview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.torbox-overview :is(th, td) {
+  padding: 10px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #323441;
+}
+.torbox-overview th {
+  position: sticky;
+  top: 0;
+  background: #222431;
+}
+.torbox-overview :is(th, td):first-child {
+  text-align: left;
+}
+.member-summary small {
+  display: block;
+}
+.torbox-overview .quota-warning,
+.torbox-editor .quota-warning {
+  color: #ffc47e;
+}
+.torbox-editor progress {
+  width: 100%;
+  accent-color: #55e4b3;
+}
+.torbox-editor .quota-warning + progress {
+  accent-color: #ffc47e;
+}
+#admin-dialog[data-page] .torbox-editor input {
+  width: 95px;
+}
+#admin-dialog[data-page] .directory-tools select {
+  width: 100%;
+}
