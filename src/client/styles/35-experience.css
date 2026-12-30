@@ -368,8 +368,9 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
 }
 .fx-chrome .fx-skip {
   position: absolute;
-  right: 5%;
-  bottom: 32%;
+  overflow: hidden;
+  right: var(--skip-edge, var(--fx-inset));
+  bottom: var(--skip-above, calc(var(--fx-inset) + 106px));
   background: #10131dea;
   color: white;
   border: 1px solid #fff9;
@@ -378,6 +379,38 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
   padding: 10px 18px;
   pointer-events: auto;
   z-index: 5;
+}
+.fx-skip-countdown {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: #ee1746;
+  transform-origin: left center;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-skip-countdown {
+    display: none;
+  }
+}
+.fx-idle .fx-chrome .fx-skip {
+  bottom: var(--skip-edge, var(--fx-inset));
+}
+.fx-idle .fx-chrome .fx-skip.skip-resting {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-chrome .fx-skip {
+    transition:
+      bottom 0.24s ease,
+      opacity 0.2s ease,
+      visibility 0s;
+  }
+  .fx-idle .fx-chrome .fx-skip.skip-resting {
+    transition-delay: 0s, 0s, 0.2s;
+  }
 }
 .fx-finish {
   text-align: right;

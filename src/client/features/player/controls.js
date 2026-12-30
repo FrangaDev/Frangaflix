@@ -178,7 +178,43 @@ export function createControls(dependencies, host = globalThis) {
       keyboardFocus = value;
       shell.classList.toggle('fx-keyboard-focus', value);
     }
+    const countdown = environment.document.createElement('span');
+    countdown.className = 'fx-skip-countdown';
+    countdown.setAttribute('aria-hidden', 'true');
+    const skipDelay = 4000;
+    let countdownAnimation;
+    let skipTimer,
+      skipKey = '';
+    function positionSkip() {
+      if (!root.clientWidth || !toolbar.offsetHeight) return;
+      const edge = root.clientWidth - toolbar.offsetLeft - toolbar.offsetWidth;
+      skip.style.setProperty('--skip-edge', edge + 'px');
+      skip.style.setProperty('--skip-above', root.clientHeight - toolbar.offsetTop + 12 + 'px');
+    }
+    function cancelCountdown() {
+      if (!countdownAnimation) return;
+      // Cambiar de tramo o recuperar los controles interrumpe la animación.
+      countdownAnimation.finished?.catch(() => {});
+      countdownAnimation.cancel();
+      countdownAnimation = null;
+    }
+    function revealSkip(idle) {
+      environment.clearTimeout(skipTimer);
+      cancelCountdown();
+      skip.classList.remove('skip-resting');
+      if (idle && skipKey) {
+        if (!environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+          countdownAnimation = countdown.animate?.(
+            [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+            { duration: skipDelay, easing: 'linear', fill: 'forwards' },
+          );
+        skipTimer = environment.setTimeout(() => {
+          if (!disposed && shell.classList.contains('fx-idle')) skip.classList.add('skip-resting');
+        }, skipDelay);
+      }
+    }
     function show() {
+      if (shell.classList.contains('fx-idle')) revealSkip(false);
       shell.classList.remove('fx-idle');
       layoutCaptions();
       environment.clearTimeout(hideTimer);
@@ -192,6 +228,7 @@ export function createControls(dependencies, host = globalThis) {
             !playback().paused
           ) {
             shell.classList.add('fx-idle');
+            revealSkip(true);
             layoutCaptions();
           }
         }, 3200);
@@ -327,11 +364,17 @@ export function createControls(dependencies, host = globalThis) {
     function updateSkip(time, duration) {
       const chapter =
         skipAt(v, episode, time, duration) || (extra && skipAt({}, extra, time, duration));
+      const nextKey = chapter ? chapter.label + ':' + chapter.end : '';
+      if (nextKey === skipKey) return;
+      skipKey = nextKey;
       skip.hidden = !chapter;
       if (chapter) {
+        positionSkip();
         skip.textContent = chapter.label;
+        skip.append(countdown);
         skip.onclick = () => jump(chapter.end);
       } else skip.onclick = null;
+      revealSkip(shell.classList.contains('fx-idle'));
     }
     function update() {
       layoutCaptions();
@@ -644,6 +687,7 @@ export function createControls(dependencies, host = globalThis) {
       show();
     });
     listen(environment.document, 'fullscreenchange', () => {
+      positionSkip();
       q('.fx-fullscreen').setAttribute(
         'aria-label',
         environment.document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa',
@@ -669,6 +713,7 @@ export function createControls(dependencies, host = globalThis) {
       ? new environment.ResizeObserver(() => {
           layoutCaptions();
           alignSettings();
+          positionSkip();
         })
       : null;
     captionResize?.observe(v);
@@ -714,6 +759,8 @@ export function createControls(dependencies, host = globalThis) {
         disposed = true;
         controller.abort();
         captionResize?.disconnect();
+        environment.clearTimeout(skipTimer);
+        cancelCountdown();
         environment.clearTimeout(hideTimer);
         environment.clearTimeout(feedbackTimer);
         environment.clearTimeout(resumeTimer);

@@ -199,3 +199,8 @@ Los controles web de series consultan /api/frame/chapters en paralelo. Ante ause
 ### FGX-199
 
 Las marcas locales del archivo mantienen prioridad. Los controles consultan una partición pública por IMDb de la colección de IntroDB, distribuida bajo ODbL. Si falta el episodio consultan la API. Ajustes muestra los intervalos disponibles de IntroDB. El reproductor no espera los tiempos ni salta automáticamente.
+
+### FGX-200
+
+El botón de salto se alinea a la derecha, 12 px sobre la barra. Al ocultarse la barra, baja a la esquina con márgenes iguales y desaparece tras cuatro segundos. Volver a mostrar los controles o iniciar otro segmento lo recupera mientras haya un salto disponible.
+Una línea inferior se vacía durante los cuatro segundos de inactividad. La cuenta vuelve a empezar al ocultarse otra vez la barra. El vencimiento solo oculta la opción, sin avanzar el video.
