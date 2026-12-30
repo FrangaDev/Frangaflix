@@ -360,3 +360,71 @@ it('restringe el historial ampliado al admin y pagina por cuenta, hora y título
   assert.equal((await call(url + '&before=bad', 'GET', undefined, admin)).status, 400);
   sqlite.close();
 });
+
+it('separa permisos, orden de pausa, uso por sesión y cuota global', async () => {
+  const { call, signIn, sqlite } = await setup();
+  const admin = await signIn('frangallardo', 'admin6pass'),
+    viewer = await signIn('juan', 'amigo6');
+  const update = (body, headers = admin) => call('admin/control', 'PUT', body, headers);
+  const cap = { action: 'global-torbox', gb: 2 };
+  assert.equal((await update(cap, viewer)).status, 403);
+  assert.equal((await update(cap)).status, 200);
+  const session = crypto.randomUUID(),
+    player = crypto.randomUUID();
+  const data = {
+    owner: 'u1',
+    session,
+    player,
+    provider: 'aiostreams',
+    genre: 'Drama',
+    seconds: 30,
+    bytes: 1e9,
+    playing: true,
+    failure: false,
+  };
+  const pulse = (changes) => call('usage', 'POST', { ...data, ...changes }, viewer);
+  const limits = (blocked) =>
+    update({ id: 'u1', action: 'limits', monthly: 0, simultaneous: 0, quotas: { blocked } });
+  assert.equal((await limits(['aiostreams'])).status, 200);
+  assert.equal((await pulse({})).status, 429);
+  assert.equal((await limits([])).status, 200);
+  assert.equal((await pulse({})).status, 200);
+  const action = { action: 'stop-player', id: 'u1', player };
+  assert.equal((await update(action, viewer)).status, 403);
+  assert.equal((await update(action)).status, 200);
+  assert.equal((await pulse({ bytes: 0 })).status, 429);
+  assert.equal((await pulse({ bytes: 0 })).status, 200);
+  const viewing = {
+    owner: 'u1',
+    session,
+    started: Date.now(),
+    type: 'movie',
+    id: '1',
+    title: 'Ficha',
+    completed: false,
+  };
+  assert.equal((await call('viewings', 'POST', viewing, viewer)).status, 200);
+  const history = await (await call('admin/control?viewings=u1', 'GET', undefined, admin)).json();
+  assert.equal(history.items[0].usage[0].bytes, 1e9);
+  const summary = await (await call('usage?summary=1', 'GET', undefined, viewer)).json();
+  assert.equal(summary.genres[0].genre, 'Drama');
+  assert.equal(summary.days[0].torbox, 1e9);
+  const other = await call(
+    'usage',
+    'POST',
+    {
+      ...data,
+      owner: 'a1',
+      session: crypto.randomUUID(),
+      player: crypto.randomUUID(),
+      provider: 'latinobrid',
+    },
+    admin,
+  );
+  assert.equal(other.status, 429);
+  assert.equal((await pulse({ bytes: 0 })).status, 429);
+  assert.equal((await pulse({ provider: 'addon_latam', bytes: 0 })).status, 200);
+  await update({ ...cap, gb: 0 });
+  assert.equal((await pulse({ bytes: 0 })).status, 200);
+  sqlite.close();
+});

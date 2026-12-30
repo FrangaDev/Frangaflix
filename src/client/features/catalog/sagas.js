@@ -55,11 +55,42 @@ export function createSagas(dependencies, host = globalThis) {
     media.type === 'movie' &&
     (!!dependencies.store.watched['movie:' + media.id] ||
       !!dependencies.store.playbackHistory['movie:' + media.id]?.completed);
+  const order = environment.document.getElementById('saga-order');
+  let chronological = false;
+  if (order)
+    order.onclick = () => {
+      chronological = !chronological;
+      render();
+    };
+  const timelines = {
+    'star-wars': [1893, 1894, 1895, 11, 1891, 1892, 140607, 181808, 181812],
+    infinity: [
+      1771, 299537, 1726, 10138, 1724, 10195, 24428, 76338, 68721, 100402, 118340, 283995, 99861,
+      102899, 271110, 284054, 315635, 284052, 284053, 363088, 299536, 299534, 429617,
+    ],
+  };
   function render() {
     if (!current) return;
     const info = find(current);
     if (!info) return;
-    const items = [...info.group.items].sort((a, b) => a.date.localeCompare(b.date)),
+    const timeline = timelines[info.group.id];
+    const middle = info.group.universe === 'middle-earth' || info.group === universe;
+    if (order) {
+      order.hidden = !timeline && !middle;
+      order.textContent = chronological ? 'Orden de estreno' : 'Orden cronológico';
+    }
+    const items =
+        chronological && middle
+          ? [
+              universe.items.at(-1),
+              ...groups.find((g) => g.id === 'hobbit').items,
+              ...groups.find((g) => g.id === 'lotr').items,
+            ]
+          : [...info.group.items].sort((a, b) =>
+              chronological && timeline
+                ? timeline.indexOf(+a.id) - timeline.indexOf(+b.id)
+                : a.date.localeCompare(b.date),
+            ),
       position = items.findIndex((m) => key(m) === key(current)) + 1;
     environment.document.getElementById('saga-heading').textContent =
       (info.group === universe ? 'Universo ' : 'Saga ') + info.group.name;
@@ -68,7 +99,7 @@ export function createSagas(dependencies, host = globalThis) {
       position +
       ' de ' +
       items.length +
-      ' · Orden de estreno';
+      (chronological ? ' · Orden cronológico' : ' · Orden de estreno');
     const fill = (list, target) => {
       target.replaceChildren();
       for (const item of list) {
@@ -93,6 +124,7 @@ export function createSagas(dependencies, host = globalThis) {
       }
     };
     fill(items, rail);
+    if (chronological && middle) info.related = [];
     fill(info.related, related);
     environment.document.getElementById('saga-universe-heading').hidden = !info.related.length;
     environment.document.getElementById('saga-universe-heading').textContent =
@@ -102,6 +134,7 @@ export function createSagas(dependencies, host = globalThis) {
   function clear() {
     controller?.abort();
     controller = null;
+    chronological = false;
     current = null;
     root.hidden = true;
     rail.replaceChildren();

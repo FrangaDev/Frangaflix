@@ -323,8 +323,14 @@ export function createPlayer(dependencies, host = globalThis) {
     upgradeQuality(added, first, token);
     announceSources();
   }
+  function bySize(list) {
+    return [...list].sort(
+      (a, b) => (a.details?.bytes || Infinity) - (b.details?.bytes || Infinity),
+    );
+  }
   function rankPlaybackSources(provider, list) {
     const ranked = rankBase(provider, viableSources(list));
+    if (playbackProfile() === 'saving') return bySize(ranked);
     const previous =
       playbackProfile() !== 'quality' &&
       (!dependencies.preferences.get('quality') ||
@@ -551,12 +557,15 @@ export function createPlayer(dependencies, host = globalThis) {
   }
   function playbackProfile() {
     const value = dependencies.preferences.get('playbackProfile');
-    return ['stable', 'balanced', 'quality'].includes(value) ? value : 'balanced';
+    return ['stable', 'saving', 'balanced', 'quality'].includes(value) ? value : 'balanced';
   }
   function profileLabel() {
-    return { stable: 'Estable', balanced: 'Equilibrado', quality: 'Máxima calidad' }[
-      playbackProfile()
-    ];
+    return {
+      saving: 'Ahorro de datos',
+      stable: 'Estable',
+      balanced: 'Equilibrado',
+      quality: 'Máxima calidad',
+    }[playbackProfile()];
   }
   function hlsConfig(direct = false) {
     const mode = playbackProfile(),
@@ -743,7 +752,7 @@ export function createPlayer(dependencies, host = globalThis) {
       video = null;
     }
   }
-  let finishUsage;
+  let finishUsage, usageId;
   function stop() {
     finishUsage?.();
     portableAttempts.length = 0;
@@ -1412,6 +1421,8 @@ export function createPlayer(dependencies, host = globalThis) {
           ? ' · T' + activeEpisode.season + ' E' + activeEpisode.episode
           : ''),
       () => rangeStats?.(),
+      usageId,
+      activeMedia?.genres?.[0]?.name || activeMedia?.genres?.[0],
     );
     const recordQoE = (ok) => {
       if (metric.recorded && ok) return;
@@ -2065,7 +2076,12 @@ export function createPlayer(dependencies, host = globalThis) {
           candidates.sort(
             (a, b) => b.l.height - a.l.height || (b.l.bitrate || 0) - (a.l.bitrate || 0),
           )[0]?.i ?? -1;
-        instance.autoLevelCapping = automatic && playbackProfile() === 'stable' ? cap : -1;
+        instance.autoLevelCapping =
+          automatic && playbackProfile() === 'saving'
+            ? 0
+            : automatic && playbackProfile() === 'stable'
+              ? cap
+              : -1;
         instance.nextLevel = level;
         el('quality-select').value = String(level);
         dependencies.settings?.refresh?.();
@@ -2279,7 +2295,7 @@ export function createPlayer(dependencies, host = globalThis) {
     el('playback-profile').onchange = () => {
       if (dependencies.cast?.isRemote?.(v)) return;
       const value = el('playback-profile').value;
-      if (!['stable', 'balanced', 'quality'].includes(value)) return;
+      if (!['stable', 'saving', 'balanced', 'quality'].includes(value)) return;
       dependencies.preferences.set('playbackProfile', value);
       dependencies.preferences.set('quality', 'auto');
       const remoteVideo = dependencies.cast?.target?.(v) || v;
@@ -2287,7 +2303,14 @@ export function createPlayer(dependencies, host = globalThis) {
         Number.isFinite(remoteVideo.currentTime) && remoteVideo.currentTime > 0
           ? remoteVideo.currentTime
           : start;
-      mount(index, time, token, onProgress, currentLayer);
+      const light = value === 'saving' ? sources.indexOf(bySize(sources)[0]) : index;
+      mount(
+        light >= 0 ? light : index,
+        time,
+        token,
+        onProgress,
+        light === index ? currentLayer : 0,
+      );
     };
     el('source-select').onchange = () => selectSource(Number(el('source-select').value));
   }
@@ -2308,6 +2331,7 @@ export function createPlayer(dependencies, host = globalThis) {
     activeMedia = media;
     dependencies.preferences.selectSeries?.(media);
     activeEpisode = episode;
+    usageId = settings.usageId;
     settingsCallback = settings.onSettings || null;
     endedCallback = settings.onEpisodeEnded || null;
     const resume = dependencies.resume?.sanitize(settings.resume);
@@ -3490,6 +3514,7 @@ export function createPlayer(dependencies, host = globalThis) {
     if (state) state.provider = provider;
     await play(activeMedia, activeEpisode, time, progressCallback, {
       resume: state,
+      usageId,
       onSettings: settingsCallback,
       onEpisodeEnded: endedCallback,
     });

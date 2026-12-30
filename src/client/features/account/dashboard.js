@@ -188,7 +188,7 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         }
         filter.onchange = draw;
         draw();
-        root.append(torboxOverview(node, data.users), filter, plot);
+        root.append(torboxOverview(node, data.users, data.globalGB), filter, plot);
         root.append(insights(node, data, env));
         const alerts = consumptionAlerts(data.users);
         for (const u of data.users.filter(nearTorbox))
@@ -392,6 +392,36 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
           'Cero indica sin límite. El consumo mensual es estimado y se reinicia el primer día del mes (Argentina).',
         ),
       );
+      const global = node('article'),
+        cap = node('input'),
+        save = node('button', 'Guardar tope global'),
+        msg = node('p');
+      cap.type = 'number';
+      cap.min = '0';
+      cap.max = '1000000';
+      cap.required = true;
+      cap.value = String(data.globalGB || 0);
+      cap.setAttribute('aria-label', 'GB mensuales entre todas las cuentas');
+      global.append(
+        node('h3', 'TorBox · todas las cuentas'),
+        node('p', 'GB mensuales entre LatinoBrid y AIOStreams. 0 desactiva el límite global.'),
+        cap,
+        save,
+        msg,
+      );
+      save.onclick = async () => {
+        if (!valid() || !cap.reportValidity()) return;
+        save.disabled = true;
+        try {
+          await request('admin/control', { action: 'global-torbox', gb: Number(cap.value) });
+          msg.textContent = 'Tope global guardado';
+        } catch (e) {
+          msg.textContent = e.message;
+        } finally {
+          save.disabled = false;
+        }
+      };
+      root.append(global);
       for (const u of data.users) {
         const box = accountControls({
           node,
@@ -510,6 +540,18 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
   const panel = node('details');
   panel.append(node('summary', 'GB mensuales por proveedor'));
   box.append(panel);
+  const access = node('details');
+  access.append(node('summary', 'Proveedores permitidos'));
+  const switches = Object.entries(quotaProviders).map(([key, name]) => {
+    const input = node('input'),
+      label = node('label', name);
+    input.type = 'checkbox';
+    input.checked = !u.quotas?.blocked?.includes(key);
+    label.append(input);
+    access.append(label);
+    return [key, input];
+  });
+  box.append(access);
   const fields = Object.entries(quotaProviders).map(([key, name]) => [
     key,
     field(name, u.quotas?.[key] ?? 0, 100000, panel),
@@ -542,6 +584,7 @@ export function accountControls({ node, env, valid, request, u, data, onChange }
       btn.disabled = true;
       try {
         const quotas = Object.fromEntries(fields.map(([key, input]) => [key, Number(input.value)]));
+        quotas.blocked = switches.filter(([, input]) => !input.checked).map(([key]) => key);
         await request('admin/control', {
           id: u.id,
           ...(device !== undefined

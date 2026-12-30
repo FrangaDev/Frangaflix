@@ -603,3 +603,15 @@ body.admin-page {
     }
   }
 }
+#admin-dialog .presence .watching button:not(.view-history) {
+  color: #ffbfcb;
+  background: #3b1d2a;
+  border: 1px solid #703447;
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 5px 12px;
+  margin-top: 6px;
+}
+#admin-dialog .presence .watching button:not(.view-history):hover {
+  background: #662d40;
+}

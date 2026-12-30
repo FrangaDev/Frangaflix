@@ -31,6 +31,7 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
     if (el('season-seen')) {
       el('season-seen').hidden = true;
       el('series-progress').textContent = '';
+      if (el('series-remaining')) el('series-remaining').textContent = '';
       el('season-state')?.replaceChildren();
     }
     clearSearch();
@@ -177,6 +178,23 @@ export function createEpisodeBrowser(dependencies, host = globalThis) {
           released.length +
           ' episodios disponibles'
         : '';
+    }
+    const estimate = el('series-remaining');
+    if (estimate) {
+      const saved = dependencies.store.playbackHistory?.[dependencies.media.key(current)];
+      const minutes = pending.map((e) => {
+        const same = saved?.season === e.season && saved?.episode === e.episode;
+        const raw = String(e.runtime || details.runtime || current.runtime || '');
+        const duration = /^(\d+)\s*(?:min|m)?$/i.exec(raw)?.[1];
+        const length = same && saved.duration > 0 ? saved.duration / 60 : Number(duration);
+        return Math.max(0, length - (same ? saved.time / 60 || 0 : 0));
+      });
+      const left = Math.ceil(minutes.reduce((a, b) => a + b, 0));
+      estimate.textContent = pending.length
+        ? pending.length +
+          ' pendientes' +
+          (left ? ' · Aprox. ' + Math.floor(left / 60) + ' h ' + (left % 60) + ' min' : '')
+        : 'Al día';
     }
     const nextRelease = details.episodes
       .filter((e) => e.season > 0 && releaseTime(e.released) > environment.Date.now())

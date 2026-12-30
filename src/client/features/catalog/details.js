@@ -68,7 +68,9 @@ export function createDetails(dependencies, host = globalThis) {
     el('actor-close').focus({ preventScroll: true });
     try {
       const data = await dependencies.api(
-        '/api/discovery?explore=filmography&q=' + person.tmdbPerson,
+        person.director
+          ? '/api/discovery?explore=director&q=' + encodeURIComponent(person.name)
+          : '/api/discovery?explore=filmography&q=' + person.tmdbPerson,
       );
       if (ticket !== actorTicket) return;
       list.replaceChildren();
@@ -289,6 +291,16 @@ export function createDetails(dependencies, host = globalThis) {
         .filter(Boolean)
         .join(' · ');
       el('extended-info').append(info);
+      for (const director of [data.director].flat().filter(Boolean).slice(0, 4)) {
+        const name = typeof director === 'string' ? director : director.name;
+        if (!name) continue;
+        const link = environment.document.createElement('button');
+        link.type = 'button';
+        link.textContent = 'Dirección · ' + name;
+        link.className = 'director-link';
+        link.onclick = () => openActor({ name, director: true }, link);
+        el('extended-info').append(link);
+      }
       if (data.trailers?.[0]) {
         trailer.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(data.trailers[0]);
         trailer.hidden = false;
@@ -488,6 +500,19 @@ export function createDetails(dependencies, host = globalThis) {
     renderEpisodes();
     dependencies.catalog.renderEpisodes();
   };
+  if (el('previous-episode'))
+    el('previous-episode').onclick = () => {
+      const list = details?.episodes || [];
+      const at = list.findIndex(
+        (x) => x.season === Number(el('season').value) && x.episode === Number(el('episode').value),
+      );
+      const prev = list[at - 1];
+      if (!prev) return dependencies.dom?.toast?.('Estás en el primer episodio disponible.');
+      el('season').value = String(prev.season);
+      el('episode').value = String(prev.episode);
+      dependencies.catalog.renderEpisodes();
+      dependencies.catalog.play();
+    };
   const getNext = (season = Number(el('season').value), episode = Number(el('episode').value)) => {
     if (!details?.episodes.length) return undefined;
     return dependencies.metadata.next(details.episodes, season, episode);

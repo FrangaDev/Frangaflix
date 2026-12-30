@@ -16,6 +16,20 @@ export async function viewingPage(request, db, owner, reply, search = '') {
     .bind(owner, cursor ? Number(time) : 1e14, id || '', ...(query ? [query] : []), pageSize + 1)
     .all();
   const items = results.slice(0, pageSize);
+  if (items.length) {
+    const usage = await db
+      .prepare(
+        'SELECT session_id,provider,seconds,bytes FROM viewing_usage WHERE user_id=? AND session_id IN (' +
+          items.map(() => '?').join(',') +
+          ')',
+      )
+      .bind(owner, ...items.map((x) => x.session))
+      .all();
+    for (const row of usage.results) {
+      const item = items.find((x) => x.session === row.session_id);
+      (item.usage ??= []).push({ provider: row.provider, seconds: row.seconds, bytes: row.bytes });
+    }
+  }
   const last = items.at(-1);
   return reply({
     owner,

@@ -646,8 +646,10 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       related.classList.add('because-row');
       if (related.querySelector('.card')) section.append(related);
     }
-    if (profile.community.length) {
-      const community = rail('Tendencias en Frangaflix', profile.community, {
+    const localTop = profile.community;
+    if (localTop.length) {
+      const community = rail('Top 10 de Frangaflix', localTop, {
+        ranking: true,
         personal: true,
         eyebrow: 'ÚLTIMOS 7 DÍAS',
       });
@@ -773,6 +775,21 @@ export function createDiscovery(dependencies, state, host = globalThis) {
           eyebrow: 'PELÍCULAS Y SERIES · ' + source,
         }),
       );
+    const watched = dependencies.store?.watched || {},
+      history = dependencies.store?.playbackHistory || {};
+    const completed = (item) =>
+      !!(watched['movie:' + item.id] || history['movie:' + item.id]?.completed);
+    const upcoming = new Map();
+    for (const group of dependencies.sagas?.groups || []) {
+      if (!group.items.some(completed)) continue;
+      const next = group.items.find(
+        (item) =>
+          item.type === 'movie' && !completed(item) && !(releaseTime(item.date) > Date.now()),
+      );
+      if (next) upcoming.set(next.id, next);
+    }
+    if (upcoming.size)
+      content.append(rail('Continuá esta saga', [...upcoming.values()].slice(0, 20)));
     for (const row of catalogSections(state))
       content.append(rail(row.title, normalized(row.results), { eyebrow: 'CINEMETA' }));
     content.append(genreSection());

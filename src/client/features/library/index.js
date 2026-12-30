@@ -98,7 +98,7 @@ export function createBackups(dependencies, host = globalThis) {
         if (!plain(v)) throw Error('Preferencias inválidas.');
         out[key] = {
           quality: /^(auto|\d{2,4})$/.test(v.quality || '') ? v.quality : 'auto',
-          playbackProfile: ['stable', 'balanced', 'quality'].includes(v.playbackProfile)
+          playbackProfile: ['stable', 'saving', 'balanced', 'quality'].includes(v.playbackProfile)
             ? v.playbackProfile
             : 'balanced',
           audio: text(v.audio, 50),

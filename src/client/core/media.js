@@ -31,6 +31,15 @@ export function createMedia(dependencies, host = globalThis) {
       type:
         m.type === 'anime' ? 'anime' : m.type === 'tv' || m.media_type === 'tv' ? 'tv' : 'movie',
       title: m.title || m.name || 'Sin título',
+      ...(m.originalTitle || m.original_title || m.original_name
+        ? {
+            originalTitle: String(m.originalTitle || m.original_title || m.original_name).slice(
+              0,
+              250,
+            ),
+          }
+        : {}),
+      ...(m.isAnime ? { isAnime: true } : {}),
       year: m.year || (m.release_date || m.first_air_date || '').slice(0, 4),
       ...(/^(?:4k|uhd|hd|full hd|(?:480|720|1080|2160)p)$/i.test(m.quality)
         ? { quality: String(m.quality) }

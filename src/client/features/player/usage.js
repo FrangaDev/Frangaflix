@@ -1,5 +1,16 @@
 // Solo tiempo de reproducción efectiva. No contar saltos ni esperas.
-export function trackUsage(video, source, account, env, current, onDenied, title = '', readRanges) {
+export function trackUsage(
+  video,
+  source,
+  account,
+  env,
+  current,
+  onDenied,
+  title = '',
+  readRanges,
+  session,
+  genre,
+) {
   let counted = 0;
   const owner = account?.user?.id;
   if (!owner || !account?.reportUsage) return;
@@ -31,6 +42,8 @@ export function trackUsage(video, source, account, env, current, onDenied, title
     Promise.resolve(
       account.reportUsage({
         player,
+        ...(session ? { session } : {}),
+        ...(typeof genre === 'string' ? { genre: genre.slice(0, 48) } : {}),
         ...(title && playing && !seconds ? { title } : {}),
         owner,
         provider,

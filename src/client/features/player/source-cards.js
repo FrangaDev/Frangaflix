@@ -211,6 +211,14 @@ export function createSourceCards(document, rows, player, close) {
           ),
         );
       card.append(top);
+      if (item.bytes > 0)
+        card.append(
+          node(
+            'small',
+            'sc-estimate',
+            'Consumo estimado al ver todo · ' + (item.bytes / 1e9).toFixed(2) + ' GB',
+          ),
+        );
       const technical = [
         item.provider,
         item.torbox && 'TorBox',

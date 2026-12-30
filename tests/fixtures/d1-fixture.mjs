@@ -17,6 +17,7 @@ export async function database() {
     '0011_playback_usage.sql',
     '0012_controls.sql',
     '0013_activity.sql',
+    '0014_viewing_usage.sql',
   ])
     sqlite.exec(await readFile(new URL('../../migrations/' + name, import.meta.url), 'utf8'));
   const DB = {

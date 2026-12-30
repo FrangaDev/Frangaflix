@@ -182,6 +182,11 @@ export function createSuggestions(dependencies, host = globalThis) {
       close();
       input.blur();
       dependencies.onChoose?.();
+      if (row.item.type === 'person') {
+        input.value = row.item.role + ': ' + row.item.title;
+        dependencies.catalog.search();
+        return;
+      }
       if (row.item.type === 'anime') dependencies.catalog.openAnime(row.item);
       else dependencies.catalog.openDetail(row.item);
     } else {
@@ -211,7 +216,20 @@ export function createSuggestions(dependencies, host = globalThis) {
         meta = environment.document.createElement('small');
       name.textContent = item ? item.title : value;
       meta.textContent = item
-        ? [item.year, item.type === 'tv' ? 'Serie' : item.type === 'anime' ? 'Anime' : 'Película']
+        ? [
+            item.year,
+            item.type === 'person'
+              ? item.role === 'director'
+                ? 'Dirección'
+                : 'Actuación'
+              : item.isAnime
+                ? 'Anime'
+                : item.type === 'tv'
+                  ? 'Serie'
+                  : item.type === 'anime'
+                    ? 'Anime'
+                    : 'Película',
+          ]
             .filter(Boolean)
             .join(' · ')
         : 'Buscar de nuevo';
@@ -310,6 +328,17 @@ export function createSuggestions(dependencies, host = globalThis) {
             .map(dependencies.media.normalize)
             .filter((m) => /^\d+$/.test(m.id));
           if (ticket !== epoch || signal.aborted) return;
+          if (Array.isArray(data.people))
+            items.splice(
+              3,
+              0,
+              ...data.people.slice(0, 3).map((person) => ({
+                ...person,
+                type: 'person',
+                title: person.name,
+                poster: person.image,
+              })),
+            );
           cache.set(key, { items, data, until: Date.now() + 120000 });
           if (cache.size > 40) cache.delete(cache.keys().next().value);
         }

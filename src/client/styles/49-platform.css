@@ -1,0 +1,129 @@
+.usage-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 12px 0;
+}
+.usage-calendar span {
+  background: #ffffff0c;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  min-height: 30px;
+}
+.fx-previous svg {
+  transform: rotate(180deg);
+}
+#player-shell .fx-previous[hidden] {
+  display: none;
+}
+.sc-estimate {
+  display: block;
+  font-size: 11px;
+  color: #b8c7d9;
+  text-align: left;
+  margin: 6px 0;
+}
+.people-results {
+  display: flex;
+  gap: 12px;
+  overflow: auto;
+  padding-block: 12px 22px;
+}
+.people-results button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 185px;
+  max-width: 235px;
+  text-align: left;
+  background: #181a23;
+  border: 1px solid #ffffff19;
+  font-size: 14px;
+  white-space: normal;
+  flex: none;
+  padding: 10px;
+  border-radius: 14px;
+}
+.people-results img {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+#saga-order,
+.director-link {
+  padding: 7px 13px;
+  background: #ffffff0c;
+  border-radius: 18px;
+  color: #eaedf7;
+  font-size: 13px;
+  margin: 4px 6px 10px 0;
+}
+#series-remaining {
+  color: #cdd1df;
+  font-variant-numeric: tabular-nums;
+}
+#series-remaining:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.tv-mode):not([data-motion='off']) {
+    & #player video {
+      animation: fgx-arrive 0.24s ease-out;
+    }
+    & #detail[open] #extended-info,
+    & .people-results,
+    & .usage-calendar {
+      animation: fgx-arrive 0.28s ease-out;
+    }
+    & .sc-item,
+    & .people-results button,
+    & .director-link {
+      transition:
+        background-color 0.18s,
+        border-color 0.18s;
+    }
+    & .sc-item:hover,
+    & .people-results button:hover,
+    & .director-link:hover {
+      background-color: #262938;
+      border-color: #ffffff44;
+    }
+    & .poster:has(img:not(.art-ready)) {
+      background: linear-gradient(110deg, #141620, #242636 48%, #141620 74%);
+      background-size: 220% 100%;
+      animation: fgx-pending 1.6s ease-in-out 2;
+    }
+  }
+}
+@keyframes fgx-pending {
+  to {
+    background-position: -220% 0;
+  }
+}
+@keyframes fgx-arrive {
+  from {
+    opacity: 0.45;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 650px) {
+  #player-shell :is(.fx-previous, .fx-next) {
+    width: 30px;
+    min-width: 28px;
+  }
+  .sc-estimate {
+    font-size: 10px;
+  }
+  .people-results button {
+    min-width: 155px;
+    max-width: 188px;
+  }
+}

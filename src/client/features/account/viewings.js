@@ -84,7 +84,7 @@ export function mountViewings(dialog, environment, api, owner) {
     if (!id) return;
     session.viewing ??= {
       owner: id,
-      session: environment.crypto.randomUUID(),
+      session: session.usageId || environment.crypto.randomUUID(),
       started: environment.Date.now(),
       type: media.type,
       id: String(media.id),

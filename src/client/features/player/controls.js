@@ -69,7 +69,8 @@ export function createControls(dependencies, host = globalThis) {
             <input class="fx-volume" type="range" min="0" max="100" step="1" aria-label="Volumen">
           </div>
           <div class="fx-tools">
-            <button class="fx-next" aria-label="Siguiente episodio" title="Siguiente episodio">${icon('next')}</button>
+            <button class="fx-previous" aria-label="Episodio anterior" title="Episodio anterior">${icon('next')}</button>
+            <button class="fx-next"  aria-label="Siguiente episodio" title="Siguiente episodio">${icon('next')}</button>
             <button class="fx-menu" aria-label="Calidad, audio y subtítulos" title="Ajustes" aria-controls="player-settings-panel" aria-expanded="false">${icon('settings')}</button>
             <button class="fx-cinema" aria-label="Modo cine" title="Modo cine">${icon('cinema')}</button>
             <button class="fx-cast" aria-label="Transmitir a TV" title="Transmitir a TV">${icon('cast')}</button>
@@ -152,6 +153,8 @@ export function createControls(dependencies, host = globalThis) {
     const title =
       media.title + (media.type === 'tv' ? ' · T' + episode.season + ' E' + episode.episode : '');
     q('.fx-title').textContent = title;
+    q('.fx-previous').hidden =
+      media.type !== 'tv' || (episode?.season === 1 && episode?.episode === 1);
     q('.fx-next').hidden = media.type !== 'tv';
     const resume = Math.max(0, Number(resumeAt) || 0),
       resumeBox = q('.fx-resume');
@@ -426,6 +429,7 @@ export function createControls(dependencies, host = globalThis) {
     for (const button of root.querySelectorAll('.fx-toggle')) listen(button, 'click', toggle);
     listen(q('.fx-back'), 'click', () => seek(-10));
     listen(q('.fx-forward'), 'click', () => seek(10));
+    listen(q('.fx-previous'), 'click', () => el('previous-episode')?.click());
     listen(q('.fx-next'), 'click', () => el('next').click());
     listen(q('.fx-mute'), 'click', () => {
       playback().muted = !playback().muted;
