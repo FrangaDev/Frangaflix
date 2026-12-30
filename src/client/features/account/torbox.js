@@ -10,7 +10,7 @@ export function remaining(u) {
   const left = limit * 1e9 - (u.torboxUsed || 0);
   return left <= 0 ? 'Límite alcanzado' : gb(left) + ' disponibles';
 }
-export function torboxOverview(node, users, globalGB = 0) {
+export function torboxOverview(node, users, globalGB = 0, breakdown) {
   const box = node('article');
   box.className = 'torbox-overview';
   const total = (key) => gb(users.reduce((sum, u) => sum + (u[key] || 0), 0));
@@ -76,5 +76,41 @@ export function torboxOverview(node, users, globalGB = 0) {
       'Reproducción en Frangaflix. Incluye estimaciones cuando faltan mediciones. El período empieza el día 1 en Argentina. Configurá el tope por cuenta en Usuarios.',
     ),
   );
+  if (Array.isArray(breakdown)) {
+    const bytes = breakdown.reduce(
+      (n, r) => n + (['aiostreams', 'latinobrid'].includes(r.provider) ? Number(r.bytes) || 0 : 0),
+      0,
+    );
+    const details = node('details'),
+      field = node('input'),
+      delta = node('output');
+    field.type = 'number';
+    field.min = '0';
+    field.step = 'any';
+    field.placeholder = 'GB';
+    field.setAttribute('aria-label', 'Consumo de TorBox en GB, últimos 30 días');
+    field.oninput = () => {
+      const diff = field.valueAsNumber - bytes / 1e9;
+      delta.textContent =
+        !field.value || !field.validity.valid
+          ? ''
+          : Math.abs(diff) < 0.005
+            ? 'Coinciden al redondear'
+            : gb(Math.abs(diff) * 1e9) + ' más en ' + (diff > 0 ? 'TorBox' : 'Frangaflix');
+    };
+    details.className = 'torbox-compare';
+    details.append(
+      node('summary', 'Comparar con TorBox · últimos 30 días'),
+      node(
+        'p',
+        'Frangaflix · ' +
+          gb(bytes) +
+          ' en 30 días calendario, incluido hoy. Ingresá el valor de 30 Day Usage en GB. Otros dispositivos, horarios de corte y cuentas propias pueden alterar la diferencia.',
+      ),
+      field,
+      delta,
+    );
+    box.append(details);
+  }
   return box;
 }

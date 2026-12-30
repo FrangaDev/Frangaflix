@@ -8,30 +8,29 @@ export async function playbackUsage(request, db, user, readBody, reply) {
       const local = new Date(now - 10800000);
       const year = Date.UTC(local.getUTCFullYear(), 0, 1) / DAY;
       const month = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / DAY;
-      const days = await db
-        .prepare(
-          "SELECT day,SUM(seconds) AS seconds,SUM(estimated_bytes) AS bytes,SUM(CASE WHEN provider IN ('latinobrid','aiostreams') THEN estimated_bytes ELSE 0 END) AS torbox FROM playback_usage WHERE user_id=? AND day>=? GROUP BY day ORDER BY day",
-        )
-        .bind(user.id, Math.min(year, day - 29))
-        .all();
-      const counts = await db
-        .prepare(
-          "SELECT media_type AS type, COUNT(DISTINCT media_id||':'||coalesce(season,0)||':'||coalesce(episode,0)) AS total FROM viewing_sessions WHERE user_id=? AND started_at>=? GROUP BY media_type",
-        )
-        .bind(user.id, year * DAY + 10800000)
-        .all();
-      const genres = await db
-        .prepare(
-          'SELECT genre,SUM(seconds) AS seconds FROM viewing_usage WHERE user_id=? AND genre IS NOT NULL AND updated>=? GROUP BY genre HAVING SUM(seconds)>0 ORDER BY seconds DESC LIMIT 3',
-        )
-        .bind(user.id, year * DAY + 10800000)
-        .all();
-      const limits = await db
-        .prepare(
-          "SELECT monthly,setting_value AS quotas FROM user_limits LEFT JOIN app_settings ON setting_key='quota:'||user_id WHERE user_id=?",
-        )
-        .bind(user.id)
-        .first();
+      const [days, counts, genres, quota] = await db.batch([
+        db
+          .prepare(
+            "SELECT day,SUM(seconds) AS seconds,SUM(estimated_bytes) AS bytes,SUM(CASE WHEN provider IN ('latinobrid','aiostreams') THEN estimated_bytes ELSE 0 END) AS torbox FROM playback_usage WHERE user_id=? AND day>=? GROUP BY day ORDER BY day",
+          )
+          .bind(user.id, Math.min(year, day - 29)),
+        db
+          .prepare(
+            "SELECT media_type AS type, COUNT(DISTINCT media_id||':'||coalesce(season,0)||':'||coalesce(episode,0)) AS total FROM viewing_sessions WHERE user_id=? AND started_at>=? GROUP BY media_type",
+          )
+          .bind(user.id, year * DAY + 10800000),
+        db
+          .prepare(
+            'SELECT genre,SUM(seconds) AS seconds FROM viewing_usage WHERE user_id=? AND genre IS NOT NULL AND updated>=? GROUP BY genre HAVING SUM(seconds)>0 ORDER BY seconds DESC LIMIT 3',
+          )
+          .bind(user.id, year * DAY + 10800000),
+        db
+          .prepare(
+            "SELECT monthly,setting_value AS quotas FROM user_limits LEFT JOIN app_settings ON setting_key='quota:'||user_id WHERE user_id=?",
+          )
+          .bind(user.id),
+      ]);
+      const limits = quota.results[0];
       return reply({
         days: days.results,
         counts: counts.results,

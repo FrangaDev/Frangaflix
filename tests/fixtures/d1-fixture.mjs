@@ -39,6 +39,7 @@ export async function database() {
           return { meta: { changes: Number(result.changes) } };
         },
         async execute() {
+          if (/^\s*SELECT\b/i.test(sql)) return this.all();
           if (/RETURNING/i.test(sql))
             return { results: sqlite.prepare(sql).all(...values), meta: { changes: 1 } };
           return this.run();

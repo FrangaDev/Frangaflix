@@ -203,8 +203,10 @@ export function createDiscovery(dependencies, state, host = globalThis) {
         const width = track.firstElementChild?.clientWidth;
         if (!width) return;
         const next = Math.ceil((track.scrollLeft + track.clientWidth) / width);
-        for (const img of [...track.querySelectorAll('.poster img')].slice(next, next + 2))
-          img.loading = 'eager';
+        for (let i = next; i < next + 2; i++) {
+          const img = track.children[i]?.querySelector('.poster img');
+          if (img) img.loading = 'eager';
+        }
       };
       track.addEventListener('pointerenter', prepare, { once: true });
       track.addEventListener('focusin', prepare, { once: true });
@@ -645,6 +647,14 @@ export function createDiscovery(dependencies, state, host = globalThis) {
       });
       related.classList.add('because-row');
       if (related.querySelector('.card')) section.append(related);
+    }
+    if (profile.favoriteGenre && !document.body.classList.contains('tv-mode')) {
+      const favorite = rail(profile.favoriteGenre.name + ' para vos', profile.favoriteGenre.items, {
+        personal: true,
+        eyebrow: 'SEGÚN TUS GUSTOS',
+      });
+      favorite.classList.add('because-row');
+      if (favorite.querySelector('.card')) section.append(favorite);
     }
     const localTop = profile.community;
     if (localTop.length) {

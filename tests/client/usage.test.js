@@ -82,3 +82,25 @@ it('cuenta los bloques de TorBox una sola vez, incluidos los recibidos en pausa'
   finish();
   expect(reports.map((r) => r.bytes)).toEqual([300, 400, 0, 60]);
 });
+it('conserva medidas parciales y separa reinicios de cada contador', () => {
+  const { window, document } = browserFixture(),
+    v = document.createElement('video'),
+    reports = [];
+  let ranges = { bloques: { bytes: 500 } };
+  const finish = trackUsage(
+    v,
+    { provider: 'latinobrid' },
+    { user: { id: 'a' }, reportUsage: (r) => reports.push(r.bytes) },
+    { window, Date },
+    () => true,
+    undefined,
+    '',
+    () => ranges,
+  );
+  v.dispatchEvent(new window.Event('playing'));
+  ranges = { binario: { bytes: 20 } };
+  v.dispatchEvent(new window.Event('pause'));
+  ranges = { bloques: { bytes: 60 }, binario: { bytes: 20 } };
+  finish();
+  expect(reports).toEqual([500, 20, 60]);
+});

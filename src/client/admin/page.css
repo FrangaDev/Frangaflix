@@ -615,3 +615,21 @@ body.admin-page {
 #admin-dialog .presence .watching button:not(.view-history):hover {
   background: #662d40;
 }
+.torbox-compare {
+  margin-top: 14px;
+  border-top: 1px solid #ffffff1a;
+  padding-top: 14px;
+}
+.torbox-compare summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.torbox-compare input {
+  max-width: 9rem;
+  margin-right: 12px;
+}
+.torbox-compare output {
+  display: inline-block;
+  color: #75e3bf;
+  font-variant-numeric: tabular-nums;
+}

@@ -67,6 +67,11 @@ export function rankForYou({
   metadata,
 }) {
   const pool = new Map();
+  const memo = new WeakMap();
+  function tagsFor(item) {
+    if (!memo.has(item)) memo.set(item, genres(item, metadata));
+    return memo.get(item);
+  }
   for (const item of candidates) {
     const key = identity(item);
     if (!key) continue;
@@ -142,7 +147,7 @@ export function rankForYou({
     .sort((a, b) => b.weight - a.weight)
     .slice(0, MAX_SEEDS)) {
     typeWeights.set(item.type, (typeWeights.get(item.type) || 0) + weight);
-    for (const genre of genres(item, metadata))
+    for (const genre of tagsFor(item))
       genreWeights.set(genre, (genreWeights.get(genre) || 0) + weight);
   }
   const community = [];
@@ -156,10 +161,7 @@ export function rankForYou({
   const scored = [];
   for (const [key, item] of pool) {
     if (excluded.has(key)) continue;
-    const affinity = genres(item, metadata).reduce(
-      (sum, genre) => sum + (genreWeights.get(genre) || 0),
-      0,
-    );
+    const affinity = tagsFor(item).reduce((sum, genre) => sum + (genreWeights.get(genre) || 0), 0);
     const preference = affinity * 4 + (typeWeights.get(item.type) || 0) * 0.25;
     if (!preference) continue;
     scored.push({
@@ -183,7 +185,7 @@ export function rankForYou({
       .map((item, index) => ({
         item,
         index,
-        overlap: genres(item, metadata).filter((tag) => tags.has(tag)).length,
+        overlap: tagsFor(item).filter((tag) => tags.has(tag)).length,
       }))
       .filter((row) => row.overlap > 0)
       .sort((a, b) => b.overlap - a.overlap || Number(a.index < 3) - Number(b.index < 3))
@@ -195,13 +197,44 @@ export function rankForYou({
     }
   }
   const explained = new Set(because?.items);
+  const labels = {
+    action: 'Acción',
+    adventure: 'Aventura',
+    animation: 'Animación',
+    comedy: 'Comedia',
+    crime: 'Crimen',
+    documentary: 'Documentales',
+    family: 'Familia',
+    fantasy: 'Fantasía',
+    history: 'Historia',
+    horror: 'Terror',
+    music: 'Música',
+    mystery: 'Misterio',
+    romance: 'Romance',
+    scifi: 'Ciencia ficción',
+    thriller: 'Suspenso',
+    drama: 'Drama',
+    war: 'Bélicas',
+    western: 'Western',
+  };
+  const available = scored.filter((row) => !explained.has(row.item)).map((row) => row.item);
+  let favoriteGenre;
+  for (const [tag] of [...genreWeights].sort((a, b) => b[1] - a[1])) {
+    if (!Object.hasOwn(labels, tag)) continue;
+    const items = available
+      .slice(MAX_RESULTS)
+      .filter((item) => tagsFor(item).includes(tag))
+      .slice(0, 12);
+    if (items.length >= 3) {
+      favoriteGenre = { name: labels[tag], items };
+      break;
+    }
+  }
   return {
+    ...(favoriteGenre ? { favoriteGenre } : {}),
     community,
     ...(because ? { because } : {}),
-    results: scored
-      .filter((row) => !explained.has(row.item))
-      .slice(0, MAX_RESULTS)
-      .map(({ item }) => item),
+    results: available.slice(0, MAX_RESULTS),
     hasFavorites,
     hasHistory,
   };

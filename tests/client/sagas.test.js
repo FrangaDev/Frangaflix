@@ -96,6 +96,12 @@ describe('sagas', () => {
     const count = calls;
     await ui.FxSagas.load({ id: '672', type: 'movie' });
     assert.equal(calls, count, 'repeat visits reuse public metadata');
+    await ui.FxSagas.load({ id: '348', type: 'movie' });
+    assert.equal(el('saga-order').hidden, false);
+    el('saga-order').click();
+    assert.equal(el('saga-titles').querySelector('.card').media.id, '70981');
+    el('saga-order').click();
+    assert.equal(el('saga-titles').querySelector('.card').media.id, '348');
     ui.FxSagas.clear();
     assert.equal(el('saga-section').hidden, true);
     await ui.FxSagas.load({ id: '99999', type: 'movie' });

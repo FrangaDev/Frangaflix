@@ -127,6 +127,7 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
       const data = await request(index === 2 ? 'admin/control?devices=1' : 'admin/control');
       const roundTrip = Date.now() - started;
       if (!valid()) return;
+      const previousCompare = root.querySelector('.torbox-compare');
       const restoreMetric = doc.activeElement === root.querySelector('.activity-chart select');
       const restoreTab = root.querySelector('.activity-chart')?.contains(doc.activeElement);
       root.replaceChildren();
@@ -188,7 +189,15 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         }
         filter.onchange = draw;
         draw();
-        root.append(torboxOverview(node, data.users, data.globalGB), filter, plot);
+        const overviewBox = torboxOverview(node, data.users, data.globalGB, data.breakdown);
+        const comparison = overviewBox.querySelector('.torbox-compare');
+        if (previousCompare?.open && comparison) {
+          comparison.open = true;
+          const field = comparison.querySelector('input');
+          field.value = previousCompare.querySelector('input').value;
+          field.oninput();
+        }
+        root.append(overviewBox, filter, plot);
         root.append(insights(node, data, env));
         const alerts = consumptionAlerts(data.users);
         for (const u of data.users.filter(nearTorbox))
