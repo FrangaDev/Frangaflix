@@ -1,3 +1,4 @@
+import { presence } from './presence.js';
 import { gb, nearTorbox, remaining, torboxOverview } from './torbox.js';
 import { quotaProviders } from '../../../shared/quotas.js';
 import { insights } from './insights.js';
@@ -152,21 +153,7 @@ export function dashboard(dialog, settings, lab, env, authorized, loadUsers) {
         }
         root.append(
           metrics,
-          node('h3', 'Conectados'),
-          node('p', [...connected].join(' · ') || 'Sin conexiones recientes'),
-          node('h3', 'Reproduciendo ahora'),
-          node(
-            'p',
-            live
-              .map((u) => [u.username, u.title, u.provider].filter(Boolean).join(' · '))
-              .join(' / ') || 'Sin actividad reciente',
-          ),
-          node(
-            'small',
-            'Actualización cada ' +
-              refreshSeconds +
-              ' s · Conexiones recientes (90 s) · Reproducción (75 s)',
-          ),
+          presence(node, data, connected, refreshSeconds, request, dialog, authorized),
         );
         const filter = node('select');
         filter.setAttribute('aria-label', 'Proveedor del gráfico');

@@ -336,3 +336,27 @@ it('comparte GB entre LatinoBrid y AIOStreams por usuario y por mes, sin afectar
   assert.equal((await pulse('latinobrid', 0)).status, 200);
   assert.equal((await pulse('aiostreams', 0)).status, 429);
 });
+
+it('restringe el historial ampliado al admin y pagina por cuenta, hora y título', async () => {
+  const { call, signIn, sqlite } = await setup();
+  const admin = await signIn('franlopez', 'admin6pass'),
+    viewer = await signIn('juan', 'amigo6');
+  const url = 'admin/control?viewings=u1';
+  assert.equal((await call(url, 'GET', undefined, viewer)).status, 403);
+  const insert = sqlite.prepare(
+    "INSERT INTO viewing_sessions(user_id,session_id,started_at,media_type,media_id,title,season,episode,completed) VALUES(?,?,?,'tv','1',?,2,6,1)",
+  );
+  for (let i = 1; i <= 26; i++) insert.run('u1', crypto.randomUUID(), 100000 + i, 'Serie ' + i);
+  insert.run('a2', crypto.randomUUID(), 200000, 'Privada');
+  const read = async (path) => (await call(path, 'GET', undefined, admin)).json();
+  const first = await read(url);
+  assert.equal(first.items.length, 25);
+  assert.equal(first.items[0].started, 100026);
+  assert.equal(first.items[0].episode, 6);
+  const second = await read(url + '&before=' + first.next);
+  assert.equal(second.items.length, 1);
+  assert.equal(second.items[0].title, 'Serie 1');
+  assert.equal((await read(url + '&q=serie%2026')).items.length, 1);
+  assert.equal((await call(url + '&before=bad', 'GET', undefined, admin)).status, 400);
+  sqlite.close();
+});

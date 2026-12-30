@@ -1,3 +1,4 @@
+import { historyButton } from './presence.js';
 import { gb, nearTorbox } from './torbox.js';
 import { chart } from './charts.js';
 import { accountControls } from './dashboard.js';
@@ -134,7 +135,12 @@ export function directory(env, dialog, list, reload, authorized) {
       };
       const personal = node('div');
       const date = user.createdAt ? new Date(user.createdAt).toLocaleDateString('es-AR') : '—';
-      personal.append(node('h3', 'Cuenta'), node('p', 'Alta · ' + date), ...actions);
+      personal.append(
+        node('h3', 'Cuenta'),
+        node('p', 'Alta · ' + date),
+        historyButton(node, user, request, dialog, authorized),
+        ...actions,
+      );
       content.append(personal);
       if (u) {
         const metrics = node('div');

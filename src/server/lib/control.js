@@ -1,3 +1,4 @@
+import { viewingPage } from './viewing-sessions.js';
 import { usesTorBoxTransport } from '../../shared/personal-addons.js';
 import { quotaProviders } from '../../shared/quotas.js';
 import { ownedGrants } from './addon-shares.js';
@@ -37,7 +38,13 @@ export async function control(request, env, user, bodyJSON, reply) {
     const local = new Date(now - 10800000);
     const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
     const today = Math.floor(local.getTime() / 86400000);
-    const member = new URL(request.url).searchParams.get('activity');
+    const params = new URL(request.url).searchParams;
+    const viewer = params.get('viewings');
+    if (viewer !== null) {
+      if (!viewer || viewer.length > 128) return reply({ error: 'Cuenta no válida.' }, 400);
+      return viewingPage(request, db, viewer, reply, params.get('q') || '');
+    }
+    const member = params.get('activity');
     if (member !== null) {
       if (!member || member.length > 128) return reply({ error: 'Cuenta no válida.' }, 400);
       const { results } = await db
