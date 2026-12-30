@@ -193,28 +193,30 @@ export function createControls(dependencies, host = globalThis) {
     }
     function cancelCountdown() {
       if (!countdownAnimation) return;
-      // Cambiar de tramo o recuperar los controles interrumpe la animación.
+      // Cambiar de tramo o cerrar el reproductor interrumpe la animación.
       countdownAnimation.finished?.catch(() => {});
       countdownAnimation.cancel();
       countdownAnimation = null;
     }
-    function revealSkip(idle) {
+    function startSkipCountdown() {
       environment.clearTimeout(skipTimer);
       cancelCountdown();
       skip.classList.remove('skip-resting');
-      if (idle && skipKey) {
+      if (skipKey) {
+        countdown.hidden = false;
         if (!environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
           countdownAnimation = countdown.animate?.(
             [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
             { duration: skipDelay, easing: 'linear', fill: 'forwards' },
           );
         skipTimer = environment.setTimeout(() => {
-          if (!disposed && shell.classList.contains('fx-idle')) skip.classList.add('skip-resting');
+          if (disposed) return;
+          countdown.hidden = true;
+          skip.classList.add('skip-resting');
         }, skipDelay);
       }
     }
     function show() {
-      if (shell.classList.contains('fx-idle')) revealSkip(false);
       shell.classList.remove('fx-idle');
       layoutCaptions();
       environment.clearTimeout(hideTimer);
@@ -228,7 +230,6 @@ export function createControls(dependencies, host = globalThis) {
             !playback().paused
           ) {
             shell.classList.add('fx-idle');
-            revealSkip(true);
             layoutCaptions();
           }
         }, 3200);
@@ -374,7 +375,7 @@ export function createControls(dependencies, host = globalThis) {
         skip.append(countdown);
         skip.onclick = () => jump(chapter.end);
       } else skip.onclick = null;
-      revealSkip(shell.classList.contains('fx-idle'));
+      startSkipCountdown();
     }
     function update() {
       layoutCaptions();

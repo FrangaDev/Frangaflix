@@ -408,8 +408,17 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
       opacity 0.2s ease,
       visibility 0s;
   }
+  .fx-chrome .fx-skip.skip-resting {
+    transition:
+      opacity 0.26s ease,
+      visibility 0s;
+  }
   .fx-idle .fx-chrome .fx-skip.skip-resting {
-    transition-delay: 0s, 0s, 0.2s;
+    /* Conservar la posición durante el fundido de la barra. */
+    transition:
+      opacity 0.26s ease,
+      visibility 0s 0.26s,
+      bottom 0s 0.26s;
   }
 }
 .fx-finish {
