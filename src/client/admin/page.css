@@ -372,3 +372,234 @@ body.admin-page {
 #admin-dialog .member-history[open] summary {
   margin-bottom: 14px;
 }
+
+.torbox-overview,
+.torbox-editor {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #343747;
+  border-radius: 12px;
+  background: #191b26;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.torbox-overview > strong {
+  font-size: 28px;
+}
+.torbox-overview > div {
+  overflow: auto;
+  max-height: 350px;
+  margin: 12px 0;
+}
+.torbox-overview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.torbox-overview :is(th, td) {
+  padding: 10px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid #323441;
+}
+.torbox-overview th {
+  position: sticky;
+  top: 0;
+  background: #222431;
+}
+.torbox-overview :is(th, td):first-child {
+  text-align: left;
+}
+.member-summary small {
+  display: block;
+}
+.torbox-overview .quota-warning,
+.torbox-editor .quota-warning {
+  color: #ffc47e;
+}
+.torbox-editor progress {
+  width: 100%;
+  accent-color: #55e4b3;
+}
+.torbox-editor .quota-warning + progress {
+  accent-color: #ffc47e;
+}
+#admin-dialog[data-page] .torbox-editor input {
+  width: 95px;
+}
+#admin-dialog[data-page] .directory-tools select {
+  width: 100%;
+}
+
+#admin-dialog[data-page] {
+  & .presence {
+    margin: 20px 0;
+    padding: 18px 22px;
+    border: 1px solid var(--line);
+    background: linear-gradient(140deg, #191b26, #111219);
+  }
+  & :is(.presence, .watch-log) header {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  & :is(.presence, .watch-log) h3 {
+    margin: 0;
+  }
+  & .presence > div {
+    display: grid;
+    grid-template-columns: 40px minmax(100px, 1fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  & .presence > div > span {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    color: #ffd3dd;
+    background: #542537;
+    font-weight: 750;
+  }
+  & .presence > div small,
+  .watch-log small {
+    display: block;
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  & .presence > div > div:first-of-type small {
+    color: #65e2bb;
+  }
+  & .presence > div > div:first-of-type small::before {
+    content: '';
+    display: inline-block;
+    background: currentColor;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: 2px;
+  }
+  & .presence .watching > div:first-of-type small {
+    color: #ff829b;
+  }
+  & .presence .online > div:last-of-type strong {
+    color: #aaaebd;
+    font-weight: 500;
+  }
+  & .presence > div > div > div + div {
+    margin-top: 10px;
+  }
+  & .view-history,
+  .watch-log button {
+    border: 1px solid #404454;
+    border-radius: 10px;
+    background: #232634;
+    color: white;
+    font-weight: 600;
+    padding: 9px 14px;
+    cursor: pointer;
+  }
+  & .view-history:hover,
+  .watch-log button:hover {
+    background: #34394c;
+  }
+  & .watch-log {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(620px, 92vw);
+    height: fit-content;
+    max-height: 85dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 22px;
+    border-radius: 18px;
+    border: 1px solid #393d4b;
+    background: #14151d;
+    color: white;
+    box-sizing: border-box;
+    &::backdrop {
+      background: #03040ac9;
+      backdrop-filter: blur(5px);
+    }
+    & form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      background: none;
+      border: none;
+      padding: 0;
+      margin: 16px 0;
+    }
+    & h4 {
+      &::first-letter {
+        text-transform: uppercase;
+      }
+      font-size: 13px;
+      color: #c8cbda;
+      margin: 20px 0 6px;
+    }
+    & > div > div {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 0;
+      border-top: 1px solid var(--line);
+      overflow-wrap: anywhere;
+    }
+    & time {
+      color: #d0d4e3;
+      font-variant-numeric: tabular-nums;
+    }
+    & span {
+      color: #b6bacc;
+      font-size: 12px;
+    }
+    & .finished span {
+      color: #65e2bb;
+    }
+    & > button {
+      width: 100%;
+      margin-top: 12px;
+    }
+  }
+  @media (max-width: 750px) {
+    & .presence {
+      padding: 14px;
+    }
+    & .presence > div {
+      grid-template-columns: 40px minmax(0, 1fr) auto;
+      gap: 10px;
+    }
+    & .presence > div > div:last-of-type {
+      grid-column: 2/-1;
+    }
+    & .presence button {
+      grid-area: 1/3;
+      padding: 8px;
+      font-size: 12px;
+    }
+    & .watch-log {
+      padding: 14px;
+    }
+    & .watch-log > div > div {
+      grid-template-columns: 46px minmax(0, 1fr);
+      gap: 4px;
+    }
+    & .watch-log span {
+      grid-column: 2;
+    }
+  }
+}

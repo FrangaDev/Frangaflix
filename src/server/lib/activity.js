@@ -12,7 +12,7 @@ export async function activity(db, now) {
   const [live, history, series, errors] = await Promise.all([
     db
       .prepare(
-        'SELECT a.username,t.title,t.provider FROM active_players p JOIN accounts a ON a.id=p.user_id JOIN account_sessions s ON s.token_hash=p.token_hash LEFT JOIN live_titles t ON t.token_hash=p.token_hash AND t.player=p.player WHERE p.expires>? AND s.expires_at>? ORDER BY p.expires DESC',
+        'SELECT a.username,t.title,t.provider,d.label AS device,p.expires-75000 AS seen FROM active_players p JOIN accounts a ON a.id=p.user_id JOIN account_sessions s ON s.token_hash=p.token_hash LEFT JOIN session_devices d ON d.token_hash=p.token_hash LEFT JOIN live_titles t ON t.token_hash=p.token_hash AND t.player=p.player WHERE p.expires>? AND s.expires_at>? ORDER BY p.expires DESC',
       )
       .bind(now, now)
       .all(),

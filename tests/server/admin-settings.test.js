@@ -277,3 +277,86 @@ it('restringe la actividad individual al administrador y separa cuentas, días y
   assert.equal(user.seconds30, 240);
   assert.equal(user.errors30, 2);
 });
+
+it('comparte GB entre LatinoBrid y AIOStreams por usuario y por mes, sin afectar otros proveedores', async () => {
+  const { call, signIn, sqlite, env } = await setup();
+  const admin = await signIn('franlopez', 'admin6pass'),
+    user = await signIn('juan', 'amigo6');
+  const save = (torbox) =>
+    call(
+      'admin/control',
+      'PUT',
+      {
+        id: 'u1',
+        action: 'limits',
+        monthly: 0,
+        simultaneous: 0,
+        quotas: { torbox, aiostreams: 1, latinobrid: 0 },
+      },
+      admin,
+    );
+  assert.equal((await save(-2)).status, 400);
+  assert.equal((await save(2)).status, 200);
+  const local = new Date(Date.now() - 10800000);
+  const first = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
+  sqlite
+    .prepare(
+      "INSERT INTO playback_usage(user_id,day,provider,estimated_bytes,updated,playing) VALUES('u1',?,'latinobrid',9000000000,0,0)",
+    )
+    .run(first - 1);
+  const pulse = (provider, bytes) =>
+    call(
+      'usage',
+      'POST',
+      { owner: 'u1', provider, seconds: 30, playing: true, bytes, failure: false },
+      user,
+    );
+  assert.equal((await pulse('addon_latam', 3e9)).status, 200);
+  assert.equal((await pulse('aiostreams', 1.2e9)).status, 200);
+  assert.equal((await pulse('aiostreams', 0)).status, 200);
+  assert.equal((await pulse('latinobrid', 8e8)).status, 429);
+  const { playbackBlock } = await import('../../src/server/lib/control.js');
+  const request = new Request(ORIGIN, { headers: user });
+  for (const provider of ['latinobrid', 'aiostreams']) {
+    assert.equal((await pulse(provider, 0)).status, 429);
+    assert.match(
+      await playbackBlock(request, env, { id: 'u1' }, provider),
+      /LatinoBrid y AIOStreams/,
+    );
+  }
+  assert.equal((await pulse('addon_latam', 0)).status, 200);
+  const data = await (await call('admin/control?devices=1', 'GET', undefined, admin)).json();
+  const row = data.users.find((u) => u.id === 'u1');
+  assert.deepEqual(
+    [row.latinobrid, row.aiostreams, row.torboxUsed, row.used],
+    [8e8, 1.2e9, 2e9, 5e9],
+  );
+  assert.equal(data.users.find((u) => u.id === 'a2').torboxUsed, 0);
+  await save(0);
+  assert.equal((await pulse('latinobrid', 0)).status, 200);
+  assert.equal((await pulse('aiostreams', 0)).status, 429);
+});
+
+it('restringe el historial ampliado al admin y pagina por cuenta, hora y título', async () => {
+  const { call, signIn, sqlite } = await setup();
+  const admin = await signIn('franlopez', 'admin6pass'),
+    viewer = await signIn('juan', 'amigo6');
+  const url = 'admin/control?viewings=u1';
+  assert.equal((await call(url, 'GET', undefined, viewer)).status, 403);
+  const insert = sqlite.prepare(
+    "INSERT INTO viewing_sessions(user_id,session_id,started_at,media_type,media_id,title,season,episode,completed) VALUES(?,?,?,'tv','1',?,2,6,1)",
+  );
+  for (let i = 1; i <= 26; i++) insert.run('u1', crypto.randomUUID(), 100000 + i, 'Serie ' + i);
+  insert.run('a2', crypto.randomUUID(), 200000, 'Privada');
+  const read = async (path) => (await call(path, 'GET', undefined, admin)).json();
+  const first = await read(url);
+  assert.equal(first.items.length, 25);
+  assert.equal(first.items[0].started, 100026);
+  assert.equal(first.items[0].episode, 6);
+  const second = await read(url + '&before=' + first.next);
+  assert.equal(second.items.length, 1);
+  assert.equal(second.items[0].title, 'Serie 1');
+  assert.equal((await read(url + '&q=serie%2026')).items.length, 1);
+  assert.equal((await call(url + '&before=bad', 'GET', undefined, admin)).status, 400);
+  sqlite.close();
+});

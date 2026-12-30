@@ -1399,6 +1399,7 @@ export function createPlayer(dependencies, host = globalThis) {
         metric.waitingAt = 0;
       }
     };
+    let rangeStats;
     finishUsage = trackUsage(
       v,
       source,
@@ -1410,6 +1411,7 @@ export function createPlayer(dependencies, host = globalThis) {
         (activeMedia?.type === 'tv' && activeEpisode?.episode
           ? ' · T' + activeEpisode.season + ' E' + activeEpisode.episode
           : ''),
+      () => rangeStats?.(),
     );
     const recordQoE = (ok) => {
       if (metric.recorded && ok) return;
@@ -1919,6 +1921,7 @@ export function createPlayer(dependencies, host = globalThis) {
               );
             },
           });
+          if (aioStreams) rangeStats = nuvePlayback.rangeStats;
         })
         .catch(() => fail(`No se pudo cargar el reproductor de ${addonName}.`));
     } else if (isHLS && environment.window.Hls?.isSupported()) {

@@ -163,3 +163,7 @@ Con USAGE_CLEANUP activo, al entrar un administrador se purgan reproductores ven
 ## Anuncios de administración
 
 Cada cuenta ve el anuncio en una ventana centrada cuando la página está visible y no hay otros diálogos abiertos. Entendido, el botón de cierre y Escape guardan la revisión leída en ese navegador. Al retirar el mensaje o salir de la cuenta se cierra sin marcarlo leído. La instalación queda a cargo del navegador.
+
+## Actividad administrativa (FGX-194)
+
+Solo los administradores pueden consultar el historial de otra cuenta mediante GET /api/account/admin/control?viewings=ID. Devuelve 25 sesiones por página, ordenadas por inicio descendente, con cursor before y búsqueda opcional q por título. La vista agrupa las horas en Argentina. El dispositivo y el proveedor corresponden a la actividad en vivo y no se atribuyen a sesiones históricas.

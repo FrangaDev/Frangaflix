@@ -56,7 +56,8 @@ export async function playbackUsage(request, db, user, readBody, reply) {
     typeof failure !== 'boolean'
   )
     return invalid();
-  const denied = await checkPlayer(request, db, user, data, reply);
+  const settlement = {};
+  const denied = await checkPlayer(request, db, user, data, reply, settlement);
   if (denied) return denied;
   if (playing && seconds === 0) await device(request, db);
   await db
@@ -76,5 +77,6 @@ export async function playbackUsage(request, db, user, readBody, reply) {
       Number(playing),
     )
     .run();
+  if (settlement.stop) return reply({ error: settlement.stop }, 429);
   return reply({ ok: true });
 }

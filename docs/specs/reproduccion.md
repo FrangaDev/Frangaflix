@@ -181,3 +181,9 @@ En Ajustes del reproductor se puede elegir un episodio publicado de la serie act
 ## Minirreproductor con subtítulos (FGX-192)
 
 El botón Imagen en imagen usa Document Picture-in-Picture cuando está disponible. La ventana conserva el video, las pistas y el estilo de subtítulos. Al salir se restauran los controles de Frangaflix. En navegadores sin esta API se conserva la ventana nativa, cuya compatibilidad con subtítulos depende del navegador.
+
+## Cuota conjunta por cuenta (FGX-193)
+
+Administración muestra el consumo de LatinoBrid y AIOStreams desde el día 1 a las 00 en Argentina. El administrador puede guardar un límite conjunto en GB decimales por cuenta. Si es positivo tiene prioridad sobre los dos límites individuales. Cero reactiva los valores individuales anteriores. Los límites de archivo, datos generales y sesiones son independientes.
+
+El reproductor web suma bytes de rangos completos recibidos, incluidos los de precarga, y usa una estimación temporal cuando no dispone de esos contadores. El historial anterior conserva sus estimaciones. Los informes del cliente se envían al iniciar, cada 30 segundos de reproducción y al pausar o salir. Puede haber diferencias con la facturación del proveedor, por ejemplo por tráfico externo, reintentos, informes perdidos o datos en tránsito. No es un medidor de facturación. La consulta de fuentes verifica la cuota y el reproductor se pausa al recibir el rechazo del servidor.

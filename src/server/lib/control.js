@@ -1,3 +1,5 @@
+import { viewingPage } from './viewing-sessions.js';
+import { usesTorBoxTransport } from '../../shared/personal-addons.js';
 import { quotaProviders } from '../../shared/quotas.js';
 import { ownedGrants } from './addon-shares.js';
 import { audit, activity } from './activity.js';
@@ -36,7 +38,13 @@ export async function control(request, env, user, bodyJSON, reply) {
     const local = new Date(now - 10800000);
     const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) / 86400000;
     const today = Math.floor(local.getTime() / 86400000);
-    const member = new URL(request.url).searchParams.get('activity');
+    const params = new URL(request.url).searchParams;
+    const viewer = params.get('viewings');
+    if (viewer !== null) {
+      if (!viewer || viewer.length > 128) return reply({ error: 'Cuenta no válida.' }, 400);
+      return viewingPage(request, db, viewer, reply, params.get('q') || '');
+    }
+    const member = params.get('activity');
     if (member !== null) {
       if (!member || member.length > 128) return reply({ error: 'Cuenta no válida.' }, 400);
       const { results } = await db
@@ -51,7 +59,7 @@ export async function control(request, env, user, bodyJSON, reply) {
     const users = (
       await db
         .prepare(
-          `SELECT a.id,a.username,q.setting_value AS quotas,COALESCE(u.seconds30,0) AS seconds30,COALESCE(u.errors30,0) AS errors30,COALESCE(u.days30,0) AS days30,COALESCE(u.today,0) AS today,COALESCE(u.baseline,0) AS baseline,COALESCE(u.activeDays,0) AS activeDays,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
+          `SELECT a.id,a.username,q.setting_value AS quotas,COALESCE(u.seconds30,0) AS seconds30,COALESCE(u.errors30,0) AS errors30,COALESCE(u.days30,0) AS days30,COALESCE(u.today,0) AS today,COALESCE(u.baseline,0) AS baseline,COALESCE(u.activeDays,0) AS activeDays,COALESCE(u.latinobrid,0) AS latinobrid,COALESCE(u.aiostreams,0) AS aiostreams,COALESCE(u.used,0) AS used,COALESCE(u.bytes,0) AS bytes,COALESCE(l.simultaneous,0) AS simultaneous,COALESCE(l.monthly,0) AS monthly
           FROM accounts a LEFT JOIN app_settings q ON q.setting_key='quota:'||a.id LEFT JOIN user_limits l ON l.user_id=a.id LEFT JOIN (
             SELECT user_id,
  SUM(CASE WHEN day>=? THEN seconds ELSE 0 END) AS seconds30,
@@ -60,6 +68,8 @@ export async function control(request, env, user, bodyJSON, reply) {
  SUM(CASE WHEN day=? THEN estimated_bytes ELSE 0 END) AS today,
  SUM(CASE WHEN day BETWEEN ? AND ? THEN estimated_bytes ELSE 0 END) AS baseline,
  COUNT(DISTINCT CASE WHEN day BETWEEN ? AND ? AND estimated_bytes>0 THEN day END) AS activeDays,
+ SUM(CASE WHEN day>=? AND provider='latinobrid' THEN estimated_bytes ELSE 0 END) AS latinobrid,
+ SUM(CASE WHEN day>=? AND provider='aiostreams' THEN estimated_bytes ELSE 0 END) AS aiostreams,
  SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS used,SUM(CASE WHEN day>=? THEN estimated_bytes ELSE 0 END) AS bytes FROM playback_usage WHERE day>=? GROUP BY user_id
           ) u ON u.user_id=a.id ORDER BY username`,
         )
@@ -73,12 +83,17 @@ export async function control(request, env, user, bodyJSON, reply) {
           today - 7,
           today - 1,
           day,
+          day,
+          day,
           today - 29,
           Math.min(day, today - 29),
         )
         .all()
     ).results;
-    for (const u of users) u.quotas = JSON.parse(u.quotas || '{}');
+    for (const u of users) {
+      u.quotas = JSON.parse(u.quotas || '{}');
+      u.torboxUsed = u.latinobrid + u.aiostreams;
+    }
     const devices = (
       await db
         .prepare(
@@ -162,7 +177,7 @@ export async function control(request, env, user, bodyJSON, reply) {
         Array.isArray(q) ||
         Object.entries(q).some(
           ([key, value]) =>
-            !Object.hasOwn(quotaProviders, key) ||
+            (key !== 'torbox' && !Object.hasOwn(quotaProviders, key)) ||
             !Number.isInteger(value) ||
             value < 0 ||
             value > 100000,
@@ -193,19 +208,33 @@ export async function control(request, env, user, bodyJSON, reply) {
   return reply({ ok: true });
 }
 
-async function quotaExceeded(db, limit, id, provider, day) {
-  if (!limit?.quotas || !Object.hasOwn(quotaProviders, provider)) return false;
-  const gb = JSON.parse(limit.quotas)[provider];
-  if (!gb) return false;
-  const row = await db
-    .prepare(
-      'SELECT SUM(estimated_bytes) AS used FROM playback_usage WHERE user_id=? AND provider=? AND day>=?',
-    )
-    .bind(id, provider, day)
-    .first();
-  return row.used >= gb * 1e9;
+async function providerQuota(db, limit, id, provider, day) {
+  if (!limit?.quotas || !Object.hasOwn(quotaProviders, provider)) return;
+  const quotas = JSON.parse(limit.quotas);
+  const shared = usesTorBoxTransport(provider) && quotas.torbox > 0;
+  const gb = shared ? quotas.torbox : quotas[provider];
+  if (!gb) return;
+  const query = shared
+    ? db
+        .prepare(
+          "SELECT SUM(estimated_bytes) AS used FROM playback_usage WHERE user_id=? AND provider IN ('aiostreams','latinobrid') AND day>=?",
+        )
+        .bind(id, day)
+    : db
+        .prepare(
+          'SELECT SUM(estimated_bytes) AS used FROM playback_usage WHERE user_id=? AND provider=? AND day>=?',
+        )
+        .bind(id, provider, day);
+  const row = await query.first();
+  return {
+    remaining: gb * 1e9 - (row.used || 0),
+    message:
+      'Alcanzaste el límite mensual de ' +
+      (shared ? 'LatinoBrid y AIOStreams en conjunto' : quotaProviders[provider]) +
+      '.',
+  };
 }
-export async function checkPlayer(request, db, user, data, reply) {
+export async function checkPlayer(request, db, user, data, reply, settlement = {}) {
   const player = data.player ?? '00000000-0000-0000-0000-000000000000';
   if (typeof player !== 'string' || !/^[a-f0-9-]{36}$/i.test(player))
     return reply({ error: 'Reproductor no válido.' }, 400);
@@ -226,11 +255,10 @@ export async function checkPlayer(request, db, user, data, reply) {
     )
     .bind(user.id)
     .first();
-  if (await quotaExceeded(db, limit, user.id, data.provider, day))
-    return reply(
-      { error: 'Alcanzaste el límite mensual de ' + quotaProviders[data.provider] + '.' },
-      429,
-    );
+  const quota = await providerQuota(db, limit, user.id, data.provider, day);
+  if (quota?.remaining <= 0) return reply({ error: quota.message }, 429);
+  // Registrar el último tramo antes de pausar al alcanzar el tope.
+  if (quota && data.bytes >= quota.remaining) settlement.stop = quota.message;
   if (limit?.monthly) {
     const usage = await db
       .prepare(
@@ -277,8 +305,8 @@ export async function playbackBlock(request, env, user, provider) {
   )
     .bind(day, now, await token(request), user.id)
     .first();
-  if (await quotaExceeded(env.DB, limits, user.id, provider, day))
-    return 'Alcanzaste el límite mensual de ' + quotaProviders[provider] + '.';
+  const quota = await providerQuota(env.DB, limits, user.id, provider, day);
+  if (quota?.remaining <= 0) return quota.message;
   if (limits?.monthly && limits.used >= limits.monthly * 1e9)
     return 'Alcanzaste el límite mensual de datos.';
   if (limits?.simultaneous && limits.others >= limits.simultaneous)
