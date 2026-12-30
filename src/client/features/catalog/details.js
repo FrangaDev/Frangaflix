@@ -522,7 +522,11 @@ export function createDetails(dependencies, host = globalThis) {
       e.target.isContentEditable
     )
       return;
-    const local = el('player').querySelector('video'),
+    const local =
+        el('player').querySelector('video') ||
+        environment.window.documentPictureInPicture?.window?.document.querySelector(
+          '#player video',
+        ),
       v = dependencies.cast?.target?.(local) || local;
     if (!v || el('player-shell').classList.contains('controls-locked')) return;
     const action = {
