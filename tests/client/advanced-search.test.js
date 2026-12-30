@@ -12,7 +12,11 @@ it('reutiliza la primera página predictiva y resuelve una saga local sin otra p
     document,
     localStorage: window.localStorage,
     fetch: vi.fn(async () =>
-      Response.json({ results: [{ id: 1, type: 'movie', title: 'Prueba' }], totalPages: 2 }),
+      Response.json({
+        results: [{ id: 1, type: 'movie', title: 'Prueba' }],
+        people: [{ id: '5', name: 'Prueba', role: 'actor' }],
+        totalPages: 2,
+      }),
     ),
     URLSearchParams,
     AbortSignal,
@@ -37,6 +41,9 @@ it('reutiliza la primera página predictiva y resuelve una saga local sin otra p
   get('query').value = 'prueba';
   get('query').dispatchEvent(new window.Event('input'));
   await vi.waitFor(() => expect(deps.suggestions.cached('prueba', 'multi')).toBeTruthy());
+  expect(
+    [...document.querySelectorAll('.suggestion-group')].map((node) => node.textContent),
+  ).toEqual(['Películas', 'Personas']);
   await search();
   expect(state.totalPages).toBe(2);
   expect(state.results[0].id).toBe(1);

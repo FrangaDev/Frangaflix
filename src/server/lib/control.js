@@ -102,7 +102,16 @@ export async function control(request, env, user, bodyJSON, reply) {
         .bind(await token(request), now)
         .all()
     ).results;
-    if (new URL(request.url).searchParams.get('devices') === '1') return reply({ users, devices });
+    const globalGB =
+      Number(
+        (
+          await db
+            .prepare("SELECT setting_value FROM app_settings WHERE setting_key='global-torbox'")
+            .first()
+        )?.setting_value,
+      ) || 0;
+    if (new URL(request.url).searchParams.get('devices') === '1')
+      return reply({ users, devices, globalGB });
     const top = (
       await db
         .prepare(
@@ -124,6 +133,7 @@ export async function control(request, env, user, bodyJSON, reply) {
     return reply({
       users,
       devices,
+      globalGB,
       top,
       breakdown: breakdown.results,
       ...stats,
@@ -134,6 +144,40 @@ export async function control(request, env, user, bodyJSON, reply) {
   if (request.method !== 'PUT' || request.headers.get('Origin') !== new URL(request.url).origin)
     return reply({ error: 'Operación no permitida.' }, 403);
   const data = await bodyJSON(request).catch(() => null);
+  if (data?.action === 'global-torbox' || data?.action === 'stop-player') {
+    const stop = data.action === 'stop-player';
+    if (stop) {
+      if (
+        typeof data.id !== 'string' ||
+        typeof data.player !== 'string' ||
+        !/^[a-f0-9-]{36}$/i.test(data.player) ||
+        !(await db
+          .prepare('SELECT 1 FROM active_players WHERE user_id=? AND player=? AND expires>?')
+          .bind(data.id, data.player, Date.now())
+          .first())
+      )
+        return reply({ error: 'La reproducción ya no está activa.' }, 409);
+    } else if (!Number.isInteger(data.gb) || data.gb < 0 || data.gb > 1000000)
+      return reply({ error: 'Tope no válido.' }, 400);
+    await db
+      .prepare(
+        'INSERT OR REPLACE INTO app_settings(setting_key,setting_value,updated_at,updated_by) VALUES(?,?,?,?)',
+      )
+      .bind(
+        stop ? 'stop:' + data.player : 'global-torbox',
+        stop ? data.id : String(data.gb),
+        Date.now(),
+        user.username,
+      )
+      .run();
+    await audit(
+      db,
+      user,
+      stop ? 'Detuvo una reproducción' : 'Actualizó la cuota global de TorBox',
+      stop ? data.id : null,
+    );
+    return reply({ ok: true });
+  }
   if (data?.action === 'announcement') {
     if (typeof data.message !== 'string' || data.message.length > 280)
       return reply({ error: 'El anuncio admite hasta 280 caracteres.' }, 400);
@@ -175,12 +219,15 @@ export async function control(request, env, user, bodyJSON, reply) {
         !q ||
         typeof q !== 'object' ||
         Array.isArray(q) ||
-        Object.entries(q).some(
-          ([key, value]) =>
-            (key !== 'torbox' && !Object.hasOwn(quotaProviders, key)) ||
-            !Number.isInteger(value) ||
-            value < 0 ||
-            value > 100000,
+        Object.entries(q).some(([key, value]) =>
+          key === 'blocked'
+            ? !Array.isArray(value) ||
+              value.length > 4 ||
+              value.some((x) => typeof x !== 'string' || !Object.hasOwn(quotaProviders, x))
+            : (key !== 'torbox' && !Object.hasOwn(quotaProviders, key)) ||
+              !Number.isInteger(value) ||
+              value < 0 ||
+              value > 100000,
         )
       )
         return reply({ error: 'Límite por proveedor no válido.' }, 400);
@@ -209,11 +256,30 @@ export async function control(request, env, user, bodyJSON, reply) {
 }
 
 async function providerQuota(db, limit, id, provider, day) {
-  if (!limit?.quotas || !Object.hasOwn(quotaProviders, provider)) return;
-  const quotas = JSON.parse(limit.quotas);
+  if (!Object.hasOwn(quotaProviders, provider)) return;
+  const quotas = JSON.parse(limit?.quotas || '{}');
+  if (quotas.blocked?.includes(provider))
+    return {
+      remaining: 0,
+      message: 'El administrador desactivó ' + quotaProviders[provider] + ' para tu cuenta.',
+    };
+  let global;
+  if (usesTorBoxTransport(provider)) {
+    const row = await db
+      .prepare(
+        "SELECT CAST(setting_value AS INTEGER)*1000000000-COALESCE((SELECT SUM(estimated_bytes) FROM playback_usage WHERE day>=? AND provider IN ('latinobrid','aiostreams')),0) AS remaining FROM app_settings WHERE setting_key='global-torbox' AND setting_value<>'0'",
+      )
+      .bind(day)
+      .first();
+    if (row)
+      global = {
+        remaining: row.remaining,
+        message: 'Se alcanzó la cuota mensual global de TorBox.',
+      };
+  }
   const shared = usesTorBoxTransport(provider) && quotas.torbox > 0;
   const gb = shared ? quotas.torbox : quotas[provider];
-  if (!gb) return;
+  if (!gb) return global;
   const query = shared
     ? db
         .prepare(
@@ -226,6 +292,7 @@ async function providerQuota(db, limit, id, provider, day) {
         )
         .bind(id, provider, day);
   const row = await query.first();
+  if (global && global.remaining <= gb * 1e9 - (row.used || 0)) return global;
   return {
     remaining: gb * 1e9 - (row.used || 0),
     message:
@@ -251,10 +318,19 @@ export async function checkPlayer(request, db, user, data, reply, settlement = {
   }
   const limit = await db
     .prepare(
-      `SELECT l.monthly,l.simultaneous,q.setting_value AS quotas FROM user_limits l LEFT JOIN app_settings q ON q.setting_key='quota:'||l.user_id WHERE l.user_id=?`,
+      `SELECT l.monthly,l.simultaneous,q.setting_value AS quotas,
+    EXISTS(SELECT 1 FROM app_settings WHERE setting_key=? AND setting_value=? AND updated_at>?) AS halted
+    FROM (SELECT ? AS id) a LEFT JOIN user_limits l ON l.user_id=a.id LEFT JOIN app_settings q ON q.setting_key='quota:'||a.id`,
     )
-    .bind(user.id)
+    .bind('stop:' + player, user.id, now - 180000, user.id)
     .first();
+  if (limit?.halted) {
+    await db
+      .prepare('DELETE FROM app_settings WHERE setting_key=? AND setting_value=?')
+      .bind('stop:' + player, user.id)
+      .run();
+    settlement.stop = 'El administrador detuvo esta reproducción.';
+  }
   const quota = await providerQuota(db, limit, user.id, data.provider, day);
   if (quota?.remaining <= 0) return reply({ error: quota.message }, 429);
   // Registrar el último tramo antes de pausar al alcanzar el tope.

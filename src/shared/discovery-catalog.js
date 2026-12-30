@@ -122,6 +122,12 @@ export function discoveryTitles(items, fallbackType = '') {
         id,
         type,
         title: title.slice(0, 250),
+        ...(typeof (item.original_title || item.original_name) === 'string'
+          ? { originalTitle: (item.original_title || item.original_name).slice(0, 250) }
+          : {}),
+        ...(item.original_language === 'ja' && item.genre_ids?.includes?.(16)
+          ? { isAnime: true }
+          : {}),
         ...(fallbackType === 'movie' && item.release_date
           ? { date: String(item.release_date).slice(0, 10) }
           : {}),

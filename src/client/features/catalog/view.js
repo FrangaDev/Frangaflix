@@ -492,10 +492,41 @@ export function createRender(dependencies, catalogState, host = globalThis) {
     if (dependencies.catalog.phrase?.render(view)) return;
     if (catalogState.searchTerm) {
       const results = filterSaved(catalogState.results);
-      dependencies.catalog.grid(results);
+      const groups = new Map();
+      for (const m of results) {
+        const label =
+          m.isAnime || m.type === 'anime' ? 'Anime' : m.type === 'tv' ? 'Series' : 'Películas';
+        if (!groups.has(label)) groups.set(label, []);
+        groups.get(label).push(m);
+      }
+      if (catalogState.people?.length) {
+        const rail = environment.document.createElement('div');
+        rail.className = 'rail people-results';
+        const heading = environment.document.createElement('h3');
+        heading.textContent = 'Personas';
+        for (const person of catalogState.people) {
+          const button = environment.document.createElement('button');
+          button.type = 'button';
+          if (person.image) {
+            const image = environment.document.createElement('img');
+            image.alt = '';
+            image.src = person.image;
+            image.loading = 'lazy';
+            button.append(image);
+          }
+          button.append(person.name, person.role === 'director' ? ' · Dirección' : ' · Reparto');
+          button.onclick = () => {
+            dependencies.dom.$('query').value = person.role + ': ' + person.name;
+            dependencies.catalog.search();
+          };
+          rail.append(button);
+        }
+        content.append(heading, rail);
+      }
+      for (const [label, items] of groups) dependencies.catalog.grid(items, label);
       dependencies.dom.$('more').hidden =
         catalogState.page >= catalogState.totalPages || catalogState.view === 'favorites';
-      if (!results.length)
+      if (!results.length && !catalogState.people?.length)
         dependencies.dom.$('content').innerHTML =
           '<p class="empty">No encontramos resultados. Probá con otro nombre.</p>';
       return;

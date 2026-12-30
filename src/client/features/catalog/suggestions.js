@@ -182,6 +182,11 @@ export function createSuggestions(dependencies, host = globalThis) {
       close();
       input.blur();
       dependencies.onChoose?.();
+      if (row.item.type === 'person') {
+        input.value = row.item.role + ': ' + row.item.title;
+        dependencies.catalog.search();
+        return;
+      }
       if (row.item.type === 'anime') dependencies.catalog.openAnime(row.item);
       else dependencies.catalog.openDetail(row.item);
     } else {
@@ -197,44 +202,82 @@ export function createSuggestions(dependencies, host = globalThis) {
     list.replaceChildren();
     rows = [];
     selected(-1);
-    for (const value of items.slice(0, 8)) {
-      const item = kind === 'recent' ? null : value,
-        node = environment.document.createElement('button');
-      node.type = 'button';
-      node.id = 'search-option-' + rows.length;
-      node.className = 'search-suggestion';
-      node.setAttribute('role', 'option');
-      node.setAttribute('aria-selected', 'false');
-      node.tabIndex = -1;
-      const text = environment.document.createElement('span'),
-        name = environment.document.createElement('strong'),
-        meta = environment.document.createElement('small');
-      name.textContent = item ? item.title : value;
-      meta.textContent = item
-        ? [item.year, item.type === 'tv' ? 'Serie' : item.type === 'anime' ? 'Anime' : 'Película']
-            .filter(Boolean)
-            .join(' · ')
-        : 'Buscar de nuevo';
-      text.append(name, meta);
-      if (item?.poster) {
-        const img = environment.document.createElement('img');
-        img.src = item.poster;
-        img.alt = '';
-        img.loading = 'lazy';
-        img.onerror = () => img.remove();
-        node.append(img);
-      } else {
-        const icon = environment.document.createElement('span');
-        icon.className = 'search-suggestion-icon';
-        icon.textContent = item ? '⌕' : '↶';
-        icon.setAttribute('aria-hidden', 'true');
-        node.append(icon);
+    const group = (m) =>
+      m.type === 'person'
+        ? 'Personas'
+        : m.isAnime || m.type === 'anime'
+          ? 'Anime'
+          : m.type === 'tv'
+            ? 'Series'
+            : 'Películas';
+    const visible = items.slice(0, 8);
+    const groups = new Map();
+    for (const item of visible) {
+      const label = kind === 'recent' ? '' : group(item);
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(item);
+    }
+    for (const [label, values] of groups) {
+      if (label && groups.size > 1) {
+        const heading = environment.document.createElement('div');
+        heading.className = 'suggestion-group';
+        heading.setAttribute('role', 'presentation');
+        heading.textContent = label;
+        list.append(heading);
       }
-      node.append(text);
-      const row = { node, item, query: item ? '' : value };
-      node.onclick = () => choose(row);
-      rows.push(row);
-      list.append(node);
+      for (const value of values) {
+        const item = kind === 'recent' ? null : value,
+          node = environment.document.createElement('button');
+        node.type = 'button';
+        node.id = 'search-option-' + rows.length;
+        node.className = 'search-suggestion';
+        node.setAttribute('role', 'option');
+        node.setAttribute('aria-selected', 'false');
+        node.tabIndex = -1;
+        const text = environment.document.createElement('span'),
+          name = environment.document.createElement('strong'),
+          meta = environment.document.createElement('small');
+        name.textContent = item ? item.title : value;
+        meta.textContent = item
+          ? [
+              item.year,
+              item.type === 'person'
+                ? item.role === 'director'
+                  ? 'Dirección'
+                  : 'Actuación'
+                : item.isAnime
+                  ? 'Anime'
+                  : item.type === 'tv'
+                    ? 'Serie'
+                    : item.type === 'anime'
+                      ? 'Anime'
+                      : 'Película',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : 'Buscar de nuevo';
+        text.append(name, meta);
+        if (item?.poster) {
+          const img = environment.document.createElement('img');
+          img.src = item.poster;
+          if (item.type === 'person') img.className = 'suggestion-face';
+          img.alt = '';
+          img.loading = 'lazy';
+          img.onerror = () => img.remove();
+          node.append(img);
+        } else {
+          const icon = environment.document.createElement('span');
+          icon.className = 'search-suggestion-icon';
+          icon.textContent = item ? '⌕' : '↶';
+          icon.setAttribute('aria-hidden', 'true');
+          node.append(icon);
+        }
+        node.append(text);
+        const row = { node, item, query: item ? '' : value };
+        node.onclick = () => choose(row);
+        rows.push(row);
+        list.append(node);
+      }
     }
     status.textContent = message;
     status.hidden = !message;
@@ -310,6 +353,17 @@ export function createSuggestions(dependencies, host = globalThis) {
             .map(dependencies.media.normalize)
             .filter((m) => /^\d+$/.test(m.id));
           if (ticket !== epoch || signal.aborted) return;
+          if (Array.isArray(data.people))
+            items.splice(
+              3,
+              0,
+              ...data.people.slice(0, 3).map((person) => ({
+                ...person,
+                type: 'person',
+                title: person.name,
+                poster: person.image,
+              })),
+            );
           cache.set(key, { items, data, until: Date.now() + 120000 });
           if (cache.size > 40) cache.delete(cache.keys().next().value);
         }

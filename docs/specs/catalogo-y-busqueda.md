@@ -373,3 +373,11 @@ Al continuar con progreso pendiente se busca la fuente anterior entre las dispon
 Se prioriza la panorámica de la película o serie. Si falta en el historial, se busca en Mi lista, las fichas recientes y el catálogo local por tipo e identificador. La imagen del episodio queda como respaldo antes del póster vertical.
 
 En Seguir viendo, la primera y la última portada se amplían hacia adentro para conservar sus bordes visibles al pasar el mouse (FGX-191).
+
+### FGX-195
+
+Se admiten títulos originales y personas en la búsqueda. Inicio combina sugerencias de sagas con tendencias internas agregadas de siete días entre títulos del catálogo disponible. Las sagas con cronología definida ofrecen orden narrativo. Las fichas muestran tiempo pendiente si hay duraciones.
+
+### FGX-196
+
+Las sugerencias se agrupan por tipo conservando la primera categoría por relevancia. El género favorito aparece si quedan tres títulos adicionales. Hay catorce cronologías adicionales, orientativas en universos con líneas paralelas. Se mantienen 24 colecciones dinámicas y 120 metadatos de saga en memoria.

@@ -83,6 +83,20 @@ export function historyButton(node, user, request, dialog, authorized) {
               item.type === 'tv' ? 'Serie · T' + item.season + ' E' + item.episode : 'Película',
             ),
           );
+          for (const u of item.usage || [])
+            title.append(
+              node(
+                'small',
+                (quotaProviders[u.provider] || u.provider) +
+                  ' · ' +
+                  Math.floor(u.seconds / 60) +
+                  ' min ' +
+                  (u.seconds % 60) +
+                  ' s · ' +
+                  (u.bytes / 1e9).toFixed(3) +
+                  ' GB',
+              ),
+            );
           row.append(
             node('time', clock.format(item.started)),
             title,
@@ -163,6 +177,30 @@ export function presence(node, data, connected, refresh, request, dialog, author
             .join(' · '),
         ),
       );
+      if (play?.player) {
+        const stop = node('button', 'Detener');
+        stop.type = 'button';
+        stop.onclick = async () => {
+          if (
+            !authorized() ||
+            !dialog.ownerDocument.defaultView.confirm('¿Detener la reproducción de ' + name + '?')
+          )
+            return;
+          stop.disabled = true;
+          try {
+            await request('admin/control', {
+              action: 'stop-player',
+              id: user.id,
+              player: play.player,
+            });
+            stop.textContent = 'Orden enviada';
+          } catch {
+            stop.textContent = 'Reintentar';
+            stop.disabled = false;
+          }
+        };
+        item.append(stop);
+      }
       details.append(item);
     }
     row.append(

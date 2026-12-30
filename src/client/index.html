@@ -435,7 +435,9 @@
                   >Episodio <input id="episode" type="number" min="1" max="10000" value="1"
                 /></label>
               </div>
-              <button id="apply">Ver episodio</button><button id="next">Siguiente →</button
+              <button id="apply">Ver episodio</button
+              ><button id="previous-episode" hidden>Anterior</button
+              ><button id="next">Siguiente →</button
               ><label
                 ><input id="auto-next" type="checkbox" checked /> Siguiente automáticamente</label
               >
@@ -452,6 +454,7 @@
       <section id="saga-section" class="detail-discovery" hidden aria-labelledby="saga-heading">
         <h3 id="saga-heading"></h3>
         <p id="saga-position" class="fine"></p>
+        <button type="button" id="saga-order" hidden>Orden cronológico</button>
         <div id="saga-titles" class="rail" aria-label="Títulos de la saga"></div>
         <h4 id="saga-universe-heading" hidden></h4>
         <div id="saga-related" class="rail" hidden></div>
@@ -461,6 +464,7 @@
       <section id="episode-browser" hidden>
         <h3>Temporadas y episodios</h3>
         <p id="series-summary" class="series-summary" role="status"></p>
+        <p id="series-remaining" class="fine"></p>
         <div id="series-progress"></div>
         <div id="season-state" role="status"></div>
         <button id="season-seen" type="button">Marcar temporada como vista</button>
@@ -620,6 +624,7 @@
             ><label
               >Conexión
               <select id="playback-profile">
+                <option value="saving">Ahorro de datos</option>
                 <option value="stable">Estable · menos cortes</option>
                 <option value="balanced" selected>Equilibrado</option>
                 <option value="quality">Máxima calidad</option>

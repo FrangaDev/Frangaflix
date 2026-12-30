@@ -1,5 +1,16 @@
 // Solo tiempo de reproducción efectiva. No contar saltos ni esperas.
-export function trackUsage(video, source, account, env, current, onDenied, title = '', readRanges) {
+export function trackUsage(
+  video,
+  source,
+  account,
+  env,
+  current,
+  onDenied,
+  title = '',
+  readRanges,
+  session,
+  genre,
+) {
   let counted = 0;
   const owner = account?.user?.id;
   if (!owner || !account?.reportUsage) return;
@@ -15,10 +26,18 @@ export function trackUsage(video, source, account, env, current, onDenied, title
     if (since) elapsed += Math.min(60000, Math.max(0, now - since));
     since = active ? now : 0;
   }
+  const last = new Map();
+  let measured = 0;
   function transferred() {
     const ranges = readRanges?.();
-    const total = ranges?.binario?.bytes + ranges?.bloques?.bytes;
-    return Number.isSafeInteger(total) && total >= 0 ? total : null;
+    for (const key of ['binario', 'bloques']) {
+      const n = ranges?.[key]?.bytes;
+      if (!Number.isSafeInteger(n) || n < 0) continue;
+      const before = last.get(key) || 0;
+      measured += n < before ? n : n - before;
+      last.set(key, n);
+    }
+    return last.size ? measured : null;
   }
   function send(playing, failure = false) {
     const seconds = Math.round(elapsed / 1000);
@@ -31,6 +50,8 @@ export function trackUsage(video, source, account, env, current, onDenied, title
     Promise.resolve(
       account.reportUsage({
         player,
+        ...(session ? { session } : {}),
+        ...(typeof genre === 'string' ? { genre: genre.slice(0, 48) } : {}),
         ...(title && playing && !seconds ? { title } : {}),
         owner,
         provider,

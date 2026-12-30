@@ -49,17 +49,72 @@ export function createSagas(dependencies, host = globalThis) {
     related = environment.document.getElementById('saga-related'),
     status = environment.document.getElementById('saga-status'),
     cache = new Map();
+  const fixedGroups = groups.length;
   let current = null,
     controller = null;
   const seen = (media) =>
     media.type === 'movie' &&
     (!!dependencies.store.watched['movie:' + media.id] ||
       !!dependencies.store.playbackHistory['movie:' + media.id]?.completed);
+  const order = environment.document.getElementById('saga-order');
+  let chronological = false;
+  if (order)
+    order.onclick = () => {
+      chronological = !chronological;
+      render();
+    };
+  const timelines = {
+    alien: [70981, 126889, 348, 945961, 679, 8077, 8078],
+    fast: [9799, 584, 13804, 51497, 82992, 9615, 168259, 337339, 384018, 385128, 385687],
+    indy: [87, 85, 89, 217, 335977],
+    monsters: [62211, 585],
+    hunger: [695721, 1300968, 70160, 101299, 131631, 131634],
+    quiet: [762441, 447332, 520763],
+    purge: [442249, 158015, 238636, 316727, 602223],
+    insidious: [280092, 406563, 49018, 91586, 614479],
+    annabelle: [396422, 250546, 521029],
+    kings: [476669, 207703, 343668],
+    underworld: [12437, 277, 834, 52520, 346672],
+    monster: [293167, 124905, 373571, 399566, 823464],
+    dceu: [
+      297762, 464052, 49521, 209112, 297761, 141052, 297802, 287947, 495764, 436969, 436270, 594767,
+      298618, 565770, 572802,
+    ],
+    xmen: [
+      49538, 127585, 2080, 246655, 320288, 36657, 36658, 36668, 76170, 293660, 383498, 340102,
+      263115,
+    ],
+
+    'star-wars': [1893, 1894, 1895, 11, 1891, 1892, 140607, 181808, 181812],
+    infinity: [
+      1771, 299537, 1726, 10138, 1724, 10195, 24428, 76338, 68721, 100402, 118340, 283995, 99861,
+      102899, 271110, 284054, 315635, 284052, 284053, 363088, 299536, 299534, 429617,
+    ],
+  };
   function render() {
     if (!current) return;
     const info = find(current);
     if (!info) return;
-    const items = [...info.group.items].sort((a, b) => a.date.localeCompare(b.date)),
+    const timeline = timelines[info.group.id];
+    const middle = info.group.universe === 'middle-earth' || info.group === universe;
+    if (order) {
+      order.hidden = !timeline && !middle;
+      order.textContent = chronological ? 'Orden de estreno' : 'Orden cronológico';
+    }
+    const items =
+        chronological && middle
+          ? [
+              universe.items.at(-1),
+              ...groups.find((g) => g.id === 'hobbit').items,
+              ...groups.find((g) => g.id === 'lotr').items,
+            ]
+          : [...info.group.items].sort((a, b) =>
+              chronological && timeline
+                ? (timeline.includes(+a.id) ? timeline.indexOf(+a.id) : Infinity) -
+                    (timeline.includes(+b.id) ? timeline.indexOf(+b.id) : Infinity) ||
+                  a.date.localeCompare(b.date)
+                : a.date.localeCompare(b.date),
+            ),
       position = items.findIndex((m) => key(m) === key(current)) + 1;
     environment.document.getElementById('saga-heading').textContent =
       (info.group === universe ? 'Universo ' : 'Saga ') + info.group.name;
@@ -68,7 +123,7 @@ export function createSagas(dependencies, host = globalThis) {
       position +
       ' de ' +
       items.length +
-      ' · Orden de estreno';
+      (chronological ? ' · Orden cronológico' : ' · Orden de estreno');
     const fill = (list, target) => {
       target.replaceChildren();
       for (const item of list) {
@@ -93,6 +148,7 @@ export function createSagas(dependencies, host = globalThis) {
       }
     };
     fill(items, rail);
+    if (chronological && middle) info.related = [];
     fill(info.related, related);
     environment.document.getElementById('saga-universe-heading').hidden = !info.related.length;
     environment.document.getElementById('saga-universe-heading').textContent =
@@ -102,6 +158,7 @@ export function createSagas(dependencies, host = globalThis) {
   function clear() {
     controller?.abort();
     controller = null;
+    chronological = false;
     current = null;
     root.hidden = true;
     rail.replaceChildren();
@@ -128,6 +185,7 @@ export function createSagas(dependencies, host = globalThis) {
           !data.results?.some((m) => key(m) === key(media))
         )
           return;
+        if (groups.length >= fixedGroups + 24) groups.splice(fixedGroups, 1);
         groups.push({ name: data.name, items: data.results });
         current = media;
         root.hidden = false;
@@ -168,6 +226,7 @@ export function createSagas(dependencies, host = globalThis) {
           if (data.success === false || String(data.id) !== item.id || data.type !== item.type)
             throw Error('identity');
           if (!valid()) return;
+          if (cache.size >= 120) cache.delete(cache.keys().next().value);
           cache.set(key(item), {
             poster: dependencies.metadata.safeImage(data.poster),
             backdrop: dependencies.metadata.safeImage(data.backdrop),

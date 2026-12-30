@@ -375,6 +375,7 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
       environment.window.scrollTo(0, 0);
     }
     const ticket = ++catalogState.request;
+    if (!append) catalogState.people = [];
     catalogState.searchTerm = q;
     if (!append) {
       catalogState.page = 1;
@@ -440,7 +441,13 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
             return null;
           }));
         if (ticket !== catalogState.request) return;
-        if (!append && !data?.results?.length && ![401, 403, 429].includes(failure?.status)) {
+        if (!append) catalogState.people = data?.people || [];
+        if (
+          !append &&
+          !catalogState.people.length &&
+          !data?.results?.length &&
+          ![401, 403, 429].includes(failure?.status)
+        ) {
           data =
             (await searchPublicLists(
               dependencies.api,
@@ -456,7 +463,7 @@ export function createSearch(dependencies, catalogState, host = globalThis) {
           .map(dependencies.media.normalize)
           .filter((m) => /^\d+$/.test(m.id));
         if (year) fresh = fresh.filter((item) => String(item.year).slice(0, 4) === year);
-        if (!append && !fresh.length && dependencies.searchMatch) {
+        if (!append && !fresh.length && !catalogState.people?.length && dependencies.searchMatch) {
           fresh = dependencies.searchMatch
             .rank(q, dependencies.catalog.searchCandidates())
             .filter((m) => m.type !== 'anime');
@@ -875,7 +882,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
     provider ??= dependencies.dom.$('provider-select')?.value || '';
     const key = dependencies.media.key(m);
     const owner = dependencies.account?.user?.id;
-    const session = { owner };
+    const session = { owner, usageId: environment.crypto?.randomUUID?.() };
     catalogState.playbackSession = session;
     const current = () =>
       catalogState.playbackSession === session && dependencies.account?.user?.id === owner;
@@ -918,6 +925,7 @@ export function createPlay(dependencies, catalogState, host = globalThis) {
     dependencies.player.play(m, playbackEpisode, start, progress, {
       provider: playback?.provider && !provider ? undefined : provider,
       resume: playback && provider ? { ...playback, provider, resumeSource: undefined } : playback,
+      usageId: session.usageId,
       onEpisodeEnded: (next) => {
         if (current() && started) dependencies.catalog.queueNextEpisode(m, nums, next);
       },

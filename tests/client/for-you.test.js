@@ -154,3 +154,11 @@ it('las tendencias excluyen episodios vistos, series pendientes y títulos ya re
   expect(profile.community.map((m) => m.id)).toEqual(['1']);
   expect(ids(profile)).toEqual(['movie:2']);
 });
+it('separa un género favorito sin repetir las recomendaciones principales', () => {
+  const profile = rankForYou({
+    favorites: { 'movie:99': movie(99, ['Acción']) },
+    candidates: Array.from({ length: 36 }, (_, i) => movie(i + 1, ['Action'])),
+  });
+  expect(profile.favoriteGenre.name).toBe('Acción');
+  expect(profile.favoriteGenre.items.some((item) => profile.results.includes(item))).toBe(false);
+});

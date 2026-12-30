@@ -13,6 +13,9 @@ export async function cleanUsage(env, now) {
           'DELETE FROM playback_usage WHERE rowid IN (SELECT rowid FROM playback_usage WHERE day < ? LIMIT 500)',
         )
         .bind(day - 180),
+      db
+        .prepare("DELETE FROM app_settings WHERE setting_key LIKE 'stop:%' AND updated_at<?")
+        .bind(now - 180000),
       db.prepare('DELETE FROM active_players WHERE expires <= ?').bind(now),
     ]);
   } catch {

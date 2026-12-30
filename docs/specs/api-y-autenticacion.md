@@ -167,3 +167,11 @@ Cada cuenta ve el anuncio en una ventana centrada cuando la página está visibl
 ## Actividad administrativa (FGX-194)
 
 Solo los administradores pueden consultar el historial de otra cuenta mediante GET /api/account/admin/control?viewings=ID. Devuelve 25 sesiones por página, ordenadas por inicio descendente, con cursor before y búsqueda opcional q por título. La vista agrupa las horas en Argentina. El dispositivo y el proveedor corresponden a la actividad en vivo y no se atribuyen a sesiones históricas.
+
+### FGX-195
+
+El límite mensual global de LatinoBrid y AIOStreams suma los bytes estimados de todas las cuentas en el mes de Argentina. Cero desactiva el límite. El panel muestra proyección y avisos al 80, 90 y 100 %. El administrador puede bloquear proveedores y detener una reproducción al siguiente informe. La migración 0014 asocia informes nuevos a sesión, usuario y proveedor. El resumen personal muestra días, títulos, géneros y consumo con los registros disponibles.
+
+### FGX-196
+
+Actividad permite comparar los últimos 30 días calendario con el total ingresado de TorBox sin enviarlo al servidor. Cada contador de transferencia se acumula por separado. El resumen personal consulta D1 en un lote.

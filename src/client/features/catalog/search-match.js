@@ -43,7 +43,9 @@ export function createSearchMatch() {
     if (!tokens.length) return 0;
     let errors = 0;
     for (const token of tokens) {
-      const best = Math.min(distance(token, target), ...words.map((word) => distance(token, word)));
+      const compare = (word) =>
+        Math.abs(token.length - word.length) > 2 ? 3 : distance(token, word);
+      const best = Math.min(compare(target), ...words.map(compare));
       if (best > (token.length < 4 ? 0 : token.length < 8 ? 1 : 2)) return 0;
       errors += best;
     }
@@ -57,7 +59,13 @@ export function createSearchMatch() {
     }
     const seen = new Set();
     return items
-      .map((item) => ({ item, score: score(query, item.title) }))
+      .map((item) => ({
+        item,
+        score: Math.max(
+          score(query, item.title),
+          item.originalTitle ? score(query, item.originalTitle) : 0,
+        ),
+      }))
       .filter(({ item, score }) => {
         const key = item.type + ':' + item.id;
         if (!score || seen.has(key)) return false;

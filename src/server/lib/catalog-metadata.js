@@ -90,8 +90,26 @@ async function load(route, params, signal) {
       ),
     };
   }
-  if (route === 'search')
-    return list(await read('search/' + type, { query: q, page, include_adult: 'false' }), type);
+  if (route === 'search') {
+    const raw = await read('search/' + type, { query: q, page, include_adult: 'false' });
+    const data = list(raw, type);
+    const people = raw.results
+      .filter(
+        (p) =>
+          p.media_type === 'person' &&
+          !p.adult &&
+          Number.isSafeInteger(p.id) &&
+          typeof p.name === 'string',
+      )
+      .slice(0, 8)
+      .map((p) => ({
+        id: String(p.id),
+        name: p.name.slice(0, 100),
+        image: portrait(p.profile_path),
+        role: p.known_for_department === 'Directing' ? 'director' : 'actor',
+      }));
+    return people.length ? { ...data, people } : data;
+  }
   if (route === 'season') {
     const data = await read('tv/' + id + '/season/' + season);
     if (String(data.season_number) !== season || !Array.isArray(data.episodes))
