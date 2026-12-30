@@ -428,3 +428,40 @@ it('separa permisos, orden de pausa, uso por sesión y cuota global', async () =
   assert.equal((await pulse({ bytes: 0 })).status, 200);
   sqlite.close();
 });
+it('comparte solo títulos, valida propietario y versión y permite revocar', async () => {
+  const { call, signIn } = await setup(),
+    a = await signIn('juan', 'amigo6'),
+    b = await signIn('franlopez', 'admin6pass'),
+    c = await signIn('frangallardo', 'admin6pass');
+  const save = (who, data) => call('lists', 'PUT', data, who);
+  const read = async (who) => (await (await call('lists', 'GET', undefined, who)).json()).lists;
+  const data = {
+    name: 'Viernes',
+    titles: [
+      {
+        id: '7',
+        type: 'movie',
+        title: 'Una peli',
+        progress: 100,
+        poster: 'https://example.com/secret',
+      },
+    ],
+    readers: ['franlopez'],
+  };
+  const { id } = await (await save(a, data)).json();
+  assert.ok(id);
+  const [shared] = await read(b);
+  assert.equal(shared.mine, 0);
+  assert.equal(shared.titles[0].progress, undefined);
+  assert.equal(shared.titles[0].poster, '');
+  assert.deepEqual(shared.readers, []);
+  assert.deepEqual(await read(c), []);
+  const edit = { ...data, id, revision: 1, readers: [] };
+  assert.equal((await save(b, edit)).status, 409);
+  assert.equal((await save(b, { ...edit, remove: true })).status, 409);
+  assert.equal((await save(a, edit)).status, 200);
+  assert.deepEqual(await read(b), []);
+  assert.equal((await save(a, edit)).status, 409);
+  assert.equal((await save(a, { id, revision: 2, remove: true })).status, 200);
+  assert.deepEqual(await read(a), []);
+});

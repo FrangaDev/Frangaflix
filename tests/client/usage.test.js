@@ -104,3 +104,17 @@ it('conserva medidas parciales y separa reinicios de cada contador', () => {
   finish();
   expect(reports).toEqual([500, 20, 60]);
 });
+import { createChapterLookup } from '../../src/client/features/player/chapters.js';
+it('una consulta fallida no agrega marcas y un cambio de episodio descarta la respuesta anterior', async () => {
+  const signal = new AbortController();
+  const lookup = createChapterLookup({
+    Date,
+    fetch: async (url) => {
+      if (url.endsWith('episode=1')) throw Error('red');
+      signal.abort();
+      return Response.json({ intro: { start: 1, end: 2 } });
+    },
+  });
+  expect(await lookup('tt0773262', 1, 1, signal.signal)).toBeUndefined();
+  expect(await lookup('tt0773262', 1, 2, signal.signal)).toBeUndefined();
+});

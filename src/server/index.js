@@ -1,4 +1,5 @@
 // @ts-check
+import { episodeMarks } from './lib/episode-marks.js';
 import { Hono } from 'hono';
 import { authenticate } from './lib/auth.js';
 import { accountRoute } from './routes/account.js';
@@ -51,6 +52,7 @@ export async function protectProviders(c, next) {
 const app = new Hono();
 app.use('/api/*', protectProviders);
 // Cada handler conserva sus controles de método, origen y autorización.
+app.get('/api/frame/chapters', (c) => episodeMarks(c.req.raw));
 app.all('/api/frame/*', (c) => frameRoute(c.req.raw, c.env, c.get('providerUser')));
 app.all('/api/account/*', (c) => accountRoute(c.req.raw, c.env));
 app.all('/api/cast/*', (c) => castRoute(c.req.raw, c.env));

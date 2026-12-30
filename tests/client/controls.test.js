@@ -15,6 +15,14 @@ describe('controls', () => {
     const context = {
       window: {},
       document,
+      fetch: async (url) => {
+        assert.equal(url, '/api/frame/chapters?imdb=tt0773262&season=1&episode=2');
+        return Response.json({
+          intro: { start: 50, end: 75 },
+          recap: { start: 0, end: 20 },
+          credits: { start: 220, end: 239 },
+        });
+      },
       CaptionSettings: { getVertical: () => captionVertical },
       FxPreferences: { get: (k) => prefs[k], set: (k, v) => (prefs[k] = v) },
       AbortController,
@@ -80,7 +88,7 @@ describe('controls', () => {
     };
     const api = context.FxControls.mount(
         video,
-        { title: 'Prueba', type: 'tv' },
+        { title: 'Prueba', type: 'tv', imdb: 'tt0773262' },
         { season: 1, episode: 2 },
         895,
       ),
@@ -94,6 +102,25 @@ describe('controls', () => {
     assert.equal(q('.fx-seek').value, '250');
     assert.equal(q('.fx-resume').hidden, false);
     assert.equal(q('.fx-resume-time').textContent, '14:55');
+    assert.equal(q('.fx-skip').hidden, true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const [at, end, label] of [
+      [60, 75, 'intro'],
+      [3, 20, 'resumen'],
+      [222, 239, 'créditos'],
+    ]) {
+      video.currentTime = at;
+      api.update();
+      const skip = q('.fx-skip');
+      assert.equal(skip.hidden, false);
+      assert.equal(skip.textContent, 'Saltar ' + label);
+      assert.equal(video.currentTime, at);
+      skip.click();
+      assert.equal(video.currentTime, end);
+      api.update();
+      assert.equal(skip.hidden, true);
+    }
+    video.currentTime = 60;
     const destinations = [];
     api.setPendingSeek(130, (at) => destinations.push(at));
     video.currentTime = 0;

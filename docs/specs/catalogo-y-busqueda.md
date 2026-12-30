@@ -381,3 +381,7 @@ Se admiten títulos originales y personas en la búsqueda. Inicio combina sugere
 ### FGX-196
 
 Las sugerencias se agrupan por tipo conservando la primera categoría por relevancia. El género favorito aparece si quedan tres títulos adicionales. Hay catorce cronologías adicionales, orientativas en universos con líneas paralelas. Se mantienen 24 colecciones dinámicas y 120 metadatos de saga en memoria.
+
+### FGX-197
+
+Mi lista organiza favoritos en listas de hasta 100 títulos con orden y tiempo estimado sobre datos conocidos. La campana conserva hasta 80 avisos por navegador y cuenta. Los estrenos dependen de fechas conocidas y las novedades de series se obtienen del calendario de Inicio y Mi lista.
