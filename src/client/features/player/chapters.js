@@ -50,9 +50,23 @@ export function skipAt(video, episode, time, duration) {
   }
 }
 
+export function snapshotMarks(row) {
+  const marks = {};
+  if (!Array.isArray(row)) return marks;
+  for (const [i, type] of ['recap', 'intro', 'credits'].entries()) {
+    if (!Array.isArray(row[i])) continue;
+    const [start, stop] = row[i];
+    const scene = row[3]?.[0];
+    const end = i === 2 && scene >= start && scene < stop ? scene : stop;
+    if (Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start < end)
+      marks[type] = { start: start / 1000, end: end / 1000 };
+  }
+  return marks;
+}
 // Solo datos auxiliares. La carga de video nunca depende de esta consulta.
 export function createChapterLookup(env) {
   const cache = new Map();
+  let lastShow;
   return async function lookup(imdb, season, episode, signal) {
     if (
       !env.fetch ||
@@ -63,6 +77,25 @@ export function createChapterLookup(env) {
     const url = '/api/frame/chapters?imdb=' + imdb + '&season=' + season + '&episode=' + episode;
     const entry = cache.get(url);
     if (entry?.until > env.Date.now()) return entry.marks;
+    let local = {};
+    try {
+      if (lastShow?.id !== imdb) {
+        const result = await env.fetch('/chapters/' + (Number(imdb.slice(2)) % 64) + '.json', {
+          signal,
+          credentials: 'omit',
+        });
+        if (result.ok) {
+          const data = await result.json();
+          if (signal.aborted) return;
+          lastShow = { id: imdb, rows: data?.[imdb] };
+        }
+      }
+      if (lastShow?.id === imdb) local = snapshotMarks(lastShow.rows?.[season + ':' + episode]);
+    } catch {
+      /* La API sigue disponible cuando falta el archivo local. */
+    }
+    if (signal.aborted) return;
+    if (Object.keys(local).length) return local;
     try {
       const res = await env.fetch(url, { signal, credentials: 'same-origin' });
       if (!res.ok) return;

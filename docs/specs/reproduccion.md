@@ -195,3 +195,7 @@ El modo ahorro prioriza fuentes pequeñas y limita la calidad adaptativa. La est
 ### FGX-198
 
 Los controles web de series consultan /api/frame/chapters en paralelo. Ante ausencia de una marca local activa, IntroDB puede aportar resumen, intro o créditos. Solo se salta al pulsar el botón, con duración conocida. No se envían datos de cuenta o fuente a IntroDB. La consulta se cancela al desmontar los controles. Las ediciones pueden diferir y no hay cobertura garantizada.
+
+### FGX-199
+
+Las marcas locales del archivo mantienen prioridad. Los controles consultan una partición pública por IMDb de la colección de IntroDB, distribuida bajo ODbL. Si falta el episodio consultan la API. Ajustes muestra los intervalos disponibles de IntroDB. El reproductor no espera los tiempos ni salta automáticamente.

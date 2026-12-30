@@ -722,17 +722,57 @@ export function createControls(dependencies, host = globalThis) {
       },
     };
     active = api;
+    const summary = el('episode-marks');
+    if (summary) {
+      summary.hidden = media.type !== 'tv' || native || !episode;
+      summary.open = false;
+    }
+    const report = (message) => {
+      const p = summary?.querySelector('p');
+      if (p) p.textContent = message;
+    };
     if (media.type === 'tv' && episode && !native) {
-      const imdb = dependencies.metadata?.get?.(media)?.imdb || media.imdb;
-      void lookup(imdb, episode.season, episode.episode, controller.signal).then((marks) => {
-        if (disposed || !marks) return;
-        extra = marks;
-        const target = playback();
-        updateSkip(
-          target === v && pendingSeek ? pendingSeek.time : target.currentTime,
-          target === v && pendingSeek ? pendingSeek.duration : target.duration,
+      let requested = false;
+      function loadMarks() {
+        if (disposed || requested) return;
+        const valid = (id) => /^tt\d{5,12}$/.test(id || '');
+        const imdb =
+          [dependencies.metadata?.get?.(media)?.imdb, media.imdb].find(valid) ||
+          dependencies.seriesId?.(media);
+        if (!valid(imdb)) {
+          report('Falta identificar la serie en IMDb.');
+          return;
+        }
+        requested = true;
+        report('Buscando marcas de IntroDB…');
+        void lookup(imdb, Number(episode.season), Number(episode.episode), controller.signal).then(
+          (marks) => {
+            if (disposed) return;
+            if (!marks) {
+              report('No se pudo consultar IntroDB.');
+              return;
+            }
+            const spans = Object.entries({ recap: 'Resumen', intro: 'Intro', credits: 'Créditos' })
+              .filter(([type]) => marks[type])
+              .map(
+                ([type, label]) =>
+                  label + ' ' + clock(marks[type].start) + ' – ' + clock(marks[type].end),
+              );
+            report(spans.join(' · ') || 'IntroDB no tiene marcas para este episodio.');
+            extra = marks;
+            const target = playback();
+            updateSkip(
+              target === v && pendingSeek ? pendingSeek.time : target.currentTime,
+              target === v && pendingSeek ? pendingSeek.duration : target.duration,
+            );
+          },
         );
-      });
+      }
+      loadMarks();
+      if (!requested) {
+        listen(v, 'loadedmetadata', loadMarks);
+        listen(v, 'playing', loadMarks);
+      }
     }
     updateVolume();
     update();

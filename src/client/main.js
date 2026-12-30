@@ -277,6 +277,7 @@ settings = createSettings({
   },
 });
 controls = createControls({
+  seriesId: (media) => series.cached(media),
   get metadata() {
     return metadata;
   },

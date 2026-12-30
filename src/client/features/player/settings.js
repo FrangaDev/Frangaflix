@@ -187,7 +187,12 @@ export function createSettings(dependencies, host = globalThis) {
   marathon.className = 'settings-autoplay';
   marathon.innerHTML =
     'Modo maratón · siguiente en 3 s <input id="fx-marathon" class="settings-autoplay-toggle" type="checkbox" role="switch">';
-  hub.append(marathon, sleep);
+  const marks = environment.document.createElement('details');
+  marks.id = 'episode-marks';
+  marks.hidden = true;
+  marks.innerHTML =
+    '<summary>Saltos del episodio</summary><p></p><a href="/chapters/README.txt" target="_blank" rel="noopener">Datos de IntroDB · ODbL</a>';
+  hub.append(marathon, sleep, marks);
   panel.addEventListener('change', refresh);
   panel.addEventListener('input', (event) => {
     if (event.target.name !== 'player-quality') refresh();

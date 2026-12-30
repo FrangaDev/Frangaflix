@@ -2,15 +2,22 @@ const endpoint = 'https://api.introdb.app/segments';
 function seconds(range, field) {
   const value = range?.[field + '_sec'],
     ms = range?.[field + '_ms'];
-  return Number.isFinite(value) ? value : Number.isFinite(ms) ? ms / 1000 : NaN;
+  if (Number.isFinite(value)) return value;
+  if (typeof value === 'string' && /^(?:\d{1,3}:)?(?:[0-5]?\d:)?\d+(?:\.\d+)?$/.test(value)) {
+    const parts = value.split(':').map(Number);
+    if (parts.slice(1).every((n) => n < 60)) return parts.reduce((a, b) => 60 * a + b, 0);
+  }
+  return Number.isFinite(ms) || (typeof ms === 'string' && /^\d+$/.test(ms))
+    ? Number(ms) / 1000
+    : NaN;
 }
 export function normalizeMarks(data, imdb, season, episode) {
   if (
     !data ||
     data.is_movie === true ||
-    data.imdb_id !== imdb ||
-    Number(data.season) !== season ||
-    Number(data.episode) !== episode
+    (data.imdb_id != null && data.imdb_id !== imdb) ||
+    (data.season != null && Number(data.season) !== season) ||
+    (data.episode != null && Number(data.episode) !== episode)
   )
     return {};
   const marks = {};

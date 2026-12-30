@@ -16,6 +16,7 @@ describe('controls', () => {
       window: {},
       document,
       fetch: async (url) => {
+        if (url.startsWith('/chapters/')) return Response.json({});
         assert.equal(url, '/api/frame/chapters?imdb=tt0773262&season=1&episode=2');
         return Response.json({
           intro: { start: 50, end: 75 },

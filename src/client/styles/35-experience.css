@@ -400,3 +400,21 @@ body.tv-mode :is(.track-choices button, .library-tabs button) {
   object-fit: cover;
   pointer-events: none;
 }
+#episode-marks {
+  padding: 12px 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  border-top: 1px solid #ffffff17;
+}
+#episode-marks summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+#episode-marks p {
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+#episode-marks a {
+  font-size: 11px;
+  color: #b8bdd3;
+}
