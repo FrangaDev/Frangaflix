@@ -1,5 +1,5 @@
 import { floatingPlayer } from './floating.js';
-import { skipAt } from './chapters.js';
+import { skipAt, createChapterLookup } from './chapters.js';
 // @ts-check
 import { createSeekPreview } from './seek-preview.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -18,6 +18,7 @@ export function createControls(dependencies, host = globalThis) {
 
   const el = (id) => environment.document.getElementById(id),
     clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const lookup = createChapterLookup(environment);
   let active = null,
     sleepTimer,
     deadline = 0;
@@ -322,6 +323,16 @@ export function createControls(dependencies, host = globalThis) {
       }
       root.classList.toggle('fx-caption-over-center', captionsOverCenter);
     }
+    let extra;
+    function updateSkip(time, duration) {
+      const chapter =
+        skipAt(v, episode, time, duration) || (extra && skipAt({}, extra, time, duration));
+      skip.hidden = !chapter;
+      if (chapter) {
+        skip.textContent = chapter.label;
+        skip.onclick = () => jump(chapter.end);
+      } else skip.onclick = null;
+    }
     function update() {
       layoutCaptions();
       const pending = playback() === v && pendingSeek;
@@ -332,12 +343,7 @@ export function createControls(dependencies, host = globalThis) {
             : 0),
         time =
           pending?.time ?? (Number.isFinite(playback().currentTime) ? playback().currentTime : 0);
-      const chapter = skipAt(v, episode, time, duration);
-      skip.hidden = !chapter;
-      if (chapter) {
-        skip.textContent = chapter.label;
-        skip.onclick = () => jump(chapter.end);
-      }
+      updateSkip(time, duration);
       const ends = duration
         ? new environment.Date(
             environment.Date.now() +
@@ -716,6 +722,18 @@ export function createControls(dependencies, host = globalThis) {
       },
     };
     active = api;
+    if (media.type === 'tv' && episode && !native) {
+      const imdb = dependencies.metadata?.get?.(media)?.imdb || media.imdb;
+      void lookup(imdb, episode.season, episode.episode, controller.signal).then((marks) => {
+        if (disposed || !marks) return;
+        extra = marks;
+        const target = playback();
+        updateSkip(
+          target === v && pendingSeek ? pendingSeek.time : target.currentTime,
+          target === v && pendingSeek ? pendingSeek.duration : target.duration,
+        );
+      });
+    }
     updateVolume();
     update();
     show();

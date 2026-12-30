@@ -49,3 +49,44 @@ export function skipAt(video, episode, time, duration) {
       return { end, label: 'Saltar resumen' };
   }
 }
+
+// Solo datos auxiliares. La carga de video nunca depende de esta consulta.
+export function createChapterLookup(env) {
+  const cache = new Map();
+  return async function lookup(imdb, season, episode, signal) {
+    if (
+      !env.fetch ||
+      !/^tt\d{5,12}$/.test(imdb || '') ||
+      ![season, episode].every((n) => Number.isInteger(n) && n > 0 && n <= 10000)
+    )
+      return;
+    const url = '/api/frame/chapters?imdb=' + imdb + '&season=' + season + '&episode=' + episode;
+    const entry = cache.get(url);
+    if (entry?.until > env.Date.now()) return entry.marks;
+    try {
+      const res = await env.fetch(url, { signal, credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (signal.aborted) return;
+      const marks = {};
+      for (const type of ['intro', 'recap', 'credits']) {
+        const span = data?.[type];
+        if (
+          Number.isFinite(span?.start) &&
+          Number.isFinite(span.end) &&
+          span.start >= 0 &&
+          span.start < span.end
+        )
+          marks[type] = span;
+      }
+      cache.set(url, {
+        marks,
+        until: env.Date.now() + (Object.keys(marks).length ? 3600000 : 300000),
+      });
+      if (cache.size > 40) cache.delete(cache.keys().next().value);
+      return marks;
+    } catch {
+      return;
+    }
+  };
+}

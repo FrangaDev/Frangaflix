@@ -277,6 +277,9 @@ settings = createSettings({
   },
 });
 controls = createControls({
+  get metadata() {
+    return metadata;
+  },
   get captions() {
     return captions;
   },

@@ -191,3 +191,7 @@ El reproductor web suma bytes de rangos completos recibidos, incluidos los de pr
 ### FGX-195
 
 El modo ahorro prioriza fuentes pequeñas y limita la calidad adaptativa. La estimación de transferencia es orientativa. En series puede volverse al episodio anterior.
+
+### FGX-198
+
+Los controles web de series consultan /api/frame/chapters en paralelo. Ante ausencia de una marca local activa, IntroDB puede aportar resumen, intro o créditos. Solo se salta al pulsar el botón, con duración conocida. No se envían datos de cuenta o fuente a IntroDB. La consulta se cancela al desmontar los controles. Las ediciones pueden diferir y no hay cobertura garantizada.
