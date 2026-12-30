@@ -371,3 +371,5 @@ Seguir viendo se dibuja desde el historial antes de consultar el catálogo. Las 
 Al continuar con progreso pendiente se busca la fuente anterior entre las disponibles del proveedor habilitado. Se conserva un identificador opaco o una referencia derivada de los metadatos, nunca el enlace temporal. La selección manual tiene prioridad. Otro episodio empieza sin esa selección.
 
 Se prioriza la panorámica de la película o serie. Si falta en el historial, se busca en Mi lista, las fichas recientes y el catálogo local por tipo e identificador. La imagen del episodio queda como respaldo antes del póster vertical.
+
+En Seguir viendo, la primera y la última portada se amplían hacia adentro para conservar sus bordes visibles al pasar el mouse (FGX-191).

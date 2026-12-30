@@ -1,3 +1,4 @@
+import { floatingPlayer } from './floating.js';
 import { skipAt } from './chapters.js';
 // @ts-check
 import { createSeekPreview } from './seek-preview.js';
@@ -275,7 +276,7 @@ export function createControls(dependencies, host = globalThis) {
         const font = Math.max(16, captionFontSize(videoBox.width, size));
         lineHeight = ((font * 1.4) / videoBox.height) * 100;
         safeLine = 100 - (4 / videoBox.height) * 100;
-        if (!shell.classList.contains('fx-idle')) {
+        if (v.ownerDocument === environment.document && !shell.classList.contains('fx-idle')) {
           const barBox = toolbar.getBoundingClientRect();
           if (barBox.height > 0 && barBox.top < videoBox.bottom) {
             safeLine = Math.min(
@@ -379,7 +380,8 @@ export function createControls(dependencies, host = globalThis) {
       q('.fx-pip').hidden =
         native ||
         dependencies.cast?.isRemote?.(v) ||
-        (!environment.document.pictureInPictureEnabled &&
+        (!environment.window.documentPictureInPicture?.requestWindow &&
+          !environment.document.pictureInPictureEnabled &&
           !v.webkitSupportsPresentationMode?.('picture-in-picture'));
     }
     function alignSettings() {
@@ -640,10 +642,12 @@ export function createControls(dependencies, host = globalThis) {
     });
     listen(v, 'enterpictureinpicture', () => announce('Imagen en imagen activada'));
     listen(v, 'leavepictureinpicture', show);
+    const floating = floatingPlayer(environment.window, v, layoutCaptions);
     async function pip() {
       try {
         if (environment.document.pictureInPictureElement)
           await environment.document.exitPictureInPicture();
+        else if (await floating.toggle()) return;
         else if (v.requestPictureInPicture) await v.requestPictureInPicture();
         else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('picture-in-picture');
         else announce('Este navegador no admite imagen en imagen.');
@@ -695,6 +699,7 @@ export function createControls(dependencies, host = globalThis) {
         update();
       },
       destroy() {
+        floating.destroy();
         preview.destroy();
         disposed = true;
         controller.abort();

@@ -177,3 +177,7 @@ El menú y sus categorías se alinean a la derecha de la barra de controles, con
 En la web, la barra, el selector de proveedor y los controles centrales comparten una superficie translúcida con contraste reforzado. Cuando el sistema reduce la transparencia o solicita más contraste se usa un fondo sólido.
 
 En Ajustes del reproductor se puede elegir un episodio publicado de la serie actual y editar ocho atajos. Los idiomas se guardan por cuenta y serie en este navegador, hasta 100 series. Intro, resumen y créditos requieren marcas de tiempo válidas. Las miniaturas se limitan a cuadros ya reproducidos y se suspende el muestreo con la pestaña oculta.
+
+## Minirreproductor con subtítulos (FGX-192)
+
+El botón Imagen en imagen usa Document Picture-in-Picture cuando está disponible. La ventana conserva el video, las pistas y el estilo de subtítulos. Al salir se restauran los controles de Frangaflix. En navegadores sin esta API se conserva la ventana nativa, cuya compatibilidad con subtítulos depende del navegador.
