@@ -178,6 +178,44 @@ export function createControls(dependencies, host = globalThis) {
       keyboardFocus = value;
       shell.classList.toggle('fx-keyboard-focus', value);
     }
+    const countdown = environment.document.createElement('span');
+    countdown.className = 'fx-skip-countdown';
+    countdown.setAttribute('aria-hidden', 'true');
+    const skipDelay = 4000;
+    let countdownAnimation;
+    let skipTimer,
+      skipKey = '';
+    function positionSkip() {
+      if (!root.clientWidth || !toolbar.offsetHeight) return;
+      const edge = root.clientWidth - toolbar.offsetLeft - toolbar.offsetWidth;
+      skip.style.setProperty('--skip-edge', edge + 'px');
+      skip.style.setProperty('--skip-above', root.clientHeight - toolbar.offsetTop + 12 + 'px');
+    }
+    function cancelCountdown() {
+      if (!countdownAnimation) return;
+      // Cambiar de tramo o cerrar el reproductor interrumpe la animación.
+      countdownAnimation.finished?.catch(() => {});
+      countdownAnimation.cancel();
+      countdownAnimation = null;
+    }
+    function startSkipCountdown() {
+      environment.clearTimeout(skipTimer);
+      cancelCountdown();
+      skip.classList.remove('skip-resting');
+      if (skipKey) {
+        countdown.hidden = false;
+        if (!environment.window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+          countdownAnimation = countdown.animate?.(
+            [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+            { duration: skipDelay, easing: 'linear', fill: 'forwards' },
+          );
+        skipTimer = environment.setTimeout(() => {
+          if (disposed) return;
+          countdown.hidden = true;
+          skip.classList.add('skip-resting');
+        }, skipDelay);
+      }
+    }
     function show() {
       shell.classList.remove('fx-idle');
       layoutCaptions();
@@ -327,11 +365,17 @@ export function createControls(dependencies, host = globalThis) {
     function updateSkip(time, duration) {
       const chapter =
         skipAt(v, episode, time, duration) || (extra && skipAt({}, extra, time, duration));
+      const nextKey = chapter ? chapter.label + ':' + chapter.end : '';
+      if (nextKey === skipKey) return;
+      skipKey = nextKey;
       skip.hidden = !chapter;
       if (chapter) {
+        positionSkip();
         skip.textContent = chapter.label;
+        skip.append(countdown);
         skip.onclick = () => jump(chapter.end);
       } else skip.onclick = null;
+      startSkipCountdown();
     }
     function update() {
       layoutCaptions();
@@ -644,6 +688,7 @@ export function createControls(dependencies, host = globalThis) {
       show();
     });
     listen(environment.document, 'fullscreenchange', () => {
+      positionSkip();
       q('.fx-fullscreen').setAttribute(
         'aria-label',
         environment.document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa',
@@ -669,6 +714,7 @@ export function createControls(dependencies, host = globalThis) {
       ? new environment.ResizeObserver(() => {
           layoutCaptions();
           alignSettings();
+          positionSkip();
         })
       : null;
     captionResize?.observe(v);
@@ -714,6 +760,8 @@ export function createControls(dependencies, host = globalThis) {
         disposed = true;
         controller.abort();
         captionResize?.disconnect();
+        environment.clearTimeout(skipTimer);
+        cancelCountdown();
         environment.clearTimeout(hideTimer);
         environment.clearTimeout(feedbackTimer);
         environment.clearTimeout(resumeTimer);
@@ -722,17 +770,57 @@ export function createControls(dependencies, host = globalThis) {
       },
     };
     active = api;
+    const summary = el('episode-marks');
+    if (summary) {
+      summary.hidden = media.type !== 'tv' || native || !episode;
+      summary.open = false;
+    }
+    const report = (message) => {
+      const p = summary?.querySelector('p');
+      if (p) p.textContent = message;
+    };
     if (media.type === 'tv' && episode && !native) {
-      const imdb = dependencies.metadata?.get?.(media)?.imdb || media.imdb;
-      void lookup(imdb, episode.season, episode.episode, controller.signal).then((marks) => {
-        if (disposed || !marks) return;
-        extra = marks;
-        const target = playback();
-        updateSkip(
-          target === v && pendingSeek ? pendingSeek.time : target.currentTime,
-          target === v && pendingSeek ? pendingSeek.duration : target.duration,
+      let requested = false;
+      function loadMarks() {
+        if (disposed || requested) return;
+        const valid = (id) => /^tt\d{5,12}$/.test(id || '');
+        const imdb =
+          [dependencies.metadata?.get?.(media)?.imdb, media.imdb].find(valid) ||
+          dependencies.seriesId?.(media);
+        if (!valid(imdb)) {
+          report('Falta identificar la serie en IMDb.');
+          return;
+        }
+        requested = true;
+        report('Buscando marcas de IntroDB…');
+        void lookup(imdb, Number(episode.season), Number(episode.episode), controller.signal).then(
+          (marks) => {
+            if (disposed) return;
+            if (!marks) {
+              report('No se pudo consultar IntroDB.');
+              return;
+            }
+            const spans = Object.entries({ recap: 'Resumen', intro: 'Intro', credits: 'Créditos' })
+              .filter(([type]) => marks[type])
+              .map(
+                ([type, label]) =>
+                  label + ' ' + clock(marks[type].start) + ' – ' + clock(marks[type].end),
+              );
+            report(spans.join(' · ') || 'IntroDB no tiene marcas para este episodio.');
+            extra = marks;
+            const target = playback();
+            updateSkip(
+              target === v && pendingSeek ? pendingSeek.time : target.currentTime,
+              target === v && pendingSeek ? pendingSeek.duration : target.duration,
+            );
+          },
         );
-      });
+      }
+      loadMarks();
+      if (!requested) {
+        listen(v, 'loadedmetadata', loadMarks);
+        listen(v, 'playing', loadMarks);
+      }
     }
     updateVolume();
     update();

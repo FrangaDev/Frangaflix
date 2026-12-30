@@ -16,6 +16,7 @@ describe('controls', () => {
       window: {},
       document,
       fetch: async (url) => {
+        if (url.startsWith('/chapters/')) return Response.json({});
         assert.equal(url, '/api/frame/chapters?imdb=tt0773262&season=1&episode=2');
         return Response.json({
           intro: { start: 50, end: 75 },
@@ -188,6 +189,34 @@ describe('controls', () => {
     const hide = [...timers.values()].at(-1);
     hide();
     assert.equal(el('player-shell').classList.contains('fx-idle'), true);
+    video.currentTime = 60;
+    api.update();
+    const jumpButton = q('.fx-skip');
+    assert.equal(jumpButton.hidden, false);
+    const rest = [...timers.values()].at(-1);
+    rest();
+    api.update();
+    assert.equal(jumpButton.classList.contains('skip-resting'), true);
+    video.currentTime = 3;
+    api.update();
+    assert.equal(jumpButton.classList.contains('skip-resting'), false);
+    [...timers.values()].at(-1)();
+    el('player').emit('pointermove', { pointerType: 'mouse' });
+    assert.equal(el('player-shell').classList.contains('fx-idle'), false);
+    assert.equal(q('.fx-skip-countdown').hidden, true);
+    assert.equal(jumpButton.textContent, 'Saltar resumen');
+    video.currentTime = 60;
+    api.update();
+    assert.equal(q('.fx-skip-countdown').hidden, false);
+    const expire = [...timers.values()].at(-1);
+    el('player').emit('pointermove', { pointerType: 'mouse' });
+    expire();
+    api.update();
+    assert.equal(q('.fx-skip-countdown').hidden, true);
+    assert.equal(jumpButton.hidden, false);
+    video.currentTime = 100;
+    api.update();
+    assert.equal(jumpButton.hidden, true);
     video.pause();
     assert.equal(el('player-shell').classList.contains('fx-idle'), false);
     const surface = q('.fx-surface');

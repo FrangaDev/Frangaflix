@@ -48,3 +48,16 @@ it('respeta sesión y descarta peticiones inválidas antes de consultar IntroDB'
   );
   expect(fetch).not.toHaveBeenCalled();
 });
+it('acepta marcas de texto sin exigir que el servicio repita todos los identificadores', () => {
+  expect(
+    normalizeMarks(
+      {
+        intro: { start_sec: '2:06', end_sec: '00:03:48' },
+        recap: { start_ms: '1000', end_sec: '125.0' },
+      },
+      imdb,
+      1,
+      2,
+    ),
+  ).toEqual({ intro: { start: 126, end: 228 }, recap: { start: 1, end: 125 } });
+});

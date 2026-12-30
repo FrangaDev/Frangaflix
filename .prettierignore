@@ -3,3 +3,4 @@ dist/
 public/catalog.json
 node_modules/
 .wrangler/
+public/chapters/*.json

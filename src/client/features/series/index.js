@@ -489,7 +489,7 @@ export function createSeries(dependencies, host = globalThis) {
       })),
     );
   }
-  return { resolve, normalizeEpisodes, seasons, normalize, legacyMap, portraits };
+  return { cached, resolve, normalizeEpisodes, seasons, normalize, legacyMap, portraits };
 }
 
 export { createNewEpisodes } from './new-episodes.js';

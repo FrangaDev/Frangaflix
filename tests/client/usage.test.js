@@ -110,6 +110,7 @@ it('una consulta fallida no agrega marcas y un cambio de episodio descarta la re
   const lookup = createChapterLookup({
     Date,
     fetch: async (url) => {
+      if (url.startsWith('/chapters/')) return Response.json({});
       if (url.endsWith('episode=1')) throw Error('red');
       signal.abort();
       return Response.json({ intro: { start: 1, end: 2 } });
