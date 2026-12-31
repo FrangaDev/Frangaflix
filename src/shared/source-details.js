@@ -66,3 +66,16 @@ export function addonDetails(raw, presentation) {
     subtitles: /\b(?:embedded subs?|subt[ií]tulos integrados)\b/i.test(text),
   };
 }
+
+export const unknownQuality = 'Sin identificar';
+
+export function sourceTier(quality, info, compatible = true) {
+  if (quality === unknownQuality) return 10;
+  const latino = info.languages?.includes('Latino');
+  if (quality === '720p') return latino ? 6 : 7;
+  if (quality !== '1080p') return 0;
+  if (!latino) return 4;
+  if (info.video === 'H.264') return info.dual ? 1 : 0;
+  if (info.video === 'HEVC') return compatible ? 2 : 5;
+  return 3;
+}

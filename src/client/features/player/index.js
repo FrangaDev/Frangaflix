@@ -25,6 +25,7 @@ import {
   preferredNuveSubtitle,
   signedAddonFile,
 } from '../../core/nuve-format.js';
+import { unknownQuality } from '../../../shared/source-details.js';
 import { describeSources } from './source-cards.js';
 import { audioLanguages, videoFormat, audioFormat } from '../../../shared/source-details.js';
 import { matchingLanguage, languageTag } from '../../../shared/track-preferences.js';
@@ -133,7 +134,9 @@ export function createPlayer(dependencies, host = globalThis) {
     aioStreamsRangeUnavailable && usesTorBoxTransport(keptAddon())
       ? sources.findIndex(
           (source) =>
-            (source.provider || currentProvider) === keptAddon() && !triedSources.has(source.url),
+            (source.provider || currentProvider) === keptAddon() &&
+            source.quality !== unknownQuality &&
+            !triedSources.has(source.url),
         )
       : -1;
   const announceSources = () =>
@@ -156,7 +159,7 @@ export function createPlayer(dependencies, host = globalThis) {
     return {
       provider: currentProvider,
       name: dependencies.sources.providerName?.(currentProvider) || currentProvider,
-      selectedIndex: Number(el('source-select').value),
+      selectedIndex: el('source-select').selectedIndex,
       items: describeSources(sources, currentProvider, dependencies.sourceHealth, environment),
     };
   }
@@ -329,7 +332,18 @@ export function createPlayer(dependencies, host = globalThis) {
     );
   }
   function rankPlaybackSources(provider, list) {
-    const ranked = rankBase(provider, viableSources(list));
+    const viable = viableSources(list);
+    const manual = viable.filter((s) => s.quality === unknownQuality);
+    return [
+      ...rankAutomatic(
+        provider,
+        viable.filter((s) => s.quality !== unknownQuality),
+      ),
+      ...manual,
+    ];
+  }
+  function rankAutomatic(provider, list) {
+    const ranked = rankBase(provider, list);
     if (playbackProfile() === 'saving') return bySize(ranked);
     const previous =
       playbackProfile() !== 'quality' &&
@@ -350,6 +364,7 @@ export function createPlayer(dependencies, host = globalThis) {
     const languageRank = dependencies.sources.languageRank;
     const selected = dependencies.preferences.get('quality');
     if (
+      usesTorBoxTransport(provider) ||
       playbackProfile() !== 'quality' ||
       (selected && selected !== 'auto' && !(provider !== 'movy' && /^movy:\d+$/.test(selected))) ||
       !quality ||
@@ -419,6 +434,7 @@ export function createPlayer(dependencies, host = globalThis) {
       .map((source, index) => ({ source, index: first + index }))
       .filter(
         ({ source }) =>
+          source.quality !== unknownQuality &&
           !triedSources.has(source.url) &&
           languageRank(source) <= languageRank(active) &&
           quality(source) > currentQuality,
@@ -2303,7 +2319,10 @@ export function createPlayer(dependencies, host = globalThis) {
         Number.isFinite(remoteVideo.currentTime) && remoteVideo.currentTime > 0
           ? remoteVideo.currentTime
           : start;
-      const light = value === 'saving' ? sources.indexOf(bySize(sources)[0]) : index;
+      const light =
+        value === 'saving'
+          ? sources.indexOf(bySize(sources.filter((s) => s.quality !== unknownQuality))[0])
+          : index;
       mount(
         light >= 0 ? light : index,
         time,
@@ -2456,6 +2475,15 @@ export function createPlayer(dependencies, host = globalThis) {
       subtitleOptions();
       el('direct-controls').hidden = false;
       el('subtitle-tools').hidden = false;
+      if (sources[0].quality === unknownQuality) {
+        const select = el('source-select');
+        select.selectedIndex = -1;
+        announceSources();
+        select.onchange = () => selectSource(Number(select.value));
+        dependencies.settings?.refresh();
+        status('Resolución sin identificar. Elegí una fuente manualmente para reproducir.');
+        return;
+      }
       const wantedMovyQuality = /^movy:(\d+)$/.exec(dependencies.preferences.get('quality') || '');
       const preferredMovySource =
         currentProvider === 'movy' && wantedMovyQuality && dependencies.sources.quality
@@ -2467,7 +2495,11 @@ export function createPlayer(dependencies, host = globalThis) {
           : -1;
       const restoredIndex =
         start > 0 && saved?.resumeSource && currentProvider === saved.provider
-          ? sources.findIndex((source) => resumeSourceKey(source, sources) === saved.resumeSource)
+          ? sources.findIndex(
+              (source) =>
+                source.quality !== unknownQuality &&
+                resumeSourceKey(source, sources) === saved.resumeSource,
+            )
           : -1;
       mount(
         restoredIndex >= 0 ? restoredIndex : Math.max(0, preferredMovySource),
@@ -2995,6 +3027,7 @@ export function createPlayer(dependencies, host = globalThis) {
         .map((source, index) => ({ source, index }))
         .filter(
           ({ source }) =>
+            source.quality !== unknownQuality &&
             !triedSources.has(source.url) &&
             (!addonRetryAt || (source.provider || currentProvider) !== currentProvider) &&
             (!pinned || (source.provider || currentProvider) === pinned),
@@ -3106,7 +3139,8 @@ export function createPlayer(dependencies, host = globalThis) {
         currentProvider,
         refreshedSources || (data.sources || []).map((s) => ({ ...s, url: safeURL(s.url) })),
       );
-      if (!sources.length) throw Error('Sin fuentes compatibles');
+      if (!sources.length || sources[0].quality === unknownQuality)
+        throw Error('Sin fuentes compatibles');
       options(
         el('source-select'),
         sources.map((s, i) => [

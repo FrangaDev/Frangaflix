@@ -238,7 +238,7 @@ export function createSourceLab(dependencies, host = globalThis) {
     get('transport').disabled = !connections.length;
     get('play').disabled = !connections.length || !hlsReady;
   }
-  function addSources(batch) {
+  function addSources(batch, counts = null) {
     const seen = new Set(found.map((source) => source.url));
     for (const source of batch || []) {
       if (!source.url || seen.has(source.url)) continue;
@@ -255,7 +255,19 @@ export function createSourceLab(dependencies, host = globalThis) {
     if (get('transport').disabled) connectionOptions();
     get('status').textContent =
       `${found.length} fuentes disponibles. Elegí una conexión y probala.`;
-    record('fuentes_disponibles', { cantidad: found.length });
+    const stats = aioStreamCounters(counts);
+    if (stats?.disponibles1080 !== undefined)
+      get('status').textContent +=
+        ' 1080p · ' +
+        stats.disponibles1080 +
+        ' / 720p · ' +
+        stats.disponibles720 +
+        ' / Sin identificar · ' +
+        stats.sinResolucion;
+    record('fuentes_disponibles', {
+      cantidad: found.length,
+      ...(stats ? { fuentesAIOStreams: stats } : {}),
+    });
   }
   async function query(event) {
     event.preventDefault();
@@ -318,7 +330,7 @@ export function createSourceLab(dependencies, host = globalThis) {
         record('sin_fuentes');
         return;
       }
-      addSources(result.sources);
+      addSources(result.sources, result.aioStreams);
       unsubscribe = result.subscribeAdditional?.((batch) => {
         if (!current.signal.aborted) addSources(batch);
       });

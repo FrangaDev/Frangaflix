@@ -119,3 +119,26 @@ it('una consulta fallida no agrega marcas y un cambio de episodio descarta la re
   expect(await lookup('tt0773262', 1, 1, signal.signal)).toBeUndefined();
   expect(await lookup('tt0773262', 1, 2, signal.signal)).toBeUndefined();
 });
+
+it('recomienda AVC latino y reserva la calidad desconocida para selección manual', () => {
+  const host = { window: { MediaSource: { isTypeSupported: () => true } }, Date };
+  const details = { video: 'H.264', languages: ['Latino'] };
+  const rows = describeSources(
+    [
+      { quality: 'Sin identificar', details },
+      { quality: '720p', details },
+      { quality: '1080p', details: { ...details, video: 'HEVC' } },
+      { quality: '1080p', details: { ...details, dual: true } },
+      { quality: '1080p', details },
+    ],
+    'latinobrid',
+    null,
+    host,
+  );
+  expect(rows.sort((a, b) => b.score - a.score).map((r) => r.index)).toEqual([4, 3, 2, 1, 0]);
+  expect(rows[0].recommended).toBe(true);
+  expect(
+    describeSources([{ quality: 'Sin identificar', details }], 'aiostreams', null, host)[0]
+      .recommended,
+  ).toBeFalsy();
+});

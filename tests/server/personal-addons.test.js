@@ -653,7 +653,7 @@ describe('complementos privados de la cuenta', () => {
     expect(upstream).toHaveBeenCalledTimes(4);
   });
 
-  it('busca todas las fuentes de AIOStreams y limita la ficha a 1080p', async () => {
+  it('busca todas las fuentes de AIOStreams y prioriza Full HD antes de HD y manual', async () => {
     const { request } = await fixture();
     const upstream = vi
       .fn()
@@ -690,18 +690,20 @@ describe('complementos privados de la cuenta', () => {
       ['1080p', 'mkv'],
       ['1080p', 'mp4'],
       ['1080p', 'mkv'],
+      ['720p', 'mkv'],
+      ['Sin identificar', 'mkv'],
     ]);
 
-    upstream.mockResolvedValueOnce(Response.json({ streams: nonMatching }));
+    upstream.mockResolvedValueOnce(Response.json({ streams: nonMatching.slice(2) }));
     const empty = await request(streams, 'alice');
     expect(empty.status).toBe(422);
     expect(await empty.json()).toMatchObject({
-      code: 'AIOSTREAMS_NO_1080P',
-      aioStreams: { calidad: 4 },
+      code: 'AIOSTREAMS_NO_HD',
+      aioStreams: { calidad: 2 },
     });
   });
 
-  it('conecta LatinoBrid y entrega únicamente fuentes privadas Full HD', async () => {
+  it('conecta LatinoBrid y entrega fuentes privadas Full HD y HD', async () => {
     const { request } = await fixture();
     const url = 'https://latinobrid.stremx.net/config_prueba/manifest.json';
     const upstream = vi
@@ -738,7 +740,7 @@ describe('complementos privados de la cuenta', () => {
         'alice',
       )
     ).json();
-    expect(result.sources).toHaveLength(4);
+    expect(result.sources).toHaveLength(5);
     expect(result.sources.find((s) => s.details?.video === 'H.264')?.details).toMatchObject({
       torbox: true,
       dual: true,
@@ -746,9 +748,14 @@ describe('complementos privados de la cuenta', () => {
       release: 'WEB-DL',
       audio: 'Dolby Digital Plus',
     });
-    expect(new Set(result.sources.map((s) => s.sourceId)).size).toBe(4);
-    for (const source of result.sources)
-      expect(source).toMatchObject({ provider: 'latinobrid', quality: '1080p', type: 'mkv' });
+    expect(new Set(result.sources.map((s) => s.sourceId)).size).toBe(5);
+    expect(result.sources.map((s) => s.quality)).toEqual([
+      '1080p',
+      '1080p',
+      '1080p',
+      '1080p',
+      '720p',
+    ]);
     expect(JSON.stringify(result)).not.toMatch(/config_prueba|fixture.tb-cdn/);
     upstream.mockResolvedValueOnce(
       Response.json({ streams: [{ title: '1080p', url: 'https://example.org/private.mkv' }] }),
@@ -1090,3 +1097,50 @@ it.each(['aiostreams', 'latinobrid'])(
     expect((await request(large, 'bob', null, 'bytes=0-3')).status).toBe(403);
   },
 );
+
+it('clasifica un episodio antes del límite de 48 sin divulgar rutas de TorBox', async () => {
+  const { request } = await fixture();
+  const cdn = 'https://fixture.tb-cdn.io/';
+  const upstream = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: 'aiostreams.fixture', resources: ['stream'] }))
+    .mockResolvedValueOnce(
+      Response.json({
+        streams: [
+          ...Array.from({ length: 49 }, (_, i) => ({ name: 'Comet 720p', url: cdn + i + '.mkv' })),
+          { name: '[P2P] Comet 720p', url: cdn + 'peer.mkv' },
+          {
+            name: '[TB ⚡] Comet 1080p',
+            description: 'AVC DD+ 846 MB Latino',
+            behaviorHints: { filename: 'Ben 10 (2005) - S01E01.mkv' },
+            url: cdn + 'secret.mkv',
+          },
+          { name: 'Torrentio FHD', description: 'Latino English x264', url: cdn + 'dual.mkv' },
+        ],
+      }),
+    );
+  vi.stubGlobal('fetch', upstream);
+  await request('/api/account/addons', 'alice', { provider: 'aiostreams', url: aio });
+  const result = await (
+    await request(
+      '/api/frame/stream?id=4686&type=tv&provider=aiostreams&imdb=tt0760437&season=1&episode=1',
+      'alice',
+    )
+  ).json();
+  expect(String(upstream.mock.calls[1][0].url || upstream.mock.calls[1][0])).toContain(
+    '/series/tt0760437:1:1.json',
+  );
+  expect(result.aioStreams).toMatchObject({
+    total: 52,
+    p2p: 1,
+    disponibles1080: 2,
+    disponibles720: 46,
+    limiteLista: 3,
+  });
+  expect(result.sources[0]).toMatchObject({
+    quality: '1080p',
+    details: { languages: ['Latino'], video: 'H.264', dual: false },
+  });
+  expect(result.sources[1].details.dual).toBe(true);
+  expect(JSON.stringify(result)).not.toMatch(/secret.mkv|fixture.tb-cdn/);
+});
