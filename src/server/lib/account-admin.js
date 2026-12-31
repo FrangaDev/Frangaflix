@@ -26,7 +26,7 @@ function validatePassword(password) {
   if (typeof password !== 'string' || password.length < 6 || password.length > 256)
     throw Error('La contraseña debe tener entre 6 y 256 caracteres.');
 }
-export async function bodyJSON(request) {
+export async function bodyJSON(request, maxBytes = 4096) {
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type') || ''))
     throw Error('Se requiere JSON.');
   const reader = request.body?.getReader();
@@ -38,7 +38,7 @@ export async function bodyJSON(request) {
       const { done, value } = await reader.read();
       if (done) break;
       length += value.length;
-      if (length > 4096) throw Error('Demasiados datos.');
+      if (length > maxBytes) throw Error('Demasiados datos.');
       chunks.push(value);
     }
   } finally {

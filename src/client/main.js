@@ -489,3 +489,5 @@ mountInstall(window);
 mountAppearance(account);
 mountRailDrag(document);
 catalog.start();
+
+document.getElementById('live-tv-link')?.addEventListener('click', () => location.assign('/tv/'));

@@ -11,6 +11,7 @@ const contract = await validateFrontend(new URL('src/client/', root), output, un
   'index.html',
   'laboratorio/index.html',
   'admin/index.html',
+  'tv/index.html',
 ]);
 
 for (const file of await readdir(new URL('assets/', output))) {

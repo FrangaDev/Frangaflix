@@ -633,3 +633,13 @@ body.admin-page {
   color: #75e3bf;
   font-variant-numeric: tabular-nums;
 }
+@media (max-width: 620px) {
+  .admin-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .admin-bar .wordmark {
+    font-size: 16px;
+  }
+}

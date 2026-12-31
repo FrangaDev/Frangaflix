@@ -1,3 +1,4 @@
+import { liveTV } from '../lib/live-tv.js';
 import { personalLists } from '../lib/personal-lists.js';
 import { editCollections } from '../lib/collection-updates.js';
 import { control, device, announcement } from '../lib/control.js';
@@ -160,6 +161,7 @@ export async function accountRoute(request, env, options) {
     if (
       ![
         '/api/account/session',
+        '/api/account/tv',
         '/api/account/viewings',
         '/api/account/trends',
         '/api/account/usage',
@@ -200,6 +202,8 @@ export async function accountRoute(request, env, options) {
       );
       return reply({ user: result.user }, 200, { 'Set-Cookie': result.cookie });
     }
+    if (route === '/api/account/tv')
+      return await liveTV(request, env, await authenticate(request, env, options), reply);
     if (route === '/api/account/password') {
       if (request.method !== 'POST') return reply({ error: 'Método no permitido.' }, 405);
       if (request.headers.get('Origin') !== url.origin)
