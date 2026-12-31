@@ -11,3 +11,5 @@
 ## NautaTV
 
 Administrar TV → Listas y guía → Conectar NautaTV. La administración consulta los catálogos de Stremio y elige uno para publicar. Se admite exclusivamente el dominio HTTPS nautatv.kozow.com, sin redirecciones de API. La ruta personal y los identificadores se guardan cifrados por lista y entorno. Los canales se importan como instantánea. Al sintonizar, Pages verifica el permiso y consulta la señal bajo demanda. Solo se admiten enlaces directos HTTPS sin el identificador privado y sin cabeceras de proxy. El navegador debe poder reproducirlos directamente.
+
+En Workers se usa redirección manual para la API de NautaTV. El panel distingue redirecciones, errores HTTP, fallos de red y tiempo agotado sin publicar rutas privadas.

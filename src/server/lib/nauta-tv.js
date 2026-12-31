@@ -17,15 +17,27 @@ function connection(value, signal) {
     let response;
     try {
       response = await fetch(base + path, {
-        redirect: 'error',
+        // Workers solo admite manual o follow. Nunca reenviar la ruta personal.
+        redirect: 'manual',
         headers: { Accept: 'application/json' },
         signal: timeout,
       });
     } catch {
-      invalid('No se pudo conectar con NautaTV al consultar ' + stage + '.', 502);
+      if (timeout.aborted)
+        invalid('Se agotó el tiempo de consulta de NautaTV en ' + stage + '.', 504);
+      invalid('No se recibió una respuesta de red de NautaTV al consultar ' + stage + '.', 502);
     }
     if (!response.ok) {
       await response.body?.cancel();
+      if (response.status >= 300 && response.status < 400)
+        invalid(
+          'NautaTV redirigió la consulta de ' +
+            stage +
+            ' (HTTP ' +
+            response.status +
+            '). Revisá que el manifiesto sea la dirección definitiva.',
+          502,
+        );
       invalid('NautaTV devolvió HTTP ' + response.status + ' al consultar ' + stage + '.', 502);
     }
     try {

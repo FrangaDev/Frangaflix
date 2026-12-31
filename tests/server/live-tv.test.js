@@ -1,3 +1,4 @@
+import { nautaCatalog } from '../../src/server/lib/nauta-tv.js';
 import { liveTV } from '../../src/server/lib/live-tv.js';
 import { it, expect, vi } from 'vitest';
 import { database } from '../fixtures/d1-fixture.mjs';
@@ -159,6 +160,33 @@ it('NautaTV consulta el manifiesto y resuelve la señal solo al sintonizar, sin 
     expect(upstream).toHaveBeenCalledTimes(4);
     upstream.mockResolvedValueOnce(Response.json({ streams: [{ url: base + 'token' }] }));
     await expect(run(admin, undefined, query)).rejects.toMatchObject({ status: 422 });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('usa redirección manual en Workers y no reenvía el enlace personal de NautaTV', async () => {
+  const manifest = 'https://nautatv.kozow.com/u/fixture-private/manifest.json';
+  const upstream = vi
+    .fn()
+    .mockResolvedValueOnce(Response.redirect('https://example.org/fixture-private', 302))
+    .mockRejectedValueOnce(Error(manifest));
+  vi.stubGlobal('fetch', upstream);
+  try {
+    const load = () => nautaCatalog(manifest, undefined, new AbortController().signal);
+    await expect(load()).rejects.toMatchObject({
+      status: 502,
+      message: expect.stringContaining('HTTP 302'),
+    });
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(upstream).toHaveBeenCalledWith(
+      manifest,
+      expect.objectContaining({ redirect: 'manual' }),
+    );
+    await expect(load()).rejects.toMatchObject({
+      status: 502,
+      message: expect.not.stringContaining('fixture-private'),
+    });
   } finally {
     vi.unstubAllGlobals();
   }
