@@ -203,9 +203,12 @@ un archivo disponible del mismo complemento desde ese punto al terminar la esper
 En una lectura de rango con pase de sesión, Pages repite una consulta de D1 si esta falla antes
 de pedir el bloque al proveedor. La consulta sigue verificando la vigencia de la sesión y el
 estado de la cuenta.
-La ficha y el laboratorio muestran hasta 48 fuentes de AIOStreams identificadas como 1080p.
-El filtro se aplica antes del límite de la lista. Si faltan fuentes de 1080p, la consulta lo indica.
-Al quedarse sin fuentes, el informe del laboratorio cuenta los avisos y los motivos de descarte.
+AIOStreams y LatinoBrid ordenan las fuentes antes de limitar la respuesta a 48.
+Se evalúan resolución declarada, nombre, archivo, descripción y ruta del archivo en ese orden.
+Se priorizan 1080p con audio latino H.264, dual latino H.264, latino HEVC compatible,
+otras opciones de 1080p y finalmente 720p. Las fuentes sin resolución son de elección manual.
+Se conservan los filtros de destino, permisos y tamaño. El laboratorio cuenta resoluciones y
+motivos de descarte sin publicar enlaces privados.
 La redirección de video admite los dominios de CDN publicados por TorBox, incluido `tb-cdn.cx`.
 El laboratorio informa el HTTP y el código de un fallo al resolver o leer el primer rango, y
 detiene ese intento. [Dominios de TorBox](https://support.torbox.app/en/articles/12667085-torbox-is-being-blocked-by-my-anti-virus-software)

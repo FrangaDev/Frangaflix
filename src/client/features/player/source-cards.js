@@ -1,4 +1,11 @@
-import { audioLanguages, videoFormat, audioFormat } from '../../../shared/source-details.js';
+import { usesTorBoxTransport } from '../../../shared/personal-addons.js';
+import {
+  sourceTier,
+  unknownQuality,
+  audioLanguages,
+  videoFormat,
+  audioFormat,
+} from '../../../shared/source-details.js';
 
 const mime = {
   'H.264': 'avc1.640028',
@@ -19,7 +26,7 @@ export function describeSources(list, provider, health, host) {
         : audioLanguages(source.language || source.lang);
     const quality =
       String(source.quality || '').match(/\b(?:2160|1440|1080|720|480|360)p\b|\b4K\b/i)?.[0] ||
-      'Auto';
+      (source.quality === unknownQuality ? unknownQuality : 'Auto');
     const format =
       source.mime === 'video/webm'
         ? 'WebM'
@@ -51,10 +58,14 @@ export function describeSources(list, provider, health, host) {
             : support.get(video) === true
               ? 'Video compatible'
               : '';
+    const tier = usesTorBoxTransport(provider)
+      ? sourceTier(quality, { video, languages, dual: info.dual }, support.get(video) !== false)
+      : 0;
     const score =
+      -100 * tier +
       (languages.includes('Latino') && languages.includes('Inglés') ? 16 : info.dual ? 6 : 0) +
       (info.bytes > 0 ? 5 / (1 + info.bytes / 5e9) : 0) +
-      (failed ? -100 : 0) +
+      (failed ? (usesTorBoxTransport(provider) ? -1200 : -100) : 0) +
       (stable ? 30 : 0) +
       (fast ? 8 : 0) +
       (compatibility === 'Directa'
@@ -83,7 +94,9 @@ export function describeSources(list, provider, health, host) {
       score,
     };
   });
-  const best = cards.filter((c) => !c.failed).sort((a, b) => b.score - a.score)[0];
+  const best = cards
+    .filter((c) => !c.failed && c.quality !== unknownQuality)
+    .sort((a, b) => b.score - a.score)[0];
   if (best) best.recommended = true;
   return cards;
 }

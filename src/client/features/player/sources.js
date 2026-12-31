@@ -1,4 +1,6 @@
 // @ts-check
+import { unknownQuality, sourceTier } from '../../../shared/source-details.js';
+
 import { framePlaybackPaused, pausedProvider } from '../../../shared/frame-playback.js';
 import { providerMediaTarget } from '../../../shared/provider-media.js';
 import { browserEnvironment } from '../../core/environment.js';
@@ -233,6 +235,9 @@ export function createSources(dependencies, host = globalThis) {
       .filter((source) => source.url && !seen.has(source.url) && seen.add(source.url))
       .sort(
         (a, b) =>
+          (usesTorBoxTransport(provider)
+            ? sourceTier(a.quality, a.details || {}) - sourceTier(b.quality, b.details || {})
+            : 0) ||
           languageRank(a) - languageRank(b) ||
           (provider === 'movy' && transportPolicy.frameProxy
             ? Number(b.transports.some((transport) => transport.kind === 'frame')) -
@@ -630,6 +635,12 @@ export function createSources(dependencies, host = globalThis) {
         const result = await backend(media, episode, provider, querySignal),
           data = result.data,
           usable = sources(data, provider);
+        if (
+          !selected &&
+          usesTorBoxTransport(provider) &&
+          usable.every((s) => s.quality === unknownQuality)
+        )
+          throw Error('Sin resolución identificada');
         if (!usable.length) throw Error(provider === 'bowler' ? BOWLER_MESSAGE : 'Sin fuentes');
         dependencies.sourceHealth?.recordQuery(provider, {
           elapsedMs: result.elapsedMs,

@@ -1,5 +1,5 @@
 import { MAX_FILE_BYTES } from './torbox-limit.js';
-import { addonDetails } from '../../shared/source-details.js';
+import { addonDetails, unknownQuality, sourceTier } from '../../shared/source-details.js';
 // @ts-check
 import {
   personalAddons,
@@ -19,9 +19,6 @@ import {
 const MANIFEST_PATH = /\/manifest\.json\/?$/;
 const AIOSTREAMS_STREAM_LIMIT = 4 * 1024 * 1024;
 const MAX_PLAYBACK_SOURCES = 48;
-const FULL_HD = /\b(?:1080p|1920\s*[x×]\s*1080|fhd|full[ -]?hd)\b/i;
-const OTHER_RESOLUTION =
-  /\b(?:8k|4k|uhd|qhd|2k|1080i|(?:4320|2160|1440|720|576|480|360|240)[pi])\b/i;
 const NUVE_UHD = /(?:^|[^a-z0-9])(?:4k|uhd|2160p|(?:3840|4096)\s*[x×]\s*\d{3,4})(?![a-z0-9])/i;
 
 const addonRules = {
@@ -246,27 +243,41 @@ function mediaAddress(value) {
   }
 }
 
-function aioStreams1080p(raw, path) {
-  const filename = decodeURIComponent(path.split('/').at(-1));
+export function addonResolution(raw, path) {
+  let file = path.split('/').at(-1);
+  try {
+    file = decodeURIComponent(file);
+  } catch {
+    // Una ruta mal codificada no debe interrumpir las demás fuentes.
+    file = '';
+  }
   for (const value of [
     raw.streamData?.parsedFile?.resolution,
     raw.resolution,
     raw.quality,
+    raw.name,
     raw.behaviorHints?.filename,
     raw.streamData?.filename,
-    filename,
-    raw.name,
     raw.title,
     raw.description,
+    /\.(mkv|mp4|webm|m3u8)$/i.test(file) ? file : '',
   ]) {
     if (typeof value !== 'string' && typeof value !== 'number') continue;
-    const label = String(value).slice(0, 700).trim();
-    if (OTHER_RESOLUTION.test(label)) return false;
-    if (FULL_HD.test(label)) return true;
-    if (/^\d{3,4}$/.test(label)) return label === '1080';
-    if (/\b\d{3,5}\s*[x×]\s*\d{3,5}\b/i.test(label)) return false;
+    const label = String(value)
+      .slice(0, 700)
+      .replaceAll('_', ' ')
+      .replace(/\b\d+(?:[.,]\d+)?\s*(?:[kmgt]i?b|mbps|kbps)\b/gi, ' ')
+      .trim();
+    if (
+      /^(?:4320|2160|1440|576|480|360|240)$/.test(label) ||
+      /\b(?:8k|4k|uhd|qhd|2k|1080i|720i|(?:4320|2160|1440|576|480|360|240)[pi])\b/i.test(label)
+    )
+      return null;
+    if (/\b(?:1920\s*[x×]\s*1080p?|fhd|full[ .-]?hd|1080p?)\b/i.test(label)) return '1080p';
+    if (/\b(?:1280\s*[x×]\s*720p?|720p?)\b/i.test(label)) return '720p';
+    if (/\b\d{3,5}\s*[x×]\s*\d{3,5}\b/i.test(label)) return null;
   }
-  return false;
+  return unknownQuality;
 }
 
 const personalMediaHeaders = {
@@ -373,6 +384,12 @@ export async function lookupAddon(
         formato: 0,
         encabezados: 0,
         calidad: 0,
+        disponibles1080: 0,
+        disponibles720: 0,
+        sinResolucion: 0,
+        tamano: 0,
+        duplicadas: 0,
+        limiteLista: 0,
       }
     : null;
   for (const raw of stats ? entries : entries.slice(0, MAX_PLAYBACK_SOURCES)) {
@@ -380,6 +397,14 @@ export async function lookupAddon(
       stats.revisadas++;
       if (['error', 'statistic', 'info'].includes(raw?.streamData?.type)) {
         stats.avisos++;
+        continue;
+      }
+      if (
+        raw?.streamData?.type === 'p2p' ||
+        /^\s*\[P2P\]/i.test(raw?.name || '') ||
+        /^magnet:/i.test(raw?.url || '')
+      ) {
+        stats.p2p++;
         continue;
       }
       if (raw?.externalUrl) {
@@ -397,10 +422,14 @@ export async function lookupAddon(
       if (stats) stats.formato++;
       continue;
     }
-    if (seen.has(url)) continue;
+    if (seen.has(url)) {
+      if (stats) stats.duplicadas++;
+      continue;
+    }
     const path = new URL(url).pathname;
+    const resolution = stats ? addonResolution(raw, path) : null;
     if (stats) {
-      if (!aioStreams1080p(raw, path)) {
+      if (!resolution) {
         stats.calidad++;
         continue;
       }
@@ -462,7 +491,7 @@ export async function lookupAddon(
       (usePrivateMedia && (raw.type === 'hls' || /mpegurl/i.test(raw.mimeType || '')));
     const type = hls ? 'hls' : mkv ? 'mkv' : 'mp4';
     const quality = stats
-      ? '1080p'
+      ? resolution
       : presentation.match(/\b(?:2160|1440|1080|720|480|360)p\b|\b(?:4K|UHD|2K|QHD)\b/i)?.[0] ||
         'Auto';
     const language = /\b(?:latino|latam|español|castellano)\b/i.test(presentation)
@@ -472,6 +501,7 @@ export async function lookupAddon(
         : '';
     const details = aioOrigin ? addonDetails(raw, presentation) : null;
     if (details && restrictSize && (hls || details.bytes > restrictSize)) {
+      stats.tamano++;
       sizeFailure =
         details.bytes > restrictSize ? 'TORBOX_SIZE_LIMIT' : sizeFailure || 'TORBOX_SIZE_UNKNOWN';
       continue;
@@ -491,7 +521,20 @@ export async function lookupAddon(
       provider,
       server: personalAddons[provider].name,
     });
-    if (sources.length >= MAX_PLAYBACK_SOURCES) break;
+    if (!stats && sources.length >= MAX_PLAYBACK_SOURCES) break;
+  }
+  if (stats) {
+    sources.sort((a, b) => sourceTier(a.quality, a.details) - sourceTier(b.quality, b.details));
+    stats.limiteLista = Math.max(0, sources.length - MAX_PLAYBACK_SOURCES);
+    sources.length -= stats.limiteLista;
+    for (const { quality } of sources)
+      stats[
+        quality === '1080p'
+          ? 'disponibles1080'
+          : quality === '720p'
+            ? 'disponibles720'
+            : 'sinResolucion'
+      ]++;
   }
   if (nuve && !sources.length && excludedUhd)
     throw diagnosis('ADDON_UHD_ONLY', personalAddonErrors.ADDON_UHD_ONLY, 422);
@@ -507,18 +550,24 @@ export async function lookupAddon(
     const code = data.streams.length ? 'LAT_ADD_UNSUPPORTED_STREAMS' : 'LAT_ADD_NO_STREAMS';
     throw diagnosis(code, personalAddonErrors[code], 422);
   }
-  if (!sources.length && sizeFailure) throw diagnosis(sizeFailure, undefined, 422);
+
   if (stats && !sources.length) {
     let code = 'AIOSTREAMS_UNSUPPORTED_STREAMS';
-    if (!stats.total) code = 'AIOSTREAMS_NO_STREAMS';
+    if (sizeFailure) code = sizeFailure;
+    else if (!stats.total) code = 'AIOSTREAMS_NO_STREAMS';
     else if (stats.avisos === stats.total) code = 'AIOSTREAMS_NOTICES';
     else if (stats.avisos + stats.p2p === stats.total) code = 'AIOSTREAMS_P2P_ONLY';
     else if (stats.calidad && !stats.destino && !stats.formato && !stats.encabezados)
-      code = 'AIOSTREAMS_NO_1080P';
+      code = 'AIOSTREAMS_NO_HD';
     throw Object.assign(diagnosis(code, undefined, 422), {
       upstreamStatus: status,
       aioStreams: stats,
     });
   }
-  return { success: sources.length > 0, provider, sources, ...(aioOrigin ? { aioOrigin } : {}) };
+  return {
+    success: sources.length > 0,
+    provider,
+    sources,
+    ...(aioOrigin ? { aioOrigin, aioStreams: stats } : {}),
+  };
 }

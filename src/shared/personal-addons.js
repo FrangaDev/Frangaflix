@@ -37,6 +37,7 @@ export const personalAddonErrors = Object.freeze({
   LAT_ADD_UNSUPPORTED_STREAMS: 'LAT-ADD devolvió fuentes que Frangaflix no puede reproducir.',
   AIOSTREAMS_INSTANCE: 'La instancia de AIOStreams todavía no está habilitada en Frangaflix.',
   AIOSTREAMS_NO_STREAMS: 'AIOStreams no devolvió fuentes para este título.',
+  AIOSTREAMS_NO_HD: 'El complemento solo devolvió resoluciones fuera de 1080p y 720p.',
   AIOSTREAMS_NO_1080P: 'AIOStreams no devolvió fuentes identificadas como 1080p para este título.',
   AIOSTREAMS_NOTICES:
     'AIOStreams devolvió avisos para este título. Revisá el resultado en Midnight para ver el detalle.',
@@ -88,9 +89,19 @@ export function aioStreamCounters(value) {
   return Object.fromEntries(
     [
       ...aioStreamCounterNames,
-      ...['rutaLatinoBrid', 'apiTorBox', 'cdnTorBox', 'otroStremx', 'otroDominio'].filter((name) =>
-        Object.hasOwn(value, name),
-      ),
+      ...[
+        'disponibles1080',
+        'disponibles720',
+        'sinResolucion',
+        'tamano',
+        'duplicadas',
+        'limiteLista',
+        'rutaLatinoBrid',
+        'apiTorBox',
+        'cdnTorBox',
+        'otroStremx',
+        'otroDominio',
+      ].filter((name) => Object.hasOwn(value, name)),
     ].map((name) => {
       const count = value[name];
       return [name, Number.isSafeInteger(count) && count >= 0 && count <= value.total ? count : 0];
