@@ -1,3 +1,4 @@
+import { nautaCatalog, nautaStream } from './nauta-tv.js';
 import { adminUsernames } from './auth.js';
 import { bodyJSON } from './account-admin.js';
 import { playbackBlock } from './control.js';
@@ -76,6 +77,8 @@ export async function liveTV(request, env, user, reply) {
         list = await read(key);
       if (!list?.channels[index]) return fail('Canal no disponible.', 404);
       const urls = await seal(env, prefix + key, list.sealed, true);
+      if (list.kind === 'nauta')
+        return reply({ url: await nautaStream(urls, index, request.signal) });
       return reply({ url: urls[index] });
     }
     if (params.has('guide')) {
@@ -123,7 +126,28 @@ export async function liveTV(request, env, user, reply) {
       recent: clean(data.recent, 30),
     }).run();
   } else if (!admin) return fail('Solo administración.', 403);
-  else if (data.action === 'access') {
+  else if (data.action === 'nauta') {
+    const catalog = await nautaCatalog(data.manifest, data.choice, request.signal, data.expected);
+    if (catalog.catalogs) return reply(catalog);
+    const id = crypto.randomUUID().replaceAll('-', '').slice(0, 24),
+      key = 'list:' + id;
+    const sealed = await seal(env, prefix + key, {
+      manifest: data.manifest.trim(),
+      refs: catalog.refs,
+    });
+    const value = {
+      kind: 'nauta',
+      sealed,
+      channels: catalog.channels,
+      name: catalog.name,
+      programs: 0,
+      epg: '',
+    };
+    if (encoder.encode(JSON.stringify(value)).length > 1750000)
+      return fail('El catálogo es demasiado grande. Elegí una categoría más chica.');
+    await save(key, value).run();
+    return reply({ success: true, count: catalog.channels.length });
+  } else if (data.action === 'access') {
     const account = await db
       .prepare('SELECT id FROM accounts WHERE id=? AND active=1')
       .bind(String(data.id))

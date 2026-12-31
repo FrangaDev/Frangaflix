@@ -134,6 +134,24 @@
       </nav>
       <div id="lists-pane">
         <div id="lists"></div>
+        <form id="nauta" autocomplete="off">
+          <h3>Conectar NautaTV</h3>
+          <label
+            >Manifiesto de Stremio<input
+              id="nauta-url"
+              type="password"
+              autocomplete="new-password"
+              placeholder="https://nautatv.kozow.com/u/…/manifest.json"
+              required
+              maxlength="600"
+          /></label>
+          <label id="nauta-options" hidden>Catálogo<select id="nauta-choice"></select></label>
+          <p>
+            El manifiesto se guarda cifrado al publicar. Las cuentas habilitadas para TV podrán
+            acceder a los canales y ver la dirección de cada señal.
+          </p>
+          <button class="primary" id="nauta-add">Consultar catálogos</button>
+        </form>
         <form id="import">
           <h3>Agregar una lista</h3>
           <label

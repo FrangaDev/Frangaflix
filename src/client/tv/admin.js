@@ -10,7 +10,59 @@ export function admin(data, api) {
   get('setup').hidden = get('manage').hidden = false;
   get('setup').onclick = get('manage').onclick = open;
   get('close').onclick = () => panel.close();
+  const manifest = get('nauta-url'),
+    options = get('nauta-options'),
+    choice = get('nauta-choice'),
+    add = get('nauta-add');
+  function reset() {
+    options.hidden = true;
+    choice.replaceChildren();
+    add.textContent = 'Consultar catálogos';
+  }
+  manifest.oninput = reset;
+  get('nauta').onsubmit = async (event) => {
+    event.preventDefault();
+    const value = manifest.value.trim();
+    const publish = !options.hidden;
+    if (
+      publish &&
+      !confirm(
+        '¿Compartir «' +
+          choice.selectedOptions[0].textContent +
+          '» con las cuentas habilitadas para TV?',
+      )
+    )
+      return;
+    add.disabled = manifest.disabled = choice.disabled = true;
+    msg.textContent = publish ? 'Importando canales…' : 'Consultando NautaTV…';
+    try {
+      const result = await api({
+        action: 'nauta',
+        manifest: value,
+        ...(publish
+          ? { choice: Number(choice.value), expected: choice.selectedOptions[0].textContent }
+          : {}),
+      });
+      if (publish) {
+        history.replaceState(null, '', '/tv/');
+        location.reload();
+        return;
+      }
+      if (!panel.open || manifest.value.trim() !== value) return;
+      result.catalogs.forEach((name, i) => choice.add(new Option(name, String(i))));
+      options.hidden = false;
+      add.textContent = 'Publicar canales';
+      msg.textContent = 'Elegí el catálogo que querés compartir.';
+    } catch (e) {
+      msg.textContent = e.message;
+    } finally {
+      add.disabled = manifest.disabled = choice.disabled = false;
+    }
+  };
   panel.onclose = () => {
+    manifest.value = '';
+    reset();
+    msg.textContent = '';
     if (location.hash === '#admin') history.replaceState(null, '', location.pathname);
   };
   if (location.hash === '#admin') open();

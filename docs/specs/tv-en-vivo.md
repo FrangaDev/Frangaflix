@@ -7,3 +7,7 @@
 - La guía usa tvg-id o el nombre, respeta los husos horarios XMLTV y se presenta en hora local. Un archivo XML/XML.GZ conserva la ventana de dos horas previas y las siguientes 24 horas. Actualizar guía permite renovarlo sin perder favoritos. La URL de guía se lee al abrir la página. Entradas de hasta 24 MB descomprimidos.
 - Guía horizontal, vista Canales, filtros, buscador, favoritos y recientes por cuenta. Flechas verticales seleccionan, Enter reproduce, F alterna favorito y Re Pág/Av Pág cambian de canal. Vista doble abre una segunda transmisión inicialmente silenciada. Cada señal usa datos y una conexión del proveedor. Se comprueban los límites existentes al iniciar. No se mide el tráfico externo ni se registra como consumo de TorBox. La vista doble se deniega para cuentas limitadas a una pantalla.
 - Fuera de esta entrega quedan grabación, televisión diferida, Xtream Codes, complementos de Stremio y programación deportiva externa.
+
+## NautaTV
+
+Administrar TV → Listas y guía → Conectar NautaTV. La administración consulta los catálogos de Stremio y elige uno para publicar. Se admite exclusivamente el dominio HTTPS nautatv.kozow.com, sin redirecciones de API. La ruta personal y los identificadores se guardan cifrados por lista y entorno. Los canales se importan como instantánea. Al sintonizar, Pages verifica el permiso y consulta la señal bajo demanda. Solo se admiten enlaces directos HTTPS sin el identificador privado y sin cabeceras de proxy. El navegador debe poder reproducirlos directamente.

@@ -893,3 +893,12 @@ dialog p {
   padding: 10px;
   border-radius: 10px;
 }
+#nauta {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+#nauta-choice {
+  width: 100%;
+  max-width: none;
+  padding: 10px;
+}

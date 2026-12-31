@@ -1,4 +1,5 @@
-import { it, expect } from 'vitest';
+import { liveTV } from '../../src/server/lib/live-tv.js';
+import { it, expect, vi } from 'vitest';
 import { database } from '../fixtures/d1-fixture.mjs';
 import { hash, SESSION_COOKIE } from '../../src/server/lib/auth.js';
 import app from '../../src/server/index.js';
@@ -86,4 +87,79 @@ it('TV exige sesión, separa entornos, cifra enlaces y verifica permisos por can
   expect((await request('bob', undefined, '?play=' + channel)).status).toBe(403);
   await request('alice', { action: 'delete', id });
   expect((await request('alice', undefined, '?play=' + channel)).status).toBe(404);
+});
+
+it('NautaTV consulta el manifiesto y resuelve la señal solo al sintonizar, sin publicar la ruta personal', async () => {
+  const { env, sqlite } = await database();
+  env.ADDONS_ENCRYPTION_KEY = 'cd'.repeat(32);
+  const admin = { id: 'a', isAdmin: true },
+    viewer = { id: 'b', isAdmin: false };
+  const secret = 'fixture-private',
+    base = 'https://nautatv.kozow.com/u/' + secret + '/',
+    manifest = base + 'manifest.json';
+  const upstream = vi.fn(async (url) => {
+    if (url === manifest)
+      return Response.json({
+        catalogs: [
+          {
+            id: 'live:ar',
+            type: 'tv',
+            name: 'Argentina',
+            extra: [{ name: 'genre', options: ['En vivo'] }],
+          },
+        ],
+      });
+    if (url === base + 'catalog/tv/live%3Aar/genre=En%20vivo.json')
+      return Response.json({
+        metas: [
+          { name: 'Canal 1', id: 'ar:1', poster: base + 'secret.jpg' },
+          { name: 'Repetido', id: 'ar:1' },
+        ],
+      });
+    if (url === base + 'stream/tv/ar%3A1.json')
+      return Response.json({
+        streams: [{ url: base + 'live.m3u8' }, { url: 'https://tv.example.org/channel.m3u8' }],
+      });
+    throw Error('Ruta inesperada');
+  });
+  vi.stubGlobal('fetch', upstream);
+  const run = (user, body, query = '') =>
+    liveTV(
+      new Request('https://tv.test/api/account/tv' + query, {
+        method: body ? 'PUT' : 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      env,
+      user,
+      (data, status = 200) => ({ data, status }),
+    );
+  try {
+    const payload = { action: 'nauta', manifest };
+    expect((await run(viewer, payload)).status).toBe(403);
+    await expect(
+      run(admin, { ...payload, manifest: manifest.replace('.com/', '.com.example.org/') }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(upstream).not.toHaveBeenCalled();
+    expect((await run(admin, payload)).data.catalogs).toEqual(['Argentina', 'Argentina · En vivo']);
+    expect(
+      (await run(admin, { ...payload, choice: 1, expected: 'Argentina · En vivo' })).data.count,
+    ).toBe(1);
+    expect(upstream).toHaveBeenCalledTimes(3);
+    expect(JSON.stringify(sqlite.prepare('SELECT * FROM app_settings').all())).not.toContain(
+      secret,
+    );
+    const info = await run(admin);
+    expect(JSON.stringify(info)).not.toContain(secret);
+    const query = '?play=' + info.data.lists[0].id + ':0';
+    expect((await run(viewer, undefined, query)).status).toBe(403);
+    expect((await run(admin, undefined, query)).data.url).toBe(
+      'https://tv.example.org/channel.m3u8',
+    );
+    expect(upstream).toHaveBeenCalledTimes(4);
+    upstream.mockResolvedValueOnce(Response.json({ streams: [{ url: base + 'token' }] }));
+    await expect(run(admin, undefined, query)).rejects.toMatchObject({ status: 422 });
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
