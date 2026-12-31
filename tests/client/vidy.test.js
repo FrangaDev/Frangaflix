@@ -21,7 +21,16 @@ it('solo monta Vidy por acción manual y limpia la reproducción al cerrar', asy
   const frame = get('vidy-screen').firstElementChild;
   expect(frame.src).toBe('https://www.vidy.st/es/tv/603/2/4?color=DC2626');
   expect(frame.getAttribute('sandbox')).not.toContain('allow-popups');
+  expect(frame.getAttribute('sandbox')).toContain('allow-forms');
+  expect(get('vidy-help').hidden).toBe(false);
+  get('vidy-standard').click();
+  const replacement = get('vidy-screen').firstElementChild;
+  expect(replacement.hasAttribute('sandbox')).toBe(false);
+  expect(replacement.src).toBe(frame.src);
+  expect(frame.isConnected).toBe(false);
+  expect(get('vidy-help').hidden).toBe(true);
   get('vidy-close').click();
+  expect(get('vidy-standard').onclick).toBeNull();
   expect(get('vidy-screen').childElementCount).toBe(0);
   await get('vidy-fallback').onclick();
   expect(get('vidy-screen').childElementCount).toBe(0);

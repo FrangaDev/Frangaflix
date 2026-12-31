@@ -6,10 +6,15 @@ export function setupVidy(env, controller, state) {
   if (!dialog) return;
   const slot = get('vidy-screen'),
     notice = get('vidy-status');
+  const help = get('vidy-help'),
+    standard = get('vidy-standard');
   let pending;
   function clear() {
     pending?.abort();
     pending = null;
+    help.hidden = true;
+    help.open = false;
+    standard.onclick = null;
     slot.replaceChildren();
   }
   const stop = controller.stop;
@@ -56,15 +61,30 @@ export function setupVidy(env, controller, state) {
         return;
       }
       stop();
-      const frame = env.document.createElement('iframe');
-      frame.title = 'Vidy · ' + (media.title || 'Reproductor');
-      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
-      frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
-      frame.allowFullscreen = true;
-      frame.referrerPolicy = 'strict-origin';
-      frame.src = url;
-      notice.textContent = 'Reproductor externo · El progreso no se sincroniza con Frangaflix.';
-      slot.replaceChildren(frame);
+      function mount(isolated) {
+        if (request.signal.aborted || !dialog.open || state.selected !== media) return;
+        const frame = env.document.createElement('iframe');
+        frame.title = 'Vidy · ' + (media.title || 'Reproductor');
+        if (isolated)
+          frame.setAttribute(
+            'sandbox',
+            'allow-scripts allow-forms allow-same-origin allow-presentation',
+          );
+        frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+        frame.allowFullscreen = true;
+        frame.referrerPolicy = 'strict-origin';
+        frame.src = url;
+        notice.textContent = 'Reproductor externo · El progreso no se sincroniza con Frangaflix.';
+        slot.replaceChildren(frame);
+
+        help.hidden = !isolated;
+        if (!isolated) {
+          standard.onclick = null;
+          notice.textContent = 'Vidy sin sandbox · El progreso no se sincroniza con Frangaflix.';
+        }
+      }
+      standard.onclick = () => mount(false);
+      mount(true);
     } catch {
       if (!request.signal.aborted)
         notice.textContent = 'No se pudo conectar. Cerrá y volvé a intentar.';

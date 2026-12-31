@@ -519,3 +519,16 @@ dialog::backdrop {
 #vidy-open {
   margin: 8px 0;
 }
+#vidy-help {
+  font-size: 0.9rem;
+  margin-top: 12px;
+  line-height: 1.45;
+}
+#vidy-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#vidy-help p {
+  max-width: 75ch;
+  color: #c7cad6;
+}

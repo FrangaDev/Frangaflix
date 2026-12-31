@@ -269,4 +269,4 @@ Cuando falla Movy, el diagnóstico ofrece la ficha pública del título en otra 
 
 ## Vidy experimental
 
-En Opciones de reproducción y ante errores de Movy se puede elegir Vidy manualmente. Pages comprueba los límites de acceso antes de devolver la ruta de película o episodio. El navegador conecta directamente con www.vidy.st en un iframe aislado sin ventanas emergentes. Cerrar elimina el iframe. No se importan eventos de progreso ni se contabilizan minutos o bytes del reproductor externo.
+En Opciones de reproducción y ante errores de Movy se puede elegir Vidy manualmente. Pages comprueba los límites de acceso antes de devolver la ruta de película o episodio. El navegador conecta directamente con www.vidy.st en un iframe que inicialmente permite formularios y bloquea ventanas emergentes. Si Vidy rechaza el aislamiento, el usuario puede recargar la misma URL sin sandbox tras leer el aviso. La elección se descarta al cerrar. Cerrar elimina el iframe. No se importan eventos de progreso ni se contabilizan minutos o bytes del reproductor externo.
