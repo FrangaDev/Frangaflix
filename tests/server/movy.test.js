@@ -410,3 +410,20 @@ describe('Movy sin embed', () => {
     });
   });
 });
+
+it('valida Vidy sin pedir fuentes ni exponer la sesión', async () => {
+  const run = (extra) =>
+    frameRoute(
+      new Request('https://frangaflix.test/api/frame/stream?' + query({ mode: 'vidy', ...extra }), {
+        headers: { Cookie: cookie },
+      }),
+    );
+  expect(await (await run({})).json()).toEqual({
+    success: true,
+    embed: 'https://www.vidy.st/es/movie/603?color=DC2626',
+  });
+  expect(await (await run({ type: 'tv', season: '2', episode: '3' })).json()).toMatchObject({
+    embed: 'https://www.vidy.st/es/tv/603/2/3?color=DC2626',
+  });
+  expect((await run({ type: 'tv', season: '2', episode: '3?x' })).status).toBe(400);
+});

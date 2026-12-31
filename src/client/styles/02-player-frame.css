@@ -483,3 +483,39 @@ dialog::backdrop {
   font-weight: 600;
   text-underline-offset: 0.25em;
 }
+#vidy-dialog {
+  width: min(96vw, 150vh, 1400px);
+  max-width: 96vw;
+  padding: 12px;
+  border: 1px solid #ffffff26;
+  border-radius: 16px;
+  background: #101116;
+  color: #fff;
+}
+#vidy-dialog::backdrop {
+  background: #000c;
+}
+#vidy-dialog > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+#vidy-screen iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  height: auto;
+  max-height: calc(100dvh - 140px);
+  border: 0;
+  background: black;
+  border-radius: 8px;
+}
+#vidy-status {
+  font-size: 0.85rem;
+  color: #bfc1ce;
+  margin: 10px 0 0;
+}
+#vidy-open {
+  margin: 8px 0;
+}

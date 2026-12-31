@@ -266,3 +266,7 @@ Las listas firmadas de Movy conservan los estados HTTP 403, 404 y 410 del provee
 El manifiesto inicial firmado de Movy tiene 30 s hasta el primer byte y 35 s en total, sin reintentos de HLS sobre esa solicitud. El laboratorio informa la fuente y la espera si la prueba se interrumpe antes de recibir el manifiesto. Una interrupción no implica un rechazo del proveedor.
 
 Cuando falla Movy, el diagnóstico ofrece la ficha pública del título en otra pestaña. Solo se incluyen el tipo y el identificador numérico de TMDB. La acción requiere un clic y no transfiere progreso ni credenciales.
+
+## Vidy experimental
+
+En Opciones de reproducción y ante errores de Movy se puede elegir Vidy manualmente. Pages comprueba los límites de acceso antes de devolver la ruta de película o episodio. El navegador conecta directamente con www.vidy.st en un iframe aislado sin ventanas emergentes. Cerrar elimina el iframe. No se importan eventos de progreso ni se contabilizan minutos o bytes del reproductor externo.

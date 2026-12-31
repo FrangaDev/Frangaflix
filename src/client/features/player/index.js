@@ -282,6 +282,7 @@ export function createPlayer(dependencies, host = globalThis) {
     if (link) {
       const page = error && provider === 'movy' ? movyPage(activeMedia) : '';
       link.hidden = !page;
+      if (el('vidy-fallback')) el('vidy-fallback').hidden = !page;
       if (page) link.href = page;
       else link.removeAttribute('href');
     }

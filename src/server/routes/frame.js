@@ -1,7 +1,7 @@
 import { collectionRoute } from '../lib/collection-updates.js';
 import { verifyBrowserToken } from '../lib/movy-browser.js';
 import { movyAttempt } from '../../shared/movy-status.js';
-import { MOVY_SITE } from '../../shared/movy-site.js';
+import { MOVY_SITE, vidyPage } from '../../shared/movy-site.js';
 import { catalogMetadata } from '../lib/catalog-metadata.js';
 import { playbackBlock } from '../lib/control.js';
 import { framePlaybackPaused, pausedProvider } from '../../shared/frame-playback.js';
@@ -612,6 +612,14 @@ export async function frameRoute(request, env = {}, user = null) {
         search: ['q', 'type', 'page'],
         stream: ['id', 'type', 'season', 'episode', 'provider', 'title', 'year', 'imdb'],
       }[route];
+      if (
+        route === 'stream' &&
+        incoming.searchParams.get('provider') === 'movy' &&
+        incoming.searchParams.get('mode') === 'vidy' &&
+        incoming.searchParams.getAll('provider').length === 1 &&
+        incoming.searchParams.getAll('mode').length === 1
+      )
+        allowed.push('mode');
       for (const [key, value] of incoming.searchParams) {
         if (!allowed.includes(key) || value.length > 300)
           return json({ success: false, error: 'Consulta no válida' }, 400);
@@ -654,6 +662,13 @@ export async function frameRoute(request, env = {}, user = null) {
           },
           404,
         );
+      if (provider === 'movy' && target.searchParams.get('mode') === 'vidy') {
+        const params = Object.fromEntries(target.searchParams);
+        const embed = vidyPage(params, params);
+        return embed
+          ? json({ success: true, embed })
+          : json({ success: false, error: 'Título o episodio no válido' }, 400);
+      }
       if (isPersonalAddon(provider)) {
         try {
           const access = await playbackAddon(env, user, provider);

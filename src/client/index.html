@@ -459,6 +459,7 @@
                 ><input id="auto-next" type="checkbox" checked /> Siguiente automáticamente</label
               >
             </div>
+            <button type="button" id="vidy-open">▶ Movy · Reproducir con Vidy</button>
             <div class="playback-mode">
               <label for="provider-select">Proveedor</label
               ><select id="provider-select">
@@ -858,7 +859,8 @@
           <p id="diagnostic-message" role="status"></p>
           <button id="diagnostic-retry">Reintentar</button
           ><button id="diagnostic-alternative">Cambiar fuente</button>
-          <a hidden id="movy-external" target="_blank" rel="noopener noreferrer"
+          <button type="button" id="vidy-fallback" hidden>Probar Vidy</button
+          ><a hidden id="movy-external" target="_blank" rel="noopener noreferrer"
             >Abrir ficha en Movy ↗</a
           >
         </div>
@@ -933,6 +935,11 @@
         La disponibilidad, el audio y los subtítulos dependen del proveedor. La ficha de un título
         no confirma que tenga video disponible.
       </p>
+    </dialog>
+    <dialog id="vidy-dialog" aria-label="Vidy">
+      <div><strong>Vidy</strong><button id="vidy-close" type="button">Cerrar ×</button></div>
+      <div id="vidy-screen"></div>
+      <p id="vidy-status" role="status"></p>
     </dialog>
     <dialog id="data-dialog">
       <div class="modal-head">

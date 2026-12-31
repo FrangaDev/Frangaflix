@@ -1,3 +1,4 @@
+import { setupVidy } from './vidy.js';
 import { createCollections } from './collections.js';
 import { createPhrase } from './phrase.js';
 import { surpriseMovie } from './surprise.js';
@@ -91,6 +92,7 @@ export function createCatalog(dependencies, host = globalThis) {
   controller.applyRoute = createApplyRoute(ports, state, host);
   controller.stop = createStop(ports, state, host);
   controller.episodeNumbers = createEpisodeNumbers(ports, state, host);
+  setupVidy(environment, controller, state);
 
   controller.recordProgress = createRecordProgress(ports, state, host);
   controller.queueNextEpisode = createQueueNextEpisode(ports, host);
