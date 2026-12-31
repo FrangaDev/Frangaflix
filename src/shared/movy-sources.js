@@ -1,9 +1,10 @@
+import { MOVY_SITE } from './movy-site.js';
 // @ts-check
 import { decryptMovy } from './movy-codec.js';
 import { requestSeed } from './seed-request.js';
 import { MOVY_ERRORS, movyHttpStatus } from './movy-status.js';
 
-const SITE = 'https://www.movy.sx';
+const SITE = MOVY_SITE;
 const API = 'https://api.wecollege.net';
 const EXTRACTION_TIMEOUT_MS = 40000;
 const SERVER_TIMEOUT_MS = 7000;

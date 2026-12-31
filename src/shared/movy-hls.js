@@ -8,8 +8,9 @@
  * de 36 s amortigua pausas breves del CDN sin precargar minutos de video.
  * @param {{provider?: string, quality?: string}} source
  * @param {Record<string, any>} base
+ * @param {boolean} [signed] Lista inicial a través de Pages.
  */
-export function movyHlsConfig(source, base) {
+export function movyHlsConfig(source, base, signed = false) {
   if (source?.provider !== 'movy') return base;
   const config = {
     ...base,
@@ -21,6 +22,15 @@ export function movyHlsConfig(source, base) {
       },
     },
   };
+  if (signed)
+    config.manifestLoadPolicy = {
+      default: {
+        maxTimeToFirstByteMs: 30000,
+        maxLoadTimeMs: 35000,
+        timeoutRetry: null,
+        errorRetry: null,
+      },
+    };
   if (/\b(?:2160p?|4k|uhd)\b/i.test(String(source.quality || '')))
     Object.assign(config, {
       maxBufferLength: 36,

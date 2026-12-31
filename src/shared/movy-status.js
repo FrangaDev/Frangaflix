@@ -1,7 +1,7 @@
 // @ts-check
 // Mensajes controlados: nunca reenviar excepciones ni respuestas originales del proveedor.
 export const MOVY_ERRORS = Object.freeze({
-  MOVY_BROWSER_CONFIG: 'La recuperación de Movy no está configurada en esta preview.',
+  MOVY_BROWSER_CONFIG: 'Falta configurar el navegador remoto de Movy.',
   MOVY_BROWSER_AUTH: 'Cloudflare rechazó la credencial del navegador de Movy.',
   MOVY_BROWSER_TIMEOUT: 'El navegador remoto de Movy tardó demasiado en responder.',
   MOVY_BROWSER_FAILED: 'No se pudieron recuperar las fuentes de Movy con el navegador remoto.',
@@ -24,6 +24,23 @@ export function movyAttempt(via, error) {
   return {
     via,
     http: movyHttpStatus(error?.status),
+    ...(via === 'browser_run' &&
+    [
+      'usuario_activo',
+      'cuenta_activa',
+      'vencido',
+      'deshabilitado',
+      'rechazado_en_ambos',
+      'indeterminado',
+    ].includes(error?.credentialState)
+      ? { estadoCredencial: error.credentialState }
+      : {}),
+    ...(via === 'browser_run' &&
+    Number.isInteger(error?.cloudflareCode) &&
+    error.cloudflareCode > 0 &&
+    error.cloudflareCode <= 999999
+      ? { codigoCloudflare: error.cloudflareCode }
+      : {}),
     ...(Object.hasOwn(MOVY_ERRORS, error?.code || '')
       ? { codigo: error.code, httpProveedor: movyHttpStatus(error.upstreamStatus) }
       : {}),

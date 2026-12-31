@@ -299,3 +299,61 @@ describe('Movy en el reproductor', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
+it('Pages identifica la consulta directa y el rechazo de Browser Run sin copiar campos externos', async () => {
+  const fetch = vi.fn(async () =>
+    Response.json(
+      {
+        environment: 'preview',
+        code: 'MOVY_BROWSER_AUTH',
+        cloudflareCode: 10000,
+        credentialState: 'usuario_activo',
+        upstreamStatus: 401,
+        direct: { codigo: 'MOVY_SEED_FAILED', httpProveedor: 403, secret: 'private' },
+      },
+      { status: 502 },
+    ),
+  );
+  const sources = createSources({}, { location: new URL('https://frangaflix.test/'), fetch });
+  sources.setBrowserQueryMode('pages');
+  const error = await sources
+    .resolve(
+      { id: '969681', type: 'movie' },
+      { season: 1, episode: 1 },
+      'movy',
+      new AbortController().signal,
+      () => {},
+    )
+    .catch((e) => e);
+  expect(error.movyEnvironment).toBe('preview');
+  expect(error.attempts).toEqual([
+    { via: 'directa', http: 0, codigo: 'MOVY_SEED_FAILED', httpProveedor: 403 },
+    {
+      via: 'browser_run',
+      codigoCloudflare: 10000,
+      estadoCredencial: 'usuario_activo',
+      http: 0,
+      codigo: 'MOVY_BROWSER_AUTH',
+      httpProveedor: 401,
+    },
+  ]);
+});
+
+it('da una sola ventana al manifiesto firmado de Movy sin cambiar el transporte directo', () => {
+  const source = { provider: 'movy' };
+  const base = { manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 6000 } } };
+  expect(movyHlsConfig(source, base, true).manifestLoadPolicy.default).toEqual({
+    maxTimeToFirstByteMs: 30000,
+    maxLoadTimeMs: 35000,
+    timeoutRetry: null,
+    errorRetry: null,
+  });
+  expect(movyHlsConfig(source, base).manifestLoadPolicy.default.maxTimeToFirstByteMs).toBe(6000);
+});
+
+import { movyPage } from '../../src/shared/movy-site.js';
+it('abre únicamente la ficha pública del título en Movy', () => {
+  expect(movyPage({ type: 'movie', id: 969681 })).toBe('https://www.movy.sc/es/movie/969681');
+  expect(movyPage({ type: 'tv', id: '224377' })).toBe('https://www.movy.sc/es/tv/224377');
+  expect(movyPage({ type: 'tv', id: '1?token=123' })).toBe('');
+  expect(movyPage(null)).toBe('');
+});

@@ -297,7 +297,7 @@ export function createSources(dependencies, host = globalThis) {
     const apiSignal = environment.AbortSignal.any([
       parent,
       environment.AbortSignal.timeout(
-        provider === 'movy' || usesTorBoxTransport(provider) ? 45000 : 25000,
+        provider === 'movy' ? 56000 : usesTorBoxTransport(provider) ? 45000 : 25000,
       ),
     ]);
     let hedgeTimer;
@@ -349,6 +349,21 @@ export function createSources(dependencies, host = globalThis) {
             const detail = await response.json().catch(() => null);
             if (Object.hasOwn(MOVY_ERRORS, detail?.code || '')) {
               error.code = detail.code;
+              if (['preview', 'production'].includes(detail.environment))
+                error.movyEnvironment = detail.environment;
+              if (Object.hasOwn(MOVY_ERRORS, detail.direct?.codigo || ''))
+                error.attempts = [
+                  movyAttempt('directa', {
+                    code: detail.direct.codigo,
+                    upstreamStatus: detail.direct.httpProveedor,
+                  }),
+                  movyAttempt('browser_run', {
+                    cloudflareCode: detail.cloudflareCode,
+                    credentialState: detail.credentialState,
+                    code: detail.code,
+                    upstreamStatus: detail.upstreamStatus,
+                  }),
+                ];
               error.message = MOVY_ERRORS[detail.code];
               error.upstreamStatus = movyHttpStatus(detail.upstreamStatus);
             }
@@ -424,7 +439,7 @@ export function createSources(dependencies, host = globalThis) {
             throw error;
           // El respaldo consulta la API de Movy desde el navegador si Pages no consigue fuentes.
           try {
-            return pack(await queryDirect());
+            return pack({ ...(await queryDirect()), movyVia: 'navegador' });
           } catch (fallbackError) {
             if (parent.aborted) throw parent.reason;
             const primary = Object.hasOwn(MOVY_ERRORS, error?.code || '') ? error : fallbackError;
@@ -437,8 +452,9 @@ export function createSources(dependencies, host = globalThis) {
               failure.code = code;
               failure.upstreamStatus = movyHttpStatus(primary.upstreamStatus);
             }
+            failure.movyEnvironment = error.movyEnvironment;
             failure.attempts = [
-              movyAttempt('pages', error),
+              ...(error.attempts || [movyAttempt('pages', error)]),
               movyAttempt('navegador', fallbackError),
             ];
             throw failure;
@@ -757,6 +773,7 @@ export function createSources(dependencies, host = globalThis) {
       );
       failure.status = movyHttpStatus(error?.status);
       if (error?.attempts) failure.attempts = error.attempts;
+      if (error?.movyEnvironment) failure.movyEnvironment = error.movyEnvironment;
       if (Object.hasOwn(personalAddonErrors, error?.code || '')) {
         failure.provider = error.provider;
         failure.code = error.code;

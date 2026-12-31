@@ -160,14 +160,14 @@ Run operativo por configuración usan el extractor directo con su plazo completo
 La configuración requiere un account y un token limitado a Browser Run guardado como
 secreto del servidor. Producción y previews usan credenciales independientes, con
 alcance limitado a Browser Run. La credencial de producción no tiene el vencimiento
-de siete días de la prueba experimental. Cada consulta tiene techo de 35 s y no reintenta límites del navegador. La captura
+de siete días de la prueba experimental. Cada consulta tiene techo de 45 s en Browser Run (56 s para la consulta de Pages desde el cliente) y no reintenta límites del navegador. La captura
 espera la marca de respuesta del script, con hasta quince segundos para observar la
 consulta y cinco para leerla, en lugar de una pausa fija.
 No guarda fuentes en D1 ni modifica requests por segmento. El plan gratuito tiene diez
 minutos diarios de navegador; alcanzar ese límite no activa un plan pago.
 
 La captura espera las consultas renovadas tras un 401 y no vuelve a usar la URL vencida.
-Pages reutiliza las fuentes normalizadas durante 60 segundos en una caché con nombre
+Pages reutiliza las fuentes normalizadas durante 180 segundos en una caché con nombre
 propio, separada del CDN público y con claves bajo el prefijo API protegido. Se separan
 por origen de preview e id. Las firmas se generan después para cada sesión; las respuestas
 al cliente conservan no-store. Esta caché es local al centro de datos y no coordina la cuota
@@ -254,3 +254,15 @@ La selección inicial de TorBox combina historial local, compatibilidad estimada
 ## Pausa de FrameXTV (FGX-154)
 
 Mientras `framePlaybackPaused` esté activo en `src/shared/frame-providers.js`, el inventario se arma localmente con Movy y los complementos visibles habilitados por cuenta. Esta regla tiene prioridad sobre el orden y los respaldos anteriores. No se consulta el inventario de FrameXTV. Sus enlaces de consulta devuelven 404 y el progreso se reanuda en Automático. La pausa no afecta a las fichas, el catálogo ni los subtítulos. Las pruebas históricas de integración usan la configuración activa para conservar la cobertura de la futura reactivación.
+
+FGX-176. En preview, Pages usa el servicio privado MOVY_PREVIEW (frangaflix-movy-preview) para películas. El Worker workers/movy-preview.js recibe solo POST /movie/{id} y usa BROWSER.quickAction con opciones fijas, sin token REST. Desplegar junto con src/server/lib/movy-action.js y src/shared/movy-site.js cuando cambien. Producción conserva REST.
+
+En Movy, las llamadas al servicio privado y a la verificación de credenciales usan redirección manual. Ningún destino redirigido recibe la consulta ni la credencial.
+
+Las listas .m3u8 de Movy con pase firmado admiten hasta dos redirecciones HTTPS en el mismo origen autorizado. Las rutas relativas usan la ubicación final. El laboratorio muestra etapaMovy y httpProveedor si Pages devuelve un fallo de lista, sin publicar enlaces ni el cuerpo del proveedor.
+
+Las listas firmadas de Movy conservan los estados HTTP 403, 404 y 410 del proveedor. Ante un 403 confirmado del manifiesto el reproductor pasa a otra fuente disponible y recuerda el enlace en memoria hasta tres minutos para evitar elegirlo automáticamente desde caché. El laboratorio mantiene la selección manual.
+
+El manifiesto inicial firmado de Movy tiene 30 s hasta el primer byte y 35 s en total, sin reintentos de HLS sobre esa solicitud. El laboratorio informa la fuente y la espera si la prueba se interrumpe antes de recibir el manifiesto. Una interrupción no implica un rechazo del proveedor.
+
+Cuando falla Movy, el diagnóstico ofrece la ficha pública del título en otra pestaña. Solo se incluyen el tipo y el identificador numérico de TMDB. La acción requiere un clic y no transfiere progreso ni credenciales.

@@ -52,7 +52,7 @@ function upstream({ tv = false, fail = '', renew = false } = {}) {
     calls.push({ url, options });
     expect(options.redirect).toBe('manual');
     expect(options.signal).toBeInstanceOf(AbortSignal);
-    expect(options.headers.Referer).toBe('https://www.movy.sx/');
+    expect(options.headers.Referer).toBe('https://www.movy.sc/');
     if (url.hostname === 'www.movy.sx')
       return new Response(titlePage(tv ? 1396 : 603, tv ? 'tv' : 'movie'));
     expect(url.hostname).toBe('api.wecollege.net');
@@ -110,7 +110,7 @@ describe('Movy sin embed', () => {
     expect(
       (await verifyPass(request, signed.searchParams.get('t'), new URL(data.sources[0].directUrl)))
         .referer,
-    ).toBe('https://www.movy.sx/');
+    ).toBe('https://www.movy.sc/');
   });
   it('descifra el protocolo publicado y rechaza un seed o ID incorrectos', () => {
     expect(JSON.parse(decryptMovy(vectors.movie, 'fixture-seed', 603)).sources[0].quality).toBe(
@@ -181,7 +181,7 @@ describe('Movy sin embed', () => {
       expect(signed.pathname).toBe('/api/frame/direct');
       expect(source.url).toBe(source.directUrl);
       const pass = await verifyPass(request, signed.searchParams.get('t'), new URL(source.url));
-      expect(pass.referer).toBe('https://www.movy.sx/');
+      expect(pass.referer).toBe('https://www.movy.sc/');
     }
     expect(mock.calls.some((c) => c.url.hostname.includes('framextv'))).toBe(false);
   });
@@ -196,7 +196,7 @@ describe('Movy sin embed', () => {
     const data = await initial.json();
     vi.stubGlobal('fetch', async (url, options) => {
       expect(new URL(url).hostname).toBe('media.example.com');
-      expect(options.headers.Referer).toBe('https://www.movy.sx/');
+      expect(options.headers.Referer).toBe('https://www.movy.sc/');
       expect(options.redirect).toBe('manual');
       if (String(url).endsWith('.mp4')) {
         expect(options.headers.Range).toBe('bytes=0-3');

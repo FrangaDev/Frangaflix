@@ -43,7 +43,7 @@ describe('firma del respaldo del navegador', () => {
         signed.searchParams.get('t'),
         new URL(signed.searchParams.get('u')),
       );
-      const origin = provider === 'movy' ? 'https://www.movy.sx' : 'https://player.videasy.to';
+      const origin = provider === 'movy' ? 'https://www.movy.sc' : 'https://player.videasy.to';
       assert.equal(pass.referer, origin + '/');
       assert.equal(pass.requestOrigin, origin);
     }

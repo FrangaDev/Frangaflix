@@ -52,6 +52,8 @@ describe('caché interna de fuentes de Movy', () => {
     const first = await (await frameRoute(request('a'), env)).json();
     const secondResponse = await frameRoute(request('b'), env);
     const second = await secondResponse.json();
+    expect(first.movyVia).toBe('browser_run');
+    expect(second.movyVia).toBe('cache');
     expect(first.sources).toHaveLength(2);
     expect(second.sources).toHaveLength(2);
     expect(first.sources[0].signedUrl).not.toBe(second.sources[0].signedUrl);
@@ -73,6 +75,9 @@ describe('caché interna de fuentes de Movy', () => {
     await resolveMovySources(params(), signal(), env, origin);
     expect(browser).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(60001);
+    expect((await resolveMovySources(params(), signal(), env, origin)).movyVia).toBe('cache');
+    expect(browser).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(120000);
     await resolveMovySources(params(), signal(), env, origin);
     await resolveMovySources(params(), signal(), env, 'https://other.frangaflix.test');
     expect(browser).toHaveBeenCalledTimes(3);
@@ -126,4 +131,107 @@ describe('caché interna de fuentes de Movy', () => {
     expect(browser).toHaveBeenCalledTimes(1);
     expect(cache.match).toHaveBeenCalledTimes(1);
   });
+});
+it('conserva el fallo directo y separa el 401 de Browser Run sin filtrar la respuesta', async () => {
+  cacheFixture();
+  browserUpstream(async () =>
+    Response.json({ errors: [{ code: 10000, message: 'secret-failure' }] }, { status: 401 }),
+  );
+  const response = await frameRoute(
+    new Request(origin + '/api/frame/stream?' + params(), {
+      headers: { Cookie: SESSION_COOKIE + '=' + 'a'.repeat(64) },
+    }),
+    env,
+  );
+  const data = await response.json();
+  expect(data).toMatchObject({
+    code: 'MOVY_BROWSER_AUTH',
+    cloudflareCode: 10000,
+    upstreamStatus: 401,
+    environment: 'preview',
+    direct: { codigo: 'MOVY_SEED_FAILED', httpProveedor: 403 },
+  });
+  expect(JSON.stringify(data)).not.toMatch(/fixture-token|secret-failure/);
+});
+
+it.each([
+  [true, 'preview', 'active', 'usuario_activo', 1],
+  [true, 'preview', 'account', 'cuenta_activa', 2],
+  [true, 'preview', 'expired', 'vencido', 1],
+  [true, 'preview', 'bad', 'rechazado_en_ambos', 2],
+  [true, 'preview', 'offline', 'indeterminado', 2],
+  [false, 'preview', 'active', undefined, 0],
+  [true, 'production', 'active', undefined, 0],
+])(
+  'verificación restringida de Browser Run %s %s %s',
+  async (isAdmin, scope, status, expected, count) => {
+    cacheFixture();
+    const checks = [];
+    vi.stubGlobal('fetch', async (url, options) => {
+      if (!String(url).endsWith('/tokens/verify'))
+        return new Response(null, {
+          status: new URL(url).hostname === 'api.cloudflare.com' ? 401 : 403,
+        });
+      checks.push([url, options.redirect]);
+      if (status === 'offline') throw Error('private');
+      if (status === 'bad' || (status === 'account' && checks.length === 1))
+        return Response.json({ success: false }, { status: 401 });
+      return Response.json({
+        success: true,
+        result: { id: 'private', status: status === 'account' ? 'active' : status },
+      });
+    });
+    const response = await frameRoute(
+      new Request(origin + '/api/frame/stream?' + params(), {
+        headers: { Cookie: SESSION_COOKIE + '=' + 'a'.repeat(64) },
+      }),
+      { ...env, ADDONS_STORAGE_SCOPE: scope },
+      { isAdmin },
+    );
+    const data = await response.json();
+    expect(data.code).toBe('MOVY_BROWSER_AUTH');
+    expect(data.credentialState).toBe(expected);
+    expect(checks).toEqual(
+      ['user', 'accounts/' + env.MOVY_BROWSER_ACCOUNT]
+        .slice(0, count)
+        .map((path) => [
+          'https://api.cloudflare.com/client/v4/' + path + '/tokens/verify',
+          'manual',
+        ]),
+    );
+    expect(JSON.stringify(data)).not.toMatch(/private|fixture-token/);
+  },
+);
+
+it('preview utiliza el servicio privado sin credencial REST ni parámetros externos', async () => {
+  cacheFixture();
+  const { browser } = browserUpstream(async () => new Response(null, { status: 401 }));
+  const worker = (await import('../../workers/movy-preview.js')).default;
+  const quickAction = vi.fn(async () => success());
+  const service = {
+    fetch: async (url, options) => {
+      expect(options.headers).toBeUndefined();
+      expect(options.redirect).toBe('manual');
+      return worker.fetch(new Request(url, options), { BROWSER: { quickAction } });
+    },
+  };
+  await expect(
+    resolveMovySources(
+      params(),
+      signal(),
+      { MOVY_BROWSER_ENABLED: 'true', MOVY_PREVIEW: service },
+      origin,
+    ),
+  ).resolves.toMatchObject({ success: true });
+  expect(browser).not.toHaveBeenCalled();
+  expect(quickAction).toHaveBeenCalledWith(
+    'content',
+    expect.objectContaining({ url: 'https://www.movy.sc/movie/603?play=true' }),
+  );
+  for (const path of ['/movie/abc', '/movie/1234567890123', '/other']) {
+    expect(
+      (await worker.fetch(new Request('https://movy.internal' + path, { method: 'POST' }), {}))
+        .status,
+    ).toBe(404);
+  }
 });

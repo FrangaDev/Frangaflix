@@ -254,6 +254,43 @@ describe('Laboratorio experimental de fuentes', () => {
     });
   });
 
+  it('informa una prueba Movy cancelada antes de recibir la lista', async () => {
+    resolver.resolve.mockResolvedValue({ sources: [{ ...source, provider: 'movy' }] });
+    await query();
+    get('play').click();
+    get('source').dispatchEvent(new Event('change'));
+    expect(JSON.parse(get('report').textContent).eventos).toContainEqual(
+      expect.objectContaining({
+        evento: 'manifiesto_interrumpido',
+        fuente: 1,
+        esperaMs: expect.any(Number),
+      }),
+    );
+  });
+  it('informa la etapa y el estado de la lista firmada de Movy', async () => {
+    resolver.resolve.mockResolvedValue({
+      sources: [
+        {
+          ...source,
+          provider: 'movy',
+          transports: source.transports.filter((t) => t.kind === 'signed'),
+        },
+      ],
+    });
+    await query();
+    get('play').click();
+    instances[0].emit('error', {
+      details: 'manifestLoadError',
+      fatal: true,
+      response: { code: 403 },
+      networkDetails: {
+        headers: new Headers({ 'X-Movy-Stage': 'proveedor', 'X-Movy-Status': '403' }),
+      },
+    });
+    expect(JSON.parse(get('report').textContent).eventos).toContainEqual(
+      expect.objectContaining({ evento: 'error_hls', etapaMovy: 'proveedor', httpProveedor: 403 }),
+    );
+  });
   it('protege el búfer UHD de Movy y espera las listas grandes sin cambiar los fragmentos', async () => {
     resolver.resolve.mockResolvedValue({
       sources: [{ ...source, provider: 'movy', server: 'Movy · Miami' }],
@@ -272,12 +309,17 @@ describe('Laboratorio experimental de fuentes', () => {
   });
 
   it('identifica servidores conocidos de Movy sin exportar etiquetas arbitrarias', async () => {
+    get('provider').value = 'movy';
     resolver.resolve.mockResolvedValue({
+      movyVia: 'cache',
       sources: [{ ...source, provider: 'movy', server: 'Movy · Phoenix' }],
     });
     await query();
     get('play').click();
     expect(JSON.parse(get('report').textContent).prueba.servidorMovy).toBe('phoenix');
+    expect(JSON.parse(get('report').textContent).eventos).toContainEqual(
+      expect.objectContaining({ evento: 'fuentes_disponibles', via: 'cache' }),
+    );
     resolver.resolve.mockResolvedValue({
       sources: [
         { ...source, provider: 'movy', server: 'Movy · https://secret.test/?token=private' },
@@ -366,7 +408,7 @@ describe('Laboratorio experimental de fuentes', () => {
     resolver.resolve.mockRejectedValue(error);
     await query();
     const report = JSON.parse(get('report').textContent);
-    expect(report.version).toBe('FGX-106');
+    expect(report.version).toBe('FGX-176');
     expect(report.eventos.at(-1)).toMatchObject({
       evento: 'consulta_fallida',
       http: 502,

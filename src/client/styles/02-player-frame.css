@@ -476,3 +476,10 @@ dialog::backdrop {
     width: 100%;
   }
 }
+#movy-external:not([hidden]) {
+  display: inline-flex;
+  margin: 0.5rem;
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+}

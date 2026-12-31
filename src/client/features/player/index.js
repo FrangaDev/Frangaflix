@@ -36,6 +36,8 @@ import {
   fallbackFrameProviders,
   isRetiredFrameProvider,
 } from '../../../shared/frame-providers.js';
+import { movyPage } from '../../../shared/movy-site.js';
+import { MOVY_ERRORS } from '../../../shared/movy-status.js';
 import { movyHlsConfig } from '../../../shared/movy-hls.js';
 import {
   personalAddonErrors,
@@ -94,6 +96,11 @@ export function createPlayer(dependencies, host = globalThis) {
     catAbort = null,
     activeSubtitle = null,
     pendingSubtitle = null;
+  // Solo en memoria y durante la vida máxima de la caché de Movy.
+  const deniedMovy = new Map();
+  function deniedMovySource(source) {
+    return source.provider === 'movy' && (deniedMovy.get(source.url) || 0) > environment.Date.now();
+  }
   let triedSources = new Set(),
     triedProviders = new Set(),
     resolving = false,
@@ -261,12 +268,23 @@ export function createPlayer(dependencies, host = globalThis) {
     dependencies.captions.rememberRate?.(activeMedia, activeEpisode, state.rate);
     dependencies.captions.describeOffset();
   }
-  function status(message, error = false) {
+  function status(
+    message,
+    error = false,
+    provider = currentProvider || el('provider-select').value,
+  ) {
     dependencies.servers?.message?.(message, error);
     dependencies.controls?.current?.setBusy(
       error ? '' : /^Reproduciendo|^Video listo|^Terminaste/.test(message) ? '' : message,
     );
     el('diagnostics').hidden = !error;
+    const link = el('movy-external');
+    if (link) {
+      const page = error && provider === 'movy' ? movyPage(activeMedia) : '';
+      link.hidden = !page;
+      if (page) link.href = page;
+      else link.removeAttribute('href');
+    }
     el('diagnostic-message').textContent = error ? message : '';
     el('diagnostic-alternative').textContent =
       error && nextAioStreamsSource() >= 0
@@ -1498,6 +1516,7 @@ export function createPlayer(dependencies, host = globalThis) {
       environment.clearInterval(watchdogTimer);
       watchdogTimer = null;
       if (
+        !(source.provider === 'movy' && http === 403) &&
         !(aioStreams && (retryAt || http)) &&
         layers &&
         layer + 1 < layers.length &&
@@ -1953,7 +1972,7 @@ export function createPlayer(dependencies, host = globalThis) {
         .catch(() => fail(`No se pudo cargar el reproductor de ${addonName}.`));
     } else if (isHLS && environment.window.Hls?.isSupported()) {
       const instance = new environment.Hls({
-        ...movyHlsConfig(source, hlsConfig(direct)),
+        ...movyHlsConfig(source, hlsConfig(direct), transport?.kind === 'signed'),
         // Evita descargar el inicio antes de buscar el minuto guardado en loadedmetadata.
         startPosition: Math.max(0, Number(start) || 0),
         // Sólo datos recibidos renuevan el plazo; una conexión abierta no prueba avance.
@@ -2027,6 +2046,19 @@ export function createPlayer(dependencies, host = globalThis) {
           'manifestIncompatibleCodecsError',
           'levelParsingError',
         ].includes(data.details);
+        if (
+          source.provider === 'movy' &&
+          transport?.kind === 'signed' &&
+          http === 403 &&
+          data.details === 'manifestLoadError' &&
+          (data.networkDetails?.getResponseHeader?.('X-Movy-Stage') ??
+            data.networkDetails?.headers?.get?.('X-Movy-Stage')) === 'proveedor'
+        ) {
+          if (deniedMovy.size >= 32) deniedMovy.delete(deniedMovy.keys().next().value);
+          deniedMovy.set(source.url, environment.Date.now() + 180000);
+          fail('Movy rechazó el acceso a la lista de video (HTTP 403).', 0, 403);
+          return;
+        }
         if (unavailable || invalid) {
           fail(
             unavailable
@@ -2044,6 +2076,18 @@ export function createPlayer(dependencies, host = globalThis) {
           return;
         }
         if (!data.fatal) return;
+        if (
+          source.provider === 'movy' &&
+          transport?.kind === 'signed' &&
+          ['manifestLoadTimeOut', 'manifestLoadError'].includes(data.details)
+        ) {
+          fail(
+            http
+              ? 'Falló la lista de Movy (HTTP ' + http + ').'
+              : 'La lista de Movy no respondió a tiempo.',
+          );
+          return;
+        }
         if (data.type === environment.Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries++ < 2) {
           status('Recuperando reproducción…');
           instance.recoverMediaError();
@@ -2484,12 +2528,16 @@ export function createPlayer(dependencies, host = globalThis) {
         status('Resolución sin identificar. Elegí una fuente manualmente para reproducir.');
         return;
       }
+      if (currentProvider === 'movy' && data.movyVia === 'cache') {
+        for (const item of sources) if (deniedMovySource(item)) triedSources.add(item.url);
+      }
       const wantedMovyQuality = /^movy:(\d+)$/.exec(dependencies.preferences.get('quality') || '');
       const preferredMovySource =
         currentProvider === 'movy' && wantedMovyQuality && dependencies.sources.quality
           ? sources.findIndex(
               (source) =>
                 source.provider === 'movy' &&
+                !(data.movyVia === 'cache' && deniedMovySource(source)) &&
                 dependencies.sources.quality(source) === Number(wantedMovyQuality[1]),
             )
           : -1;
@@ -2498,11 +2546,27 @@ export function createPlayer(dependencies, host = globalThis) {
           ? sources.findIndex(
               (source) =>
                 source.quality !== unknownQuality &&
+                !(
+                  currentProvider === 'movy' &&
+                  data.movyVia === 'cache' &&
+                  deniedMovySource(source)
+                ) &&
                 resumeSourceKey(source, sources) === saved.resumeSource,
             )
           : -1;
+      const first =
+        currentProvider === 'movy' && data.movyVia === 'cache'
+          ? sources.findIndex((item) => !deniedMovySource(item))
+          : 0;
+      if (first < 0) {
+        status(
+          'Movy rechazó todas las listas guardadas. Elegí otra fuente o volvé a consultar en unos minutos.',
+          true,
+        );
+        return;
+      }
       mount(
-        restoredIndex >= 0 ? restoredIndex : Math.max(0, preferredMovySource),
+        restoredIndex >= 0 ? restoredIndex : preferredMovySource >= 0 ? preferredMovySource : first,
         start,
         token,
         onProgress,
@@ -2510,6 +2574,10 @@ export function createPlayer(dependencies, host = globalThis) {
       listenAdditional(data, token, lookup);
     } catch (error) {
       if (token !== generation || controller.signal.aborted) return;
+      if (requestedProvider === 'movy' && Object.hasOwn(MOVY_ERRORS, error?.code || '')) {
+        status(MOVY_ERRORS[error.code] + ' Podés elegir otro proveedor.', true, 'movy');
+        return;
+      }
       if (error?.code === 'NO_AUTO_ADDONS') {
         status(
           'No hay complementos habilitados para Automático. Revisá Tu cuenta → Administrar complementos.',

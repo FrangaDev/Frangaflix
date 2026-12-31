@@ -4,7 +4,7 @@ import { resolveMovyBrowser } from './movy-browser.js';
 import { extractionText } from './extracted-sources.js';
 export { MovySourceError } from '../../shared/movy-sources.js';
 
-const BROWSER_CACHE_MS = 60000;
+const BROWSER_CACHE_MS = 180000;
 const DIRECT_BEFORE_BROWSER_MS = 8000;
 
 /** Guarda sólo fuentes del proveedor; la firma de sesión se agrega después en frameRoute. */
@@ -12,8 +12,8 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
   if (
     env.MOVY_BROWSER_ENABLED !== 'true' ||
     params.get('type') !== 'movie' ||
-    !/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') ||
-    !env.MOVY_BROWSER_TOKEN
+    (!env.MOVY_PREVIEW &&
+      (!/^[a-f0-9]{32}$/.test(env.MOVY_BROWSER_ACCOUNT || '') || !env.MOVY_BROWSER_TOKEN))
   )
     return resolveDirect(params, signal);
   signal.throwIfAborted();
@@ -41,7 +41,7 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
           Array.isArray(entry.data.sources) &&
           entry.data.sources.length
         )
-          return entry.data;
+          return { ...entry.data, movyVia: 'cache' };
       }
     } catch {
       // La caché es opcional: si falla o está dañada se consulta al proveedor.
@@ -49,12 +49,24 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
     }
   }
   let data;
+  let movyVia = 'directa';
   try {
     data = await resolveDirect(params, signal, globalThis, undefined, DIRECT_BEFORE_BROWSER_MS);
-  } catch {
+  } catch (directError) {
     // La extracción directa puede estar limitada en Pages. Browser Run tiene su propio plazo.
     signal.throwIfAborted();
-    data = await resolveMovyBrowser(params, signal, env);
+    try {
+      movyVia = 'browser_run';
+      data = await resolveMovyBrowser(params, signal, env);
+    } catch (browserError) {
+      signal.throwIfAborted();
+      if (directError instanceof Error && browserError instanceof Error)
+        browserError.directFailure = {
+          code: directError.code,
+          upstreamStatus: directError.upstreamStatus,
+        };
+      throw browserError;
+    }
   }
   signal.throwIfAborted();
   if (key) {
@@ -71,5 +83,5 @@ export async function resolveMovySources(params, signal, env = {}, origin = '') 
     }
   }
   signal.throwIfAborted();
-  return data;
+  return { ...data, movyVia };
 }

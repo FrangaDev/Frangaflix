@@ -1,7 +1,8 @@
+import { MOVY_SITE } from './movy-site.js';
 // @ts-check
 const FRAME = 'https://api.framextv.tech';
 const PLAYERS = {
-  movy: 'https://www.movy.sx',
+  movy: MOVY_SITE,
   miner: 'https://www.movy.bz',
   valkyrie: 'https://player.videasy.to',
   barbarian: 'https://player.videasy.to',
